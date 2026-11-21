@@ -29,7 +29,7 @@ static class Program
             Console.WriteLine(d.StateHash());
             return 0;
         }
-        if (args.Length >= 1 && args[0] == "scenarios") { RemasteredChecks(); Scenarios.Run(Check); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
+        if (args.Length >= 1 && args[0] == "scenarios") { RemasteredChecks(); OpeningDrawCheck(); Scenarios.Run(Check); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
         if (args.Length >= 1 && args[0] == "godduels") return GodDuels.Run(args.Length > 1 ? int.Parse(args[1]) : 50, args.Contains("seer"));
         if (args.Length >= 1 && args[0] == "puzzles") { PuzzleChecks(); return 0; }
         if (args.Length >= 1 && args[0] == "menus") { MenuChecks(); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
@@ -67,6 +67,7 @@ static class Program
         if (args.Length >= 1 && args[0] == "decks") { League.Decks(args.Length > 1 ? int.Parse(args[1]) : 100, args.Length > 2 ? Enum.Parse<Brain>(args[2]) : Brain.Classic, args.Length > 3 ? args[3] : ""); return 0; }
         if (args.Length >= 3 && args[0] == "valuevs") { League.ValueVs(args[1], int.Parse(args[2])); return 0; }
         if (args.Length >= 1 && args[0] == "cards") { League.Cards(args.Length > 1 ? int.Parse(args[1]) : 3000, args.Length > 2 ? args[2] : "Plus"); return 0; }
+        if (args.Length >= 1 && args[0] == "selfhits") { League.SelfHits(int.Parse(args[1]), args.Length > 2 ? args[2] : "J2"); return 0; }
         if (args.Length >= 1 && args[0] == "rivals") { League.Rivals(args.Length > 1 ? int.Parse(args[1]) : 200, args.Length > 2 ? args[2] : "Plus"); return 0; }
         if (args.Length >= 1 && args[0] == "ladder") { League.Ladder(args.Length > 1 ? int.Parse(args[1]) : 300); return 0; }
         if (args.Length >= 1 && args[0] == "sidetest") { League.SideTest(args.Length > 1 ? int.Parse(args[1]) : 600); return 0; }
@@ -111,6 +112,7 @@ static class Program
         RemasteredChecks();
         TournamentChecks();
         DiceChecks();
+        OpeningDrawCheck();
         Scenarios.Run(Check);
         {
             var gods = GodDuels.Play(3, seer: false, seed: 9, fail: m => Console.WriteLine("FAIL god duel " + m));
@@ -133,6 +135,17 @@ static class Program
 
         Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED");
         return failures == 0 ? 0 : 1;
+    }
+
+    /// 2026-11-20 playtest: a Crush Card in an opening hand sent player 0's opening ATK 1500+ monsters to the GY.
+    static void OpeningDrawCheck()
+    {
+        var db0 = CardDb.Shared;
+        var cs = new DuelSetup { Seed = 5, Shuffle = false, FirstPlayer = 1 };
+        cs.Main[0].AddRange(Enumerable.Repeat(db0.Named("Blue-Eyes White Dragon").Idx, 40));
+        cs.Main[1].AddRange(Enumerable.Repeat(db0.Named("Crush Card").Idx, 3).Concat(Enumerable.Repeat(db0.Named("Mystical Elf").Idx, 37)));
+        var cd = new Duel(cs);
+        Check(cd.P(0).Hand.Count == 5 && cd.P(0).Grave.Count == 0, $"Crush Card in the opening hand leaves the opening draw alone (hand {cd.P(0).Hand.Count}, GY {cd.P(0).Grave.Count})");
     }
 
     /// Die rolls: 1-6, every face shows up, and each roll raises a Die event carrying the result and source.

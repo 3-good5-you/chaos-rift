@@ -405,7 +405,7 @@ public static partial class Scripts
             && x.D.LeftFieldLog.LastOrDefault(l => l.c == e.Card) is { c: not null } l && l.controller == x.Me && l.faceUp
             && x.My.Deck.Any(c => c.Data.IsMonster && c.In("Destiny HERO") && c.Data.Level <= e.Card.Data.Level));
         SelfBoost("D.3.S. Frog", x => 500 * x.My.Grave.Count(c => c.Name == "Treeborn Frog"));
-        S("D.D. Crazy Beast").On = async (x, e) => { if (e.Kind == EvKind.BattleDestroyedMonster && e.Card == x.Self && e.Other!.Loc == Loc.Grave) await x.D.Banish(e.Other, x.Self); };
+        S("D.D. Crazy Beast").BattleBanish = (x, m) => true;
         Spell("D.D. Designator", async x =>
         {
             string name = x.D.Db.Get(x.N).Name;

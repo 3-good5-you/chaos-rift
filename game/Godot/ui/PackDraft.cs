@@ -15,15 +15,21 @@ public partial class PackDraft : RiftMenu
     Control layer = null!, prev = null!;
 
     protected override string? MusicPath => Md("solo_gate");
-    protected override void OnBack() { Session.ClearMode(); Transition.Go(this, "res://ui/DuelModes.tscn"); }
+    protected override void OnBack() { if (lan) { Transition.Go(this, "res://ui/LanLobby.tscn"); return; } Session.ClearMode(); Transition.Go(this, "res://ui/DuelModes.tscn"); }
+
+    /// LAN Pack duel (2026-11-19): the host's seed deals the same packs on both PCs; you draft your seat's side, the AI
+    /// the other; your deck goes back to the lobby.
+    static bool lan => Lan.On && Lan.Mode == Lan.Kind.Pack;
+    static int S => lan ? Lan.Seat : 0;
 
     protected override void Build()
     {
         Demo.Ensure();
-        Session.Mode = GameMode.Pack;
+        if (!lan) Session.Mode = GameMode.Pack;
         Rift(0.66f, 0.6f);
-        Back("MODES");
-        if (Session.Draft is { } kept) { d = kept; Redraw(false); }
+        Back(lan ? "LAN DUEL" : "MODES");
+        if (lan) { d = Lan.Draft ??= Draft.Random(new Rng(Lan.DraftSeed)); Redraw(d.Round == 0); }
+        else if (Session.Draft is { } kept) { d = kept; Redraw(false); }
         else NewDraft();
     }
 
@@ -63,7 +69,7 @@ public partial class PackDraft : RiftMenu
 
     void PackRound(bool reveal)
     {
-        var pack = d.Pack(0);
+        var pack = d.Pack(S);
         int need = Math.Min(Draft.Keep, pack.Count);
         Put(layer, Lang.F("SELECT {0} TO KEEP", need), Title, 22, Graphite, new Vector2(82, 196));   // short (user 2026-11-17)
         float h = 250, w = h * 0.686f, gx = 28, gy = 44, x0 = 90, y0 = 250;
@@ -95,11 +101,11 @@ public partial class PackDraft : RiftMenu
         }
         // the round on the prompt's line, right end of the cards (user 2026-11-17: off the dark side, no KEPT counts)
         Put(layer, Lang.F("ROUND {0} / {1}", d.Round + 1, Draft.Rounds), Title, 20, Graphite, new Vector2(x0, 198), new Vector2(4 * (w + gx) - gx, 30), HorizontalAlignment.Right);
-        Button(layer, "AUTO", new Vector2(W - 470, H - 90), () => { sel.Clear(); sel.UnionWith(d.Auto(0)); Redraw(false); });
+        Button(layer, "AUTO", new Vector2(W - 470, H - 90), () => { sel.Clear(); sel.UnionWith(d.Auto(S)); Redraw(false); });
         Button(layer, "LOCK IN", new Vector2(W - 200, H - 90), () =>
         {
             if (sel.Count != need) { Flash(Lang.F("Keep {0} cards", need)); return; }
-            d.Pick(sel.ToArray(), d.Auto(1));
+            if (S == 0) d.Pick(sel.ToArray(), d.Auto(1)); else d.Pick(d.Auto(0), sel.ToArray());
             sel.Clear();
             Redraw(true);
         });
@@ -145,7 +151,7 @@ public partial class PackDraft : RiftMenu
             bool on = kit == k;
             float y = y0 + k * (h + 30);
             if (on) Hair(layer, new Vector2(70, y), 4, GoldC, h);
-            var adds = d.KitAdds(0, k, known: true);
+            var adds = d.KitAdds(S, k, known: true);
             for (int j = 0; j < d.Kits[k].Count; j++)
             {
                 var c = Db.Get(d.Kits[k][j]);
@@ -162,11 +168,11 @@ public partial class PackDraft : RiftMenu
                 Click(hit, () => { kit = at; UiSound(false); Redraw(false); }, hv => { if (hv) Show(c); });
             }
         }
-        Button(layer, "AUTO", new Vector2(W - 470, H - 90), () => { kit = d.AutoKit(0); Redraw(false); });
+        Button(layer, "AUTO", new Vector2(W - 470, H - 90), () => { kit = d.AutoKit(S); Redraw(false); });
         Button(layer, "LOCK IN", new Vector2(W - 200, H - 90), () =>
         {
             if (kit < 0) { Flash("Pick a kit"); return; }
-            d.PickKit(kit, d.AutoKit(1));
+            if (S == 0) d.PickKit(kit, d.AutoKit(1)); else d.PickKit(d.AutoKit(0), kit);
             Redraw(false);
         });
     }
@@ -175,15 +181,15 @@ public partial class PackDraft : RiftMenu
 
     void Final()
     {
-        var me = d.Deck(0, "PACK DECK");
+        var me = d.Deck(S, "PACK DECK");
         Put(layer, Lang.F("YOUR DECK   ·   {0} CARDS", me.Main.Count + me.Extra.Count), Title, 22, Graphite, new Vector2(82, 196));
         var shown = me.Main.Concat(me.Extra).ToList();
-        foreach (var s in d.Got[0]) shown.Remove(s.Card);   // received cards stay face down until you draw them
+        foreach (var s in d.Got[S]) shown.Remove(s.Card);   // received cards stay face down until you draw them
         var cards = shown.Select(Db.Get)
             .OrderBy(c => c.IsFusion ? 3 : c.IsMonster ? 0 : c.IsSpell ? 1 : 2).ThenByDescending(c => c.Level).ThenBy(c => c.Name).ToList();
         float h = 118, w = h * 0.686f;
         var back = UI.Cosmetics.Back(P.Back, 256);
-        for (int i = 0; i < cards.Count + d.Got[0].Count; i++)
+        for (int i = 0; i < cards.Count + d.Got[S].Count; i++)
         {
             var centre = new Vector2(90 + i % 12 * (w + 6) + w / 2, 240 + i / 12 * (h + 14) + h / 2);
             if (i >= cards.Count) { Pic(layer, back, centre - new Vector2(w, h) / 2, new Vector2(w, h)); continue; }
@@ -193,6 +199,7 @@ public partial class PackDraft : RiftMenu
             layer.AddChild(hit);
             Click(hit, () => { }, hv => { if (hv) Show(c); });
         }
+        if (lan) { Button(layer, "USE THIS DECK", new Vector2(W - 260, H - 90), () => { Lan.PackDeck = me; Transition.Go(this, "res://ui/LanLobby.tscn"); }); return; }
         Button(layer, "NEW DRAFT", new Vector2(260, H - 90), NewDraft);
         Button(layer, "ONE DUEL", new Vector2(W - 520, H - 90), () => Play(false));
         Button(layer, "BEST OF 3", new Vector2(W - 200, H - 90), () => Play(true));

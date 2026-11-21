@@ -35,7 +35,13 @@ public sealed partial class Ai
                 return Best(d, p, Rule(d, p), Enumerable.Range(0, p.Options.Count).Where(i => !Doubled(d, p.Options[i])).Select(i => new[] { i }));
             case Ask.Pick:
                 var (order, n) = PickOrder(d, p);
-                return Best(d, p, order.Take(n).ToArray(), PickSets(p, order, n));
+                var pick = order.Take(n).ToArray();
+                // A hostile pick the rules aimed at their cards stays on their cards: the worlds' noise once swapped in
+                // our own Mirror Wall for their set Sakuretsu Armor (playtest 2026-11-20, MST).
+                bool Theirs(int[] s) => s.All(i => p.Options[i].Card is not { OnField: true } c || c.Controller != me);
+                var alts = PickSets(p, order, n);
+                if (pick.Length > 0 && Theirs(pick) && pick.Any(i => p.Options[i].Card is { OnField: true })) alts = alts.Where(Theirs);
+                return Best(d, p, pick, alts);
             default: return null;
         }
     }
@@ -51,7 +57,7 @@ public sealed partial class Ai
         var plays = new List<int>();
         var seen = new HashSet<string>();
         for (int i = 0; i < p.Options.Count; i++)
-            if (IsPlay(p.Options[i]) && seen.Add(Key(d, p.Options[i]))) plays.Add(i);
+            if (IsPlay(p.Options[i]) && !(p.Options[i].Card is { } nc && p.Options[i].Act == Act.Activate && NoFoeTarget(d, nc)) && seen.Add(Key(d, p.Options[i]))) plays.Add(i);
         if (plays.Count == 0) return new[] { rule };
         string board = "@" + d.StateHash();
         var todo = plays.Where(i => !gains.ContainsKey(Key(d, p.Options[i]) + board)).ToList();

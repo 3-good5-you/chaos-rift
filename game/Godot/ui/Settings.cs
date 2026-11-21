@@ -12,6 +12,7 @@ public static class Settings
     public static int Speed;                         // index into Speeds
     public static bool Fullscreen = true;
     public static string PlayerName = "Player";
+    public static string LastAddress = "";   // LAN: the host you joined last
     public const int NameMax = 14;
 
     /// Profile pictures: the picture window of iconic cards.
@@ -37,7 +38,7 @@ public static class Settings
     /// The options as the save file holds them.
     public static SaveData.Options Saved
     {
-        get => new() { Name = PlayerName, Picture = Picture, Music = Music, Sound = Sound, Speed = Speed, Fullscreen = Fullscreen, BanList = DeckRules.LimitGame, Lang = Lang.Code };
+        get => new() { Name = PlayerName, Picture = Picture, Music = Music, Sound = Sound, Speed = Speed, Fullscreen = Fullscreen, BanList = DeckRules.LimitGame, Lang = Lang.Code, LastAddress = LastAddress };
         set
         {
             var n = value.Name.Trim();
@@ -47,6 +48,7 @@ public static class Settings
             Speed = Math.Clamp(value.Speed, 0, Speeds.Length - 1);
             Fullscreen = value.Fullscreen;
             Lang.Set(value.Lang ?? "en");   // older saves: null → English
+            LastAddress = value.LastAddress ?? "";
         }
     }
 

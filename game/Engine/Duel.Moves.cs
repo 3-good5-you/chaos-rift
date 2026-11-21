@@ -135,7 +135,7 @@ public sealed partial class Duel
         return false;
     }
 
-    public async Flow Destroy(IEnumerable<Card> list, Card? by = null, bool battle = false)
+    public async Flow Destroy(IEnumerable<Card> list, Card? by = null, bool battle = false, bool banish = false)   // banish: "destroy and banish" - never touches the GY
     {
         var l = list.Where(c => c.OnField).Distinct().ToList();
         foreach (var c in l)
@@ -170,7 +170,7 @@ public sealed partial class Duel
                 await Raise(new Ev { Kind = EvKind.Destroyed, Card = c, Other = by, Battle = battle, From = loc, Player = c.Owner });
                 continue;
             }
-            await MoveTo(c, Loc.Grave, by: by, battle: battle);
+            await MoveTo(c, banish ? Loc.Banished : Loc.Grave, by: by, battle: battle);
             await Raise(new Ev { Kind = EvKind.Destroyed, Card = c, Other = by, Battle = battle, From = loc, Player = c.Owner });
         }
     }
@@ -185,7 +185,13 @@ public sealed partial class Duel
 
     public async Flow ToGrave(Card c, Card? by = null) => await MoveTo(c, Loc.Grave, by: by);
     public async Flow Banish(Card c, Card? by = null) { if (c.Loc != Loc.Banished) await MoveTo(c, Loc.Banished, by: by); }
-    public async Flow ToHand(Card c, Card? by = null) => await MoveTo(c, Loc.Hand, by: by);
+    /// A card searched from the Deck to the hand is shown to the opponent (Sangan, Witch of the Black Forest...).
+    public async Flow ToHand(Card c, Card? by = null)
+    {
+        bool searched = c.Loc == Loc.Deck;
+        await MoveTo(c, Loc.Hand, by: by);
+        if (searched && c.Loc == Loc.Hand) Reveal(1 - c.Owner, c);
+    }
     public async Flow ToDeck(Card c, bool top = true, bool shuffle = false)
     {
         await MoveTo(c, Loc.Deck, top);

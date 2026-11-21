@@ -792,10 +792,39 @@ public sealed partial class Ai
     bool SpellsThreatened(Duel d) => d.Window is { Kind: EvKind.Activated, Link: { } l } && l.Player != me
         && Has(l.Card.Data.Desc.ToLowerInvariant(), "destroy all spell", "destroy 1 spell", "destroy all spells", "destroy spell", "destroy all set", "spell/trap", "spell or trap");
 
-    bool Doubled(Duel d, Opt o) => o.Act == Act.Activate && o.Card is { } c && (ShieldSpent(d, c) || TooEarly(d, c) || d.Chain.Any(l => l.Player == me && l.Card.Name == c.Name)
+    /// "Target 1 Spell/Trap on the field; destroy it" (Mystical Space Typhoon, Breaker...) with nothing of theirs to hit
+    /// only destroys our own card (playtest 2026-11-20: the rival MST'd its own Legendary Sword). Every brain, look-ahead included.
+    bool NoFoeTarget(Duel d, Card c)
+    {
+        var t = (c.Data.TcgDesc ?? c.Data.Desc).ToLowerInvariant();
+        return t.Contains("destroy") && Has(t, "spell/trap on the field", "spell/trap card on the field", "spell or trap card on the field")
+            && !Opp(d).SpellsOnField.Any(s => s != c);
+    }
+
+    bool Doubled(Duel d, Opt o) => o.Act == Act.Activate && o.Card is { } c && (ShieldSpent(d, c) || TooEarly(d, c) || NoFoeTarget(d, c) || d.Chain.Any(l => l.Player == me && l.Card.Name == c.Name)
         || c.Name == "Spellbinding Circle" && ((d.Window?.Kind == EvKind.AttackDeclared ? d.Window.Card : d.Attacker) is { } a && Bound(d, a)
             // nothing but Defense Position monsters to bind: a wasted card (every brain, look-ahead included)
-            || Opp(d).MonstersOnField.Where(m => m.FaceUp).All(m => m.Defense)));
+            || Opp(d).MonstersOnField.Where(m => m.FaceUp).All(m => m.Defense))
+        || Wasted(d, c));
+
+    /// Already dealt with by us: our lock holds it, or a card of ours on the chain targets it or destroys it as it
+    /// resolves (Trap Hole on its summon, Sakuretsu Armor on its attack).
+    bool Doomed(Duel d, Card m) => Bound(d, m) || d.Chain.Any(l => l.Player == me
+        && (l.X.T.Contains(m) || l.X.Ev?.Card == m && Has(l.Card.Data.Desc.ToLowerInvariant(), "destroy", "banish", "return")));
+
+    /// A second answer to one monster (playtest 2026-11-20, again: Spellbinding Circle and then Trap Hole on the same
+    /// monster): a lock with only doomed monsters to hold, or a one-monster removal of the doomed monster this window
+    /// is about. Every brain, judge and look-ahead included.
+    bool Wasted(Duel d, Card c)
+    {
+        var opp = Opp(d).MonstersOnField.Where(m => m.FaceUp).ToList();
+        if (c.Name == "Spellbinding Circle" || c.Data.Desc.Contains("cannot attack", StringComparison.OrdinalIgnoreCase) && c.Data.Desc.Contains("target", StringComparison.OrdinalIgnoreCase) && !c.Data.IsMonster)
+            if (opp.Count > 0 && opp.All(m => Doomed(d, m))) return true;
+        var txt = c.Data.Desc.ToLowerInvariant();
+        return d.Window?.Card is { } w && w.Controller != me && w.Loc == Loc.Monster && Doomed(d, w)
+            && d.Window.Kind is EvKind.Summoned or EvKind.AttackDeclared or EvKind.Flipped
+            && Has(txt, "destroy", "banish", "return") && !Has(txt, "all ");
+    }
 
     /// A face-up lock (Spellbinding Circle, Invitation to a Dark Sleep...) already holds this monster.
     static bool Bound(Duel d, Card m) => d.FieldCards.Any(f => f.FaceUp && f.Var("target") == m.Uid + 1);
@@ -846,7 +875,7 @@ public sealed partial class Ai
         // already locks last.
         // A lock on a Defense Position monster stops nothing (playtest 2026-11-09: Spellbinding Circle on a wall).
         bool circle = p.Source?.Name == "Spellbinding Circle";
-        int Aim(Card c) => !hostile ? 0 : circle && c.OnField && c.Defense ? -2 : c == d.Attacker && c.Controller != me ? 1
+        int Aim(Card c) => !hostile ? 0 : circle && c.OnField && c.Defense ? -2 : c.Controller != me && c.OnField && Doomed(d, c) ? -1 : c == d.Attacker && c.Controller != me ? 1
             : p.Source != null && d.FieldCards.Any(f => f != p.Source && f.Name == p.Source.Name && f.Var("target") == c.Uid + 1) ? -1 : 0;
         var order = Enumerable.Range(0, p.Options.Count).OrderByDescending(i => Preferred(p.Options[i].Card!)).ThenByDescending(i => Aim(p.Options[i].Card!));
         order = cost ? order.ThenBy(i => Value(p.Options[i].Card!)) : order.ThenByDescending(i => Value(p.Options[i].Card!));

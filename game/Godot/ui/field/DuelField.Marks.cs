@@ -133,15 +133,23 @@ public partial class DuelField
     }
     void DetailExtraClear() { if (detailExtra != null && IsInstanceValid(detailExtra)) foreach (var n in detailExtra.GetChildren()) n.QueueFree(); }
 
-    /// A kept coin result (Arcana Force: Vars arcana 1 = Heads, 2 = Tails) whose text has "● Heads" / "● Tails" lines.
-    static (string Intro, string Kept, string Other)? CoinSplit(Card c)
+    /// A kept coin result (Arcana Force: Vars arcana 1 = Heads, 2 = Tails) whose text has "● Heads" / "● Tails" parts.
+    /// Split on the bullets of the shown (translated) text; the English text says which bullet is Heads.
+    static (string Intro, string Kept, string Other, bool KeptFirst)? CoinSplit(Card c)
     {
         int k = c.Var("arcana");
         if (k is not (1 or 2) || c.Loc != Loc.Monster || !c.FaceUp) return null;
-        var lines = c.Data.Desc.Split('\n');
-        string? h = lines.FirstOrDefault(s => s.StartsWith("● Heads")), t = lines.FirstOrDefault(s => s.StartsWith("● Tails"));
-        if (h == null || t == null) return null;
-        return (string.Join("\n", lines.Where(s => s != h && s != t)), k == 1 ? h : t, k == 1 ? t : h);
+        int h = c.Data.Desc.IndexOf("● Heads"), t = c.Data.Desc.IndexOf("● Tails");
+        if (h < 0 || t < 0) return null;
+        var parts = (Lang.Card(c.Data) ?? c.Data.Desc).Split('●');
+        if (parts.Length != 3) return null;
+        string first = "● " + parts[1].Trim(), second = parts[2].Trim(), rest = "";
+        int nl = second.IndexOf('\n');
+        if (nl >= 0) { rest = second[nl..].Trim(); second = second[..nl].Trim(); }
+        second = "● " + second;
+        bool keptFirst = (k == 1) == (h < t);
+        string intro = (parts[0].Trim() + (rest.Length > 0 ? "\n" + rest : "")).Trim();
+        return (intro, keptFirst ? first : second, keptFirst ? second : first, keptFirst);
     }
 
     /// The card whose effect it has this turn (Arcana Call, Phantom of Chaos...: Vars copyidx = idx + 1).
@@ -189,8 +197,7 @@ public partial class DuelField
     {
         if (CoinSplit(c) is not { } cs) return;
         var x = DetailExtra();
-        bool headsFirst = cs.Kept.StartsWith("● Heads");
-        foreach (var line in headsFirst ? new[] { cs.Kept, cs.Other } : new[] { cs.Other, cs.Kept })
+        foreach (var line in cs.KeptFirst ? new[] { cs.Kept, cs.Other } : new[] { cs.Other, cs.Kept })
         {
             float h = Lines(line, size);
             bool kept = line == cs.Kept;

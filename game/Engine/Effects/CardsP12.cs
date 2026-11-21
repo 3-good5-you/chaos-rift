@@ -374,9 +374,8 @@ public static partial class Scripts
             s.Run = async x =>
             {
                 var l = x.D.FieldCards.Where(c => c != x.Self).ToList();
-                await x.D.Destroy(l, x.Self);
-                int n = 0;
-                foreach (var c in l.Where(c => !c.OnField)) { n++; if (c.Loc == Loc.Grave) await x.D.Banish(c, x.Self); }
+                await x.D.Destroy(l, x.Self, banish: true);
+                int n = l.Count(c => !c.OnField);
                 if (Up(x)) { x.Self.Vars["modatk"] = x.Self.Var("modatk") + 300 * n; x.D.Seq++; }
             };
             s.On = async (x, e) =>

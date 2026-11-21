@@ -40,7 +40,7 @@
 "Too many {0}": "Demasiadas {0}",
 "Main Deck over {0}": "Deck Principal supera {0}",
 "Side Deck over {0}": "Side Deck supera {0}",
-"{0} more card{1} needed": "Faltan {0} carta{1}",
+"{0} more card{1} needed": "Cartas que faltan: {0}",
 "Battle Phase": "Fase de Batalla",
 "Use Place() for field zones": "Usa Place() para las zonas del Campo",
 "Place {0} in your Spell & Trap Zone as a Continuous Spell?": "¿Colocar {0} en tu Zona de Magias y Trampas como Carta Mágica Continua?",
@@ -1633,5 +1633,7 @@
 "{0} def. {1} (LP {2})": "{0} venció a {1} (PV {2})",
 "{0} def. {1} (time limit)": "{0} venció a {1} (límite de tiempo)",
 "YOU def. {0}": "TÚ venciste a {0}",
-"{0} def. YOU": "{0} te venció"
+"{0} def. YOU": "{0} te venció",
+"{0}: absorb which monster?": "{0}: ¿qué monstruo absorber?",
+"Shadow Spell: which monster?": "Hechizo de Sombra: ¿qué monstruo?"
 }

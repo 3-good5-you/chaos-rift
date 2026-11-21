@@ -126,7 +126,7 @@ public partial class DeckBuilder : RiftMenu
     void UseTemp()
     {
         var why = DeckRules.Problem(deck, P);
-        if (why != null) { Ask(why); return; }
+        if (why != null) { Ask(Lang.Duel(why)); return; }
         Session.ModeDeck = deck.Copy();
         Transition.Go(this, Temp!.Next);
     }

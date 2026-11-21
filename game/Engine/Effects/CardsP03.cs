@@ -282,7 +282,7 @@ public static partial class Scripts
         }
         Spell("Bottomless Trap Hole", async x =>
         {
-            foreach (var m in Summoned1500(x).ToList()) { await x.D.Destroy(m, x.Self); if (m.Loc == Loc.Grave) await x.D.Banish(m, x.Self); }
+            foreach (var m in Summoned1500(x).ToList()) await x.D.Destroy(new[] { m }, x.Self, banish: true);
         }, x => Summoned1500(x).Any());
         static IEnumerable<Card> Summoned1500(Ctx x) => x.Ev is { Kind: EvKind.Summoned } e && e.Player == x.Opp && e.Card!.Valid() && e.Card.FaceUp && x.Atk(e.Card) >= 1500 ? new[] { e.Card } : Array.Empty<Card>();
         MyStandby("Bowganian", async x => await x.D.Damage(x.Opp, 600, x.Self));

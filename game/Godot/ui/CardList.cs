@@ -65,7 +65,7 @@ public partial class CardList : RiftMenu
     {
         var area = new Rect2(80, 170, W * 0.5f, H - 210);
         // the browser adds itself to the screen; keep it inside the page so tab switches clear it
-        browser = new CardBrowser(this, area, 160, () => cards, new[] { "NAME", "PRICE", "ATK", "DEF", "LEVEL" });
+        browser = new CardBrowser(this, area, 138, () => cards, new[] { "NAME", "PRICE", "ATK", "DEF", "LEVEL" });
         foreach (var n in GetChildren().OfType<Control>().TakeLast(2).ToList()) n.Reparent(page);
         browser.Decorate = (hit, d, size) =>
         {
@@ -76,11 +76,11 @@ public partial class CardList : RiftMenu
         browser.Picked = Detail;
         browser.Faded = d => P.Count(d.Idx) == 0;
         if (Demo.Arg("state") == "filters") { browser.Q.Kind = Kind.Monster; browser.Q.Attribute = "DARK"; browser.Q.Race = "Dragon"; browser.FiltersOpen = true; }
+        browser.Note = Lang.F("OWNED {0} / {1}", cards.Count(c => P.Count(c.Idx) > 0), cards.Count);   // on the count line: the pager has the bottom
         browser.Refresh();
         var first = cards.FirstOrDefault(c => P.Count(c.Idx) > 0 && browser.Q.Match(c)) ?? cards[0];
         browser.Selected = first; browser.BuildGrid();
         Detail(first);
-        Put(page, Lang.F("OWNED {0} / {1}", cards.Count(c => P.Count(c.Idx) > 0), cards.Count), Thin, 18, Graphite, new Vector2(80, H - 40));
     }
 
     void Detail(CardData d)
@@ -141,13 +141,17 @@ public partial class CardList : RiftMenu
             }
             if (!have) pic.Modulate = new Color(1, 1, 1, 0.4f);
             string label = have || !Shop.Sold(it) ? Lang.Cosmetic(it.Name).ToUpperInvariant() : Lang.F("{0:N0} DP", it.Price);
-            Fit(host, label, Thin, 15, 10, on ? GoldDeep : have ? Graphite : GoldDeep, new Rect2(at + new Vector2(-gx / 2 + 2, th + 8), new Vector2(tw + gx - 4, 22)));
+            var lc = on ? GoldDeep : have ? Graphite : GoldDeep;
+            var lr = new Rect2(at + new Vector2(-gx / 2 + 2, th + 8), new Vector2(tw + gx - 4, 22));
+            // a long prize name wraps to two lines instead of shrinking into its neighbours (user 2026-11-20)
+            if (Thin.GetStringSize(Lang.Tr(label), HorizontalAlignment.Left, -1, Z(15)).X <= lr.Size.X - 8) Fit(host, label, Thin, 15, 10, lc, lr);
+            else Put(host, label, Thin, 13, lc, lr.Position, new Vector2(lr.Size.X, 40), HorizontalAlignment.Center).AutowrapMode = TextServer.AutowrapMode.WordSmart;
             if (on) Pip(host, at + new Vector2(tw / 2, -12), 10);
             var hit = new Control { Position = at, Size = new Vector2(tw, th), TooltipText = Lang.Cosmetic(it.Name) };
             host.AddChild(hit);
             pic.PivotOffset = new Vector2(tw, th) / 2;
             Click(hit, () => Preview(it, kind), h => pic.Scale = h ? new Vector2(1.04f, 1.04f) : Vector2.One);
-        }, new Vector2(W * 0.53f - 210, H - 50));
+        }, new Vector2(90, H - 56), cols * (tw + gx) - gx);
         Preview(all.First(it => it.Key == eq), kind);
     }
 

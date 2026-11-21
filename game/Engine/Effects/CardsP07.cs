@@ -235,9 +235,9 @@ public static partial class Scripts
         {
             var s = S("Dark Magician of Chaos");
             s.LeaveToBanish = true;
+            s.BattleBanish = (x, m) => m.Owner == x.Opp;
             s.On = async (x, e) =>
             {
-                if (e.Kind == EvKind.BattleDestroyedMonster && e.Card == x.Self && e.Other!.Owner == x.Opp && e.Other.Loc == Loc.Grave) await x.D.Banish(e.Other, x.Self);
                 if (e.Kind == EvKind.EndPhase && Up(x) && x.Self.SummonTurn == x.D.Turn && x.Self.Summoned != SummonKind.Flip && Hopt(x)
                     && x.Targetable(x.My.Grave.Where(c => c.Data.IsSpell)).Any() && await x.Ask("Add 1 Spell from your GY to your hand?"))
                 {

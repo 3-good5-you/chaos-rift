@@ -5,26 +5,29 @@ using PoC.Engine;
 
 namespace PoC.Game.UI;
 
-/// LAN duel lobby (Chaos Rift look, 2026-11-09): you in the light (picture, name, deck cases), the network in the
-/// dark: the duelists heard on it (click a name to join, or type an address), or, once connected, your opponent.
-/// Both pick a deck and READY; the host deals the seed and the coin, then the coin toss.
-/// Dev args: `--lan=host`, `--lan=join:<address>`, `--lanready` (ready as soon as connected).
+/// LAN duel lobby (Chaos Rift look, 2026-11-09): you in the light, the network in the dark: the duelists heard on it
+/// (click a name to join, or type an address), or, once connected, your opponent. In the light (as the Duel screen,
+/// 2026-11-19): 1 DUEL TYPE (the host picks: one duel, a match, Chaos, today's Limited rule or a Pack draft) and
+/// 2 YOUR DECK (deck cases, or your drafted deck). Both READY; the host deals the seed and the coin, then the coin toss.
+/// Dev args: `--lan=host`, `--lan=join:<address>`, `--lanready` (ready as soon as connected), `--lanmode=N` (Lan.Kind).
 public partial class LanLobby : RiftMenu
 {
     enum Mode { Find, Hosting, Joining, Vs }
     Mode mode = Mode.Find;
     CancellationTokenSource? cts;
-    readonly Dictionary<string, (string Name, double Seen)> heard = new();
+    readonly Dictionary<string, (string Name, int Mode, double Seen)> heard = new();
     string? drawn;
     double clock;
-    bool ready, theyReady, starting, autoReady;
+    bool ready, theyReady, starting, autoReady, heardMode;
+    int deckPage = -1;
     List<Deck> playable = new();
 
-    Control right = null!, decks = null!, blips = null!;
+    Control right = null!, decks = null!, blips = null!, kinds = null!;
     Control? go;
     Label note = null!, status = null!, back = null!, youReady = null!;
     LineEdit address = null!;
     float Rx => W * 0.8f;   // the middle of the dark side
+    float DeckRight => CrackX(H * 0.6f) - 80;
 
     protected override string? MusicPath => Md("solo_gate");
     protected override int ItemCount => 1;
@@ -33,29 +36,29 @@ public partial class LanLobby : RiftMenu
     {
         Demo.Ensure();
         Rift(0.6f, 0.54f);
-        back = T(this, "‹  " + Lang.Tr("MODES"), Title, 18, new Vector2(62, 30), default, HorizontalAlignment.Left, 0.7f);
+        back = T(this, "‹  " + Lang.Tr("LAN DUEL"), Title, 18, new Vector2(62, 30), default, HorizontalAlignment.Left, 0.7f);
         Click(back, OnBack, h => back.Mat().P("lit", h ? 1f : 0f));
         Heading("LAN DUEL", new Vector2(80, 60), 46);
 
-        // You, in the light.
-        var me = Cosmetics.Framed(Avatar, P.Frame, 96);
-        me.Position = new Vector2(110, 190);
+        // You, at the right end of the light (beside the heading it ran into the Arabic title, 2026-11-19).
+        var me = Cosmetics.Framed(Avatar, P.Frame, 72);
+        me.Position = new Vector2(DeckRight - 72, 46);
         AddChild(me);
-        Put(this, Lan.Name, Title, 36, Ink, new Vector2(232, 204));
-        youReady = Put(this, "READY", Title, 18, GoldDeep, new Vector2(234, 254));
+        Put(this, Lan.Name, Title, 28, Ink, new Vector2(DeckRight - 92 - 420, 54), new Vector2(420, 40), HorizontalAlignment.Right);
+        youReady = Put(this, "READY", Title, 16, GoldDeep, new Vector2(DeckRight - 92 - 420, 92), new Vector2(420, 24), HorizontalAlignment.Right);
         youReady.Visible = false;
-        Put(this, "YOUR DECK", Title, 20, Graphite, new Vector2(110, 340));
+        kinds = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
         decks = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
         right = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(decks); AddChild(right);
-        note = Put(this, "", Body, 20, Graphite, new Vector2(112, H - 210), new Vector2(CrackX(H - 210) - 240, 56));
+        AddChild(kinds); AddChild(decks); AddChild(right);
+        note = Put(this, "", Body, 19, Mist, new Vector2(Rx - 340, H - 92), new Vector2(680, 60), HorizontalAlignment.Center);
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
         // SAVE REPLAY of the LAN duel that just ended (2026-11-09).
         if (Session.LastReplay is { } rep)
         {
             Control save = null!;
-            save = Button(this, "SAVE REPLAY", new Vector2(190, H - 50), () =>
+            save = Button(this, "SAVE REPLAY", new Vector2(190, H - 40), () =>
             {
                 try { rep.Save(Session.ReplayDir); Session.LastReplay = null; save.Visible = false; Note("Replay saved. Watch it from REPLAYS on the main menu."); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Note("Couldn't save the replay."); GD.PrintErr(e.Message); }
@@ -65,6 +68,7 @@ public partial class LanLobby : RiftMenu
         foreach (var a in OS.GetCmdlineUserArgs())
         {
             if (a == "--lanready") autoReady = true;
+            else if (a.StartsWith("--lanmode=")) Lan.Mode = (Lan.Kind)int.Parse(a[10..]);   // dev: open on a duel type
             else if (a == "--lan=host") CallDeferred(nameof(Host));
             else if (a.StartsWith("--lan=join:")) { var to = a[11..]; Callable.From(() => Join(to)).CallDeferred(); }
         }
@@ -84,18 +88,36 @@ public partial class LanLobby : RiftMenu
         blips = new Control { MouseFilter = MouseFilterEnum.Ignore };
     }
 
+    bool IsGuest => mode == Mode.Vs && Lan.Link is { IsHost: false };
+
+    // ---------------------------------------------------------------- 1 duel type
+
+    /// The duel type picked on the LAN DUEL list (the host's, once connected): its name and rule.
+    void Kinds()
+    {
+        foreach (var c in kinds.GetChildren()) c.QueueFree();
+        Put(kinds, "1   DUEL TYPE", Title, 20, Graphite, new Vector2(110, 150));
+        Put(kinds, Lan.KindName, Title, 34, GoldDeep, new Vector2(110, 186));
+        string line = Lang.Tr(Lan.Kinds.First(k => k.Kind == Lan.Mode).Line);
+        if (Lan.Mode == Lan.Kind.Limited) line = Lang.Tr("TODAY:  ") + Lang.Tr(Lan.Rule.Name) + "  ·  " + Lang.Duel(Lan.Rule.Text);
+        if (Lan.BestOf3 && mode == Mode.Vs) line = Lang.F("MATCH  {0} – {1}", Lan.Wins, Lan.Losses) + "   ·   " + line;
+        if (IsGuest) line += "   ·   " + Lang.Tr("SET BY THE HOST");
+        var l = Put(kinds, line, Body, 19, Graphite, new Vector2(112, 240), new Vector2(DeckRight - 112, 52));
+        l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+    }
+
     // ---------------------------------------------------------------- find / host / join
 
     void ShowFind()
     {
         mode = Mode.Find;
-        ready = theyReady = false;
+        ready = theyReady = heardMode = false;
         ClearRight();
         Dark("DUELISTS ON YOUR NETWORK", Thin, 18, Mist, 150);
         status = Dark("", Title, 26, Mist * new Color(1, 1, 1, 0.7f), 250);
         right.AddChild(blips);
         Dark("OR TYPE AN ADDRESS", Thin, 15, Mist, H - 330);
-        address = new LineEdit { PlaceholderText = "ADDRESS", Position = new Vector2(Rx - 220, H - 296), Size = new Vector2(440, 54), Flat = true, Alignment = HorizontalAlignment.Center };
+        address = new LineEdit { PlaceholderText = "ADDRESS", Text = Settings.LastAddress, Position = new Vector2(Rx - 220, H - 296), Size = new Vector2(440, 54), Flat = true, Alignment = HorizontalAlignment.Center };
         address.AddThemeFontOverride("font", Title); address.AddThemeFontSizeOverride("font_size", 26);
         address.AddThemeColorOverride("font_color", Silver); address.AddThemeColorOverride("caret_color", Silver);
         address.AddThemeColorOverride("font_placeholder_color", Mist * new Color(1, 1, 1, 0.45f));
@@ -105,6 +127,7 @@ public partial class LanLobby : RiftMenu
         Button(right, "JOIN", new Vector2(Rx, H - 180), () => Join(address.Text), 24);
         SetGo("HOST DUEL");
         Listen();
+        Kinds();
         Decks();
         drawn = null;
     }
@@ -113,7 +136,7 @@ public partial class LanLobby : RiftMenu
     {
         cts?.Cancel();
         cts = new CancellationTokenSource();
-        _ = Beacon.Listen((name, addr) => heard[addr] = (name, clock), cts.Token);
+        _ = Beacon.Find((name, addr, m) => Callable.From(() => { heard[addr] = (name, m, clock); }).CallDeferred(), cts.Token);
     }
 
     /// The duelists heard on the network: a name to click, the address under it.
@@ -121,11 +144,12 @@ public partial class LanLobby : RiftMenu
     {
         foreach (var c in blips.GetChildren()) c.QueueFree();
         int i = 0;
-        foreach (var (addr, (name, _)) in heard.OrderBy(h => h.Key).Take(5))
+        foreach (var (addr, (name, kind, _)) in heard.OrderBy(h => h.Key).Take(5))
         {
             float y = 230 + i * 84;
             var l = Put(blips, name.ToUpperInvariant(), Title, 34, Silver, new Vector2(Rx - 340, y), new Vector2(680, 48), HorizontalAlignment.Center);
-            Put(blips, addr, Thin, 14, Mist, new Vector2(Rx - 340, y + 48), new Vector2(680, 20), HorizontalAlignment.Center);
+            string type = Lan.Kinds.FirstOrDefault(k => (int)k.Kind == kind).Name ?? "";
+            Put(blips, Lang.Tr(type) + "   ·   " + addr, Thin, 14, kind == (int)Lan.Mode ? GoldLight : Mist, new Vector2(Rx - 340, y + 48), new Vector2(680, 20), HorizontalAlignment.Center);
             var target = addr;
             Click(l, () => { UiSound(true); Join(target); }, h => { if (h) UiSound(false); l.AddThemeColorOverride("font_color", h ? GoldLight : Silver); });
             i++;
@@ -145,7 +169,7 @@ public partial class LanLobby : RiftMenu
 
     async void Host()
     {
-        if (mode != Mode.Find || !Decks()) return;
+        if (mode != Mode.Find) return;
         mode = Mode.Hosting;
         cts?.Cancel();
         cts = new CancellationTokenSource();
@@ -155,18 +179,19 @@ public partial class LanLobby : RiftMenu
         Dark(string.Join("   ·   ", LocalAddresses()), Title, 26, GoldLight, H * 0.34f + 116);
         SetGo("CANCEL");
         var token = cts.Token;
-        _ = Beacon.Announce(Settings.PlayerName, token);
+        _ = Beacon.Answer(Settings.PlayerName, (int)Lan.Mode, token);
         try { Lan.Link = await LanLink.Host(token); }
         catch (OperationCanceledException) { return; }
         catch (SocketException e) { Note(Lang.F("Can't host: {0}", e.Message)); ShowFind(); return; }
-        cts.Cancel();   // stop announcing
+        cts.Cancel();   // stop answering
         Connected(fresh: true);
     }
 
     async void Join(string to)
     {
         to = to.Trim();
-        if (mode != Mode.Find || to.Length == 0 || !Decks()) return;
+        if (mode != Mode.Find || to.Length == 0) return;
+        string typed = to;
         int port = LanLink.Port;
         int colon = to.LastIndexOf(':');
         if (colon > 0 && int.TryParse(to[(colon + 1)..], out var p)) { port = p; to = to[..colon]; }
@@ -183,6 +208,8 @@ public partial class LanLobby : RiftMenu
             Note(Lang.F("No duel found at {0}.", to));
             return;
         }
+        // the next time, the box already holds it (playtest 2026-11-19: the IP had to be typed again)
+        if (Settings.LastAddress != typed) { Settings.LastAddress = typed; Session.Save(); }
         Connected(fresh: true);
     }
 
@@ -210,11 +237,21 @@ public partial class LanLobby : RiftMenu
         cts?.Cancel();
         heard.Clear();
         ready = theyReady = starting = false;
-        if (fresh) { Lan.Them = null; Lan.Link!.Send(Lan.Hello()); }
+        Lan.Link!.TheySurrendered = false;
+        if (fresh)
+        {
+            Lan.Them = null; heardMode = Lan.Link.IsHost;   // the host knows its own duel type
+            Lan.Link.Send(Lan.Hello());
+            if (Lan.Link.IsHost) { Lan.SetMode(Lan.Mode, Lan.RuleIndex, Lan.Mode == Lan.Kind.Pack ? Session.Rng.Next() : 0); Lan.Link.Send(Lan.ModeMsg()); }
+        }
+        else heardMode = true;
         ShowThem();
+        Kinds();
         SetGo("READY");
         if (!fresh && autoReady) SetReady(true);
-        Note(Lan.LastWinner switch { 0 => "You won the last duel.", 1 => "You lost the last duel.", -1 => "The last duel was a draw.", _ => "" });
+        string last = Lan.LastWinner switch { 0 => "You won the last duel.", 1 => "You lost the last duel.", -1 => "The last duel was a draw.", _ => "" };
+        if (Lan.BestOf3 && Lan.MatchOver) last = Lan.Wins > Lan.Losses ? "You won the match." : "You lost the match.";
+        Note(last);
     }
 
     /// Your opponent, in the dark (once their hello arrived).
@@ -230,57 +267,71 @@ public partial class LanLobby : RiftMenu
         them.Position = new Vector2(Rx - size / 2, 230);
         right.AddChild(them);
         Dark(Lan.Link!.Peer, Thin, 15, Mist, 230 + size + 40);
-        float vy = H * 0.42f;
-        T(right, "VS", Title, 64, new Vector2(CrackX(vy) - 100, vy - 44), new Vector2(200, 88), HorizontalAlignment.Center);
         TheirStatus();
     }
 
     void TheirStatus() { if (status != null && Lan.Them != null) { status.Text = theyReady ? "READY" : "PICKING A DECK…"; status.AddThemeColorOverride("font_color", theyReady ? GoldLight : Mist); } }
 
-    /// Decks you can play; false (with a note) when there are none.
-    bool Decks()
-    {
-        playable = Session.Decks.Where(d => DeckRules.IsLegal(d, Session.Profile)).ToList();
-        if (Session.Playing == null || !playable.Contains(Session.Playing)) Session.Playing = playable.FirstOrDefault();
-        ShowDeck();
-        if (playable.Count == 0) Note("No deck is ready to play. Build one in the Deck Builder.");
-        return playable.Count > 0;
-    }
+    // ---------------------------------------------------------------- 2 your deck
 
-    /// Your deck cases (as on the Duel screen); locked once you are READY.
-    void ShowDeck()
+    /// Your deck cases (as on the Duel screen) or, for a Pack duel, your drafted deck; locked once you are READY.
+    void Decks()
     {
         foreach (var c in decks.GetChildren()) c.QueueFree();
         youReady.Visible = ready;
-        if (playable.Count == 0) { Put(decks, "NO LEGAL DECK", Title, 26, Ink * new Color(1, 1, 1, 0.5f), new Vector2(110, 400)); return; }
-        const float cw = 150, gx = 90; float ch = cw * 1.458f;
-        int cols = (int)((CrackX(600) - 200) / (cw + gx));
-        Paged(decks, new Rect2(130, 420, cols * (cw + gx), ch + 120), playable.Count, cols, 1, new Vector2(cw + gx, 0), (i, host, at) =>
+        Put(decks, "2   YOUR DECK", Title, 20, Graphite, new Vector2(110, 340));
+        if (Lan.Mode == Lan.Kind.Pack)
         {
-            var d = playable[i];
-            bool on = d == Session.Playing;
-            for (int k = 2; k >= 1; k--)
+            if (Lan.PackDeck is { } pd)
             {
-                var b = Pic(host, Cosmetics.Back(P.Back, 256), at + new Vector2(k * 8, -k * 6), new Vector2(cw, ch));
-                b.PivotOffset = new Vector2(cw, ch) / 2; b.Rotation = k * 0.04f;
+                const float mw = 150; float mh = mw * 1.458f;
+                if (pd.CoverCard() >= 0) Card(decks, Db.Get(pd.CoverCard()), new Vector2(130 + mw / 2, 420 + mh / 2), mh, -0.02f, 1.2f);
+                Put(decks, pd.Name, Title, 22, GoldDeep, new Vector2(320, 440));
+                Put(decks, Lang.F("{0} CARDS   ·   FOR THIS DUEL ONLY", pd.Main.Count), Thin, 16, Graphite, new Vector2(322, 476));
             }
-            if (d.CoverCard() >= 0) { var c = Card(host, Db.Get(d.CoverCard()), at + new Vector2(cw, ch) / 2, ch, -0.02f, on ? 1.3f : 0.6f); if (on) c.Scale = new Vector2(1.06f, 1.06f); }
-            Put(host, d.Name.ToUpperInvariant(), Title, 15, on ? GoldDeep : Ink, at + new Vector2(-30, ch + 20), new Vector2(cw + 60, 22), HorizontalAlignment.Center);
-            if (on) Pip(host, at + new Vector2(cw / 2, ch + 56), 8);
-            if (ready) { host.Modulate = new Color(1, 1, 1, 0.6f); return; }
-            var hit = new Control { Position = at - new Vector2(10, 10), Size = new Vector2(cw + 30, ch + 20) };
-            host.AddChild(hit);
-            Click(hit, () => { Session.Playing = d; UiSound(false); ShowDeck(); });
-        }, new Vector2(130, 420 + ch + 90));
+            else Put(decks, mode == Mode.Vs ? "Draft your deck first." : "Connect, then draft your deck.", Body, 22, Graphite, new Vector2(112, 400));
+            if (mode == Mode.Vs && heardMode && !ready)
+                Button(decks, Lan.PackDeck == null ? "DRAFT YOUR DECK" : "BACK TO THE DRAFT", new Vector2(Lan.PackDeck == null ? 300 : 440, Lan.PackDeck == null ? 500 : 560),
+                    () => Transition.Go(this, "res://ui/PackDraft.tscn"), 20);
+            return;
+        }
+        if (Lan.Mode == Lan.Kind.Duplicate)
+        {
+            // Mid-match: the deck dealt for it (revealed at the first coin toss); else nothing to pick.
+            if (Lan.DupKey != "" && !Lan.MatchOver)
+            {
+                var d = Lan.FromKey(Lan.DupKey, "");
+                const float mw = 150; float mh = mw * 1.458f;
+                if (d.CoverCard() >= 0) Card(decks, Db.Get(d.CoverCard()), new Vector2(130 + mw / 2, 420 + mh / 2), mh, -0.02f, 1.2f);
+                Put(decks, "THIS MATCH", Thin, 16, Graphite, new Vector2(322, 440));
+                Put(decks, Lan.DeckTitle(Lan.DupKey), Title, 26, GoldDeep, new Vector2(320, 470), new Vector2(DeckRight - 320, 40));
+                Put(decks, Lang.F("{0} CARDS   ·   THE SAME FOR BOTH", d.Main.Count), Thin, 16, Graphite, new Vector2(322, 520));
+                return;
+            }
+            Put(decks, "Nothing to pick: the host's game deals a random rival and one of their decks, the same for both of you, for the whole match.",
+                Body, 22, Graphite, new Vector2(112, 400), new Vector2(DeckRight - 112, 100)).AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            return;
+        }
+        playable = Session.Decks.Where(d => DeckRules.IsLegal(d, Session.Profile) && Lan.Allowed(d)).ToList();
+        if (Session.Playing == null || !playable.Contains(Session.Playing)) Session.Playing = playable.FirstOrDefault();
+        if (playable.Count == 0)
+        {
+            Put(decks, Lan.Mode == Lan.Kind.Limited ? "None of your decks fits today's rule. Build one in the Deck Builder." : "No deck is ready to play. Build one in the Deck Builder.",
+                Body, 22, Graphite, new Vector2(112, 400), new Vector2(DeckRight - 112, 60)).AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            return;
+        }
+        deckPage = DeckCases(decks, playable, Session.Playing, 110, DeckRight, 402, deckPage, p => { deckPage = p; Decks(); },
+            ready ? null : d => { Session.Playing = d; Decks(); });
     }
 
     void SetReady(bool on)
     {
-        if (on && (Lan.Them == null || Session.Playing == null)) return;
+        if (on && (Lan.Them == null || !heardMode || !Lan.HaveDeck)) { if (on && Lan.Mode == Lan.Kind.Pack && Lan.PackDeck == null) Flash("Draft your deck first"); return; }
         ready = on;
         SetGo(on ? "NOT READY" : "READY");
-        ShowDeck();
-        Lan.Link!.Send(on ? new LanLink.Msg { T = "deck", Main = Session.Playing!.Main.ToArray(), Extra = Session.Playing.Extra.ToArray() } : new LanLink.Msg { T = "wait" });
+        Decks();
+        var mine = Lan.Mode == Lan.Kind.Duplicate ? new Deck("") : Lan.MyDeck!;
+        Lan.Link!.Send(on ? new LanLink.Msg { T = "deck", Main = mine.Main.ToArray(), Extra = mine.Extra.ToArray() } : new LanLink.Msg { T = "wait" });
         Deal();
     }
 
@@ -290,13 +341,19 @@ public partial class LanLobby : RiftMenu
         if (!ready || !theyReady || !Lan.Link!.IsHost || starting) return;
         Lan.Seed = Session.Rng.Next();
         Lan.First = Session.Rng.Int(2);
-        Lan.Link.Send(new LanLink.Msg { T = "setup", Seed = Lan.Seed, First = Lan.First });
+        if (Lan.Mode == Lan.Kind.Duplicate && (Lan.DupKey == "" || Lan.MatchOver)) Lan.DupKey = Lan.RollDup(Session.Rng);   // one deck per match
+        Lan.Link.Send(new LanLink.Msg { T = "setup", Seed = Lan.Seed, First = Lan.First, Deck = Lan.DupKey });
         Start();
     }
 
     void Start()
     {
         starting = true;   // from here the field reads the link
+        if (Lan.MatchOver) Lan.Wins = Lan.Losses = 0;   // a new match
+        // the duel type's rules on the field (no rewards: LAN duels pay nothing)
+        Session.Mode = Lan.Mode switch { Lan.Kind.Chaos => GameMode.Chaos, Lan.Kind.Limited => GameMode.Limited, Lan.Kind.Pack => GameMode.Pack, _ => GameMode.Regular };
+        Session.Rule = Lan.Mode == Lan.Kind.Limited ? Lan.Rule : null;
+        Session.Run = null; Session.Puzzle = null; Session.MatchDeck = null; Session.ModeDeck = null;
         // Transition ignores a new change while the curtain that brought us here is still running.
         GetTree().CreateTimer(Math.Max(0.05, 1.0 - clock)).Timeout += () => Transition.Go(this, "res://ui/TurnOrder.tscn");
     }
@@ -314,8 +371,16 @@ public partial class LanLobby : RiftMenu
                     ShowThem();
                     if (autoReady) SetReady(true);
                     break;
+                case "mode":
+                    if (link.IsHost) break;
+                    if (ready) SetReady(false);
+                    Lan.SetMode((Lan.Kind)Math.Clamp(m.Mode, 0, Lan.Kinds.Length - 1), m.Rule, m.Seed);
+                    heardMode = true;
+                    Kinds(); Decks();
+                    if (autoReady) SetReady(true);
+                    break;
                 case "deck":
-                    if (!Lan.Sane(m.Main ?? Array.Empty<int>(), m.Extra ?? Array.Empty<int>())) { Drop("Your opponent's deck could not be read."); return; }
+                    if (Lan.Mode != Lan.Kind.Duplicate && !Lan.Sane(m.Main ?? Array.Empty<int>(), m.Extra ?? Array.Empty<int>())) { Drop("Your opponent's deck could not be read."); return; }
                     (Lan.TheirMain, Lan.TheirExtra, theyReady) = (m.Main!, m.Extra!, true);
                     TheirStatus();
                     Deal();
@@ -323,7 +388,8 @@ public partial class LanLobby : RiftMenu
                 case "wait": theyReady = false; TheirStatus(); break;
                 case "setup":
                     if (link.IsHost) break;
-                    (Lan.Seed, Lan.First) = (m.Seed, m.First);
+                    (Lan.Seed, Lan.First, Lan.DupKey) = (m.Seed, m.First, m.Deck ?? "");
+                    if (Lan.Mode == Lan.Kind.Duplicate && !CardDb.Shared.RemasteredDeckNames().Contains(Lan.DupKey)) { Drop("The host's deck could not be read."); return; }
                     Start();
                     return;
                 case "bye": Drop("Your opponent left."); return;
@@ -344,9 +410,9 @@ public partial class LanLobby : RiftMenu
     /// The one main button under your decks (HOST DUEL / CANCEL / READY / NOT READY) and the back link's word.
     void SetGo(string text)
     {
-        back.Text = "‹  " + Lang.Tr(mode == Mode.Vs ? "LEAVE" : "MODES");
+        back.Text = "‹  " + Lang.Tr(mode == Mode.Vs ? "LEAVE" : "LAN DUEL");
         go?.QueueFree();
-        go = Button(this, text, new Vector2(W * 0.3f, H - 100), Go, 32);
+        go = Button(this, text, new Vector2((110 + DeckRight) / 2, H - 86), Go, 32);
     }
 
     protected override void OnBack()
@@ -354,7 +420,7 @@ public partial class LanLobby : RiftMenu
         if (mode == Mode.Vs) { Drop(""); return; }
         if (mode is Mode.Hosting or Mode.Joining) { Cancel(); return; }
         cts?.Cancel();
-        Transition.Go(this, "res://ui/DuelModes.tscn");
+        Transition.Go(this, "res://ui/LanModes.tscn");
     }
 
     public override void _Process(double delta)

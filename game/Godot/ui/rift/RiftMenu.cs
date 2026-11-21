@@ -422,7 +422,9 @@ void fragment() {
 
     /// Pages of items (no scroll bars anywhere): `draw(i, host, at)` places item i at `at`. The mouse wheel or
     /// "‹ PAGE n / m ›" turn pages; `label` is where that line goes. Returns a redraw action (keeps the page).
-    protected Action Paged(Control parent, Rect2 area, int count, int cols, int rows, Vector2 cell, Action<int, Control, Vector2> draw, Vector2 label)
+    /// `span` > 0: the Deck Builder layout (Collection, user 2026-11-20): big arrows at the two ends of a `span`-wide
+    /// line starting at `label`, the page counter in its middle.
+    protected Action Paged(Control parent, Rect2 area, int count, int cols, int rows, Vector2 cell, Action<int, Control, Vector2> draw, Vector2 label, float span = 0)
     {
         int per = Math.Max(1, cols * rows), page = 0;
         var root = new Control { Position = area.Position, Size = area.Size, MouseFilter = MouseFilterEnum.Stop };
@@ -434,7 +436,7 @@ void fragment() {
             int np = Math.Clamp(page + d, 0, pages - 1);
             if (np != page) { page = np; redraw(); UiSound(false); }
         }
-        var setPage = Pager(parent, label, Turn, !OnLight(label));
+        var setPage = Pager(parent, label, Turn, !OnLight(label), span);
         redraw = () =>
         {
             foreach (var c in root.GetChildren()) c.QueueFree();
@@ -449,29 +451,36 @@ void fragment() {
         return redraw;
     }
 
-    /// "‹  PAGE 1 / 3  ›" (260 wide): bold text between two big gold arrows you click; an arrow fades at the first /
-    /// last page; hidden when there is only one page. Returns the setter (page, pages).
-    protected static Action<int, int> Pager(Control host, Vector2 at, Action<int> turn, bool dark)
+    /// "PAGE 1 / 3" (260 wide) between the Deck Builder's shard arrows (DrawEdgeArrow; user 2026-11-19: one arrow style
+    /// everywhere); an arrow fades at the first / last page; hidden when there is only one page. Returns the setter.
+    protected static Action<int, int> Pager(Control host, Vector2 at, Action<int> turn, bool dark, float span = 0)
     {
-        var root = new Control { Position = at, Size = new Vector2(260, 30), MouseFilter = MouseFilterEnum.Ignore };
+        bool edge = span > 0;
+        float rw = edge ? span : 260;
+        var root = new Control { Position = at, Size = new Vector2(rw, 30), MouseFilter = MouseFilterEnum.Ignore };
         host.AddChild(root);
-        var gold = dark ? GoldLight : GoldDeep;
-        // the right arrow is the next page in every language (user 2026-11-17). Arabic letters sit lower in the line
-        // than Latin capitals, so there the arrows sit lower too, level with the word's middle
-        float ay = Lang.Code == "ar" ? 3 : -3;
-        var left = Put(root, "‹", Title, 34, gold, new Vector2(0, ay), new Vector2(44, 48), HorizontalAlignment.Center);
-        var text = Put(root, "", Title, 17, dark ? Silver : Ink, new Vector2(0, 2), new Vector2(260, 24), HorizontalAlignment.Center);
-        var right = Put(root, "›", Title, 34, gold, new Vector2(216, ay), new Vector2(44, 48), HorizontalAlignment.Center);
-        left.TextDirection = right.TextDirection = TextDirection.Ltr;   // Arabic mirrors ‹ › (they pointed inward)
-        var (prev, next) = (left, right);
-        Click(prev, () => turn(-1)); Click(next, () => turn(1));
+        var text = Put(root, "", Title, 17, dark ? Silver : Ink, new Vector2(0, 2), new Vector2(rw, 24), HorizontalAlignment.Center);
+        // the right arrow is the next page in every language (user 2026-11-17); Arabic letters sit lower in the line
+        float aw = edge ? 24 : 18, ah = edge ? 56 : 42;
+        float ay = 14 - ah / 2 + (Lang.Code == "ar" ? 3 : 0);
+        Control Arrow(int dir)
+        {
+            var c = new Control { Position = new Vector2(0, ay), Size = new Vector2(aw, ah), PivotOffset = new Vector2(aw, ah) / 2, MouseDefaultCursorShape = CursorShape.PointingHand };
+            bool hov = false;
+            c.Draw += () => DrawEdgeArrow(c, dir, aw, ah, hov);
+            root.AddChild(c);
+            Click(c, () => turn(dir), on => { hov = on; c.QueueRedraw(); c.Scale = on ? new Vector2(1.1f, 1.1f) : Vector2.One; });
+            return c;
+        }
+        var prev = Arrow(-1); var next = Arrow(1);
         return (page, pages) =>
         {
             root.Visible = pages > 1;
             text.Text = Lang.F("PAGE {0} / {1}", page + 1, pages);
             // the arrows hug the text (PÁGINA is longer than PAGE), centred on the same spot
             float tw = Math.Max(90, text.GetMinimumSize().X);
-            left.Position = new Vector2(130 - tw / 2 - 48, left.Position.Y); right.Position = new Vector2(130 + tw / 2 + 4, right.Position.Y);
+            if (edge) { prev.Position = new Vector2(0, ay); next.Position = new Vector2(rw - aw, ay); }
+            else { prev.Position = new Vector2(130 - tw / 2 - 20 - aw, ay); next.Position = new Vector2(130 + tw / 2 + 20, ay); }
             prev.Modulate = new Color(1, 1, 1, page > 0 ? 1 : 0.25f); next.Modulate = new Color(1, 1, 1, page < pages - 1 ? 1 : 0.25f);
         };
     }

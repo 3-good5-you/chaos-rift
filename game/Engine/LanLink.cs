@@ -9,16 +9,17 @@ namespace PoC.Engine;
 /// LAN duel link: one TCP connection, one JSON message per line. Lockstep: only answers (Commands) travel;
 /// both PCs run the same Duel from the same DuelSetup (host = seat 0, guest = seat 1).
 /// Messages (T): hello (profile + build), deck (ready with this deck), wait (not ready), setup (host: seed and
-/// who goes first), cmd (an answer), hash (state fingerprint at a turn start), bye.
+/// who goes first), mode (host: duel type, Limited rule, draft seed), cmd (an answer), hash (state fingerprint at a turn
+/// start), surrender (gave up the duel; the link stays for the next one), bye (left).
 public sealed class LanLink : IDisposable
 {
-    public const int Port = 47800, BeaconPort = 47801, Proto = 1;
+    public const int Port = 47800, BeaconPort = 47801, Proto = 2;
 
     public sealed class Msg
     {
         public string T = "";
-        public string? Name, Mat, Back, Frame, Build, List;
-        public int Pic, P, Turn, First;
+        public string? Name, Mat, Back, Frame, Build, List, Deck;
+        public int Pic, P, Turn, First, Mode, Rule;
         public int[]? Main, Extra, Picks;
         public ulong Seed, Hash;
     }
@@ -52,6 +53,8 @@ public sealed class LanLink : IDisposable
     public string Peer => (tcp.Client.RemoteEndPoint as IPEndPoint)?.Address.MapToIPv4().ToString() ?? "";
     /// The other side hung up (or the connection broke).
     public bool Closed { get; private set; }
+    /// The other side gave up the current duel (read by the field while it is your move; the lobby clears it).
+    public volatile bool TheySurrendered;
 
     LanLink(TcpClient c, bool host)
     {
@@ -65,7 +68,7 @@ public sealed class LanLink : IDisposable
             {
                 using var r = new StreamReader(s, Encoding.UTF8);
                 while (await r.ReadLineAsync() is { } line)
-                    if (JsonSerializer.Deserialize<Msg>(line, Json) is { } m) inbox.Writer.TryWrite(m);
+                    if (JsonSerializer.Deserialize<Msg>(line, Json) is { } m) { if (m.T == "surrender") TheySurrendered = true; inbox.Writer.TryWrite(m); }
             }
             catch (Exception) { }
             Closed = true;
@@ -114,29 +117,32 @@ public sealed class LanLink : IDisposable
     }
 }
 
-/// LAN discovery: a waiting host shouts "POCR|proto|name|port" by UDP broadcast every second; the join list
-/// collects whoever it hears. Networks that block broadcast still work by typing the host's IP.
+/// LAN discovery: a joiner asks "POCR?|proto" by UDP broadcast every second, a waiting host answers it directly with
+/// "POCR|proto|name|port". Asking (not the host shouting) lets the answer back through the joiner's firewall as a
+/// reply, which Hamachi / Radmin networks (Windows calls them Public) otherwise drop (playtest 2026-11-19).
+/// Networks that block broadcast still work by typing the host's IP.
 public static class Beacon
 {
     const string Tag = "POCR";
+    static string Ask => $"{Tag}?|{LanLink.Proto}";
 
-    public static async Task Announce(string name, CancellationToken ct, int port = LanLink.Port)
+    /// Host side: answer every joiner that asks (with the duel type it hosts), until cancelled.
+    public static async Task Answer(string name, int mode, CancellationToken ct, int port = LanLink.Port)
     {
-        using var u = new UdpClient { EnableBroadcast = true };
-        var b = Encoding.UTF8.GetBytes($"{Tag}|{LanLink.Proto}|{name.Replace('|', ' ')}|{port}");
-        // 255.255.255.255 only leaves the default adapter; each adapter's own broadcast reaches virtual LANs
-        // (Hamachi, Radmin VPN) too.
-        var to = Broadcasts().Select(a => new IPEndPoint(a, LanLink.BeaconPort)).ToList();
         try
         {
+            using var u = new UdpClient { ExclusiveAddressUse = false };
+            u.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            u.Client.Bind(new IPEndPoint(IPAddress.Any, LanLink.BeaconPort));
+            var reply = Encoding.UTF8.GetBytes($"{Tag}|{LanLink.Proto}|{name.Replace('|', ' ')}|{port}|{mode}");
             while (!ct.IsCancellationRequested)
             {
-                foreach (var t in to) try { await u.SendAsync(b, t, ct); } catch (SocketException) { }
-                await Task.Delay(1000, ct);
+                var r = await u.ReceiveAsync(ct);
+                if (Encoding.UTF8.GetString(r.Buffer) == Ask) try { await u.SendAsync(reply, r.RemoteEndPoint, ct); } catch (SocketException) { }
             }
         }
         catch (OperationCanceledException) { }
-        catch (SocketException) { }   // no network: nobody can hear us anyway
+        catch (SocketException) { }   // no network (or the port is taken): joiners can still type the address
     }
 
     static IEnumerable<IPAddress> Broadcasts()
@@ -155,20 +161,36 @@ public static class Beacon
         }
     }
 
-    /// Calls `found(name, address)` for every announcement heard (repeats included).
-    public static async Task Listen(Action<string, string> found, CancellationToken ct)
+    /// Joiner side: ask every second and call `found(name, address, mode)` for every answer (repeats included).
+    public static async Task Find(Action<string, string, int> found, CancellationToken ct)
     {
-        using var u = new UdpClient { ExclusiveAddressUse = false };
-        u.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);   // two copies on one PC
-        u.Client.Bind(new IPEndPoint(IPAddress.Any, LanLink.BeaconPort));
         try
         {
+            using var u = new UdpClient(0) { EnableBroadcast = true };
+            // Windows: an ICMP "port unreachable" for one ask would otherwise fail the next receive (SIO_UDP_CONNRESET off)
+            if (OperatingSystem.IsWindows()) try { u.Client.IOControl(unchecked((int)0x9800000C), new byte[4], null); } catch (SocketException) { }
+            var ask = Encoding.UTF8.GetBytes(Ask);
+            // 255.255.255.255 only leaves the default adapter; each adapter's own broadcast reaches virtual LANs too
+            var to = Broadcasts().Distinct().Select(a => new IPEndPoint(a, LanLink.BeaconPort)).ToList();
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    while (!ct.IsCancellationRequested)
+                    {
+                        foreach (var t in to) try { await u.SendAsync(ask, t, ct); } catch (SocketException) { }
+                        await Task.Delay(1000, ct);
+                    }
+                }
+                catch (OperationCanceledException) { }
+                catch (ObjectDisposedException) { }
+            }, ct);
             while (!ct.IsCancellationRequested)
             {
                 var r = await u.ReceiveAsync(ct);
                 var p = Encoding.UTF8.GetString(r.Buffer).Split('|');
-                if (p.Length == 4 && p[0] == Tag && p[1] == LanLink.Proto.ToString())
-                    found(p[2], $"{r.RemoteEndPoint.Address}:{p[3]}");
+                if (p.Length == 5 && p[0] == Tag && p[1] == LanLink.Proto.ToString() && int.TryParse(p[4], out int mode))
+                    found(p[2], $"{r.RemoteEndPoint.Address}:{p[3]}", mode);
             }
         }
         catch (OperationCanceledException) { }

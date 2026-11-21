@@ -315,7 +315,7 @@ public static partial class Scripts
                 }
             };
         }
-        S("Banisher of the Light").Allow = (x, q, c) => q == Q.Banish;
+        S("Banisher of the Light").Allow = (x, q, c) => q == Q.BanishAny;   // any card sent to the GY, from the field, hand or Deck
         SelfBoost("Flash Assailant", x => -400 * x.My.Hand.Count, x => -400 * x.My.Hand.Count);
         {
             var s = S("Karate Man");
@@ -464,7 +464,8 @@ public static partial class Scripts
         Flip("Morphing Jar #2", async x =>
         {
             var lost = new[] { 0, 0 };
-            foreach (var m in x.AllMonsters().ToList()) { lost[m.Owner]++; await x.D.ToDeck(m); }
+            // Only monsters shuffled into the Main Deck count: Tokens vanish, Fusion monsters go to the Extra Deck.
+            foreach (var m in x.AllMonsters().ToList()) { if (!m.IsToken && !m.Data.IsFusion) lost[m.Owner]++; await x.D.ToDeck(m); }
             for (int p = 0; p < 2; p++) x.D.Shuffle(p);
             foreach (var p in new[] { x.Me, x.Opp })
             {
@@ -474,8 +475,10 @@ public static partial class Scripts
                 {
                     var c = pl.Deck[0];
                     x.D.Reveal(0, c); x.D.Reveal(1, c);
-                    if (c.Data.IsMonster && c.Data.Level <= 4 && !c.Data.IsFusion && !c.Data.IsRitual && x.D.FreeMonsterZones(p) > 0)
-                    { found++; await x.D.SpecialSummon(c, p, true, faceUp: false, by: x.Self); }
+                    // Every excavated monster counts toward the total; only Level 4 or lower ones are summoned, the rest go to the GY.
+                    if (c.Data.IsMonster) found++;
+                    if (c.Data.IsMonster && c.Data.Level <= 4 && !c.Data.IsRitual && x.D.FreeMonsterZones(p) > 0)
+                        await x.D.SpecialSummon(c, p, true, faceUp: false, by: x.Self);
                     else await x.D.MoveTo(c, Loc.Grave, by: x.Self);
                 }
             }

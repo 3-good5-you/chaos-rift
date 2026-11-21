@@ -87,7 +87,7 @@ public partial class DuelModes : RiftMenu
         if (!m.Ready) return;
         if (m.Name == "TOURNAMENT") { Transition.Go(this, "res://ui/Tournament.tscn"); return; }
         Session.Tour = null;
-        if (m.Name == "LAN DUEL") { Transition.Go(this, "res://ui/LanLobby.tscn"); return; }
+        if (m.Name == "LAN DUEL") { Transition.Go(this, "res://ui/LanModes.tscn"); return; }
         Session.Mode = m.Mode;
         switch (m.Mode)
         {

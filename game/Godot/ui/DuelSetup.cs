@@ -111,60 +111,7 @@ public partial class DuelSetup : RiftMenu
             return;
         }
         if (playable.Count == 0) { Put(decks, "No deck is legal under the ban list in force. Edit one in the Deck Builder.", Body, 22, Graphite, new Vector2(112, 400)); return; }
-        // two rows of five deck cases (Menu Lab pick 2026-11-16): names fit their cell, round arrows at the row ends,
-        // page dots and "1 - 10 OF 12 DECKS"
-        float left = 110, right = CrackX(H * 0.6f) - 80, top = 402;
-        const int perRow = 5, rows = 2, per = perRow * rows;
-        int pages = (playable.Count + per - 1) / per;
-        deckPage = Math.Clamp(Session.Playing is { } cur && playable.IndexOf(cur) is >= 0 and var ix && deckPage < 0 ? ix / per : deckPage, 0, pages - 1);
-        int first = deckPage * per, last = Math.Min(playable.Count, first + per);
-        Put(decks, Lang.F("{0} - {1}  OF  {2} DECKS", first + 1, last, playable.Count), Thin, 14, Graphite, new Vector2(left, 342), new Vector2(right - left, 22), HorizontalAlignment.Right);
-        float arrowW = 56, cellW = (right - left - 2 * arrowW) / perRow, cw = Math.Min(118, cellW * 0.66f), ch = cw * 1.458f, rowH = ch + 80;
-        for (int i = first; i < last; i++)
-        {
-            var d = playable[i];
-            int k = i - first;
-            bool on = d == Session.Playing;
-            var cell = new Vector2(left + arrowW + k % perRow * cellW, top + k / perRow * rowH);
-            var at = cell + new Vector2((cellW - cw) / 2, on ? -8 : 0);
-            for (int b = 2; b >= 1; b--)
-            {
-                var back = Pic(decks, UI.Cosmetics.Back(P.Back, 256), at + new Vector2(b * cw * 0.05f, -b * cw * 0.04f), new Vector2(cw, ch));
-                back.PivotOffset = new Vector2(cw, ch) / 2; back.Rotation = b * 0.04f;
-            }
-            if (d.CoverCard() >= 0) Card(decks, Db.Get(d.CoverCard()), at + new Vector2(cw, ch) / 2, ch, -0.02f, on ? 1.3f : 0.6f);
-            int fs = 14;
-            string nm = d.Name.ToUpperInvariant();
-            while (fs > 11 && BodyBold.GetStringSize(nm, HorizontalAlignment.Left, -1, Z(fs)).X > cellW - 8) fs--;
-            var name = Put(decks, nm, BodyBold, fs, on ? GoldDeep : Ink, cell + new Vector2(4, ch + 18), new Vector2(cellW - 8, 24), HorizontalAlignment.Center);
-            name.ClipText = true;
-            if (on) Pip(decks, cell + new Vector2(cellW / 2, ch + 56), 8);
-            var hit = new Control { Position = cell, Size = new Vector2(cellW, ch + 50) };
-            decks.AddChild(hit);
-            Click(hit, () => { Session.Playing = d; UiSound(false); Decks(); });
-        }
-        float ay = top + (rows * rowH - 80) / 2;
-        foreach (int dir in new[] { -1, 1 })
-        {
-            bool live = dir < 0 ? deckPage > 0 : deckPage < pages - 1;
-            if (pages <= 1) break;
-            var c = new Vector2(dir < 0 ? left + arrowW / 2 - 6 : right - arrowW / 2 + 6, ay);
-            var p = new Panel { Position = c - new Vector2(24, 24), Size = new Vector2(48, 48) };
-            p.AddThemeStyleboxOverride("panel", live ? Box(Ink, default, 0, 99, 10, new Color(0, 0, 0, 0.25f), new Vector2(0, 3)) : Box(new Color(0, 0, 0, 0.06f), default, 0, 99));
-            decks.AddChild(p);
-            var l = Put(p, dir < 0 ? "‹" : "›", Title, 28, live ? GoldLight : Graphite * new Color(1, 1, 1, 0.35f), new Vector2(0, -6), new Vector2(48, 52), HorizontalAlignment.Center);
-            l.VerticalAlignment = VerticalAlignment.Center;
-            if (live) Click(p, () => { deckPage += dir; UiSound(false); Decks(); });
-        }
-        if (pages > 1)
-            for (int i = 0; i < pages; i++)
-            {
-                bool on = i == deckPage;
-                var c = new Vector2((left + right) / 2 + (i - (pages - 1) / 2f) * 24, top + rows * rowH - 6);
-                var dot = new Panel { Position = c - new Vector2(on ? 13 : 4.5f, 4.5f), Size = new Vector2(on ? 26 : 9, 9), MouseFilter = MouseFilterEnum.Ignore };
-                dot.AddThemeStyleboxOverride("panel", Box(on ? GoldDeep : Ink * new Color(1, 1, 1, 0.22f), default, 0, 99));
-                decks.AddChild(dot);
-            }
+        deckPage = DeckCases(decks, playable, Session.Playing, 110, CrackX(H * 0.6f) - 80, 402, deckPage, p => { deckPage = p; Decks(); }, d => { Session.Playing = d; Decks(); });
     }
 
     void Start()

@@ -85,4 +85,68 @@ public abstract partial class RiftMenu
             Diamond(c, new Vector2(s * 0.5f, s * 0.33f), s * 0.07f, GoldLight);
         };
     }
+
+    /// Deck cases in two rows of five (Menu Lab pick 2026-11-16, Duel screen; LAN lobby 2026-11-19): names fit their
+    /// cell, round arrows at the row ends, page dots and "1 - 10 OF 12 DECKS" 60 above `top`. `page` -1 opens on
+    /// `current`'s page; `turn(p)` asks for page p; `pick` null = locked (READY). Returns the page shown.
+    protected int DeckCases(Control host, List<Deck> list, Deck? current, float left, float right, float top, int page, Action<int> turn, Action<Deck>? pick)
+    {
+        const int perRow = 5, rows = 2, per = perRow * rows;
+        int pages = Math.Max(1, (list.Count + per - 1) / per);
+        page = Math.Clamp(current is { } cur && list.IndexOf(cur) is >= 0 and var ix && page < 0 ? ix / per : page, 0, pages - 1);
+        int first = page * per, last = Math.Min(list.Count, first + per);
+        if (list.Count > 0) Put(host, Lang.F("{0} - {1}  OF  {2} DECKS", first + 1, last, list.Count), Thin, 14, Graphite, new Vector2(left, top - 60), new Vector2(right - left, 22), HorizontalAlignment.Right);
+        float arrowW = 56, cellW = (right - left - 2 * arrowW) / perRow, cw = Math.Min(118, cellW * 0.66f), ch = cw * 1.458f, rowH = ch + 80;
+        for (int i = first; i < last; i++)
+        {
+            var d = list[i];
+            int k = i - first;
+            bool on = d == current;
+            var cell = new Vector2(left + arrowW + k % perRow * cellW, top + k / perRow * rowH);
+            var at = cell + new Vector2((cellW - cw) / 2, on ? -8 : 0);
+            var box = new Control { MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, pick == null && !on ? 0.45f : 1) };
+            host.AddChild(box);
+            for (int b = 2; b >= 1; b--)
+            {
+                var back = Pic(box, UI.Cosmetics.Back(P.Back, 256), at + new Vector2(b * cw * 0.05f, -b * cw * 0.04f), new Vector2(cw, ch));
+                back.PivotOffset = new Vector2(cw, ch) / 2; back.Rotation = b * 0.04f;
+            }
+            if (d.CoverCard() >= 0) Card(box, Db.Get(d.CoverCard()), at + new Vector2(cw, ch) / 2, ch, -0.02f, on ? 1.3f : 0.6f);
+            int fs = 14;
+            string nm = d.Name.ToUpperInvariant();
+            while (fs > 11 && BodyBold.GetStringSize(nm, HorizontalAlignment.Left, -1, Z(fs)).X > cellW - 8) fs--;
+            var name = Put(box, nm, BodyBold, fs, on ? GoldDeep : Ink, cell + new Vector2(4, ch + 18), new Vector2(cellW - 8, 24), HorizontalAlignment.Center);
+            name.ClipText = true;
+            if (on) Pip(box, cell + new Vector2(cellW / 2, ch + 56), 8);
+            if (pick == null) continue;
+            var hit = new Control { Position = cell, Size = new Vector2(cellW, ch + 50) };
+            host.AddChild(hit);
+            Click(hit, () => { UiSound(false); pick(d); });
+        }
+        float ay = top + (rows * rowH - 80) / 2;
+        int shown = page;
+        foreach (int dir in new[] { -1, 1 })
+        {
+            bool live = dir < 0 ? page > 0 : page < pages - 1;
+            if (pages <= 1) break;
+            var c = new Vector2(dir < 0 ? left + arrowW / 2 - 6 : right - arrowW / 2 + 6, ay);
+            var p = new Panel { Position = c - new Vector2(24, 24), Size = new Vector2(48, 48) };
+            p.AddThemeStyleboxOverride("panel", live ? Box(Ink, default, 0, 99, 10, new Color(0, 0, 0, 0.25f), new Vector2(0, 3)) : Box(new Color(0, 0, 0, 0.06f), default, 0, 99));
+            host.AddChild(p);
+            var l = Put(p, dir < 0 ? "‹" : "›", Title, 28, live ? GoldLight : Graphite * new Color(1, 1, 1, 0.35f), new Vector2(0, -6), new Vector2(48, 52), HorizontalAlignment.Center);
+            l.VerticalAlignment = VerticalAlignment.Center;
+            l.TextDirection = TextDirection.Ltr;
+            if (live) Click(p, () => { UiSound(false); turn(shown + dir); });
+        }
+        if (pages > 1)
+            for (int i = 0; i < pages; i++)
+            {
+                bool on = i == page;
+                var c = new Vector2((left + right) / 2 + (i - (pages - 1) / 2f) * 24, top + rows * rowH - 6);
+                var dot = new Panel { Position = c - new Vector2(on ? 13 : 4.5f, 4.5f), Size = new Vector2(on ? 26 : 9, 9), MouseFilter = MouseFilterEnum.Ignore };
+                dot.AddThemeStyleboxOverride("panel", Box(on ? GoldDeep : Ink * new Color(1, 1, 1, 0.22f), default, 0, 99));
+                host.AddChild(dot);
+            }
+        return page;
+    }
 }

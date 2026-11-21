@@ -20,7 +20,7 @@ public static partial class Scripts
     }
 
     /// Destroyed by battle and sent to the GY since your last Standby Phase (the turn before this one, or this one).
-    static bool BattleDiedSinceStandby(Ctx x) => x.Self.Loc == Loc.Grave && x.D.Flags.GetValueOrDefault($"battledead{x.Self.Owner}_{x.Self.Uid}") >= x.D.Turn - 1;
+    static bool BattleDiedSinceStandby(Ctx x) => x.Self.Loc == Loc.Grave && x.D.Flags.TryGetValue($"battledead{x.Self.Owner}_{x.Self.Uid}", out var t) && t >= x.D.Turn - 1;
 
     static void CardsP08(CardDb db)
     {
@@ -144,7 +144,7 @@ public static partial class Scripts
                 if (e.Kind == EvKind.Destroyed && e.Battle && DHero(e.Card!) && e.Card!.Owner == x.Me && Up(x)) x.D.Flags[$"tenacious{x.Self.Uid}_{e.Card.Uid}"] = x.D.Turn;
                 if (e.Kind == EvKind.Standby && e.Player == x.Me && Up(x) && x.Self.Var("tenturn") != x.D.Turn)
                 {
-                    var l = x.Targetable(x.My.Grave.Where(c => DHero(c) && x.D.Flags.GetValueOrDefault($"tenacious{x.Self.Uid}_{c.Uid}") >= x.D.Turn - 1)).ToList();
+                    var l = x.Targetable(x.My.Grave.Where(c => DHero(c) && x.D.Flags.TryGetValue($"tenacious{x.Self.Uid}_{c.Uid}", out var t) && t >= x.D.Turn - 1)).ToList();
                     if (l.Count == 0 || !await x.Ask("Special Summon a Destiny HERO destroyed by battle since your last Standby Phase?")) return;
                     x.Self.Vars["tenturn"] = x.D.Turn;
                     await SummonPick(x, l, "Special Summon which?");

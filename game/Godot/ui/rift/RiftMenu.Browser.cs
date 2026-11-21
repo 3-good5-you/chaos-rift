@@ -41,6 +41,8 @@ public abstract partial class RiftMenu
         public Action<CardData>? Picked, Hovered, Right;
         /// Extra decoration per tile (price, owned diamonds, NEW ...): (tile root, card, tile size).
         public Action<Control, CardData, Vector2>? Decorate;
+        /// A line at the right end of the count line (Collection: OWNED n / m).
+        public string? Note;
         public CardData? Selected;
         /// Cards drawn faded (e.g. not owned).
         public Func<CardData, bool>? Faded;
@@ -186,10 +188,10 @@ public abstract partial class RiftMenu
             }
             if (!Compact) CountLine(sort, y, dim, gold);
             grid.Position = new Vector2(area.Position.X + (Compact ? Ox : 0), area.Position.Y + y + (Compact ? 16 : 40));
-            grid.Size = new Vector2(Compact ? GridW : area.Size.X, area.End.Y - grid.Position.Y - (Compact ? 44 : 0));
-            // Deck Builder: big rift arrows on the grid's edges, the page counter centred under it (user 2026-11-17);
-            // elsewhere the small pager on the count line
-            setPage = Compact ? EdgePager() : Pager(bar, new Vector2(area.Size.X - 260, y), Turn, dark);
+            grid.Size = new Vector2(Compact ? GridW : area.Size.X, area.End.Y - grid.Position.Y - 44);
+            // big rift arrows on the grid's edges, the page counter centred under it (Deck Builder, user 2026-11-17;
+            // Collection too, user 2026-11-20)
+            setPage = EdgePager();
         }
 
         /// Gap left of (and right of) the centred grid.
@@ -229,6 +231,7 @@ public abstract partial class RiftMenu
                 var cl = Put(bar, "CLEAR FILTERS", Title, 14, gold, new Vector2(Thin.GetStringSize(Lang.Tr(count.Text), HorizontalAlignment.Left, -1, Z(15)).X + 30, y + 4));
                 Click(cl, () => { Q.Attribute = Q.Frame = Q.Race = null; Refresh(); });
             }
+            if (Note != null) Put(bar, Note, Thin, 15, dim, new Vector2(0, y + 4), new Vector2(GridW, 24), HorizontalAlignment.Right);
             float sortEnd = sort.Position.X + Title.GetStringSize(sort.Text, HorizontalAlignment.Left, -1, Z(16)).X;
             if (sortEnd > area.Size.X) sort.Position = new Vector2(area.Size.X - 290 - (sortEnd - sort.Position.X), y + 3);   // longer translated words: same, left of the pager
         }

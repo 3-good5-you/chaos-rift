@@ -46,7 +46,7 @@ public partial class DuelField
         }
         bool sure = false;
         Panel? quit = null;
-        quit = Chip(Watch != null ? "LEAVE REPLAY" : Lan.On ? "LEAVE DUEL" : "SURRENDER", () =>
+        quit = Chip(Watch != null ? "LEAVE REPLAY" : "SURRENDER", () =>
         {
             if (Watch != null) { LeaveReplay(); return; }
             if (!sure) { sure = true; quit!.GetNode<Label>("Text").Text = "CLICK AGAIN TO CONFIRM"; return; }
@@ -127,8 +127,8 @@ public partial class DuelField
         (surrenderLan, surrenderThem) = (Lan.On, ThemName);   // hanging up below clears both
         CloseDuelMenu();
         answer?.TrySetCanceled();   // the duel loop also checks `surrendered` between steps and after the rival's move
-        // Waiting on a LAN opponent's move: tell them and hang up, which ends that wait.
-        if (Lan.On && remoteWait) { Lan.Link?.Send(new LanLink.Msg { T = "bye" }); Lan.Close(); }
+        // LAN: tell them (the link stays for the next duel) and stop waiting on their move.
+        if (Lan.On && !lanOver) { Lan.Link?.Send(new LanLink.Msg { T = "surrender" }); remoteStop.Cancel(); }
     }
 
     bool surrenderLan;
@@ -140,9 +140,7 @@ public partial class DuelField
         if (lan)
         {
             lanOver = true;
-            if (Lan.Link is { Closed: false } link) link.Send(new LanLink.Msg { T = "bye" });
-            Lan.Close();
-            Lan.LastWinner = 1;
+            Lan.Record(1);
         }
         await FieldShatters(0);   // giving up: your monsters break, as an LP loss would
         Sfx("SE_DUEL_LOSE");

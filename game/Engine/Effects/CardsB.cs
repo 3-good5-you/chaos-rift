@@ -53,7 +53,7 @@ public static partial class Scripts
             });
             s.On = async (x, e) =>
             {
-                if (e.Kind != EvKind.Drew || x.D.Flags.GetValueOrDefault($"crush{x.Self.Uid}") < x.D.Turn) return;
+                if (e.Kind != EvKind.Drew || !x.D.Flags.TryGetValue($"crush{x.Self.Uid}", out var until) || until < x.D.Turn) return;   // unset flag = never used (opening draw is Turn 0)
                 if (e.Player != x.D.Flags.GetValueOrDefault($"crushp{x.Self.Uid}")) return;
                 foreach (var c in e.Cards!.Where(c => c.Loc == Loc.Hand && c.Data.IsMonster && c.Data.Atk >= 1500).ToList()) await x.D.MoveTo(c, Loc.Grave, by: x.Self);
             };
@@ -526,7 +526,7 @@ public static partial class Scripts
             if (t != null) x.D.Reveal(x.Me, t);
         });
         Flip("Greenkappa", async x => await x.D.Destroy(await x.PickN(x.Targetable(x.AllSpells().Where(c => !c.FaceUp)), 0, 2, "Destroy up to 2 face-down Spell/Traps"), x.Self));
-        Flip("Penguin Soldier", async x => { foreach (var c in await x.PickN(x.Targetable(x.AllMonsters().Where(m => m != x.Self)), 0, 2, "Return up to 2 monsters to the hand")) await x.D.ToHand(c, x.Self); });
+        Flip("Penguin Soldier", async x => { foreach (var c in await x.PickN(x.Targetable(x.AllMonsters()), 0, 2, "Return up to 2 monsters to the hand")) await x.D.ToHand(c, x.Self); });
         {
             var s = Spell("Kunai with Chain", async x =>
             {

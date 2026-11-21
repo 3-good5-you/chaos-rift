@@ -9,11 +9,16 @@ public partial class DuelField
 {
     // ---------------------------------------------------------------- triggered effects
 
+    readonly Dictionary<int, int> flashedAt = new();   // card uid -> Duel.Seq when EffectFlash announced it
+
     /// Duel.OnTriggered: put the "effect activated" step in front of the effect's own steps, if they haven't played yet.
     void Triggered(Card c, int seqBefore, Ev cause)
     {
+        // The effect paused for a choice on its way: EffectFlash announced it then; its moves after the choice must not
+        // announce it a second time (playtest 2026-11-20: Witch of the Black Forest, Penguin Soldier played it twice).
+        if (flashedAt.Remove(c.Uid, out int fs) && fs > seqBefore) return;
         int i = steps.FindIndex(s => s.Seq > seqBefore);
-        if (i < 0) return;   // already shown (the effect paused for a choice: EffectFlash announced it then)
+        if (i < 0) return;   // already shown
         var at = i > 0 ? steps[i - 1] : Shown();
         steps.Insert(i, new Step { Ev = new Ev { Kind = EvKind.Triggered, Card = c, Player = c.Controller }, Phase = at.Phase, Tp = at.Tp, Turn = at.Turn, Chain = at.Chain, Lp = (int[])at.Lp.Clone(), Cards = at.Cards, Seq = seqBefore, Cause = cause });
     }

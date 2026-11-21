@@ -338,6 +338,90 @@ static class Scenarios
             check(picks.Count == 2 && picks.All(c => c.Controller == 1), $"picked {string.Join(",", picks)}");
         });
 
+        T("Penguin Soldier may return itself", () =>
+        {
+            var s = new Sc(new[] { "Penguin Soldier" }, new string[0]);
+            s.Do(Act.Set, "Penguin Soldier").PassAll().EndTurn();
+            s.EndTurn();
+            s.Do(Act.FlipSummon, "Penguin Soldier");
+            while (s.Has(Ask.Respond)) s.Pass();
+            check(s.Has(Ask.Pick) && s.D.Pending!.Options.Any(o => o.Card?.Name == "Penguin Soldier"), $"itself offered ({s.D.Pending})");
+        });
+
+        T("Penguin Soldier flipped by an attack it survives may return itself (playtest 2026-11-20)", () =>
+        {
+            var s = new Sc(new[] { "Penguin Soldier" }, new[] { "Kuriboh" });
+            s.Do(Act.Set, "Penguin Soldier").PassAll().EndTurn();
+            s.Do(Act.Summon, "Kuriboh").AttackPos().PassAll().Do(Act.ToBattle).PassAll().Do(Act.Attack, "Kuriboh", "Penguin Soldier");
+            for (int k = 0; k < 10 && s.Has(Ask.Respond); k++) s.Pass();
+            check(s.Has(Ask.Pick) && s.D.Pending!.Options.Any(o => o.Card?.Name == "Penguin Soldier"), $"itself offered ({s.D.Pending})");
+        });
+
+        T("Morphing Jar #2: every excavated monster counts, Tokens don't (playtest 2026-11-20)", () =>
+        {
+            var s = new Sc(new[] { "Morphing Jar #2", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon" }, new[] { "Blue-Eyes White Dragon", "Blue-Eyes White Dragon" });
+            s.Do(Act.Set, "Morphing Jar #2").PassAll().EndTurn();
+            Put(s, 1, Filler); Put(s, 1, Filler); s.D.RefreshPrompt();
+            s.EndTurn();
+            int Mons(int p) => s.D.P(p).Deck.Count(c => c.Data.IsMonster);
+            int m0 = Mons(0), m1 = Mons(1);
+            s.Do(Act.FlipSummon, "Morphing Jar #2");
+            for (int k = 0; k < 10 && s.Has(Ask.Respond); k++) s.Pass();
+            // Jar + 2 Elves went back in; 1 and 2 monsters came out again (whatever their Level).
+            check(Mons(0) == m0 && Mons(1) == m1, $"monsters left in Deck {Mons(0)}/{m0}, {Mons(1)}/{m1}");
+        });
+
+        T("Bottomless Trap Hole banishes without touching the GY (playtest 2026-11-20)", () =>
+        {
+            var s = new Sc(new[] { "Bottomless Trap Hole" }, new[] { "Neo the Magic Swordsman" });
+            bool toGrave = false;
+            s.D.OnEvent += e => { if (e.Kind == EvKind.ToGrave && e.Card?.Name == "Neo the Magic Swordsman") toGrave = true; };
+            s.Do(Act.SetSpell, "Bottomless Trap Hole").EndTurn();
+            s.Do(Act.Summon, "Neo the Magic Swordsman").AttackPos().Respond("Bottomless Trap Hole").PassAll();
+            var neo = s.D.Cards.First(c => c.Name == "Neo the Magic Swordsman" && c.Owner == 1);
+            check(neo.Loc == Loc.Banished && !toGrave, $"Neo {neo.Loc}, went to GY: {toGrave}");
+        });
+
+        T("Banisher of the Light banishes cards sent from the hand too (playtest 2026-11-20)", () =>
+        {
+            var s = new Sc(new[] { "Card Destruction", "Banisher of the Light" }, new string[0]);
+            Put(s, 0, "Banisher of the Light"); s.D.RefreshPrompt();
+            s.Do(Act.Activate, "Card Destruction").PassAll();
+            while (s.Has(Ask.Pick)) s.D.Submit(new Command(s.D.Pending!.Player, Enumerable.Range(0, s.D.Pending.Min).ToArray()));
+            s.PassAll();
+            check(s.D.P(0).Grave.Count == 0 && s.D.P(1).Grave.Count == 0 && s.D.P(1).Banished.Count >= 5, $"GY {s.D.P(0).Grave.Count}/{s.D.P(1).Grave.Count}, banished {s.D.P(0).Banished.Count}/{s.D.P(1).Banished.Count}");
+        });
+
+        T("Revival Jam banished by battle (Banisher of the Light) doesn't offer its revival", () =>
+        {
+            var s = new Sc(new[] { "Revival Jam", "Banisher of the Light" }, new[] { "Blue-Eyes White Dragon" });
+            var jam = Put(s, 0, "Revival Jam"); Put(s, 0, "Banisher of the Light"); s.EndTurn();
+            Put(s, 1, "Blue-Eyes White Dragon"); s.EndTurn(); s.EndTurn();
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Blue-Eyes White Dragon", "Revival Jam");
+            for (int k = 0; k < 10 && s.Has(Ask.Respond); k++) s.Pass();
+            check(jam.Loc == Loc.Banished && !(s.D.Pending is { Kind: Ask.YesNo } q && q.Source == jam), $"Jam {jam.Loc}, prompt {s.D.Pending}");
+        });
+
+        T("Dark Magician of Chaos: a monster it destroys by battle never reaches the GY", () =>
+        {
+            var s = new Sc(new[] { "Dark Magician of Chaos" }, new[] { "Sangan" });
+            var dmoc = Put(s, 0, "Dark Magician of Chaos"); s.EndTurn();
+            var sangan = Put(s, 1, "Sangan"); s.EndTurn();
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Dark Magician of Chaos", "Sangan");
+            for (int k = 0; k < 10 && s.Has(Ask.Respond); k++) s.Pass();
+            check(sangan.Loc == Loc.Banished && !s.Has(Ask.Pick), $"Sangan {sangan.Loc}, prompt {s.D.Pending}");
+        });
+
+        T("A card searched from the Deck is shown to the opponent", () =>
+        {
+            var s = new Sc(new[] { "Sangan", "Kuriboh" }, new string[0]);
+            var shown = new List<(int, string)>();
+            s.D.OnEvent += e => { if (e.Kind == EvKind.Revealed) shown.AddRange(e.Cards!.Select(c => (e.Player, c.Name))); };
+            var top = s.D.P(0).Deck[0];
+            s.D.ToHand(top, s.D.P(0).Hand.FirstOrDefault()).GetAwaiter().GetResult();
+            check(top.Loc == Loc.Hand && shown.Contains((1, top.Name)), $"revealed {string.Join(",", shown)}");
+        });
+
         foreach (int level in new[] { 1, 5, 6, 7 })
         foreach (ulong seed in new ulong[] { 1, 20, 37, 54 })
         T($"CPU level {level} seed {seed}: two Spellbinding Circles, two attackers -> one circle each, no damage", () =>

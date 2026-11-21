@@ -68,6 +68,7 @@ public partial class DuelField
         answer = new TaskCompletionSource<Command>();
         var done = answer;
         acts.Clear(); actSel.Clear(); pileActs.Clear(); picked.Clear(); attacker = -1;
+        HealBoard();
         if (handLine != null && !LinePickable(p)) ReturnHand();   // a revealed hand goes back unless this picks from it
         switch (p.Kind)
         {
@@ -264,7 +265,7 @@ public partial class DuelField
             // Double-click your own Deck: ask to surrender (QOL, 2026-11-09).
             if (mb.ButtonIndex == MouseButton.Left && mb.DoubleClick && Watch == null && hovered >= 0 && views[hovered].S is { Side: 0, Loc: Loc.Deck } && sheet == null && !surrendered)
             {
-                ShowSheet(Lan.On ? "LEAVE THIS DUEL?" : "SURRENDER THIS DUEL?", null, new() { (Lan.On ? "LEAVE" : "SURRENDER", Surrender, true), ("KEEP PLAYING", CloseSheet, true) });
+                ShowSheet("SURRENDER THIS DUEL?", null, new() { ("SURRENDER", Surrender, true), ("KEEP PLAYING", CloseSheet, true) });
                 sheetClosable = true;
                 return;
             }

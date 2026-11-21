@@ -176,7 +176,7 @@ void fragment() {
 		Place(logoPic, logoMid); Place(namePic, nameMid);
 		logoPic.Modulate = new Color(1, 1, 1, 0); namePic.Modulate = new Color(1, 1, 1, 0);
 		var glow = new ColorRect { Position = new Vector2(W / 2 - 900, logoMid.Position.Y + lh * 0.55f - 500), Size = new Vector2(1800, 1000), MouseFilter = MouseFilterEnum.Ignore,
-			Material = new ShaderMaterial { Shader = new Shader { Code = "shader_type canvas_item; void fragment(){ vec2 p = (UV - 0.5) * vec2(1.8, 1.0); float r = length(p); COLOR = vec4(0.62, 0.58, 0.75, exp(-r * r * 5.0) * 0.32); }" } } };
+			Material = new ShaderMaterial { Shader = new Shader { Code = "shader_type canvas_item; void fragment(){ vec2 p = (UV - 0.5) * vec2(1.8, 1.0); float r = length(p); /* fades to 0 before the rect edge: no hard top/bottom line (playtest 2026-11-19) */ COLOR = vec4(0.62, 0.58, 0.75, exp(-r * r * 5.0) * 0.32 * (1.0 - smoothstep(0.55, 1.0, length((UV - 0.5) * 2.0)))); }" } } };
 		AddChild(glow); MoveChild(glow, bgRect.GetIndex() + 1);
 		glow.Modulate = new Color(1, 1, 1, 0);
 		var flash = new ColorRect { Size = new Vector2(W, H), Color = new Color(1, 1, 1, 0), MouseFilter = MouseFilterEnum.Ignore };

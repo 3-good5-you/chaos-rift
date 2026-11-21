@@ -12,11 +12,12 @@ public partial class DuelField
 
     sealed class LanEnded : Exception
     {
-        public readonly bool Desync;
-        public LanEnded(string why, bool desync) : base(why) => Desync = desync;
+        public readonly bool Desync, Surrender;
+        public LanEnded(string why, bool desync, bool surrender = false) : base(why) => (Desync, Surrender) = (desync, surrender);
     }
 
     bool lanOver, remoteWait;
+    readonly CancellationTokenSource remoteStop = new();   // your surrender ends the wait for their move
     int hashedTurn = -1;
     readonly Dictionary<int, ulong> ourHash = new(), theirHash = new();
 
@@ -26,8 +27,9 @@ public partial class DuelField
         remoteWait = true;
         while (true)
         {
-            var m = await Lan.Link!.Read();
+            var m = await Lan.Link!.Read(remoteStop.Token);
             if (m == null || m.T == "bye") throw new LanEnded("OPPONENT LEFT", false);
+            if (m.T == "surrender") throw new LanEnded("OPPONENT SURRENDERED", false, true);
             if (m.T == "hash") { theirHash[m.Turn] = m.Hash; Compare(m.Turn); }
             else if (m.T == "cmd") { remoteWait = false; return new Command(m.P, m.Picks ?? Array.Empty<int>()); }
         }
@@ -50,11 +52,14 @@ public partial class DuelField
     /// Hang-ups while it is your move (while waiting on the opponent, Remote notices them itself).
     void LanWatch()
     {
-        if (Lan.On && !lanOver && !remoteWait && Lan.Link!.Closed) LanOver("OPPONENT LEFT", false);
+        if (!Lan.On || lanOver || remoteWait || surrendered) return;
+        if (Lan.Link!.TheySurrendered) LanOver("OPPONENT SURRENDERED", false, true);
+        else if (Lan.Link.Closed) LanOver("OPPONENT LEFT", false);
     }
 
-    /// The duel can't go on: say why, keep the logs of a desync for debugging, back to the lobby.
-    async void LanOver(string why, bool desync)
+    /// The duel can't go on: say why, keep the logs of a desync for debugging, back to the lobby. A surrender keeps
+    /// the link (playtest 2026-11-19: giving up lost the session and the IP had to be typed again).
+    async void LanOver(string why, bool desync, bool surrender = false)
     {
         if (lanOver) return;
         lanOver = true;
@@ -67,6 +72,17 @@ public partial class DuelField
             GD.PrintErr($"LAN desync, logs in {path}");
         }
         if (autoplay) GD.Print($"lan: ended, {why}");
+        if (surrender)
+        {
+            KeepReplay(0, "Surrender");
+            Lan.Record(0);
+            await FieldShatters(1);
+            Cue("banner_special_win");
+            await EndTitle("VICTORY", RivalPanels.Gold, true, Lang.F("SURRENDER  ·  {0} WINS", Lan.Name));
+            await Wait(1.5);
+            Transition.Go(this, "res://ui/LanLobby.tscn");
+            return;
+        }
         Lan.LastWinner = desync ? -2 : 0;   // the one who stays wins
         if (!desync) KeepReplay(0, "Opponent left");
         Lan.Close();

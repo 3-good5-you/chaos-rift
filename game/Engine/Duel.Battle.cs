@@ -211,7 +211,8 @@ public sealed partial class Duel
                 var winner = d == a ? t : a;
                 Flags[$"lastdef{d.Uid}"] = d.Defense ? 1 : 0;
                 var owner = d.Owner;
-                await Destroy(new[] { d }, winner, battle: true);
+                bool ban = winner != null && winner.Loc == Loc.Monster && winner.FaceUp && !Negated(winner) && S(winner)?.BattleBanish?.Invoke(X(winner), d) == true;
+                await Destroy(new[] { d }, winner, battle: true, banish: ban);
                 Flags[$"battledead{owner}_{d.Uid}"] = Turn;
                 if (winner != null) await Raise(new Ev { Kind = EvKind.BattleDestroyedMonster, Card = winner, Other = d, Player = winner.Controller, Battle = true });
             }

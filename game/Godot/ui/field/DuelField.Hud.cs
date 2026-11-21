@@ -82,6 +82,13 @@ void fragment() { float r = length((UV - 0.5) * vec2(1.6, 1.0)); COLOR = vec4(co
         detailType = Put(detail, "", Ui, 17, RivalPanels.Gold, new Vector2(20, y + 40), new Vector2(w, 24));
         detailStars = Put(detail, "", Ui, 18, new Color(1f, 0.7f, 0.25f), new Vector2(20, y + 64), new Vector2(w, 24));
         detailStats = Put(detail, "", Impact, 30, Colors.White, new Vector2(20, y + 88), new Vector2(w, 40), outline: 6);
+        // drawn by a rich label on top, so ATK and DEF can each take their own colour (the Label keeps the layout)
+        detailStats.SelfModulate = Colors.Transparent;
+        detailStatsRich = new RichTextLabel { BbcodeEnabled = true, ScrollActive = false, AutowrapMode = TextServer.AutowrapMode.Off, MouseFilter = MouseFilterEnum.Ignore,
+            Position = detailStats.Position, Size = new Vector2(w, 40) };
+        detailStatsRich.AddThemeFontOverride("normal_font", Impact); detailStatsRich.AddThemeFontSizeOverride("normal_font_size", 30);
+        detailStatsRich.AddThemeConstantOverride("outline_size", 6); detailStatsRich.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.85f));
+        detail.AddChild(detailStatsRich);
         detailRule = new ColorRect { Position = new Vector2(20, y + 132), Size = new Vector2(w, 1), Color = RivalPanels.Gold * new Color(1, 1, 1, 0.4f) };
         detail.AddChild(detailRule);
         detailDesc = Put(detail, "", Ui, 17, new Color(1, 1, 1, 0.82f), new Vector2(20, y + 142), new Vector2(w, 40));
@@ -97,25 +104,53 @@ void fragment() { float r = length((UV - 0.5) * vec2(1.6, 1.0)); COLOR = vec4(co
         detail.Modulate = new Color(1, 1, 1, 0);
     }
 
+    Card? detailCard;
+    RichTextLabel detailStatsRich = null!;
+
+    void SetStats(string text, Color atk, Color def, string atkText, string defText)
+    {
+        detailStats.Text = text;
+        detailStatsRich.Text = text.Length == 0 ? "" : $"[color=#{atk.ToHtml(false)}]{Lang.Tr("ATK")} {atkText}[/color]    [color=#{def.ToHtml(false)}]{Lang.Tr("DEF")} {defText}[/color]";
+    }
+
+    static Color StatColor(int now, int printed) => now > printed ? new Color(0.55f, 1f, 0.55f) : now < printed ? new Color(1f, 0.55f, 0.5f) : Colors.White;
+
+    /// The preview shows a face-up monster's current ATK/DEF (boosted green, weakened red), not just its printed ones
+    /// (playtest 2026-11-20: the small number on the field card was hard to read). Kept current as the duel plays (Play).
+    void DetailStats(Card c)
+    {
+        var d = c.Data;
+        // what the field shows now (the duel itself can be a few steps ahead of the animations)
+        var st = shownCards != null && c.Uid < shownCards.Length ? shownCards[c.Uid] : StateOf(c);
+        if (st.Loc != Loc.Monster || !st.Up)
+        {
+            SetStats($"{Lang.Tr("ATK")} {d.AtkText}    {Lang.Tr("DEF")} {d.DefText}", Colors.White, Colors.White, d.AtkText, d.DefText);
+            return;
+        }
+        int atk = st.Atk, def = st.Df;
+        SetStats($"{Lang.Tr("ATK")} {atk}    {Lang.Tr("DEF")} {def}", StatColor(atk, Math.Max(0, d.Atk)), StatColor(def, Math.Max(0, d.Def)), $"{atk}", $"{def}");
+    }
+
     void Focus(Card? c)
     {
         if (c == null) return;
         var d = c.Data;
         detailHint.Visible = false;
         detailFor = d;   // a later hover wins over a picture still decoding
+        detailCard = c;
         CardArt.LargeAsync(d, t => { if (detailFor == d && IsInstanceValid(detailArt)) detailArt.Texture = t; });
         detailName.Text = d.Name;
         if (d.IsMonster)
         {
             detailType.Text = $"{Lang.Tr(d.Attribute)}  ·  {Lang.Tr(d.Race).ToUpperInvariant()} / {Lang.Tr(d.Frame).ToUpperInvariant()}";
             detailStars.Text = new string('★', Math.Max(0, d.Level));
-            detailStats.Text = $"{Lang.Tr("ATK")} {d.AtkText}    {Lang.Tr("DEF")} {d.DefText}";
+            DetailStats(c);
         }
         else
         {
             detailType.Text = $"{Lang.Tr(d.Kind.ToString()).ToUpperInvariant()}  ·  {Lang.Tr(d.Frame).ToUpperInvariant()}";
             detailStars.Text = "";
-            detailStats.Text = "";
+            SetStats("", Colors.White, Colors.White, "", "");
         }
         // A kept coin's two lines and a borrowed name / copied effect are laid out apart (DuelField.Marks.cs).
         DetailExtraClear();

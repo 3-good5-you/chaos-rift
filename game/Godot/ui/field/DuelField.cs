@@ -243,7 +243,7 @@ public partial class DuelField : MenuBase
         if (Session.Mode == GameMode.Chaos) setup.Chaos = true;
         if (Session.Run != null) { setup.Lp = new int[2]; setup.Lp[Me] = Session.Run.Lp; setup.Lp[1 - Me] = 8000; }
         if (scenario != null) setup = scenario == "vfxlab" ? LabSetup() : ScenarioSetup();
-        if (Lan.On) setup = Lan.Setup(Session.Playing!);
+        if (Lan.On) setup = Lan.Setup(Lan.MyDeck!);
         if (Session.Puzzle is { } pz && scenario == null && !Lan.On && Watch == null) setup = Puzzles.Setup(pz);
         if (Watch != null) setup = Watch.Setup;
         D = new Duel(setup);
@@ -744,6 +744,24 @@ void fragment() {
         UpdateStat(v, false);
     }
 
+    /// Before you are asked anything the board must match the duel: a card the duel has moved off the field but still
+    /// drawn on its zone (playtest 2026-11-20: a destroyed Spell's image stayed), or one stuck short of its pile, snaps home.
+    void HealBoard()
+    {
+        foreach (var v in views.Values)
+        {
+            if (v.Tw != null && v.Tw.IsRunning()) continue;
+            var want = StateOf(v.Card);
+            bool fieldNow = want.Loc is Loc.Monster or Loc.Spell or Loc.Field, fieldShown = v.S.Loc is Loc.Monster or Loc.Spell or Loc.Field;
+            bool stale = fieldShown != fieldNow || fieldNow && (v.S.Loc != want.Loc || v.S.Side != want.Side || v.S.Index != want.Index)
+                || want.Loc is Loc.Grave or Loc.Banished && v.Root.Visible && v.Root.Transform.Origin.DistanceTo(Target(v, want).Origin) > 0.2f;
+            if (!stale) continue;
+            // ponytail: a heal hides the bug; the log line is how the real cause gets found (playtest godot.log)
+            GD.Print($"healboard: {v.Card.Name} #{v.Card.Uid} drawn {v.S.Loc}/side{v.S.Side}/z{v.S.Index} visible={v.Root.Visible}, duel has {want.Loc}/side{want.Side}/z{want.Index}; t{D.Turn} {D.Phase}, last step {shownStep}");
+            Place(v, want);
+        }
+    }
+
     void Move(View v, St s, float delay, float dur, float lift)
     {
         v.S = s;
@@ -967,7 +985,7 @@ void fragment() {
             if (Watch != null) { LeaveReplay(); return; }
             KeepReplay(w, D.EndReason);
             // LAN: no rewards (two PCs would farm them); back to the lobby for a rematch.
-            if (Lan.On) { if (autoplay) GD.Print($"lan: duel over, seat {Me}, winner {w} ({D.EndReason}), turn {D.Turn}, {D.Log.Count} commands, hash {D.Hash():x}"); Lan.LastWinner = w; Transition.Go(this, "res://ui/LanLobby.tscn"); return; }
+            if (Lan.On) { if (autoplay) GD.Print($"lan: duel over, seat {Me}, winner {w} ({D.EndReason}), turn {D.Turn}, {D.Log.Count} commands, hash {D.Hash():x}"); Lan.Record(w); Transition.Go(this, "res://ui/LanLobby.tscn"); return; }
             // Mid-match: side-decking before the next duel; results only once the match (or single duel) is over.
             Shop.Observe(Session.Profile, D);   // the rival's revealed cards go on sale
             Session.LastLp = D.P(Me).Lp;
@@ -976,7 +994,7 @@ void fragment() {
             Transition.Go(this, more ? "res://ui/SideDeck.tscn" : "res://ui/Results.tscn");   // a rival's deck won: Results shows its reveal after the rewards
         }
         catch (Exception) when (surrendered) { await EndBySurrender(); }
-        catch (LanEnded x) { LanOver(x.Message, x.Desync); }
+        catch (LanEnded x) { LanOver(x.Message, x.Desync, x.Surrender); }
         catch (ReplayEnded) { await EndOfReplay(); }
         catch (Exception e) { GD.PrintErr(e.ToString()); }
     }
@@ -1157,6 +1175,7 @@ void fragment() {
         var sig = await SigBefore(s);   // a resolving card's own moment, a banished card phasing out (Signature)
         if (!sig.Shown && s.Ev is { Kind: EvKind.ControlChanged, Card: { } cc } && views.TryGetValue(cc.Uid, out var ccv)) { Cue("control_out"); FrameBurst(ccv, FxEmber, 0.95f, 1.2f); }
         int moved = Sync(s.Cards, s.Ev);
+        if (detailCard is { Data.IsMonster: true } dc) DetailStats(dc);
         shownCards = s.Cards; shownStep = $"{s.Ev?.Kind} {s.Ev?.Card?.Name}";
         KeepSheetedHidden(s.Cards);
         sig.Then?.Invoke();
@@ -1477,6 +1496,8 @@ void fragment() {
     bool Worth(Prompt p) =>
         D.Window is { Kind: EvKind.Summoned or EvKind.AttackDeclared or EvKind.Activated } win && win.Player != p.Player
         || D.Window?.Kind == EvKind.DamageCalc
+        // The rival's turn moving on: into Main Phase 2 (battle over) and its End Phase - your last chance before your turn (playtest 2026-11-20).
+        || D.Window is { Kind: EvKind.BattleEnd or EvKind.EndPhase } ph && ph.Player != p.Player
         || p.Options.Any(o => o.Card != null && D.WantsThisWindow(o.Card));
 
     // ---------------------------------------------------------------- demo bot

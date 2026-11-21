@@ -239,6 +239,48 @@ static class League
     /// Rival deck ladder (remastered_decks.json, rival/x_lvN): each deck's win rate against the three starter decks,
     /// the same CPU on both sides (spec as in `levels`, default Classic+) so only the decks differ. Each rival's column
     /// should climb with the level. Run: ... -- rivals 200 [spec]
+    /// Probe (2026-11-20 playtest: the rival MSTs its own card): CPU-vs-CPU duels on rival decks holding a
+    /// Spell/Trap destroyer; prints every destroy of the user's own side by such a card, with the board.
+    public static void SelfHits(int n, string spec)
+    {
+        var db = CardDb.Shared;
+        Scripts.Get(db.Named("Pot of Greed"));
+        new Ai(0, 0);
+        var keys = db.RemasteredDeckNames().Where(k => db.Deck(k).Main.Any(i => db.Get(i).Name is "Mystical Space Typhoon" or "Spellbinding Circle")).ToList();
+        Console.WriteLine($"{keys.Count} decks with MST");
+        int uses = 0, self = 0, twice = 0;
+        Parallel.For(0, n, Cores, job =>
+        {
+            var rng = new Rng((ulong)(job * 7919 + 3));
+            var (m0, x0) = db.Deck(keys[job % keys.Count]); var (m1, x1) = db.Deck(keys[(job * 7 + 3) % keys.Count]);
+            var setup = new DuelSetup { Seed = rng.Next(), FirstPlayer = job % 2 };
+            setup.Main[0].AddRange(m0); setup.Extra[0].AddRange(x0); setup.Main[1].AddRange(m1); setup.Extra[1].AddRange(x1);
+            var d = new Duel(setup);
+            var log = new List<string>();
+            d.OnEvent += e =>
+            {
+                if (e.Kind == EvKind.Activated && e.Link!.Card.Name == "Mystical Space Typhoon") Interlocked.Increment(ref uses);
+                // LeftField comes before the circle's own reaction (OnEvent runs first), so the circle is still there.
+                if (e.Kind == EvKind.LeftField && e.Card is { } lm && d.Resolving is { } kl && kl.Card is { } kb && kb.Name != "Spellbinding Circle" && kb.Controller != lm.Controller
+                    && d.FieldCards.FirstOrDefault(f => f.Name == "Spellbinding Circle" && f.FaceUp && f.Controller == kb.Controller && f.Var("target") == lm.Uid + 1) is { } circ)
+                {
+                    Interlocked.Increment(ref twice);
+                    lock (Console.Out) Console.WriteLine($"  TWICE {keys[job % keys.Count]} t{d.Turn} P{kb.Controller} {kb.Name} removed {lm.Name} already bound by its circle  last: {string.Join(" | ", log.TakeLast(4))}");
+                }
+                if (e.Kind == EvKind.Destroyed && e.Other is { } by && by.Name == "Mystical Space Typhoon" && e.Card!.Controller == by.Controller)
+                {
+                    Interlocked.Increment(ref self);
+                    var opp = d.P(1 - by.Controller);
+                    lock (Console.Out) Console.WriteLine($"  SELF {keys[job % keys.Count]} t{d.Turn} {d.Phase} tp={d.TurnPlayer} P{by.Controller} hit own {e.Card.Name} (faceup={e.Card.FaceUp}); chain=[{string.Join(", ", d.Chain.Select(l => $"P{l.Player}:{l.Card.Name}"))}] opp S/T=[{string.Join(", ", opp.SpellsOnField.Select(c => c.Name))}]  last: {string.Join(" | ", log.TakeLast(3))}");
+                }
+            };
+            var ais = new[] { Make(spec, 0, rng.Next()), Make(spec, 1, rng.Next()) };
+            try { for (int steps = 0; !d.Over && steps < 4000; steps++) { var p = d.Pending!; var c = ais[p.Player].Decide(d); if (p.Kind is Ask.Main or Ask.Respond or Ask.Pick && c.Picks.Length > 0 && c.Picks[0] < p.Options.Count) { log.Add($"P{p.Player} {p.Kind} '{p.Text}' -> {p.Options[c.Picks[0]]}"); if (log.Count > 8) log.RemoveAt(0); } d.Submit(c); } }
+            catch (Exception) { }
+        });
+        Console.WriteLine($"MST activations {uses}, own-side hits {self}; circle-held monsters also destroyed by its owner {twice}");
+    }
+
     public static void Rivals(int perDeck, string spec = "Plus")
     {
         var db = CardDb.Shared;

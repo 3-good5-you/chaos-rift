@@ -80,7 +80,7 @@ void fragment() {
 		var pic = Cosmetics.Framed(Avatar, P.Frame, A);
 		pic.Position = c - new Vector2(A, A) / 2; youRoot.AddChild(pic);
 		Put(youRoot, Settings.PlayerName.ToUpperInvariant(), Title, 46, Ink, new Vector2(c.X - 400, c.Y + A / 2 + 30), new Vector2(800, 60), HorizontalAlignment.Center);
-		var deckName = (Session.ModeDeck ?? Session.Playing)?.Name ?? "";
+		var deckName = Lan.On ? (Lan.Mode == Lan.Kind.Duplicate ? Lan.DeckTitle(Lan.DupKey) : Lan.MyDeck?.Name ?? "") : (Session.ModeDeck ?? Session.Playing)?.Name ?? "";   // LAN: the deck really played (Duplicate is revealed here)
 		Put(youRoot, deckName.ToUpperInvariant(), Thin, 18, Graphite, new Vector2(c.X - 400, c.Y + A / 2 + 96), new Vector2(800, 26), HorizontalAlignment.Center);
 
 		float cx = W * 0.8f;

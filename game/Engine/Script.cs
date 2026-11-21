@@ -192,6 +192,7 @@ public sealed class Script
     public Func<Ctx, bool>? NormalSummonOk;  // its own Normal Summon condition, checked from the hand (Cave Dragon)
     public Func<Ctx, Card, int>? TributeWeightFor;       // on the monster being summoned: how many Tributes `t` counts as (Clear Vicious Knight)
     public Func<Ctx, Card, bool>? TributeAny;            // on the monster being summoned: more Tributes of this kind may be added (Cloudian - Nimbusman)
+    public Func<Ctx, Card, bool>? BattleBanish;   // a monster this card destroys by battle is banished instead of going to the GY (Dark Magician of Chaos)
     public bool LeaveToBanish;               // "If this face-up card would leave the field, banish it instead"
     public Func<Ctx, Loc, bool, bool, bool>? GraveToBanish;   // (from, by battle, by a card effect) -> banished instead of going to the GY (Destiny HERO - Departed)
     public Func<Ctx, int, int>? HandLimit;   // (player) -> that player's hand size limit, or -1 for no change (Enervating Mist)

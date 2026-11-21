@@ -18,6 +18,77 @@ public static class Lan
     public static int First;                 // engine seat that goes first
     public static int LastWinner = -2;       // last LAN duel, 0 you / 1 them / -1 draw / -2 none
 
+    /// The duel type, picked by the host (2026-11-19): one duel, best of three, Chaos, today's Limited rule, or a
+    /// Pack draft (both draft from the same two rival decks, each against the AI, then duel with what they drafted).
+    public enum Kind { Duel, Match, Chaos, Limited, Pack, Duplicate }
+
+    /// The LAN mode list (LanModes screen, 2026-11-19): name, rule line, a card for the dark side.
+    public static readonly (Kind Kind, string Name, string Line, string Art)[] Kinds =
+    {
+        (Kind.Duel, "SINGLE DUEL", "One duel with your own decks.", "Dark Magician"),
+        (Kind.Match, "MATCH", "Best of three with your own decks. You may change decks between duels.", "Blue-Eyes White Dragon"),
+        (Kind.Chaos, "CHAOS DUEL", "Every third turn the rift sets a new rule for both players.", "Chaos Emperor Dragon - Envoy of the End"),
+        (Kind.Limited, "LIMITED DUEL", "Today's rule decides what your deck may hold.", "Kuriboh"),
+        (Kind.Pack, "PACK DUEL", "You both draft a deck from the same two rival decks, then duel with it.", "Card of Sanctity"),
+        (Kind.Duplicate, "DUPLICATE DECK", "A random rival and one of their decks, the same for both players. Best of three.", "Mirror Wall"),
+    };
+    public static string KindName => Kinds.First(k => k.Kind == Mode).Name;
+    public static Kind Mode;
+    public static int RuleIndex;             // Limited: the host's rule of the day
+    public static ulong DraftSeed;           // Pack: the same packs on both PCs
+    public static Deck? PackDeck;            // Pack: what you drafted
+    public static Draft? Draft;              // Pack: the draft in progress (kept while you look at the lobby)
+    public static int Wins, Losses;          // Match / Duplicate score
+    public static string DupKey = "";        // Duplicate: the deck the host dealt for this match
+    /// Best of three (2026-11-19: Duplicate Deck is a match too, one deck for all its duels).
+    public static bool BestOf3 => Mode is Kind.Match or Kind.Duplicate;
+
+    /// Rivals with a 7-level ladder of decks.
+    public static PoC.Game.UI.RivalPanels.Rival[] Rivals => Session.Roster.Where(r => CardDb.Shared.RemasteredDeckNames().Contains($"{r.File}/x_lv1")).ToArray();
+    public static Deck FromKey(string key, string name) { var (m, e) = CardDb.Shared.Deck(key); return new Deck(name, m, e); }
+    /// Duplicate (the host's roll): a random rival, then one of that rival's level decks.
+    public static string RollDup(Rng rng)
+    {
+        var rival = Rivals[rng.Int(Rivals.Length)].File;
+        var keys = CardDb.Shared.RemasteredDeckNames().Where(k => k.StartsWith($"{rival}/x_lv")).Order(StringComparer.Ordinal).ToList();
+        return keys[rng.Int(keys.Count)];
+    }
+    public static string DeckTitle(string key) => $"{Session.Roster.FirstOrDefault(r => r.File == key.Split('/')[0])?.Name.ToUpperInvariant() ?? key}  ·  {Lang.Tr("LEVEL")} {key[^1]}";
+    public static bool MatchOver => Wins >= 2 || Losses >= 2;
+    public static Modes.Rule Rule => Modes.LimitedRules[RuleIndex % Modes.LimitedRules.Length];
+
+    /// A duel ended: who won (0 you / 1 them / -1 draw), counted for a match.
+    public static void Record(int w)
+    {
+        LastWinner = w;
+        if (BestOf3 && w == 0) Wins++;
+        if (BestOf3 && w == 1) Losses++;
+    }
+
+    /// The host's duel type arrived (or the host changed it): a new match, a new draft.
+    public static void SetMode(Kind k, int rule, ulong seed)
+    {
+        if (k != Mode || seed != DraftSeed) { PackDeck = null; Draft = null; }
+        DupKey = "";
+        (Mode, RuleIndex, DraftSeed, Wins, Losses) = (k, rule, seed, 0, 0);
+    }
+
+    public static LanLink.Msg ModeMsg() => new() { T = "mode", Mode = (int)Mode, Rule = RuleIndex, Seed = DraftSeed };
+
+    /// Decks you may bring under the duel type (Limited: only cards the rule allows, at most its copies).
+    public static bool Allowed(Deck d) => Mode != Kind.Limited || d.Main.Concat(d.Extra).All(i => Rule.Allowed(CardDb.Shared.Get(i)))
+        && d.Main.Concat(d.Extra).GroupBy(i => CardDb.Shared.Get(i).Name).All(g => g.Count() <= Modes.MaxCopies(Rule));
+
+    /// The deck you are taking into this duel.
+    public static Deck? MyDeck => Mode switch
+    {
+        Kind.Pack => PackDeck,
+        Kind.Duplicate => DupKey != "" ? FromKey(DupKey, "DUPLICATE") : null,
+        _ => Session.Playing,
+    };
+    /// Your side is set: a deck in hand, or (Duplicate) nothing to pick.
+    public static bool HaveDeck => Mode == Kind.Duplicate || MyDeck != null;
+
     public static string Name => Settings.PlayerName.ToUpperInvariant();
     public static string TheirName => Them?.Name.ToUpperInvariant() ?? "OPPONENT";
     public static Texture2D? TheirAvatar => Them != null && Settings.PictureChoices.Contains(Them.Pic) && Settings.PictureCard(Them.Pic) is { } c ? CardArt.Picture(c) : null;
@@ -44,9 +115,12 @@ public static class Lan
 
     public static PoC.Engine.DuelSetup Setup(Deck mine)
     {
+        if (Mode == Kind.Duplicate) { var dup = FromKey(DupKey, "DUPLICATE"); (TheirMain, TheirExtra) = (dup.Main.ToArray(), dup.Extra.ToArray()); mine = dup; }
         var s = new PoC.Engine.DuelSetup { Seed = Seed, FirstPlayer = First, Classic = Session.Classic };
         s.Main[Seat].AddRange(mine.Main); s.Extra[Seat].AddRange(mine.Extra);
         s.Main[1 - Seat].AddRange(TheirMain); s.Extra[1 - Seat].AddRange(TheirExtra);
+        s.Chaos = Mode == Kind.Chaos;
+        if (Mode == Kind.Limited) s.StartingLp = Rule.Lp;
         return s;
     }
 
@@ -58,5 +132,6 @@ public static class Lan
     {
         Link?.Dispose();
         Link = null; Them = null; LastWinner = -2;
+        Wins = Losses = 0; PackDeck = null; Draft = null; DupKey = "";
     }
 }

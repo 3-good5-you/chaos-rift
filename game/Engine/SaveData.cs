@@ -17,6 +17,7 @@ public static partial class SaveData
         public int Picture, Speed;
         public float Music, Sound;
         public bool Fullscreen;
+        public string? LastAddress;   // LAN: the host you joined last (prefilled; older saves: none)
     }
 
     /// Everything the save holds. Playing = index into Decks, -1 for none.

@@ -40,7 +40,7 @@
 "Too many {0}": "عدد كبير جدًا من {0}",
 "Main Deck over {0}": "المجموعة الرئيسية تتجاوز {0}",
 "Side Deck over {0}": "المجموعة الجانبية تتجاوز {0}",
-"{0} more card{1} needed": "تحتاج {0} بطاقة{1} إضافية",
+"{0} more card{1} needed": "البطاقات الناقصة: {0}",
 "Battle Phase": "مرحلة المعركة",
 "Use Place() for field zones": "استخدم Place() لمناطق الميدان",
 "Place {0} in your Spell & Trap Zone as a Continuous Spell?": "وضع {0} في منطقة السحر والفخ كبطاقة سحر مستمرة؟",
@@ -1633,5 +1633,7 @@
 "{0} def. {1} (LP {2})": "{0} هزم {1} (نقاط الحياة {2})",
 "{0} def. {1} (time limit)": "{0} هزم {1} (انتهاء الوقت)",
 "YOU def. {0}": "أنت هزمت {0}",
-"{0} def. YOU": "{0} هزمك"
+"{0} def. YOU": "{0} هزمك",
+"{0}: absorb which monster?": "{0}: أي وحش تمتص؟",
+"Shadow Spell: which monster?": "تعويذة الظل: أي وحش؟"
 }
