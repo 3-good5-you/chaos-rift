@@ -12,7 +12,7 @@ namespace PoC.Game.UI;
 /// (the PoC rounds' picks are kept in game/card_picks_round2.txt).
 public partial class DuelField
 {
-    bool fxLab, cardLab, backToLab;
+    bool fxLab, cardLab, r3Lab, backToLab;
     static string? labLaunch;        // a bug scenario to start live on the next load of this scene
     static string? labReturn;        // the lab row to come back to, by name (rows marked OK drop off on reload, so indexes shift)
     readonly Dictionary<string, Action> labShow = new();       // shown when the row is selected (scenario / effect pages)
@@ -34,6 +34,7 @@ public partial class DuelField
                          "Red-Eyes B. Dragon", "Obelisk the Tormentor", "Slifer the Sky Dragon", "The Winged Dragon of Ra", "Jinzo", "Time Wizard", "Black Luster Soldier - Envoy of the Beginning" };
         string[] them = { "Vorse Raider", "Gemini Elf", "Trap Hole", "Summoned Skull", "Feral Imp", "Gaia The Fierce Knight", "Mirror Force", "Raigeki", "Robbin' Goblin",
                           "Battle Ox", "Celtic Guardian", "Swords of Revealing Light", "Dark Hole", "Kuriboh", "Curse of Dragon", "Blue-Eyes White Dragon" };
+        if (r3Lab) { you = FsRecipes.Keys.ToArray(); them = FsRecipes.Keys.ToArray(); }   // Round 3 Lab: every Field Spell on both sides
         var s = new PoC.Engine.DuelSetup { Seed = 1, FirstPlayer = 0, Shuffle = false, Classic = true };
         List<int> Deck(string[] top) => top.Where(db.ByName.ContainsKey).Concat(Enumerable.Range(0, Math.Max(0, 40 - top.Length)).Select(i => Filler[i % Filler.Length])).Select(n => db.Named(n).Idx).ToList();   // names this card pool lacks are left out
         s.Main[0].AddRange(Deck(you)); s.Main[1].AddRange(Deck(them));
@@ -101,6 +102,7 @@ public partial class DuelField
     {
         void Add(string group, string name, params (string, Func<Task>)[] vars) => labEvents.Add((group, name, vars));
         if (cardLab) { CardLabEvents(); return; }
+        if (r3Lab) { Round3Rows((g, n, v) => Add(g, n, v)); return; }   // its own lab: phase jump, who goes first, Field Spells
 
         // Only rows still waiting on a pick are listed (user rule 2026-11-12): a row leaves the lab once it is built.
         CardFxLabEvents((g, n, v) => Add(g, n, v));   // signature card effects (DuelField.FxLab.Cards.cs)

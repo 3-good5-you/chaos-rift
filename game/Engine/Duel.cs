@@ -371,6 +371,7 @@ public sealed partial class Duel
 
     int raiseDepth;
     public int Seq;                // bumps on every observable change (coverage/debug only)
+    public int BattleNo;           // bumps per attack; "once per damage calculation" guards key on it
     public async Flow Raise(Ev e)
     {
         if (++raiseDepth > 200) { raiseDepth = 0; throw new InvalidOperationException($"Event recursion at {e}"); }
@@ -404,7 +405,9 @@ public sealed partial class Duel
             if (!c.OnField && Flags.ContainsKey($"neg{c.Uid}")) continue;
             int before = Seq;
             await s.On(X(c, e), e);
-            if (Seq != before) OnTriggered?.Invoke(c, before, e);
+            // announced by this very run (Announce at or after `before`); a reaction to an event raised inside it is not
+            bool announced = announcedFx.TryGetValue(c.Uid, out int at) && at >= before && announcedFx.Remove(c.Uid);
+            if (Seq != before && !announced) OnTriggered?.Invoke(c, before, e);
         }
         foreach (var (until, f) in watchers.ToList()) if (Turn <= until) await f(e);
         watchers.RemoveAll(w => w.until < Turn);
@@ -413,6 +416,11 @@ public sealed partial class Duel
         if (Chain.Count > 0 || resolving > 0) queued.Add(e);
         else await OpenWindow(e);
     }
+
+    readonly Dictionary<int, int> announcedFx = new();   // card uid -> Seq when its effect announced itself
+    /// An automatic effect says it starts, before its own moves (a Flip effect: the card glows as it turns up, not
+    /// after everything it did, playtest 2026-11-21 Cyber Jar); the usual call after it ran is then skipped.
+    public void Announce(Card c, Ev e) { announcedFx[c.Uid] = Seq; OnTriggered?.Invoke(c, Seq, e); }
 
     List<Card> Reactors()
     {

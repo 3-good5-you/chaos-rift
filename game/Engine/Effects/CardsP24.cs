@@ -388,8 +388,8 @@ public static partial class Scripts
             s.AddFx(f =>
             {
                 f.Label = "ATK/DEF = highest ATK"; f.Speed = 2; f.AnyTurn = true;
-                f.Can = x => Up(x) && x.Ev is { Kind: EvKind.DamageCalc } e && (e.Card == x.Self || e.Other == x.Self) && x.Self.Var("timaeuscalc") != x.D.Seq;
-                f.Cost = async x => x.Self.Vars["timaeuscalc"] = x.D.Seq;
+                f.Can = x => Up(x) && x.Ev is { Kind: EvKind.DamageCalc } e && (e.Card == x.Self || e.Other == x.Self) && x.Self.Var("timaeuscalc") != x.D.BattleNo;
+                f.Cost = async x => x.Self.Vars["timaeuscalc"] = x.D.BattleNo;
                 f.Run = async x =>
                 {
                     if (!Up(x)) return;

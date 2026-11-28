@@ -141,6 +141,15 @@ static class Scenarios
             check(s.D.P(1).Lp == 8000 - 1900, $"direct attack dealt 1900 (LP {s.D.P(1).Lp})");
         });
 
+        T("One Field Spell on the field (PoC rule): the rival's Umi destroys your Yami, a set one stays", () =>
+        {
+            var s = new Sc(new[] { "Yami" }, new[] { "Umi", "Sogen" });
+            s.Do(Act.Activate, "Yami").PassAll().EndTurn();
+            s.Do(Act.SetSpell, "Sogen").PassAll().Do(Act.Activate, "Umi").PassAll();
+            check(s.D.P(0).FieldZone == null && s.D.P(0).Grave.Any(c => c.Name == "Yami"), "Yami destroyed by the rival's Umi");
+            check(s.D.P(1).FieldZone?.Name == "Umi" && s.D.P(1).Grave.Any(c => c.Name == "Sogen"), "Umi replaced the rival's own set Sogen");
+        });
+
         T("A monster that attacked can't change position in Main Phase 2", () =>
         {
             var s = new Sc(new[] { "Neo the Magic Swordsman" }, new string[0]);
@@ -357,6 +366,30 @@ static class Scenarios
             check(s.Has(Ask.Pick) && s.D.Pending!.Options.Any(o => o.Card?.Name == "Penguin Soldier"), $"itself offered ({s.D.Pending})");
         });
 
+        T("Cyber Jar glows once, as it flips, not again after its effect (playtest 2026-11-21)", () =>
+        {
+            var s = new Sc(new[] { "Cyber Jar", "Battle Ox", "Celtic Guardian", "Mystical Elf", "Pot of Greed", "Celtic Guardian", "Mystical Elf", "Pot of Greed", "Battle Ox", "Battle Ox" }, new[] { "Gemini Elf", "Battle Ox", "Celtic Guardian", "Mystical Elf", "Pot of Greed", "Silver Fang", "Mystical Elf", "Silver Fang", "Pot of Greed", "Silver Fang", "Battle Ox" });
+            s.Do(Act.Set, "Cyber Jar").PassAll().EndTurn();
+            s.Do(Act.Summon, "Gemini Elf").AttackPos().PassAll().EndTurn();
+            var trig = new List<(int Seq, int Now)>();
+            s.D.OnTriggered += (c, b, _) => { if (c.Name == "Cyber Jar") trig.Add((b, s.D.Seq)); };
+            s.Do(Act.FlipSummon, "Cyber Jar");
+            for (int k = 0; k < 30 && s.D.Pending is { } p && p.Kind != Ask.Main; k++) { if (p.Kind == Ask.Position) s.AttackPos(); else s.Pass(); }
+            check(trig.Count == 1 && trig[0].Seq == trig[0].Now, $"Cyber Jar triggered {trig.Count}x ({string.Join(", ", trig)})");
+        });
+
+        T("Injection Fairy Lily activates once per damage calculation (playtest 2026-11-21)", () =>
+        {
+            var s = new Sc(new[] { "Injection Fairy Lily" }, new[] { "Battle Ox" });
+            s.Do(Act.Summon, "Injection Fairy Lily").AttackPos().PassAll().EndTurn();
+            s.Do(Act.Summon, "Battle Ox").AttackPos().PassAll().EndTurn();
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Injection Fairy Lily", "Battle Ox");
+            int used = 0;
+            for (int k = 0; k < 20 && s.Has(Ask.Respond); k++)
+                if (s.D.Pending!.Options.Any(o => o.Card?.Name == "Injection Fairy Lily")) { used++; s.Respond("Injection Fairy Lily"); } else s.Pass();
+            check(used == 1 && s.D.P(0).Lp == 6000 && s.D.P(1).Lp == 8000 - (3400 - 1700), $"used {used}x, LP {s.D.P(0).Lp}/{s.D.P(1).Lp}");
+        });
+
         T("Morphing Jar #2: every excavated monster counts, Tokens don't (playtest 2026-11-20)", () =>
         {
             var s = new Sc(new[] { "Morphing Jar #2", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon" }, new[] { "Blue-Eyes White Dragon", "Blue-Eyes White Dragon" });
@@ -369,6 +402,19 @@ static class Scenarios
             for (int k = 0; k < 10 && s.Has(Ask.Respond); k++) s.Pass();
             // Jar + 2 Elves went back in; 1 and 2 monsters came out again (whatever their Level).
             check(Mons(0) == m0 && Mons(1) == m1, $"monsters left in Deck {Mons(0)}/{m0}, {Mons(1)}/{m1}");
+        });
+
+        T("Van'Dalgyon: Special Summoned from the hand after a Counter Trap negates a Spell (bug test 2026-11-28)", () =>
+        {
+            var s = new Sc(new[] { "Magic Jammer", "Van'Dalgyon the Dark Dragon Lord" }, new[] { "Pot of Greed" });
+            s.Do(Act.SetSpell, "Magic Jammer").EndTurn();
+            int lp = s.D.P(1).Lp;
+            s.Do(Act.Activate, "Pot of Greed").Respond("Magic Jammer");
+            if (s.Has(Ask.Pick)) s.Pick(Filler);   // Magic Jammer's discard
+            for (int k = 0; k < 10 && s.D.Pending is { } p && !(p.Kind == Ask.YesNo && p.Text.Contains("Van'Dalgyon")); k++) { if (s.Has(Ask.Respond)) s.Pass(); else break; }
+            check(s.Has(Ask.YesNo), $"no Van'Dalgyon offer ({s.D.Pending})");
+            s.Yes(); s.AttackPos(); s.PassAll();
+            check(s.Mon(0, "Van'Dalgyon the Dark Dragon Lord") != null && s.D.P(1).Lp == lp - 1500, $"Van'Dalgyon on field: {s.Mon(0, "Van'Dalgyon the Dark Dragon Lord") != null}, opp LP {s.D.P(1).Lp}/{lp}");
         });
 
         T("Bottomless Trap Hole banishes without touching the GY (playtest 2026-11-20)", () =>
@@ -390,6 +436,16 @@ static class Scenarios
             while (s.Has(Ask.Pick)) s.D.Submit(new Command(s.D.Pending!.Player, Enumerable.Range(0, s.D.Pending.Min).ToArray()));
             s.PassAll();
             check(s.D.P(0).Grave.Count == 0 && s.D.P(1).Grave.Count == 0 && s.D.P(1).Banished.Count >= 5, $"GY {s.D.P(0).Grave.Count}/{s.D.P(1).Grave.Count}, banished {s.D.P(0).Banished.Count}/{s.D.P(1).Banished.Count}");
+        });
+
+        T("Sword of Deep-Seated discarded from the hand goes back to the Deck (playtest 2026-11-22)", () =>
+        {
+            var s = new Sc(new[] { "Card Destruction", "Sword of Deep-Seated" }, new string[0]);
+            var sword = s.D.Cards.First(c => c.Name == "Sword of Deep-Seated" && c.Owner == 0);
+            s.Do(Act.Activate, "Card Destruction").PassAll();
+            while (s.Has(Ask.Pick)) s.D.Submit(new Command(s.D.Pending!.Player, Enumerable.Range(0, s.D.Pending.Min).ToArray()));
+            s.PassAll();
+            check(sword.Loc != Loc.Grave && !s.D.P(0).Grave.Contains(sword), $"Sword {sword.Loc}");
         });
 
         T("Revival Jam banished by battle (Banisher of the Light) doesn't offer its revival", () =>
@@ -447,6 +503,49 @@ static class Scenarios
 
         // Strategy the learned board value has to get right (user, 2026-10-30): positions and holding a trap.
         void CpuAnswers(Sc s, Ai ai) { while (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)) { if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass(); } }
+        foreach (int level in new[] { 1, 5, 7 })
+        foreach (ulong seed in new ulong[] { 1, 20, 37 })
+        T($"CPU level {level} seed {seed}: Reinforcements stays Set when its only face-up target is the attacker", () =>
+        {
+            // user 2026-11-21: the rival boosted the player's monster
+            var s = new Sc(new[] { "Battle Ox" }, new[] { "Reinforcements", "Celtic Guardian" });
+            s.Do(Act.Summon, "Battle Ox").PassAll().EndTurn();
+            s.Do(Act.Set, "Celtic Guardian").Do(Act.SetSpell, "Reinforcements").EndTurn();
+            var ai = Ai.ForLevel(1, seed, level);
+            s.Do(Act.ToBattle); CpuAnswers(s, ai);
+            s.Do(Act.Attack, "Battle Ox", "Celtic Guardian"); CpuAnswers(s, ai);
+            var ox = s.D.P(0).MonstersOnField.First(m => m.Name == "Battle Ox");
+            check(s.D.Atk(ox) == 1700, $"Battle Ox at {s.D.Atk(ox)} ATK");
+        });
+        foreach (ulong seed in new ulong[] { 1, 20, 37 })
+        T($"CPU seed {seed}: Reinforcements goes on the monster being attacked, not the CPU's best", () =>
+        {
+            var s = new Sc(new[] { Filler, Filler, Filler, Filler, Filler, Filler, "Battle Ox" }, new[] { "Reinforcements", "Celtic Guardian", "Gaia The Fierce Knight" });
+            Put(s, 0, "Battle Ox"); Put(s, 1, "Celtic Guardian"); Put(s, 1, "Gaia The Fierce Knight");
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Reinforcements").EndTurn();
+            var ai = new Ai(1, seed, Brain.Plus);
+            s.Do(Act.ToBattle); CpuAnswers(s, ai);
+            s.Do(Act.Attack, "Battle Ox", "Celtic Guardian"); CpuAnswers(s, ai);
+            var gaia = s.D.P(1).MonstersOnField.First(m => m.Name == "Gaia The Fierce Knight");
+            check(s.D.P(1).Grave.Any(c => c.Name == "Reinforcements") && s.D.Atk(gaia) == 2300, $"Gaia at {s.D.Atk(gaia)} ATK");
+        });
+        foreach (ulong seed in new ulong[] { 1, 20, 37 })
+        T($"CPU seed {seed}: Snake Fang lets its attacker through the wall it attacks", () =>
+        {
+            var s = new Sc(new[] { "Giant Soldier of Stone", "Gaia The Fierce Knight" }, new[] { "Snake Fang", "Battle Ox" });
+            var wall = Put(s, 0, "Giant Soldier of Stone"); wall.Defense = true;
+            Put(s, 0, "Gaia The Fierce Knight"); Put(s, 1, "Battle Ox");
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Snake Fang").EndTurn().EndTurn();
+            var ai = new Ai(1, seed, Brain.Plus);
+            s.Do(Act.ToBattle);
+            while (s.Has(Ask.Respond)) { if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass(); }
+            check(s.D.P(1).Spells.Any(c => c?.Name == "Snake Fang" && !c.FaceUp), "Snake Fang went off before any attack");
+            s.Do(Act.Attack, "Battle Ox", "Giant Soldier of Stone"); CpuAnswers(s, ai);
+            var gaia = s.D.P(0).MonstersOnField.First(m => m.Name == "Gaia The Fierce Knight");
+            check(s.D.P(0).Grave.Any(c => c.Name == "Giant Soldier of Stone") && s.D.Def(gaia) == 2100, $"wall {wall.Loc}, Gaia DEF {s.D.Def(gaia)}");
+        });
         foreach (int level in new[] { 1, 3, 5, 7 })
         foreach (ulong seed in new ulong[] { 3, 41 })
         {
@@ -491,6 +590,63 @@ static class Scenarios
             s.Do(Act.ToBattle).PassAll();
             check(s.D.Pending!.Options.Any(o => o.Act == Act.Attack && o.Target == null), "no direct attack");
             check(!s.D.Pending!.Options.Any(o => o.Act == Act.Attack && o.Target != null), "Fisherman attackable");
+        });
+
+        T("Chimeratech Overdragon taken by Change of Heart attacks directly", () =>
+        {
+            var s = new Sc(new[] { Filler, Filler, Filler, Filler, Filler, Filler, "Change of Heart" }, new[] { Filler, Filler, Filler, Filler, Filler, Filler, "Chimeratech Overdragon" });
+            var ch = s.D.P(1).Deck.Concat(s.D.P(1).Hand).Concat(s.D.P(1).Extra).First(c => c.Name == "Chimeratech Overdragon");
+            s.D.P(1).Extra.Remove(ch); s.D.Place(ch, 1, Loc.Monster); ch.FaceUp = true; ch.Vars["matcount"] = 3; ch.Summoned = SummonKind.Fusion;
+            s.EndTurn();
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Chimeratech Overdragon", "direct").PassAll(); s.EndTurn();
+            s.Do(Act.Activate, "Change of Heart").Pick("Chimeratech Overdragon").PassAll();
+            s.Do(Act.ToBattle).PassAll();
+            check(s.D.Pending!.Options.Any(o => o.Act == Act.Attack && o.Card?.Name == "Chimeratech Overdragon" && o.Target == null), $"no direct attack: {s.D.Pending}");
+        });
+
+        T("Chimeratech Overdragon attacks directly after Change of Heart takes the only monster", () =>
+        {
+            var s = new Sc(new[] { Filler, Filler, Filler, Filler, Filler, Filler, "Change of Heart" }, new[] { Filler, Filler, Filler, Filler, Filler, Filler, "Battle Ox" }, extra0: new[] { "Chimeratech Overdragon" });
+            var ch = s.D.P(0).Extra.First(); s.D.P(0).Extra.Remove(ch); s.D.Place(ch, 0, Loc.Monster); ch.FaceUp = true; ch.Vars["matcount"] = 3; ch.Summoned = SummonKind.Fusion;
+            Put(s, 1, "Battle Ox");
+            s.EndTurn(); s.EndTurn();
+            s.Do(Act.Activate, "Change of Heart").Pick("Battle Ox").PassAll();
+            s.Do(Act.ToBattle).PassAll();
+            check(s.D.Pending!.Options.Any(o => o.Act == Act.Attack && o.Card?.Name == "Chimeratech Overdragon" && o.Target == null), $"no direct attack: {s.D.Pending}");
+        });
+
+        T("Overload Fusion Chimeratech taken by Change of Heart attacks directly", () =>
+        {
+            var s = new Sc(new[] { "Overload Fusion", "Cyber Dragon", "Cyber Dragon", "Cyber Dragon", Filler }, new[] { "Change of Heart" }, extra0: new[] { "Chimeratech Overdragon" });
+            Put(s, 0, "Cyber Dragon"); Put(s, 0, "Cyber Dragon"); Put(s, 0, "Cyber Dragon");
+            s.EndTurn(); s.EndTurn();
+            s.Do(Act.Activate, "Overload Fusion").PassAll();
+            while (s.D.Pending is { Kind: Ask.Pick } p && p.Options.Any(o => o.Card?.Name is "Chimeratech Overdragon" or "Cyber Dragon"))
+                s.Pick(p.Options.First(o => o.Card != null).Card!.Name);
+            s.AttackPos().PassAll();
+            var ch = s.Mon(0, "Chimeratech Overdragon");
+            check(ch != null && ch.Var("matcount") == 3, $"fused with 3 ({ch?.Var("matcount")}) {s.D.Pending}");
+            s.EndTurn();
+            s.Do(Act.Activate, "Change of Heart").Pick("Chimeratech Overdragon").PassAll();
+            s.Do(Act.ToBattle).PassAll();
+            check(s.D.Pending!.Options.Any(o => o.Act == Act.Attack && o.Card?.Name == "Chimeratech Overdragon" && o.Target == null), $"no direct attack: {s.D.Pending}");
+        });
+
+        T("Future Fusion Chimeratech: ATK from the materials sent, direct attack deals it", () =>
+        {
+            var s = new Sc(new[] { "Future Fusion", Filler, Filler, Filler, Filler, "Cyber Dragon", "Cyber Dragon", "Cyber Dragon", "Cyber Dragon" }, new[] { "Change of Heart" }, extra0: new[] { "Chimeratech Overdragon" });
+            s.Do(Act.Activate, "Future Fusion").PassAll(); s.EndTurn(); s.EndTurn();
+            for (int g = 0; g < 10 && s.D.Pending is { Kind: Ask.Pick } p && p.Options.Any(o => o.Card?.Name is "Chimeratech Overdragon" or "Cyber Dragon"); g++)
+                s.Pick(p.Options.First(o => o.Card != null).Card!.Name);
+            check(s.D.P(0).Grave.Count(c => c.Name == "Cyber Dragon") >= 2, $"2+ Cyber Dragons sent ({s.D.P(0).Grave.Count(c => c.Name == "Cyber Dragon")}) {s.D.Pending}");
+            s.EndTurn(); s.EndTurn();
+            s.AttackPos().PassAll();
+            var ch = s.Mon(0, "Chimeratech Overdragon");
+            check(ch != null && s.D.Atk(ch) == 800 * s.D.P(0).Grave.Count(c => c.Name == "Cyber Dragon"), $"ATK 800 x sent ({(ch == null ? -1 : s.D.Atk(ch))}) {s.D.Pending}");
+            s.EndTurn();
+            s.Do(Act.Activate, "Change of Heart").Pick("Chimeratech Overdragon").PassAll();
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Chimeratech Overdragon", "direct").PassAll();
+            check(s.D.P(0).Lp == 8000 - s.D.Atk(ch!), $"direct damage (LP {s.D.P(0).Lp}, ATK {s.D.Atk(ch!)}, loc {ch!.Loc} ctl {ch.Controller}) {s.D.Pending}");
         });
 
         T("Total Defense Shogun: Flip Summon goes to Defense; attacks from Defense with its ATK", () =>

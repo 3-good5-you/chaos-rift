@@ -14,7 +14,7 @@ namespace PoC.Game.UI;
 /// `--autoplay` lets the demo bot play your side; `--selftest` clicks through these same handlers at random.
 public partial class DuelField
 {
-    enum Hint { None, Action, Target, Picked, Linked }
+    enum Hint { None, Action, Target, Picked, Linked, Aimed }
 
     sealed record CardAct(string Name, int Index); // Index -1 = attack (enter target mode)
 
@@ -70,6 +70,7 @@ public partial class DuelField
         acts.Clear(); actSel.Clear(); pileActs.Clear(); picked.Clear(); attacker = -1;
         HealBoard();
         if (handLine != null && !LinePickable(p)) ReturnHand();   // a revealed hand goes back unless this picks from it
+        ShowAims();
         switch (p.Kind)
         {
             case Ask.Main or Ask.Battle:
@@ -111,7 +112,7 @@ public partial class DuelField
         ask = null; answer = null; phasePrompt = null;
         pulse?.Kill(); phaseCircle.Scale = Vector2.One;
         acts.Clear(); pileActs.Clear(); picked.Clear(); attacker = -1;
-        CloseSheet(); CloseMenu();
+        CloseSheet(); CloseMenu(); ClearAims();
         RefreshHints();
         return cmd;
     }
@@ -183,6 +184,7 @@ public partial class DuelField
             }
         }
         foreach (var uid in linked) hints[uid] = Hint.Linked;
+        foreach (var uid in aimed) hints[uid] = Hint.Aimed;   // a chain link targets it (DuelField.Aim.cs)
         foreach (var v in views.Values) Aura(v);
     }
 
@@ -197,6 +199,7 @@ public partial class DuelField
             Hint.Target => new Color(1f, 0.35f, 0.25f),
             Hint.Picked => new Color(1f, 1f, 1f),
             Hint.Linked => new Color(0.4f, 0.9f, 1f),
+            Hint.Aimed => AimRed,
             _ => v.S.Side == 0 ? Pm.You : Pm.Them,
         };
         ((ShaderMaterial)v.Aura.MaterialOverride).SetShaderParameter("col", c);
@@ -248,6 +251,7 @@ public partial class DuelField
     /// (a card's next action, the phase menu) is handled where it always was.
     public override void _Input(InputEvent e)
     {
+        if (emWheelInput != null) { emWheelInput(e); return; }   // the emote wheel is open (DuelField.Emotes.cs)
         if (lab || duelMenu != null || e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) return;
         if (attacker >= 0) CancelAttack();
         else if (ask is { Kind: Ask.Respond or Ask.YesNo } p && !(hovered >= 0 && acts.TryGetValue(hovered, out var l) && l.Count > 1)
@@ -410,6 +414,7 @@ public partial class DuelField
         var at = top ? new Vector2(W / 2 - w / 2, 24) : new Vector2(W / 2 - w / 2, H * 0.46f - h / 2);
         sheet = Box(hud, new Rect2(at, new Vector2(w, h)), Glass(RivalPanels.Gold * new Color(1, 1, 1, 0.8f), 0.25f));
         sheet.MouseFilter = MouseFilterEnum.Stop;
+        Draggable(sheet);
         var tl = Put(sheet, title, Cond, 26, Colors.White, new Vector2(20, 10), new Vector2(w - 40, 46), HorizontalAlignment.Center);
         tl.VerticalAlignment = VerticalAlignment.Center;
         FitWrap(tl, new Vector2(w - 40, 46), 26, 13);

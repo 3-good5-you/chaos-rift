@@ -343,7 +343,7 @@ public static partial class Scripts
                 {
                     var t = await x.D.PickOne(p, x.D.P(p).Grave.Where(c => c.Data.IsMonster), "Spear Cretin: Special Summon 1 monster", x.Self, optional: true);
                     if (t == null) continue;
-                    bool set = await x.D.ChooseText(p, "Position", new[] { "Attack Position", "Face-down Defense" }, x.Self) == 1;
+                    bool set = await x.D.ChoosePosition(p, t, allowSet: true);
                     await x.D.SpecialSummon(t, p, set, faceUp: !set, by: x.Self);
                 }
             }

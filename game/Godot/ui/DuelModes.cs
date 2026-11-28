@@ -17,7 +17,7 @@ public partial class DuelModes : RiftMenu
     /// The engine's modes plus the two that left the main menu on 2026-11-17 (TOURNAMENT, LAN DUEL), switched by name.
     static readonly Modes.Info[] Items = Modes.All.Concat(new Modes.Info[]
     {
-        new(GameMode.Regular, "TOURNAMENT", "Eight duelists, one bracket, best of three. Lose once and you are out.", "Champion: 3,000 DP + 6 cards", true),
+        new(GameMode.Regular, "TOURNAMENT", "Eight duelists, one bracket, best of three. Lose once and you are out.", "Champion: 1,500 DP + 3 cards", true),
         new(GameMode.Regular, "LAN DUEL", "Duel a friend on the same network, or over Hamachi.", "Just you and a friend", true),
     }).ToArray();
     protected override int ItemCount => Items.Length;

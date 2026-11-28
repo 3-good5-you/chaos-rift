@@ -354,8 +354,9 @@ public partial class LanLobby : RiftMenu
         Session.Mode = Lan.Mode switch { Lan.Kind.Chaos => GameMode.Chaos, Lan.Kind.Limited => GameMode.Limited, Lan.Kind.Pack => GameMode.Pack, _ => GameMode.Regular };
         Session.Rule = Lan.Mode == Lan.Kind.Limited ? Lan.Rule : null;
         Session.Run = null; Session.Puzzle = null; Session.MatchDeck = null; Session.ModeDeck = null;
+        Session.RpsCall = true;   // who goes first: rock-paper-scissors on the field (DuelField.CallFirst)
         // Transition ignores a new change while the curtain that brought us here is still running.
-        GetTree().CreateTimer(Math.Max(0.05, 1.0 - clock)).Timeout += () => Transition.Go(this, "res://ui/TurnOrder.tscn");
+        GetTree().CreateTimer(Math.Max(0.05, 1.0 - clock)).Timeout += () => Transition.Go(this, "res://ui/field/DuelField.tscn");
     }
 
     void Pump()

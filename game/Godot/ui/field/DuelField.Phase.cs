@@ -10,7 +10,7 @@ public partial class DuelField
 {
     Label phaseTurn = null!, phaseName = null!;
     Panel phaseCircle = null!;
-    Panel? phaseMenu;
+    Control? phaseMenu;
     Tween? pulse;
     int lastTurn = -1;
     Prompt? phasePrompt;
@@ -112,20 +112,46 @@ public partial class DuelField
         if (i >= 0) Answer(i);
     }
 
+    /// Right click on the phase circle (picked in the Round 3 Lab, 2026-11-22): the phases you can go to fan out as pills
+    /// on an arc to the circle's left, in order top to bottom (BATTLE, MAIN 2, END TURN). Right click again closes it.
     void OpenMenu(Prompt p)
     {
-        CloseMenu();
-        var opts = Enumerable.Range(0, p.Options.Count).Where(i => PhaseActs.Contains(p.Options[i].Act)).ToList();
-        float h = 54 + opts.Count * 54;
-        phaseMenu = Box(hud, new Rect2(phaseCircle.Position + new Vector2(-300, phaseCircle.Size.Y / 2 - h / 2), new Vector2(280, h)), Glass(phaseColor * new Color(1, 1, 1, 0.8f), 0.25f));
-        Put(phaseMenu, "GO TO", Cond, 20, new Color(1, 1, 1, 0.6f), new Vector2(0, 12), new Vector2(280, 26), HorizontalAlignment.Center);
-        for (int k = 0; k < opts.Count; k++)
+        if (phaseMenu != null) { CloseMenu(); return; }
+        var opts = Enumerable.Range(0, p.Options.Count).Where(i => PhaseActs.Contains(p.Options[i].Act))
+            .OrderBy(i => Array.IndexOf(PhaseActs, p.Options[i].Act)).ToList();
+        if (opts.Count == 0) return;
+        var cc = phaseCircle.Position + phaseCircle.Size / 2;
+        var menu = phaseMenu = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
+        hud.AddChild(menu);
+        Sfx("SE_DECK_WINDOW_OPEN");
+        int n = opts.Count;
+        for (int k = 0; k < n; k++)
         {
             int idx = opts[k];
-            phaseMenu.AddChild(Chips.Make(PhaseActName(p.Options[idx].Act), new Vector2(20, 46 + k * 54), new Vector2(240, 44), () => Answer(idx), 20));
+            var act = p.Options[idx].Act;
+            var col = act == Act.ToBattle ? FxEmber : act == Act.EndTurn ? EmSilver : RivalPanels.Gold;
+            var s = new Vector2(200, 50);
+            var pill = new Panel { Size = s, PivotOffset = s / 2, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
+            pill.AddThemeStyleboxOverride("panel", EmBox(new Color(0.03f, 0.032f, 0.045f, 0.94f), col, 25, 2, 0.5f, 12));
+            var l = Put(pill, PhaseActName(act), Cond, 21, Colors.White, new Vector2(16, 0), new Vector2(s.X - 16, s.Y), HorizontalAlignment.Center);
+            l.VerticalAlignment = VerticalAlignment.Center;
+            pill.AddChild(new ColorRect { Position = new Vector2(18, s.Y / 2 - 4), Size = new Vector2(8, 8), Color = col, Rotation = Mathf.Pi / 4, PivotOffset = new Vector2(4, 4), MouseFilter = MouseFilterEnum.Ignore });
+            pill.MouseEntered += () => pill.CreateTween().TweenProperty(pill, "scale", new Vector2(1.06f, 1.06f), 0.1);
+            pill.MouseExited += () => pill.CreateTween().TweenProperty(pill, "scale", Vector2.One, 0.1);
+            pill.GuiInput += e =>
+            {
+                if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                CancelAttack(); CloseMenu(); Answer(idx);
+            };
+            menu.AddChild(pill);
+            // > 180 degrees = above the circle's middle; the pill's right end sits on the arc, 148 px out (the circle is 75)
+            float ang = Mathf.DegToRad(180 + ((n - 1) / 2f - k) * 31);
+            var home = cc + Vector2.FromAngle(ang) * 148 - new Vector2(s.X, s.Y / 2);
+            pill.Position = cc - s / 2; pill.Modulate = new Color(1, 1, 1, 0);
+            var tw = pill.CreateTween().SetParallel();
+            tw.TweenProperty(pill, "position", home, 0.26).SetDelay(k * 0.045).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+            tw.TweenProperty(pill, "modulate:a", 1f, 0.16).SetDelay(k * 0.045);
         }
-        phaseMenu.Modulate = new Color(1, 1, 1, 0);
-        CreateTween().TweenProperty(phaseMenu, "modulate:a", 1f, 0.15);
     }
 
     void CloseMenu()

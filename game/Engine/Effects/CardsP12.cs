@@ -298,7 +298,10 @@ public static partial class Scripts
                         {
                             var c = await x.Pick(x.My.Deck.Where(c => !used.Contains(c) && m.Ok(c)), $"Send {m.Label} from your Deck to the GY");
                             if (c != null) used.Add(c);
+                            // "1+" (Chimeratech Overdragon): as many more as you like.
+                            while (c != null && m.More && (c = await x.Pick(x.My.Deck.Where(d => !used.Contains(d) && m.Ok(d)), $"Send more {m.Label}? Pick none to stop", optional: true)) != null) used.Add(c);
                         }
+                        x.Self.Vars["futuremats"] = used.Count;
                         foreach (var c in used) await x.D.ToGrave(c, x.Self);
                         x.D.Shuffle(x.Me);
                     }
@@ -306,7 +309,9 @@ public static partial class Scripts
                     {
                         string name = x.D.Db.Get(x.Self.Var("futureidx") - 1).Name;
                         var f = x.My.Extra.FirstOrDefault(c => c.Name == name && x.D.CanSpecialSummon(c, x.Me, SummonKind.Fusion, x.Self));
-                        if (f != null && await x.D.SpecialSummon(f, x.Me, await x.D.ChoosePosition(x.Me, f), kind: SummonKind.Fusion, by: x.Self)) Tie(x, f);
+                        if (f == null) return;
+                        f.Vars["matcount"] = x.Self.Var("futuremats");   // before the Summon: Overdragon's ATK is 800 x materials sent
+                        if (await x.D.SpecialSummon(f, x.Me, await x.D.ChoosePosition(x.Me, f), kind: SummonKind.Fusion, by: x.Self)) Tie(x, f);
                     }
                 }
                 if (e.Is(EvKind.LeftField, x.Self) && TiedMonster(x) is { Loc: Loc.Monster } t) { x.D.Flags.Remove($"tie{x.Self.Uid}"); await x.D.Destroy(t, x.Self); }

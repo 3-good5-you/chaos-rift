@@ -10,6 +10,10 @@ public static class Settings
 
     public static float Music = 0.8f, Sound = 0.9f;   // 0..1
     public static int Speed;                         // index into Speeds
+    /// Response windows in a duel: 0 ON = ask at every one you can answer, 1 AUTO = only when it matters (DuelField.Worth),
+    /// 2 OFF = never ask (2026-11-21). Changed in Options or by the tab on your profile in a duel.
+    public static readonly string[] ResponseModes = { "ON", "AUTO", "OFF" };
+    public static int Responses = 1;
     public static bool Fullscreen = true;
     public static string PlayerName = "Player";
     public static string LastAddress = "";   // LAN: the host you joined last
@@ -38,7 +42,7 @@ public static class Settings
     /// The options as the save file holds them.
     public static SaveData.Options Saved
     {
-        get => new() { Name = PlayerName, Picture = Picture, Music = Music, Sound = Sound, Speed = Speed, Fullscreen = Fullscreen, BanList = DeckRules.LimitGame, Lang = Lang.Code, LastAddress = LastAddress };
+        get => new() { Name = PlayerName, Picture = Picture, Music = Music, Sound = Sound, Speed = Speed, Responses = Responses, Fullscreen = Fullscreen, BanList = DeckRules.LimitGame, Lang = Lang.Code, LastAddress = LastAddress };
         set
         {
             var n = value.Name.Trim();
@@ -46,6 +50,7 @@ public static class Settings
             Picture = PictureChoices.Contains(value.Picture) ? value.Picture : Picture;
             Music = Math.Clamp(value.Music, 0, 1); Sound = Math.Clamp(value.Sound, 0, 1);
             Speed = Math.Clamp(value.Speed, 0, Speeds.Length - 1);
+            Responses = Math.Clamp(value.Responses, 0, ResponseModes.Length - 1);
             Fullscreen = value.Fullscreen;
             Lang.Set(value.Lang ?? "en");   // older saves: null → English
             LastAddress = value.LastAddress ?? "";

@@ -281,6 +281,48 @@ static class League
         Console.WriteLine($"MST activations {uses}, own-side hits {self}; circle-held monsters also destroyed by its owner {twice}");
     }
 
+    /// Which side each CPU card's target picks land on (user 2026-11-21: boosts on the player's monster). One line per
+    /// card name: picks of the opponent's cards / of its own, and the card text, for a by-hand read.
+    public static void TargetSides(int n, string spec)
+    {
+        var db = CardDb.Shared;
+        Scripts.Get(db.Named("Pot of Greed"));
+        new Ai(0, 0);
+        var keys = db.RemasteredDeckNames().ToList();
+        var tally = new System.Collections.Concurrent.ConcurrentDictionary<string, int[]>();
+        Parallel.For(0, n, Cores, job =>
+        {
+            var rng = new Rng((ulong)(job * 7919 + 5));
+            var (m0, x0) = db.Deck(keys[job % keys.Count]); var (m1, x1) = db.Deck(keys[(job * 7 + 3) % keys.Count]);
+            var setup = new DuelSetup { Seed = rng.Next(), FirstPlayer = job % 2 };
+            setup.Main[0].AddRange(m0); setup.Extra[0].AddRange(x0); setup.Main[1].AddRange(m1); setup.Extra[1].AddRange(x1);
+            var d = new Duel(setup);
+            var ais = new[] { Make(spec, 0, rng.Next()), Make(spec, 1, rng.Next()) };
+            try
+            {
+                for (int steps = 0; !d.Over && steps < 4000; steps++)
+                {
+                    var p = d.Pending!; var c = ais[p.Player].Decide(d);
+                    if (p.Kind == Ask.Pick && p.Source is { } src && src.Controller == p.Player)
+                        foreach (int i in c.Picks)
+                            if (i >= 0 && i < p.Options.Count && p.Options[i].Card is { OnField: true, Data.IsMonster: true } t)
+                            {
+                                var row = tally.GetOrAdd($"{src.Name}\t{p.Text}", _ => new int[2]);
+                                Interlocked.Increment(ref row[t.Controller == p.Player ? 1 : 0]);
+                            }
+                    d.Submit(c);
+                }
+            }
+            catch (Exception) { }
+        });
+        foreach (var (k, v) in tally.OrderBy(k => k.Key))
+        {
+            var name = k.Split('\t')[0];
+            var desc = db.Named(name).Desc.Replace('\n', ' ');
+            Console.WriteLine($"{v[0],5} opp {v[1],5} own | {k} | {desc[..Math.Min(160, desc.Length)]}");
+        }
+    }
+
     public static void Rivals(int perDeck, string spec = "Plus")
     {
         var db = CardDb.Shared;

@@ -18,6 +18,7 @@ public partial class DuelField
         // announce it a second time (playtest 2026-11-20: Witch of the Black Forest, Penguin Soldier played it twice).
         if (flashedAt.Remove(c.Uid, out int fs) && fs > seqBefore) return;
         int i = steps.FindIndex(s => s.Seq > seqBefore);
+        if (i < 0 && seqBefore == D.Seq) i = steps.Count;   // announced before its moves (Duel.Announce): it comes next
         if (i < 0) return;   // already shown
         var at = i > 0 ? steps[i - 1] : Shown();
         steps.Insert(i, new Step { Ev = new Ev { Kind = EvKind.Triggered, Card = c, Player = c.Controller }, Phase = at.Phase, Tp = at.Tp, Turn = at.Turn, Chain = at.Chain, Lp = (int[])at.Lp.Clone(), Cards = at.Cards, Seq = seqBefore, Cause = cause });

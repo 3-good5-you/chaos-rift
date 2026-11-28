@@ -170,7 +170,7 @@ public partial class UiSmoke : Node
         await Tap("DUEL"); await Wait(1.2);
         Check(Scene is DuelSetup && Session.Run != null && Labels().Any(l => l.Text == "GAUNTLET"), "floor 1 DUEL opens setup");
         await Tap("START DUEL"); await Wait(2);
-        Check(Scene is TurnOrder, "gauntlet START goes to the coin toss");
+        Check(Scene is DuelField, "gauntlet START goes to the field (rock-paper-scissors)");
         await Go("res://ui/DuelModes.tscn");
         Check(Session.Run == null, "back at the modes, the run is cleared");
         await Tap("LEGEND"); await Wait(1.2);
@@ -184,7 +184,7 @@ public partial class UiSmoke : Node
         Check(Session.Draft!.Done && Labels().Any(l => l.Text == "BEST OF 3"), "the draft ends on your deck");
         await Shot("8_pack_deck");
         await Tap("BEST OF 3"); await Wait(1.5);
-        Check(Scene is TurnOrder && Session.Match && Session.ModeDeck is { Main.Count: >= 40 } && Session.RivalDeck?.Name == "RIVAL DRAFT", "BEST OF 3 starts a match with both drafted decks");
+        Check(Scene is DuelField && Session.Match && Session.ModeDeck is { Main.Count: >= 40 } && Session.RivalDeck?.Name == "RIVAL DRAFT", "BEST OF 3 starts a match with both drafted decks");
         int decksBefore = Session.Decks.Count;
         await Go("res://ui/DuelModes.tscn");
         await Tap("LIMITED DUEL"); await Wait(1.5);
@@ -213,7 +213,7 @@ public partial class UiSmoke : Node
         await Tap("SINGLE DUEL");
         GD.Print($"deck in use: {Session.Playing?.Name ?? "none"}");
         await Tap("START DUEL"); await Wait(2.5);
-        Check(Scene is TurnOrder, $"START DUEL goes to the coin toss (now {Scene?.Name})");
+        Check(Scene is DuelField, $"START DUEL goes to the field (now {Scene?.Name})");
         // ---- Tournament: DUEL -> step 2 shows the round
         Session.Tour = null;
         await Go("res://ui/Tournament.tscn");

@@ -5,6 +5,7 @@ namespace PoC.Game.UI;
 
 /// Fixed duels that stop at one moment, for screenshots and manual checks (`--scenario=NAME`):
 /// respond — Kaiba summons Gemini Elf into your set Trap Hole: the chain prompt.
+/// aim     — two set Mirror Force + Dust Tornado; Kaiba's MST targets the second Mirror Force: the TARGET marker.
 /// search  — Sangan is destroyed in battle: its deck search.
 /// boost   — Feral Imp with Sword of Dark Destruction (ATK up, DEF down), Celtic Guardian with Axe of
 ///           Despair, Yami weakening Kaiba's Fairy; your Main Phase.
@@ -32,6 +33,7 @@ public partial class DuelField
         switch (scenario)
         {
             case "respond": you = new[] { "Trap Hole", "Mystical Elf", "Silver Fang", "Battle Ox", "Celtic Guardian" }; them = new[] { "Gemini Elf" }; break;
+            case "aim": you = new[] { "Mirror Force", "Mirror Force", "Dust Tornado", "Mystical Elf", "Silver Fang" }; them = new[] { "Mystical Space Typhoon" }; break;
             case "barrel": you = new[] { "Mystical Elf", "Silver Fang", "Barrel Dragon", "Battle Ox", "Celtic Guardian" }; them = new[] { "Gemini Elf" }; break;
             case "timewizard": you = new[] { "Time Wizard", "Mystical Elf", "Silver Fang", "Battle Ox", "Celtic Guardian" }; them = new[] { "Gemini Elf" }; break;
             case "dice": you = new[] { "Celtic Guardian", "Graceful Dice", "Mystical Elf", "Silver Fang", "Battle Ox" }; them = new[] { "Gemini Elf" }; break;
@@ -91,6 +93,11 @@ public partial class DuelField
                 Do(Is(Act.SetSpell, "Trap Hole")); Do(Is(Act.EndTurn));
                 Do(Is(Act.Summon, "Gemini Elf"));               // stops at your chain prompt
                 break;
+            case "aim":
+                Do(Is(Act.SetSpell, "Mirror Force")); Do(Is(Act.SetSpell, "Mirror Force")); Do(Is(Act.SetSpell, "Dust Tornado")); Do(Is(Act.EndTurn));
+                Do(Is(Act.Activate, "Mystical Space Typhoon"));
+                if (D.Pending is { Kind: Ask.Pick } aimPick) D.Submit(new Command(aimPick.Player, new[] { aimPick.Options.FindLastIndex(o => o.Card?.Name == "Mirror Force") }));
+                break;                                            // stops at your chain prompt: which Mirror Force is aimed at?
             case "barrel":
                 Do(Is(Act.Summon, "Mystical Elf")); Do(Is(Act.EndTurn));
                 Do(Is(Act.Set, "Gemini Elf")); Do(Is(Act.EndTurn));
@@ -168,6 +175,7 @@ public partial class DuelField
         if (clickName != null)
         {
             var name = clickName; clickName = null;
+            if (name == "phasemenu") { After(1.0, () => { if (phasePrompt != null) OpenMenu(phasePrompt); }); return; }   // --click=phasemenu: the right-click phase arc
             After(1.0, () =>
             {
                 var v = views.Values.FirstOrDefault(v => v.Card.Name == name && v.S.Loc is Loc.Hand or Loc.Monster or Loc.Spell or Loc.Field);

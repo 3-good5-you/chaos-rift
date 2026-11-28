@@ -57,8 +57,8 @@ public static partial class Scripts
         {
             var s = S("Injection Fairy Lily");
             s.Speed = 2; s.AnyTurn = true;
-            s.Can = x => Up(x) && x.My.Lp > 2000 && x.Ev is { Kind: EvKind.DamageCalc } e && (e.Card == x.Self || e.Other == x.Self) && x.Self.Var("lilycalc") != x.D.Seq;
-            s.Cost = async x => { x.Self.Vars["lilycalc"] = x.D.Seq; x.D.Pay(x.Me, 2000, x.Self); };
+            s.Can = x => Up(x) && x.My.Lp > 2000 && x.Ev is { Kind: EvKind.DamageCalc } e && (e.Card == x.Self || e.Other == x.Self) && x.Self.Var("lilycalc") != x.D.BattleNo;
+            s.Cost = async x => { x.Self.Vars["lilycalc"] = x.D.BattleNo; x.D.Pay(x.Me, 2000, x.Self); };
             s.Run = async x => { if (Up(x)) x.Self.Vars["calcatk"] = 3000; };
             s.CalcAtk = (x, c, o, atk) => c == x.Self && x.Self.Var("calcatk") > 0 ? atk + x.Self.Var("calcatk") : atk;
             s.On = async (x, e) => { if (e.Kind == EvKind.AfterDamage && (e.Card == x.Self || e.Other == x.Self)) x.Self.Vars["calcatk"] = 0; };

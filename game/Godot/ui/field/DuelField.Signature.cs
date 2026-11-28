@@ -255,6 +255,16 @@ public partial class DuelField
                 foreach (var n in new[] { "Gaia The Fierce Knight", "Battle Ox" }) SandboxPut(CardDb.Shared.Named(n), 1, "ATTACK");
                 trapScenario = card;
                 liveMove = Is(Act.EndTurn); break;
+            case "Cyber Jar":
+                // flipped for you; the reveal plays and the position sheets are yours to answer
+                SandboxPut(CardDb.Shared.Named(card), 0, "SET MONSTER");
+                foreach (var n in new[] { "Gaia The Fierce Knight", "Battle Ox" }) SandboxPut(CardDb.Shared.Named(n), 1, "ATTACK");
+                foreach (var n in new[] { "Celtic Guardian", "Pot of Greed", "Mystical Elf" }) { SandboxPut(CardDb.Shared.Named(n), 0, "DECK TOP"); SandboxPut(CardDb.Shared.Named(n), 1, "DECK TOP"); }
+                liveMove = Is(Act.FlipSummon, card); D.RefreshPrompt(); return;
+            case not null when CardDb.Shared.Named(card) is { IsSpell: true } fs && fs.Is("Field"):
+                // a Field Spell: the rival's Umi stands first, so its world goes and yours replaces it
+                if (card != "Umi") SandboxPut(CardDb.Shared.Named("Umi"), 1, "FIELD ZONE");
+                liveMove = Is(Act.Activate, card); break;
             default:   // a summon: tributes on your field
                 foreach (var n in new[] { "Celtic Guardian", "Feral Imp", "Mystical Elf" }) SandboxPut(CardDb.Shared.Named(n), 0, "ATTACK");
                 liveMove = Is(Act.Summon, card); break;

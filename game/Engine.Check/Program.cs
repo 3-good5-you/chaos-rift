@@ -67,6 +67,7 @@ static class Program
         if (args.Length >= 1 && args[0] == "decks") { League.Decks(args.Length > 1 ? int.Parse(args[1]) : 100, args.Length > 2 ? Enum.Parse<Brain>(args[2]) : Brain.Classic, args.Length > 3 ? args[3] : ""); return 0; }
         if (args.Length >= 3 && args[0] == "valuevs") { League.ValueVs(args[1], int.Parse(args[2])); return 0; }
         if (args.Length >= 1 && args[0] == "cards") { League.Cards(args.Length > 1 ? int.Parse(args[1]) : 3000, args.Length > 2 ? args[2] : "Plus"); return 0; }
+        if (args.Length >= 1 && args[0] == "targetsides") { League.TargetSides(int.Parse(args[1]), args.Length > 2 ? args[2] : "Plus"); return 0; }
         if (args.Length >= 1 && args[0] == "selfhits") { League.SelfHits(int.Parse(args[1]), args.Length > 2 ? args[2] : "J2"); return 0; }
         if (args.Length >= 1 && args[0] == "rivals") { League.Rivals(args.Length > 1 ? int.Parse(args[1]) : 200, args.Length > 2 ? args[2] : "Plus"); return 0; }
         if (args.Length >= 1 && args[0] == "ladder") { League.Ladder(args.Length > 1 ? int.Parse(args[1]) : 300); return 0; }
@@ -170,11 +171,11 @@ static class Program
         Check(g.Order.All(o => CardDb.Shared.Deck(o.DeckKey).Main.Count >= 40), "gauntlet: every floor's deck exists");
         Check(g.Prize == (0, 0), "gauntlet: nothing before floor 1");
         g.Record(true, 7000); g.Record(true, 6000); g.Record(true, 5000);
-        Check(g.Prize == (250, 1), "gauntlet: beat 3 = 250 DP + 1 card");
+        Check(g.Prize == (400, 1), "gauntlet: beat 3 = 400 DP + 1 card");
         g.Record(true, 4000); g.Record(true, 3000);
-        Check(g.Prize == (600, 2), "gauntlet: beat 5 = 600 DP + 2 cards");
+        Check(g.Prize == (900, 2), "gauntlet: beat 5 = 900 DP + 2 cards");
         g.Record(false, 0);
-        Check(g.Over && g.Prize == (600, 2), "gauntlet: losing keeps the highest floor's prize");
+        Check(g.Over && g.Prize == (900, 2), "gauntlet: losing keeps the highest floor's prize");
         var p = new Profile();
         var first = Achievements.All.First(a => a.Id == "first_blood");
         Check(!Achievements.Done(first, p, 0) && !Achievements.Claim(first, p, 0), "achievement: not claimable before it's done");
@@ -258,6 +259,10 @@ static class Program
         Check(Tournament.Roster.All(d => Modes.HasLegend(d.Key)) && (Modes.Legend("rex", new DateTime(2026, 11, 17)).DeckKey is var lg && (lg == "rex/x_lv7" || Progression.GodDecks.Contains(lg))), "Legend: everyone with a level-7 deck");
         { var q = new Profile(); q.Of("marik").Level = 7; var rr = new Rng(4); var gods = Enumerable.Range(0, 2000).Select(_ => Progression.Pick("marik", q, rr).DeckKey).Where(k => k.Contains("god")).Distinct().ToList();
           Check(gods.SequenceEqual(new[] { "marik/x_god" }) && Progression.OwnGod("bakura") == "bakura/x_god" && Progression.OwnGod("rex") == null, $"Marik and Bakura bring their own God deck ({string.Join(",", gods)})"); }
+        foreach (var rv in new[] { "yugi", "kaiba" })
+        { var q = new Profile(); int top = rv == "yugi" ? 6 : 7; Progression.Record(q, rv, false, top); var rr = new Rng(9);
+          int low = Enumerable.Range(0, 300).Min(_ => Progression.Pick(rv, q, rr).Level);
+          Check(low >= top, $"{rv}: one loss at EXPERT keeps the next rival at EXPERT (lowest {low})"); }
         { var q = new Profile(); q.Of("rex").Level = 5; var rp = Progression.Pick("rex", q, new Rng(1));
           Check(rp.DeckKey is "rex/x_lv5" || Progression.GodDecks.Contains(rp.DeckKey), $"rex at level 5 brings his level-5 deck ({rp.DeckKey})");
           Progression.Record(q, "rex", true); Progression.Record(q, "rex", true); Progression.Record(q, "rex", true); Progression.Record(q, "rex", true); Progression.Record(q, "rex", true);

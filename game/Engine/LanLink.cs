@@ -9,11 +9,12 @@ namespace PoC.Engine;
 /// LAN duel link: one TCP connection, one JSON message per line. Lockstep: only answers (Commands) travel;
 /// both PCs run the same Duel from the same DuelSetup (host = seat 0, guest = seat 1).
 /// Messages (T): hello (profile + build), deck (ready with this deck), wait (not ready), setup (host: seed and
-/// who goes first), mode (host: duel type, Limited rule, draft seed), cmd (an answer), hash (state fingerprint at a turn
+/// the coin, the tiebreak after five rock-paper-scissors draws), rps (your sign, DuelField.CallFirst), first (the call winner: the
+/// seat that goes first), mode (host: duel type, Limited rule, draft seed), cmd (an answer), hash (state fingerprint at a turn
 /// start), surrender (gave up the duel; the link stays for the next one), bye (left).
 public sealed class LanLink : IDisposable
 {
-    public const int Port = 47800, BeaconPort = 47801, Proto = 2;
+    public const int Port = 47800, BeaconPort = 47801, Proto = 3;   // 3: rock-paper-scissors before the duel ("rps", "first")
 
     public sealed class Msg
     {
@@ -55,6 +56,8 @@ public sealed class LanLink : IDisposable
     public bool Closed { get; private set; }
     /// The other side gave up the current duel (read by the field while it is your move; the lobby clears it).
     public volatile bool TheySurrendered;
+    /// Emote faces the other side sent (ids under assets/emotes); kept out of the inbox so they show at any time.
+    public readonly System.Collections.Concurrent.ConcurrentQueue<string> Emotes = new();
 
     LanLink(TcpClient c, bool host)
     {
@@ -68,7 +71,7 @@ public sealed class LanLink : IDisposable
             {
                 using var r = new StreamReader(s, Encoding.UTF8);
                 while (await r.ReadLineAsync() is { } line)
-                    if (JsonSerializer.Deserialize<Msg>(line, Json) is { } m) { if (m.T == "surrender") TheySurrendered = true; inbox.Writer.TryWrite(m); }
+                    if (JsonSerializer.Deserialize<Msg>(line, Json) is { } m) { if (m.T == "emote") { if (m.Name != null) Emotes.Enqueue(m.Name); continue; } if (m.T == "surrender") TheySurrendered = true; inbox.Writer.TryWrite(m); }
             }
             catch (Exception) { }
             Closed = true;

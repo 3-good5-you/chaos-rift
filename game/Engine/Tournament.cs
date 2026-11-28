@@ -141,7 +141,7 @@ public sealed class Tournament
     /// Prizes by where you finish (2026-11-08: paid once, when you go out or win it; winning it all pays big).
     /// Index = place: 0 champion, 1 runner-up, 2 semifinal, 3 quarterfinal. The champion also gets the finalist's ace.
     /// 2026-11-12: your rounds are best-of-three matches now, so the prizes doubled and every place wins something.
-    public static readonly (int Dp, int Cards, int New)[] Ladder = { (3000, 6, 4), (1200, 4, 2), (500, 2, 1), (100, 1, 0) };
+    public static readonly (int Dp, int Cards, int New)[] Ladder = { (1500, 3, 2), (600, 2, 1), (250, 1, 1), (100, 1, 0) };   // 2026-11-28 nerfed (was 3000/6/4, 1200/4/2, 500/2/1)
     public static readonly string[] PlaceNames = { "CHAMPION", "RUNNER-UP", "SEMIFINAL", "QUARTERFINAL" };
 
     /// The round you lost (-1 = not out).

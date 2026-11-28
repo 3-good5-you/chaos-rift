@@ -176,6 +176,7 @@ public partial class DuelField
         CloseSheet();
         sheet = Box(hud, new Rect2(W / 2 - w / 2, H * 0.45f - h / 2, w, h), Glass(RivalPanels.Gold * new Color(1, 1, 1, 0.8f), 0.25f));
         sheet.MouseFilter = MouseFilterEnum.Stop;
+        Draggable(sheet);
         var tl = Put(sheet, title, Cond, 24, Colors.White, new Vector2(20, 10), new Vector2(w - 40, 44), HorizontalAlignment.Center);
         tl.VerticalAlignment = VerticalAlignment.Center;
         FitWrap(tl, new Vector2(w - 40, 44), 24, 13);
@@ -233,24 +234,24 @@ public partial class DuelField
         for (int i = 0; i < p.Options.Count; i++)
         {
             int k = i;
-            bool def = p.Options[i].Arg == 1;
+            bool def = p.Options[i].Arg == 1, down = def && p.Options[i].Text == "Face-down Defense";
             var size = def ? new Vector2(ch, cw) : new Vector2(cw, ch);
             var cell = new Panel { Position = new Vector2(def ? 60 + cw + 40 : 40, 58), Size = new Vector2(size.X + 28, cellH), MouseFilter = MouseFilterEnum.Stop };
             StyleBox Look(bool hot) => Pill(new Color(0, 0, 0, 0.4f), hot ? (def ? FxIce : RivalPanels.Gold) : new Color(RivalPanels.Gold, 0.45f), 10, 0, hot ? new Color(def ? FxIce : RivalPanels.Gold, 0.5f) : null, hot ? 14 : 0, 2);
             cell.AddThemeStyleboxOverride("panel", Look(false));
             // Turned 90° about its centre, centred in the cell's card area (ch tall).
-            var art = new TextureRect { Texture = CardArt.Large(c.Data), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Size = new Vector2(cw, ch), PivotOffset = new Vector2(cw, ch) / 2, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.LinearWithMipmaps };
+            var art = new TextureRect { Texture = down ? backs[Side(p.Player)] : CardArt.Large(c.Data), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Size = new Vector2(cw, ch), PivotOffset = new Vector2(cw, ch) / 2, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.LinearWithMipmaps };
             art.Position = new Vector2(14 + size.X / 2 - cw / 2, 10 + ch / 2 - ch / 2);
             if (def) art.Rotation = -Mathf.Pi / 2;
             cell.AddChild(art);
-            Put(cell, def ? "DEFENSE" : "ATTACK", Cond, 22, def ? FxIce : RivalPanels.Gold, new Vector2(0, ch + 20), new Vector2(size.X + 28, 28), HorizontalAlignment.Center);
+            Put(cell, down ? "SET" : def ? "DEFENSE" : "ATTACK", Cond, 22, def ? FxIce : RivalPanels.Gold, new Vector2(0, ch + 20), new Vector2(size.X + 28, 28), HorizontalAlignment.Center);
             Put(cell, def ? $"{Lang.Tr("DEF")} {c.Data.Def}" : $"{Lang.Tr("ATK")} {c.Data.Atk}", Cond, 17, new Color(1, 1, 1, 0.7f), new Vector2(0, ch + 44), new Vector2(size.X + 28, 22), HorizontalAlignment.Center);
             cell.MouseEntered += () => { cell.AddThemeStyleboxOverride("panel", Look(true)); UiSound("cursor"); };
             cell.MouseExited += () => cell.AddThemeStyleboxOverride("panel", Look(false));
             System.Action press = () => Answer(k);
             cell.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) press(); };
             sh.AddChild(cell);
-            sheetChips.Add(press); sheetLabels.Add(def ? "DEFENSE POSITION" : "ATTACK POSITION");
+            sheetChips.Add(press); sheetLabels.Add(down ? "FACE-DOWN DEFENSE" : def ? "DEFENSE POSITION" : "ATTACK POSITION");
         }
     }
 

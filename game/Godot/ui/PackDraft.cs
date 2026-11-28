@@ -222,7 +222,8 @@ public partial class PackDraft : RiftMenu
         Session.Selected = ri;
         (Session.RivalDeck, Session.RivalSeen) = (d.Deck(1, "RIVAL DRAFT"), new CpuSide.Seen());
         Session.Save();
-        Transition.Go(this, "res://ui/TurnOrder.tscn");
+        Session.RpsCall = true;
+        Transition.Go(this, "res://ui/field/DuelField.tscn");
     }
 
     // ---------------------------------------------------------------- dark side: the card preview

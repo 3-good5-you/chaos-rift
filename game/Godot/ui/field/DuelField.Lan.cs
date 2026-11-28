@@ -52,7 +52,7 @@ public partial class DuelField
     /// Hang-ups while it is your move (while waiting on the opponent, Remote notices them itself).
     void LanWatch()
     {
-        if (!Lan.On || lanOver || remoteWait || surrendered) return;
+        if (!Lan.On || D == null || lanOver || remoteWait || surrendered) return;   // D: not dealt yet during rock-paper-scissors
         if (Lan.Link!.TheySurrendered) LanOver("OPPONENT SURRENDERED", false, true);
         else if (Lan.Link.Closed) LanOver("OPPONENT LEFT", false);
     }

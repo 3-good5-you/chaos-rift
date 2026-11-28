@@ -103,6 +103,7 @@ public sealed class Link
     public Ctx X = null!;
     public int Number;
     public bool Negated;
+    public Link? NegatedBy;      // the chain link whose resolution negated this one (Van'Dalgyon: by a Counter Trap?)
     public int Speed;
     public bool FromHand;        // was activated from hand (spell) - for "activated" checks
     public bool IsCardActivation; // spell/trap card activation (vs monster effect)

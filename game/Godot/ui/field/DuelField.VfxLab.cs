@@ -13,6 +13,7 @@ namespace PoC.Game.UI;
 public partial class DuelField
 {
     bool lab, labBusy;
+    (int, int)? labNext;   // clicked while a sample played: runs as soon as it ends
     readonly List<(string Group, string Name, (string Label, Func<Task> Run)[] Vars)> labEvents = new();
     readonly List<Button> labRows = new(), labVarButtons = new(), labPickButtons = new();
     readonly Dictionary<string, LabPick> labPicks = new();
@@ -388,11 +389,13 @@ public partial class DuelField
 
     async void LabRun(int ev, int v)
     {
-        if (labBusy || ev < 0 || ev >= labEvents.Count || v < 0 || v >= labEvents[ev].Vars.Length) return;
+        if (ev < 0 || ev >= labEvents.Count || v < 0 || v >= labEvents[ev].Vars.Length) return;
+        if (labBusy) { labNext = (ev, v); artCancel = true; return; }   // a painted plate gives way at once; other samples still finish first
         labBusy = true;
         try { LabClear(); await labEvents[ev].Vars[v].Run(); }
         catch (Exception e) { GD.PrintErr(e.ToString()); }
         finally { labBusy = false; }
+        if (labNext is var (ne, nv)) { labNext = null; LabRun(ne, nv); }
     }
 
     /// `--labcheck`: plays every variant back to back at 4x speed, prints any failure, then quits (exit code 1 on failure).

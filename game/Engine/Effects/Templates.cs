@@ -43,7 +43,7 @@ public static partial class Scripts
     internal static Script Flip(string name, Func<Ctx, Flow> run)
     {
         var s = S(name);
-        s.On = (x, e) => e.Is(EvKind.Flipped, x.Self) ? run(x) : Flow.Done;
+        s.On = (x, e) => { if (!e.Is(EvKind.Flipped, x.Self)) return Flow.Done; x.D.Announce(x.Self, e); return run(x); };
         return s;
     }
 

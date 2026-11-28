@@ -71,7 +71,9 @@ public sealed partial class Duel
     bool AttacksEach(Card a) => (S(a)?.AttackEach == true && !Negated(a)) || a.Var("attackeach") == Turn;
 
     public readonly List<(Card a, Card t)> ForcedBattles = new();
+    bool attackCounted;   // the current attack was declared, so a.Attacks already includes it
     public bool TargetWasSet;   // the attack target was face-down when the attack was declared (8-Claws Scorpion)
+    public bool InDamageStep;   // UI: show the battling monsters' damage-calculation ATK/DEF (CalcAtk) on the field
     readonly List<Action> afterBattle = new();
     /// Undo at the end of this battle's Damage Step ("until the end of the Damage Step").
     public void UntilBattleEnds(Action undo) => afterBattle.Add(undo);
@@ -115,8 +117,10 @@ public sealed partial class Duel
     async Flow DoAttack(Card a, Card? t, bool declared = true)
     {
         int tp = a.Controller;
+        BattleNo++;
         Attacker = a; AttackTarget = t; AttackNegated = false; Flags.Remove("lastbdmg0"); Flags.Remove("lastbdmg1");
         if (declared) a.Attacks++;
+        attackCounted = declared;
         if (t != null) a.Vars[$"hit{t.Uid}"] = Turn;
         TargetWasSet = t != null && !t.FaceUp;
         a.PositionChangedThisTurn = true;   // a monster that attacked can't change its battle position this turn
@@ -128,6 +132,7 @@ public sealed partial class Duel
 
             // Damage step. A face-down defender is turned face-up; its flip effect resolves after damage
             // calculation, even if it was destroyed (recorded PoC duels: Man-Eater Bug, Hane-Hane).
+            InDamageStep = true;
             await Raise(new Ev { Kind = EvKind.DamageStart, Card = a, Other = t, Player = tp });   // "at the start of the Damage Step" (Mystic Swordsman LV2)
             if (!BattleValid(ref a, ref t)) return;
             if (t != null && !t.FaceUp)
@@ -220,7 +225,7 @@ public sealed partial class Duel
         }
         finally
         {
-            Attacker = null; AttackTarget = null; BattleFlags.Clear();
+            Attacker = null; AttackTarget = null; InDamageStep = false; BattleFlags.Clear();
             foreach (var u in afterBattle.ToList()) u();
             afterBattle.Clear();
         }
@@ -239,7 +244,13 @@ public sealed partial class Duel
         int lock_ = a.Uid + 1;
         if (FieldCards.Any(f => f.FaceUp && f.Var("target") == lock_) && Forbidden(Q.Attack, a)) return false;
         if (AttackTarget != t) t = AttackTarget; // redirected (Shift, Magic-Arm Shield, Ancient Lamp...)
-        if (t == null) return CanAttackDirectly(a) || Flags.GetValueOrDefault("forceddirect") > 0;
+        if (t == null)
+        {
+            // This attack is already counted: "once it attacked, no direct attack" (Chimeratech Overdragon, Wildedge) means an earlier attack.
+            if (attackCounted) a.Attacks--;
+            try { return CanAttackDirectly(a) || Flags.GetValueOrDefault("forceddirect") > 0; }
+            finally { if (attackCounted) a.Attacks++; }
+        }
         return t.Loc == Loc.Monster && (t.Controller != a.Controller || BattleFlags.Contains("redirectself"));
     }
 

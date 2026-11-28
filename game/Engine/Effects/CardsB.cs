@@ -132,7 +132,7 @@ public static partial class Scripts
             async x => { var t = await x.Pick(x.MyMonsters().Where(m => !x.D.Forbidden(Q.Tribute, m)), "Tribute 1 monster (cost)"); if (t != null) await x.D.MoveTo(t, Loc.Grave); });
         Continuous("Royal Decree").Forbid = (x, q, c) => q == Q.Negate && c != null && c != x.Self && c.Data.IsTrap;
         Spell("Exile of the Wicked", async x => await x.D.Destroy(x.D.FaceUpMonsters.Where(m => x.IsRace(m, "Fiend")).ToList(), x.Self));
-        S("Sword of Deep-Seated").On = async (x, e) => { if (e.Is(EvKind.ToGrave, x.Self) && e.From == Loc.Spell) await x.D.ToDeck(x.Self); };
+        S("Sword of Deep-Seated").On = async (x, e) => { if (e.Is(EvKind.ToGrave, x.Self)) await x.D.ToDeck(x.Self); };   // from anywhere: hand, Deck, field (playtest 11-22)
         Spell("Block Attack", async x => { if (x.T0 is { } t && t.Valid() && t.Attack) await x.D.ChangePosition(t, true); },
             x => x.Targetable(x.OppMonsters().Where(m => m.Attack && m.FaceUp)).Any(),
             async x => await x.Target(x.OppMonsters().Where(m => m.Attack && m.FaceUp), "Change which monster to Defense?"));
@@ -279,20 +279,20 @@ public static partial class Scripts
         }, x => x.My.Deck.Count >= 5);
         Flip("Cyber Jar", async x =>
         {
-            await x.D.Destroy(x.AllMonsters().ToList(), x.Self);
-            foreach (var p in new[] { x.Me, x.Opp })
+            await x.D.Destroy(x.AllMonsters().OrderBy(c => c == x.Self).ToList(), x.Self);   // the Jar breaks last, not before the others
+            // both players' top 5 are shown first, then each card is placed in turn (yours, then theirs)
+            var tops = new[] { x.Me, x.Opp }.Select(p => (p, x.D.P(p).Deck.Take(5).ToList())).ToList();
+            foreach (var (_, top) in tops) { x.D.Reveal(0, top); x.D.Reveal(1, top); }
+            foreach (var (p, top) in tops)
             {
-                var pl = x.D.P(p);
-                var top = pl.Deck.Take(5).ToList();
-                x.D.Reveal(0, top); x.D.Reveal(1, top);
                 foreach (var c in top)
                 {
                     if (c.Data.IsMonster && c.Data.Level <= 4 && !c.Data.IsFusion && !c.Data.IsRitual && x.D.FreeMonsterZones(p) > 0)
                     {
-                        bool set = await x.D.ChooseText(p, $"Cyber Jar: summon {c.Name} how?", new[] { "Attack Position", "Face-down Defense" }, x.Self) == 1;
+                        bool set = await x.D.ChoosePosition(p, c, allowSet: true);
                         await x.D.SpecialSummon(c, p, set, faceUp: !set, by: x.Self);
                     }
-                    else await x.D.ToHand(c, x.Self);
+                    else await x.D.MoveTo(c, Loc.Hand, by: x.Self);   // already shown: no second reveal (ToHand's)
                 }
             }
         });

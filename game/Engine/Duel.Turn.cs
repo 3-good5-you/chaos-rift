@@ -503,14 +503,18 @@ public sealed partial class Duel
             {
                 if (c.Data.Is("Field"))
                 {
+                    // PoC rule (picked 2026-11-22, the rules before Master Rule 3 in 2014): the old Field Spell is destroyed
                     var mine = P(p).FieldZone;
-                    if (mine != null) await MoveTo(mine, Loc.Grave);
+                    if (mine != null) await Destroy(mine, c);
+                    if (P(p).FieldZone is { } stuck) await MoveTo(stuck, Loc.Grave);   // it couldn't be destroyed: the zone still has to be free
                     Place(c, p, Loc.Field);
                 }
                 else Place(c, p, Loc.Spell);
                 if (CountActive("Chain Energy") is > 0 and var ce) Pay(p, 500 * ce);
             }
             c.FaceUp = true;
+            // Only one face-up Field Spell on the whole field: activating one destroys the opponent's face-up one too.
+            if (c.Data.Is("Field") && P(1 - p).FieldZone is { FaceUp: true } theirs) await Destroy(theirs, c);
         }
         var ev = Window;
         if (s?.Can != null) CanWith(c, s, out ev);
@@ -552,7 +556,7 @@ public sealed partial class Duel
                     else if (link.IsCardActivation && Ritual(c) != null) await RitualSummon(c, link.Player);
                 }
                 OnEvent?.Invoke(new Ev { Kind = EvKind.Resolved, Link = link, Card = c, Player = link.Player });
-                foreach (var r in Reactors().ToList()) if (S(r)?.On is { } on && r.OnField && r.FaceUp && !Negated(r)) await on(X(r, null), new Ev { Kind = EvKind.Resolved, Link = link, Card = c, Player = link.Player });
+                foreach (var r in Reactors().ToList()) if (S(r)?.On is { } on && (r.OnField && r.FaceUp && !Negated(r) || r.Loc == Loc.Hand)) await on(X(r, null), new Ev { Kind = EvKind.Resolved, Link = link, Card = c, Player = link.Player });
                 if (link.IsCardActivation && c.OnField)
                 {
                     bool stays = c.Loc == Loc.Monster || !negated && (c.Data.Is("Continuous") || c.Data.Is("Field") || (c.Data.Is("Equip") && c.EquippedTo != null) || c.Var("stay") == 1);
@@ -576,6 +580,7 @@ public sealed partial class Duel
     public async Flow Negate(Link l, bool destroy = true)
     {
         l.Negated = true;
+        l.NegatedBy ??= Resolving;
         OnEvent?.Invoke(new Ev { Kind = EvKind.Negated, Card = l.Card, Player = l.Player });
         if (destroy && l.Card.OnField) await Destroy(l.Card);
     }
@@ -620,9 +625,10 @@ public sealed partial class Duel
         await SpecialSummon(m, p, await ChoosePosition(p, m), kind: SummonKind.Ritual, by: spell);
     }
 
+    /// true = Defense Position; with `allowSet` the Defense choice is face-down (Cyber Jar, Spear Cretin).
     public async Flow<bool> ChoosePosition(int p, Card c, bool allowSet = false)
     {
-        var opts = new List<Opt> { new(Act.Option, c, Arg: 0, Text: "Attack Position"), new(Act.Option, c, Arg: 1, Text: "Defense Position") };
+        var opts = new List<Opt> { new(Act.Option, c, Arg: 0, Text: "Attack Position"), new(Act.Option, c, Arg: 1, Text: allowSet ? "Face-down Defense" : "Defense Position") };
         var o = await Choose(p, Ask.Position, opts, $"Position for {c.Name}", c);
         return o.Arg == 1;
     }

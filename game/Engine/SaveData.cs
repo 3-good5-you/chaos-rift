@@ -15,6 +15,7 @@ public static partial class SaveData
     {
         public string Name = "Player", BanList = "joey", Lang = "en";
         public int Picture, Speed;
+        public int Responses = 1;     // response windows: 0 ON (always ask), 1 AUTO, 2 OFF (never ask); older saves: AUTO
         public float Music, Sound;
         public bool Fullscreen;
         public string? LastAddress;   // LAN: the host you joined last (prefilled; older saves: none)

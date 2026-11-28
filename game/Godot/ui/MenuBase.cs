@@ -237,7 +237,8 @@ public abstract partial class MenuBase : Control
     /// Compiles listed shaders for about `budgetMs` this frame; true once all are done.
     public static bool WarmShaders(double budgetMs)
     {
-        warmQueue ??= new(Godot.FileAccess.FileExists(WarmFile) ? Godot.FileAccess.GetFileAsString(WarmFile).Split(WarmSep, StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>());
+        // CRLF checkouts (the release tree) would hide every separator and warm nothing: one broken shader of all of them
+        warmQueue ??= new(Godot.FileAccess.FileExists(WarmFile) ? Godot.FileAccess.GetFileAsString(WarmFile).Replace("\r\n", "\n").Split(WarmSep, StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>());
         ulong start = Time.GetTicksUsec();
         while (warmQueue.Count > 0 && (Time.GetTicksUsec() - start) / 1000.0 < budgetMs)
         {

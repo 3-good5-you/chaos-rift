@@ -118,6 +118,7 @@ public static class Session
 
     public static bool NeedsStarter => Profile.Owned.Count == 0;
     public static bool YouFirst;         // coin flip result -> DuelSetup.FirstPlayer
+    public static bool RpsCall;          // the next duel opens with rock-paper-scissors for who goes first (DuelField.CallFirst)
 
     /// Roll each rival's opponent deck (auto difficulty), as the original did when a duel was set up.
     public static void RollPicks()

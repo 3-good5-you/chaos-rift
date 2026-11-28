@@ -28,14 +28,16 @@ public partial class OptionsScreen : RiftMenu
         float y = 260;
         Row(ref y, "LANGUAGE", Lang.All.Select(l => l.Name).ToArray(), () => Lang.Index, i => { Lang.Set(Lang.All[i].Code); Session.Save(); Transition.Go(this, "res://ui/Options.tscn"); });
         Row(ref y, "DUEL SPEED", Settings.Speeds.Select(s => s.Name).ToArray(), () => Settings.Speed, i => Settings.Speed = i);
+        Row(ref y, "RESPONSES", Settings.ResponseModes, () => Settings.Responses, i => Settings.Responses = i);   // chain prompts: ON / AUTO / OFF (2026-11-21)
         Slider(ref y, "MUSIC", () => Settings.Music, v => { Settings.Music = v; Settings.Apply(false); });
         Slider(ref y, "SOUND", () => Settings.Sound, v => { Settings.Sound = v; Settings.Apply(false); });
         Row(ref y, "SCREEN", new[] { "FULLSCREEN", "WINDOW" }, () => Settings.Fullscreen ? 0 : 1, i => { Settings.Fullscreen = i == 0; Settings.Apply(); });
         Row(ref y, "SAVE FILE", new[] { "EXPORT", "IMPORT" }, () => -1, i => { if (i == 0) ExportSave(); else ImportSave(); });
+        Updates(ref y);
         Profile();
         Button(this, "DONE", new Vector2(W - 240, H - 100), OnBack);
-        Put(this, Lang.F("VERSION {0}", Updater.Current), Thin, 15, Mist, new Vector2(W - 420, 40), new Vector2(360, 24), HorizontalAlignment.Right);   // which build this is (QoL 2026-11-14)
         if (Demo.Arg("state") == "pictures") GetTree().CreateTimer(0.4).Timeout += Pictures;
+        if (Demo.Arg("state") is { } us && us.StartsWith("upd")) UpdShow(int.Parse(us[3..]), "2.2.0", us == "upd5" ? "42 / 140 MB" : "", us == "upd5" ? 0.3f : -1);   // dev: the UPDATES row's states
         if (Demo.Arg("state") == "frames") GetTree().CreateTimer(0.4).Timeout += Frames;
     }
 
@@ -209,8 +211,106 @@ public partial class OptionsScreen : RiftMenu
             () => { Session.Use(s); Transition.Go(this, "res://ui/MainMenu.tscn"); });
     });
 
-    /// A message over a dark sheet; with `yes`, a REPLACE button too.
-    void Sheet(string title, string text, Action? yes)
+    // ---------------------------------------------------------------- updates (2026-11-21, Menu Lab round 6 pick B)
+
+    // The UPDATES row: the version and CHECK NOW; the answer shows in the row itself (checking, up to date, a new
+    // version with UPDATE or DOWNLOAD PAGE, the download with its bar). Replaces a button top right + a dark sheet.
+    float updY;
+    readonly List<Node> updParts = new();
+
+    void Updates(ref float y)
+    {
+        Label(y, "UPDATES");
+        updY = y;
+        UpdShow(0);
+        y += 100;
+    }
+
+    /// States: 0 ready, 1 checking, 2 up to date, 3 itch.io unreachable, 4 version `v` is out,
+    /// 5 downloading / installing (`text` from the Updater; `p` 0..1, or -1 when the size is unknown), 6 failed.
+    void UpdShow(int st, string v = "", string text = "", float p = -1)
+    {
+        if (!IsInstanceValid(this)) return;
+        foreach (var n in updParts) if (IsInstanceValid(n)) n.QueueFree();
+        updParts.Clear();
+        float y = updY, x0 = CrackX(y + 14) + 70, x = x0;
+        static float Wd(string s, int size) => Title.GetStringSize(Lang.Tr(s), HorizontalAlignment.Left, -1, Z(size)).X;
+        void Say(string s, Color c) { updParts.Add(Put(this, s, Title, 26, c, new Vector2(x, y - 2))); x += Wd(s, 26) + 46; }
+        void Small(string s, Vector2 at) => updParts.Add(Put(this, s, Thin, 16, Mist, at));
+        void Act(string s, Action a)
+        {
+            float h = MathF.Round(Z(20) * 2.1f), w = Wd(s, 20) + h * 2;   // Button's own size, so it is placed (and styled) on the dark side
+            float by = y + 14;
+            if (x + w > W - 40) { x = x0; by = y + 14 + 62; }   // longer translations: the button goes under the text
+            updParts.Add(Button(this, s, new Vector2(x + w / 2, by), a, 20));
+            x += w + 30;
+        }
+        void Page() => OS.ShellOpen(Updater.Page);
+        switch (st)
+        {
+            case 0:
+                int before = GetChildCount();
+                x += Word(this, "CHECK NOW", new Vector2(x, y - 2), 26, false, CheckUpdates).W + 46;
+                for (int i = before; i < GetChildCount(); i++) updParts.Add(GetChild(i));
+                Small(Lang.F("VERSION {0}", Updater.Current), new Vector2(x, y + 6));
+                break;
+            case 1: Say("CHECKING", Mist); updParts.Add(Dots(new Vector2(x - 20, y + 16))); break;
+            case 2: Say("UP TO DATE", Silver); Small(Lang.F("VERSION {0}", Updater.Current), new Vector2(x, y + 6)); break;
+            case 3: Say("CAN'T REACH ITCH.IO", Mist); Act("DOWNLOAD PAGE", Page); break;
+            case 4: Say(Lang.F("{0} IS OUT", v), GoldLight); if (Updater.CanInstall) Act("UPDATE", () => InstallUpdate(v)); else Act("DOWNLOAD PAGE", Page); break;
+            case 5:
+                Say(p < 0 && text.Length > 0 && !text.Contains('/') ? "INSTALLING" : Lang.F("DOWNLOADING {0}", v), GoldLight);
+                if (p >= 0)
+                {
+                    updParts.Add(Hair(this, new Vector2(x0, y + 44), 460, Silver * new Color(1, 1, 1, 0.2f), 2));
+                    updParts.Add(Hair(this, new Vector2(x0, y + 44), 460 * p, GoldC, 2));
+                    Small(text, new Vector2(x0 + 480, y + 32));
+                }
+                else if (text.Length > 0) Small(text, new Vector2(x0, y + 36));
+                break;
+            default: Say("COULDN'T UPDATE", Mist); Act("DOWNLOAD PAGE", Page); break;
+        }
+    }
+
+    /// Three pips that pulse one after another (checking).
+    Control Dots(Vector2 at)
+    {
+        var root = new Control { Position = at, MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(root);
+        for (int i = 0; i < 3; i++)
+        {
+            var d = Pip(root, new Vector2(i * 16, 0), 8);
+            d.Color = Mist;
+            var tw = d.CreateTween().SetLoops();
+            tw.TweenInterval(i * 0.15);
+            tw.TweenProperty(d, "modulate:a", 0.2f, 0.3);
+            tw.TweenProperty(d, "modulate:a", 1f, 0.3);
+            tw.TweenInterval(0.3 - i * 0.15);
+        }
+        return root;
+    }
+
+    void CheckUpdates()
+    {
+        UpdShow(1);
+        Updater.Look(this, v => UpdShow(v == null ? 3 : v == "" ? 2 : 4, v ?? ""));
+    }
+
+    void InstallUpdate(string v)
+    {
+        UpdShow(5, v);
+        Updater.Install(this, text =>
+        {
+            // "Downloading the update...  12 / 140 MB": the numbers drive the bar
+            var m = System.Text.RegularExpressions.Regex.Match(text, @"(\d+)\s*/\s*(\d+)");
+            float all = m.Success ? float.Parse(m.Groups[2].Value) : 0;
+            if (all > 0) UpdShow(5, v, $"{m.Groups[1].Value} / {m.Groups[2].Value} MB", Math.Clamp(float.Parse(m.Groups[1].Value) / all, 0, 1));
+            else UpdShow(5, v, Lang.Tr(text));
+        }, why => { GD.PrintErr("update failed: " + why); UpdShow(6); });
+    }
+
+    /// A message over a dark sheet; with `yes`, a REPLACE (or `yesText`) button too.
+    Label Sheet(string title, string text, Action? yes, string yesText = "REPLACE")
     {
         ClosePicker();
         picker = new Control { Size = new Vector2(W, H), ZIndex = 20 };
@@ -221,9 +321,10 @@ public partial class OptionsScreen : RiftMenu
         Hair(picker, new Vector2(W / 2 - 100, H * 0.32f + 62), 200, GoldC);
         var t = Put(picker, text, Body, 24, Mist, new Vector2(W / 2 - 520, H * 0.32f + 100), new Vector2(1040, 140), HorizontalAlignment.Center);
         t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        if (yes == null) { Button(picker, "OK", new Vector2(W / 2, H * 0.72f), ClosePicker, 24); return; }
-        Button(picker, "REPLACE", new Vector2(W / 2 - 160, H * 0.72f), () => { ClosePicker(); yes(); }, 24);
+        if (yes == null) { Button(picker, "OK", new Vector2(W / 2, H * 0.72f), ClosePicker, 24); return t; }
+        Button(picker, yesText, new Vector2(W / 2 - 160, H * 0.72f), () => { ClosePicker(); yes(); }, 24);
         Button(picker, "CANCEL", new Vector2(W / 2 + 160, H * 0.72f), ClosePicker, 24);
+        return t;
     }
 
     void Pictures()

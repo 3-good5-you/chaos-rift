@@ -10,7 +10,7 @@ public static class Modes
     public static readonly Info[] All =
     {
         new(GameMode.Regular, "REGULAR", "Choose a rival. A single duel or a best-of-three match.", "Cards and DP by the rival's level", true),
-        new(GameMode.Gauntlet, "GAUNTLET", "Eight rivals in a row, easiest first, with one deck. Your LP carries over.", "The higher you climb, the bigger the prize: up to 2,000 DP + 4 cards", true),
+        new(GameMode.Gauntlet, "GAUNTLET", "Eight rivals in a row, easiest first, with one deck. Your LP carries over.", "The higher you climb, the bigger the prize: up to 3,000 DP + 6 cards", true),
         new(GameMode.Pack, "PACK DUEL", "Draft a deck from two rival decks, pack by pack, against the CPU.", "Keep 1 of 3 cards from your deck (2 of 6 for a match)", true),
         new(GameMode.Limited, "LIMITED DUEL", "Today's rule decides what your deck may hold.", "Normal rewards + 150 DP", true),
         new(GameMode.Legend, "LEGEND", "A rival at full strength with their strongest deck.", "600 DP + 3 cards (2 new)", true),
@@ -75,7 +75,7 @@ public sealed class Gauntlet
     }
 
     /// The prize for beating floor i+1 (the whole prize, not added to the floors below).
-    public static readonly (int Dp, int Cards)[] Floors = { (100, 0), (150, 1), (250, 1), (400, 2), (600, 2), (850, 3), (1200, 3), (2000, 4) };
+    public static readonly (int Dp, int Cards)[] Floors = { (150, 0), (250, 1), (400, 1), (600, 2), (900, 2), (1300, 3), (2000, 4), (3000, 6) };   // 2026-11-28 buffed: a clear out-pays a cup
     /// What the run pays if it ends now: the prize of the highest floor beaten.
     public (int Dp, int Cards) Prize => Index == 0 ? (0, 0) : Floors[Math.Min(Index, Floors.Length) - 1];
 

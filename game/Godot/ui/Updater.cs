@@ -11,11 +11,13 @@ namespace PoC.Game.UI;
 /// <page>/file/<upload id>), then starts it with --update=<install folder> and quits; Setup waits for the game to
 /// close, installs over it and starts it again.
 /// Small updates (2026-11-15): package.py --base also makes a patch per platform holding only what changed since a
-/// base release, pushed to the "<platform>-patch" channel with --userversion "<version> base <base version>". When
+/// base release, put on GitHub (2026-11-22, see Patches) with patch.txt "<version> base <base version>". When
 /// one is up for this install's base it is taken instead of the full game: Windows runs it like Setup (it installs
 /// over the folder without wiping it); Mac and Linux unpack it over the game here, then restart. The patch's
 /// resources are patch.pck, loaded at startup (LoadPatch); patch.json beside it says which version this now is.
 /// Anywhere the game cannot update itself, and on any failure, UPDATE opens the download page.
+/// itch answers bursts of requests with 429 Too Many Requests (2026-11-21: Windows UPDATE failed "link: Success 429",
+/// and a Mac's launch check came back empty): every request here waits and tries again (Itch).
 public static class Updater
 {
     public const string Page = "https://3good5you.itch.io/chaos-rift";
@@ -23,9 +25,12 @@ public static class Updater
     static bool asked;
 
     const long SetupUpload = 20408561;   // the windows-setup channel's upload on itch (stable across butler pushes)
-    /// The patch channels' uploads on itch (`butler status 3good5you/chaos-rift` lists them; created 2026-11-15 with a
-    /// README placeholder at --userversion 0, which never parses as a patch). A 0 channel is never asked.
-    static readonly Dictionary<string, long> PatchUpload = new() { ["windows-patch"] = 20571353, ["mac-patch"] = 20571355, ["linux-patch"] = 20571357 };
+    /// Patches (2026-11-22): off the itch page (a patch alone is no game, and itch gives no link to a hidden upload), on the
+    /// public code repo's newest GitHub release instead: patch.txt ("<version> base <base version>") + one file per
+    /// platform, always under the same names (publish/itch/push.ps1 -Base makes the release). Plain file downloads, not
+    /// GitHub's API, so its 60-an-hour limit does not apply.
+    const string Patches = "https://github.com/3-good5-you/chaos-rift/releases/latest/download/";
+    static readonly Dictionary<string, string> PatchFile = new() { ["windows"] = "ChaosRift-Patch-Windows.exe", ["mac"] = "ChaosRift-Patch-Mac.zip", ["linux"] = "ChaosRift-Patch-Linux.zip" };
 
     static bool Mac => OS.GetName() == "macOS";
     static bool Windows => OS.GetName() == "Windows";
@@ -51,7 +56,7 @@ public static class Updater
         patched = d.AsGodotDictionary()["version"].AsString();
     }
 
-    static string? patch;   // the patch channel to take, when the check found one that fits this install
+    static string? patch;   // the patch file to take (PatchFile), when the check found one that fits this install
 
     /// The game can update itself here: a patch fits this install, or Windows with Setup.exe's install.
     public static bool CanInstall => !OS.HasFeature("editor") && (patch != null || Windows && File.Exists(Path.Combine(GameDir, "uninstall.exe")));
@@ -59,47 +64,67 @@ public static class Updater
     /// Downloads the update (reporting "x / y MB"), installs it and restarts the game. `failed(why)` on any error.
     public static void Install(Node host, Action<string> progress, Action<string> failed)
     {
-        bool unpack = patch != null && !Windows;   // Windows runs every update as a Setup window
-        var path = Path.Combine(Path.GetTempPath(), unpack ? "ChaosRift-Update.zip" : "ChaosRift-Update-Setup.exe");
-        var ask = new HttpRequest { Timeout = 30 };
-        host.AddChild(ask);
-        ask.RequestCompleted += (result, code, headers, body) =>
+        if (patch != null)
         {
-            ask.QueueFree();
+            // any patch failure: the full update where the game can install one, else the download page
+            Download(host, Patches + patch, !Windows, progress, why =>
+            {
+                GD.PrintErr($"update: {patch}: {why}, taking the full update");
+                patch = null;
+                if (CanInstall) Install(host, progress, failed); else failed(why);
+            });
+            return;
+        }
+        Itch(host, $"{Page}/file/{SetupUpload}?source=game_download", true, (result, code, body) =>
+        {
             var json = result == (long)HttpRequest.Result.Success && code == 200 ? Json.ParseString(System.Text.Encoding.UTF8.GetString(body)) : default;
-            if (json.VariantType != Variant.Type.Dictionary || !json.AsGodotDictionary().TryGetValue("url", out var url))
+            if (json.VariantType != Variant.Type.Dictionary || !json.AsGodotDictionary().TryGetValue("url", out var url)) { failed($"link: {(HttpRequest.Result)result} {code}"); return; }
+            Download(host, url.AsString(), false, progress, failed);
+        });
+    }
+
+    /// `url` to a temp file, then: Windows runs it as Setup (--update), Mac / Linux unpack it over the game (`unpack`); restart.
+    static void Download(Node host, string url, bool unpack, Action<string> progress, Action<string> failed)
+    {
+        var path = Path.Combine(Path.GetTempPath(), unpack ? "ChaosRift-Update.zip" : "ChaosRift-Update-Setup.exe");
+        var get = new HttpRequest { DownloadFile = path, DownloadChunkSize = 1 << 20 };   // follows GitHub's redirect to its file host
+        host.AddChild(get);
+        var tick = new Godot.Timer { WaitTime = 0.25, Autostart = true };
+        host.AddChild(tick);
+        tick.Timeout += () => { long n = get.GetDownloadedBytes(), all = get.GetBodySize(); progress(all > 0 ? Lang.F("Downloading the update...  {0} / {1} MB", n >> 20, all >> 20) : "Downloading the update..."); };
+        get.RequestCompleted += (r2, c2, h2, b2) =>
+        {
+            long all = get.GetBodySize(), got = File.Exists(path) ? new FileInfo(path).Length : 0;
+            tick.QueueFree(); get.QueueFree();
+            if (r2 != (long)HttpRequest.Result.Success || c2 != 200 || got == 0 || all > 0 && got != all) { failed($"download: {(HttpRequest.Result)r2} {c2}"); return; }
+            progress("Installing: the game restarts when it is done.");
+            if (!unpack)
             {
-                // itch refuses links to hidden uploads (the patch channels are hidden on the page, 2026-11-15):
-                // fall back to the full update where the game can install one, else the download page
-                if (patch != null) { GD.PrintErr($"update: no link for {patch}, taking the full update"); patch = null; if (CanInstall) { Install(host, progress, failed); return; } }
-                failed($"link: {(HttpRequest.Result)result} {code}"); return;
+                if (OS.CreateProcess(path, new[] { "--update=" + GameDir }) <= 0) { failed("could not start the installer"); return; }
             }
-            var get = new HttpRequest { DownloadFile = path, DownloadChunkSize = 1 << 20 };
-            host.AddChild(get);
-            var tick = new Godot.Timer { WaitTime = 0.25, Autostart = true };
-            host.AddChild(tick);
-            tick.Timeout += () => { long n = get.GetDownloadedBytes(), all = get.GetBodySize(); progress(all > 0 ? Lang.F("Downloading the update...  {0} / {1} MB", n >> 20, all >> 20) : "Downloading the update..."); };
-            get.RequestCompleted += (r2, c2, h2, b2) =>
+            else
             {
-                long all = get.GetBodySize(), got = File.Exists(path) ? new FileInfo(path).Length : 0;
-                tick.QueueFree(); get.QueueFree();
-                if (r2 != (long)HttpRequest.Result.Success || c2 != 200 || got == 0 || all > 0 && got != all) { failed($"download: {(HttpRequest.Result)r2} {c2}"); return; }
-                progress("Installing: the game restarts when it is done.");
-                if (!unpack)
-                {
-                    if (OS.CreateProcess(path, new[] { "--update=" + GameDir }) <= 0) { failed("could not start the installer"); return; }
-                }
-                else
-                {
-                    if (Unpack(path) is { } why) { failed(why); return; }
-                    if (Mac) OS.CreateProcess("/usr/bin/open", new[] { "-n", PatchRoot }); else OS.CreateProcess(OS.GetExecutablePath(), System.Array.Empty<string>());
-                }
-                host.GetTree().Quit();
-            };
-            if (get.Request(url.AsString()) is var e2 and not Error.Ok) { tick.QueueFree(); get.QueueFree(); failed($"download: {e2}"); }
+                if (Unpack(path) is { } why) { failed(why); return; }
+                if (Mac) OS.CreateProcess("/usr/bin/open", new[] { "-n", PatchRoot }); else OS.CreateProcess(OS.GetExecutablePath(), System.Array.Empty<string>());
+            }
+            host.GetTree().Quit();
         };
-        long upload = patch != null ? PatchUpload[patch] : SetupUpload;
-        if (ask.Request($"{Page}/file/{upload}?source=game_download", null, Godot.HttpClient.Method.Post) is var e1 and not Error.Ok) { ask.QueueFree(); failed($"link: {e1}"); }
+        if (get.Request(url) is var e2 and not Error.Ok) { tick.QueueFree(); get.QueueFree(); failed($"download: {e2}"); }
+    }
+
+    /// One request to itch; on 429 it waits 3, 6, 12, then 24 s and asks again. `done(result, code, body)`.
+    static void Itch(Node host, string url, bool post, Action<long, long, byte[]> done, int tries = 0)
+    {
+        var http = new HttpRequest { Timeout = 20 };
+        host.AddChild(http);
+        http.RequestCompleted += (result, code, headers, body) =>
+        {
+            http.QueueFree();
+            if (code == 429 && tries < 4) { host.GetTree().CreateTimer(3 << tries).Timeout += () => { if (GodotObject.IsInstanceValid(host)) Itch(host, url, post, done, tries + 1); }; return; }
+            done(result, code, body);
+        };
+        if (http.Request(url, null, post ? Godot.HttpClient.Method.Post : Godot.HttpClient.Method.Get) is var e and not Error.Ok)
+        { http.QueueFree(); GD.PrintErr($"update: {url}: {e}"); done((long)HttpRequest.Result.CantConnect, 0, System.Array.Empty<byte>()); }
     }
 
     /// Mac / Linux: the patch's files over the game. Every file is written beside its target first, then all are
@@ -130,19 +155,29 @@ public static class Updater
         return null;
     }
 
-    /// Calls `found(version)` on the main thread when a newer build is up. Quiet on any failure (offline, draft page).
+    /// Launch: calls `found(version)` on the main thread when a newer build is up. Quiet on any failure (offline, draft page).
     public static void Check(Node host, Action<string> found)
     {
         if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--fakeupdate=")) is { } fake) { asked = true; found(fake[13..]); return; }   // dev: see the prompt
         if (asked || OS.HasFeature("editor") || OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--"))) return;
         asked = true;
+        Look(host, v => { if (!string.IsNullOrEmpty(v)) found(v); });
+    }
+
+    /// Options' CHECK FOR UPDATES (and the launch check): `done(version)` when a newer build is up, `done("")` when
+    /// this is the newest, `done(null)` when itch could not be reached.
+    public static void Look(Node host, Action<string?> done)
+    {
+        if (OS.HasFeature("editor")) { done(""); return; }
+        patch = null;
         var plat = Mac ? "mac" : OS.GetName() == "Linux" ? "linux" : "windows";
-        LatestOn(host, plat == "windows" ? "windows-setup" : plat, full => LatestOn(host, PatchUpload[plat + "-patch"] > 0 ? plat + "-patch" : null, small =>
+        LatestOn(host, plat == "windows" ? "windows-setup" : plat, full => Itch(host, Patches + "patch.txt", false, (result, code, body) =>
         {
+            string? small = result == (long)HttpRequest.Result.Success && code == 200 ? System.Text.Encoding.UTF8.GetString(body).Trim() : null;
             string? best = full != null && Newer(full, Current) ? full : null;
             // "<version> base <base version>": only for the install it was made against, and only when it is the newest
-            if (small?.Split(" base ") is [var v, var b] && b == Base && Newer(v, Current) && (best == null || !Newer(best, v))) { patch = plat + "-patch"; best = v; }
-            if (best != null) found(best);
+            if (small?.Split(" base ") is [var v, var b] && b == Base && Newer(v, Current) && (best == null || !Newer(best, v))) { patch = PatchFile[plat]; best = v; }
+            done(full == null ? null : best ?? "");
         }));
     }
 
@@ -150,15 +185,12 @@ public static class Updater
     static void LatestOn(Node host, string? channel, Action<string?> got)
     {
         if (channel == null) { got(null); return; }
-        var http = new HttpRequest { Timeout = 8 };
-        host.AddChild(http);
-        http.RequestCompleted += (result, code, headers, body) =>
+        Itch(host, Latest + channel, false, (result, code, body) =>
         {
-            http.QueueFree();
             var json = result == (long)HttpRequest.Result.Success && code == 200 ? Json.ParseString(System.Text.Encoding.UTF8.GetString(body)) : default;
+            if (json.VariantType != Variant.Type.Dictionary) GD.PrintErr($"update: {channel}: {(HttpRequest.Result)result} {code}");
             got(json.VariantType == Variant.Type.Dictionary && json.AsGodotDictionary().TryGetValue("latest", out var v) ? v.AsString() : null);
-        };
-        if (http.Request(Latest + channel) != Error.Ok) { http.QueueFree(); got(null); }
+        });
     }
 
     /// "1.0.2" vs "1.0.1": dotted numbers, missing parts count as 0; anything unreadable is never newer.

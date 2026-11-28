@@ -405,19 +405,19 @@ public sealed partial class Ai
         if (Me(d).MonstersOnField.Any(c => c.FaceUp))
             foreach (var name in lists!.Equips)
             {
-                int i = Find(p, o => o.Act == Act.Activate && o.Card!.Name == name && !Done("a" + o.Card.Uid));
+                int i = Find(p, o => o.Act == Act.Activate && o.Card!.Name == name && !Done("a" + o.Card.Uid) && !OffSide(d, o.Card));
                 if (i >= 0) return Take(p, i, "a" + p.Options[i].Card!.Uid);
             }
         foreach (var name in lists!.Spells)
         {
-            int i = Find(p, o => o.Act == Act.Activate && o.Card!.Name == name && !o.Card.Data.IsMonster && !Done("a" + o.Card.Uid));
+            int i = Find(p, o => o.Act == Act.Activate && o.Card!.Name == name && !o.Card.Data.IsMonster && !Done("a" + o.Card.Uid) && !OffSide(d, o.Card));
             if (i >= 0 && !SkipRoll(d)) return Take(p, i, "a" + p.Options[i].Card!.Uid);
         }
         // ponytail: the original spell planner (0x576740) is not decoded; other spells use their effect text.
         for (int i = 0; i < p.Options.Count; i++)
         {
             var o = p.Options[i];
-            if (o.Act != Act.Activate || o.Card!.Data.IsMonster || o.Card.Data.IsTrap || Done("a" + o.Card.Uid)) continue;
+            if (o.Act != Act.Activate || o.Card!.Data.IsMonster || o.Card.Data.IsTrap || Done("a" + o.Card.Uid) || OffSide(d, o.Card)) continue;
             if (Brain == Brain.Classic || Legacy ? GenericSpellOk(d, o.Card) : PlusSpellOk(d, o.Card))
             {
                 Take(p, i, "a" + o.Card.Uid);
@@ -653,7 +653,11 @@ public sealed partial class Ai
             case "Ring of Destruction":
                 return opp.MonstersOnField.Any(m => m.FaceUp && d.Atk(m) > opp.Lp && d.Atk(m) < mine.Lp);
             case "Reinforcements":
-                return d.AttackTarget is { } t && t.Controller == me && attacker != null && d.Atk(attacker) - d.Atk(t) is > 0 and < 500;
+                // only a face-up Attack Position target: the +500 can't reach a Set card, and ATK does nothing for a wall
+                return d.AttackTarget is { FaceUp: true, Defense: false } t && t.Controller == me && attacker != null && d.Atk(attacker) - d.Atk(t) is > 0 and < 500;
+            case "Snake Fang":   // -500 DEF on the wall our attacker can't get through, when that lets it through
+                return d.Window?.Kind == EvKind.AttackDeclared && attacker is { } sf && sf.Controller == me && d.AttackTarget is { FaceUp: true, Defense: true } wall
+                    && wall.Controller != me && d.Atk(sf) <= d.Def(wall) && d.Atk(sf) > d.Def(wall) - 500;
             case "Just Desserts":
                 return 500 * oppMonsters >= opp.Lp || rng.Int(3) + 1 < oppMonsters;
             case "Magic Thorn":
@@ -817,6 +821,7 @@ public sealed partial class Ai
     /// is about. Every brain, judge and look-ahead included.
     bool Wasted(Duel d, Card c)
     {
+        if (OffSide(d, c)) return true;
         var opp = Opp(d).MonstersOnField.Where(m => m.FaceUp).ToList();
         if (c.Name == "Spellbinding Circle" || c.Data.Desc.Contains("cannot attack", StringComparison.OrdinalIgnoreCase) && c.Data.Desc.Contains("target", StringComparison.OrdinalIgnoreCase) && !c.Data.IsMonster)
             if (opp.Count > 0 && opp.All(m => Doomed(d, m))) return true;
@@ -824,6 +829,27 @@ public sealed partial class Ai
         return d.Window?.Card is { } w && w.Controller != me && w.Loc == Loc.Monster && Doomed(d, w)
             && d.Window.Kind is EvKind.Summoned or EvKind.AttackDeclared or EvKind.Flipped
             && Has(txt, "destroy", "banish", "return") && !Has(txt, "all ");
+    }
+
+    /// A one-monster Spell/Trap whose only legal targets sit on the wrong side (user 2026-11-21: Reinforcements, then a
+    /// targetsides run found Legendary Sword / Dark Energy / Salamandra on the player's monsters, Book of Moon, Nobleman
+    /// of Crossout, Shrink and Ring of Destruction on the CPU's own). Boosts need a face-up monster of ours that fits
+    /// the "A Warrior-Type / FIRE monster" line; harm needs one of theirs.
+    bool OffSide(Duel d, Card c)
+    {
+        if (c.Data.IsMonster) return false;
+        var t = c.Data.Desc.ToLowerInvariant();
+        var mine = Me(d).MonstersOnField.Where(m => m.FaceUp);
+        if (c.Name is "Reinforcements" or "Castle Walls" or "Rush Recklessly" or "The Reliable Guardian"
+            || Has(t,"equipped with this card increases", "equipped monster gains", "monster equipped with this card increases"))
+        {
+            var only = System.Text.RegularExpressions.Regex.Match(t, @"\ban? ([a-z]+)(?:-type)? monster equipped");
+            return !mine.Any(m => !only.Success || only.Groups[1].Value is var k && (d.Race(m).Equals(k, StringComparison.OrdinalIgnoreCase) || d.Attr(m).Equals(k, StringComparison.OrdinalIgnoreCase)));
+        }
+        var theirs = Opp(d).MonstersOnField;
+        if (c.Name == "Nobleman of Crossout") return !theirs.Any(m => !m.FaceUp);
+        if (c.Name is "Book of Moon" or "Shrink" or "Ring of Destruction" or "Snake Fang") return !theirs.Any(m => m.FaceUp);
+        return false;
     }
 
     /// A face-up lock (Spellbinding Circle, Invitation to a Dark Sleep...) already holds this monster.
@@ -860,8 +886,8 @@ public sealed partial class Ai
         // Costs (tributes, discards, materials) spend our least valuable cards; hostile effects hit the
         // opponent's best card; everything else (equips, boosts, searches, revives) goes to our best.
         bool cost = Has(text, "tribute", "discard", "send", "material", "cost");
-        bool hostile = !cost && (p.Source == null || !lists!.Equips.Contains(p.Source.Name))
-            && (Has(text, "destroy", "return", "banish", "remove", "control", "take") || Has(does, "destroy", "opponent", "control", "return"));
+        bool hostile = !cost && p.Source?.Name == "Snake Fang" || !cost && (p.Source == null || !lists!.Equips.Contains(p.Source.Name))
+            && (Has(text, "destroy", "return", "banish", "remove", "control", "take", "lose", "halve", "face-down defense") || Has(does, "destroy", "opponent", "control", "return"));
         int Value(Card c)
         {
             if (cost && text.Contains("tribute")) return TributeValue(d)(c);
@@ -875,7 +901,9 @@ public sealed partial class Ai
         // already locks last.
         // A lock on a Defense Position monster stops nothing (playtest 2026-11-09: Spellbinding Circle on a wall).
         bool circle = p.Source?.Name == "Spellbinding Circle";
-        int Aim(Card c) => !hostile ? 0 : circle && c.OnField && c.Defense ? -2 : c.Controller != me && c.OnField && Doomed(d, c) ? -1 : c == d.Attacker && c.Controller != me ? 1
+        // Our own picks in a fight (Reinforcements, Castle Walls...): the monster in the battle, not our best one.
+        int Aim(Card c) => !hostile ? (!cost && c.Controller == me && c.OnField && (c == d.AttackTarget || c == d.Attacker) ? 1 : 0) :circle && c.OnField && c.Defense ? -2 : c.Controller != me && c.OnField && Doomed(d, c) ? -1 : c == d.Attacker && c.Controller != me ? 1
+            : c == d.AttackTarget && c.Controller != me && d.Attacker?.Controller == me ? 1   // the monster we attack (Snake Fang, Shrink)
             : p.Source != null && d.FieldCards.Any(f => f != p.Source && f.Name == p.Source.Name && f.Var("target") == c.Uid + 1) ? -1 : 0;
         var order = Enumerable.Range(0, p.Options.Count).OrderByDescending(i => Preferred(p.Options[i].Card!)).ThenByDescending(i => Aim(p.Options[i].Card!));
         order = cost ? order.ThenBy(i => Value(p.Options[i].Card!)) : order.ThenByDescending(i => Value(p.Options[i].Card!));

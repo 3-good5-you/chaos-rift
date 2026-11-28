@@ -284,6 +284,7 @@ public partial class DuelField
         CloseSheet();
         sheet = Box(hud, new Rect2(W / 2 - w / 2, H / 2 - h / 2, w, h), Pill(new Color(0.03f, 0.03f, 0.05f, 0.95f), RivalPanels.Gold, 18, 0, new Color(RivalPanels.Gold, 0.25f), 12, 2));
         sheet.MouseFilter = MouseFilterEnum.Stop;
+        Draggable(sheet);
         Put(sheet, (p.Source?.Name ?? Lang.Duel(p.Text)).ToUpperInvariant(), Impact, 30, Colors.White, new Vector2(28, 18), new Vector2(w - 56, 40), outline: 5).ClipText = true;
         Put(sheet, sub, Cond, 19, new Color(1, 1, 1, 0.55f), new Vector2(28, 58), new Vector2(w - 56, 26));
         return sheet;

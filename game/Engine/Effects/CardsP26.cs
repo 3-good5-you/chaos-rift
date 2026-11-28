@@ -128,11 +128,10 @@ public static partial class Scripts
             s.On = async (x, e) =>
             {
                 if (x.Self.Loc != Loc.Hand) return;
-                if (e.Kind == EvKind.Negated && e.Player == x.Opp && x.D.Resolving is { } r && r.Player == x.Me && r.Card.Data.IsTrap && r.Card.Data.Is("Counter") && e.Card != null)
-                    x.D.Flags[$"vandal{x.Me}"] = x.D.Flags.GetValueOrDefault($"vandal{x.Me}") | (e.Card.Data.IsSpell ? 1 : e.Card.Data.IsTrap ? 2 : 4);
-                if (e.Kind == EvKind.Resolved && e.Link is { } l && l.Player == x.Me && l.Card.Data.IsTrap && l.Card.Data.Is("Counter") && x.D.Flags.GetValueOrDefault($"vandal{x.Me}") is var bits && bits != 0)
+                // Hand cards hear Resolved (Duel.ResolveChain); the links this Counter Trap negated are still in the Chain below it.
+                if (e.Kind == EvKind.Resolved && e.Link is { } l && l.Player == x.Me && l.Card.Data.IsTrap && l.Card.Data.Is("Counter")
+                    && x.D.Chain.Where(k => k.NegatedBy == l && k.Player == x.Opp).Aggregate(0, (b, k) => b | (k.Card.Data.IsSpell ? 1 : k.Card.Data.IsTrap ? 2 : 4)) is var bits && bits != 0)
                 {
-                    x.D.Flags.Remove($"vandal{x.Me}");
                     if (x.D.Phase == Phase.Battle && x.D.Attacker != null && x.Ev?.Kind == EvKind.DamageCalc) return;
                     if (!x.D.CanSpecialSummon(x.Self, x.Me, by: x.Self) || !await x.Ask("Special Summon Van'Dalgyon the Dark Dragon Lord?")) return;
                     if (!await x.D.SpecialSummon(x.Self, x.Me, await x.D.ChoosePosition(x.Me, x.Self), by: x.Self)) return;

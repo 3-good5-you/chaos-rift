@@ -10,7 +10,11 @@ public partial class DuelField
     bool uiLab;
     readonly List<Node> uiTemp = new();
 
-    T Tmp<T>(T n, Node? parent = null) where T : Node { (parent ?? hud).AddChild(n); uiTemp.Add(n); return n; }
+    T Tmp<T>(T n, Node? parent = null) where T : Node
+    {
+        if (parent == world && fwUp is { } up && IsInstanceValid(up.Root)) { up.Root.AddChild(n); return n; }   // a Field Spell world's part: freed with it (FieldWorldOff)
+        (parent ?? hud).AddChild(n); uiTemp.Add(n); return n;
+    }
     Panel TmpBox(Rect2 r, StyleBox s) { var p = Box(hud, r, s); uiTemp.Add(p); return p; }
     TextureRect Art(Control parent, Card c, Rect2 r, bool big = false) => Tmp(new TextureRect { Texture = big ? CardArt.Large(c.Data) : CardArt.Small(c.Data), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Position = r.Position, Size = r.Size, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.LinearWithMipmaps }, parent);
     static StyleBoxFlat Edge(Color c, float glow = 0.3f) => Glass(c, glow);

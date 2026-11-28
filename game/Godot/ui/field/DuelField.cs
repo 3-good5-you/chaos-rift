@@ -170,6 +170,9 @@ public partial class DuelField : MenuBase
 
     protected override void Build()
     {
+        // dev: `--winsize=WxH` runs windowed at that size (checks other monitor shapes)
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--winsize=")) is { } wz && wz[10..].Split('x') is [var ww, var wh])
+        { DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed); DisplayServer.WindowSetSize(new Vector2I(int.Parse(ww), int.Parse(wh))); }
         W = GetViewportRect().Size.X; H = GetViewportRect().Size.Y;
         Impact = Sys(new[] { "Impact", "Arial Black" }, 800, italic: true);
         Cond = Sys(new[] { "Bahnschrift", "Impact" }, 700, stretch: 75);
@@ -178,6 +181,8 @@ public partial class DuelField : MenuBase
         if (Session.Picks.Length == 0) Session.RollPicks();
         if (Session.Selected < 0) Session.Selected = 1;
         Rival = Session.Rival;
+        // Who goes first is called by rock-paper-scissors before the table is dealt (CallFirst); Build then runs again.
+        if (Session.RpsCall && Watch == null) { Session.RpsCall = false; _ = CallFirst(); return; }
 
         ulong seed = (ulong)Session.Rng.Int(1 << 30);
         int turn = 0;
@@ -201,6 +206,7 @@ public partial class DuelField : MenuBase
             else if (a == "--vfxlab") scenario = "vfxlab";
             else if (a == "--uilab") { scenario = "vfxlab"; uiLab = true; }
             else if (a == "--fxlab") { scenario = "vfxlab"; fxLab = true; }
+            else if (a == "--r3lab") { scenario = "vfxlab"; fxLab = r3Lab = true; }   // Round 3 Lab (DuelField.FxLab.Round3.cs, game/round3lab.bat)
             else if (a == "--cardlab") { scenario = "vfxlab"; fxLab = cardLab = true; }
             else if (a == "--trycheck") { TryCheck(); return; }
             else if (a.StartsWith("--poolcheck")) { TryCheck(a.Length > 12 ? a[12..] : ""); return; }
@@ -262,17 +268,19 @@ public partial class DuelField : MenuBase
         GetViewport().Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr;
         // Retina / 4K screens render in real pixels (macOS export has high_res on): 77% of 2234 px tall was ~4x the
         // work of a 1080p screen and the duel lagged on Macs. Cap the 3D image near 1100 px tall; FSR fills the rest.
-        GetViewport().Scaling3DScale = Math.Min(0.77f, 1100f / Math.Max(1, GetWindow().Size.Y));
+        GetViewport().Scaling3DScale = Scale3D;
         // The 60 FPS limiter fights vsync on 120 Hz ProMotion Macs (frames land 1 or 3 refreshes apart = stutter);
         // their variable refresh paces frames itself.
         if (OS.GetName() != "macOS") Godot.Engine.MaxFps = 60;
         BuildWorld();
+        if (perfLevel > 0) PerfApply();
         if (matView) { MatView(); return; }
         if (vsView != null) { VsView(); return; }
         BuildHud();
         if (Watch != null) WatchBar();
         BuildInput();
         BuildMenuButton();
+        if (Watch == null) { BuildChainTabs(); BuildEmoteButton(); }
         if (sandbox) SandboxPanel();
         if (backToLab)
         {
@@ -304,6 +312,7 @@ public partial class DuelField : MenuBase
         }
         steps.Add(now);
         Loop();
+        if (preEnter is { } pe) { preEnter = null; _ = EnterField(pe); }   // the rift opens onto the field
     }
 
     bool matView;
@@ -329,6 +338,7 @@ public partial class DuelField : MenuBase
         // the table's darkening for big moments (DuelField.FxLab.Batch6 SetDark): the mat, frames and sky multiply by it
         if (!tableDimAdded) { RenderingServer.GlobalShaderParameterAdd("table_dim", RenderingServer.GlobalShaderParameterType.Float, 0f); tableDimAdded = true; }
         RenderingServer.GlobalShaderParameterSet("table_dim", 0f);
+        fwUp = null;   // a Field Spell world went with the old table
         world = new Node3D();
         AddChild(world);
         (int Kind, Color Deep, Color Glow)? sur = Pm.Tex != null && Surrounds.TryGetValue(Pm.Tex, out var su) ? su : PlainWorld;   // your world, under your half
@@ -351,7 +361,9 @@ public partial class DuelField : MenuBase
         }
         world.AddChild(new WorldEnvironment { Environment = env });
 
-        cam = new Camera3D { Fov = 33, Position = new Vector3(0, 11.07f, 6.67f), HOffset = -0.18f };
+        // narrower than 16:10 (5:4, 4:3): widen the view so the table keeps the side room it has on 16:10 and stays clear of the HUD
+        float fov = W / H < 1.6f ? Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(16.5f)) * 1.6f / (W / H))) : 33;
+        cam = new Camera3D { Fov = fov, Position = new Vector3(0, 11.07f, 6.67f), HOffset = -0.18f };
         world.AddChild(cam);
         cam.LookAt(new Vector3(0, 0, 0.95f));
         camHome = cam.Position;
@@ -664,11 +676,41 @@ void fragment() {
         return views[uid] = v;
     }
 
+    float Scale3D => Math.Min(0.77f, 1100f / Math.Max(1, GetWindow().Size.Y)) * (perfLevel >= 3 ? 0.7f : 1f);
+
+    // Old GPUs: when most frames in a 3 s window miss ~48 FPS, drop one rung and keep it for the rest of the session
+    // (1: MSAA 4x -> FXAA, 2: sun shadows + glow off, 3: 3D image at 70%, FSR fills the rest). Hitches (a world build,
+    // a screen grab) are a few frames, so they never trip it; real time, so fast-forward (TimeScale) doesn't either.
+    static int perfLevel;
+    ulong perfLast, perfWin; int perfFrames, perfSlow;
+    void PerfWatch()
+    {
+        ulong now = Time.GetTicksMsec();
+        if (perfLast == 0 || !GetWindow().HasFocus()) { perfLast = perfWin = now; perfFrames = perfSlow = 0; return; }
+        if (now - perfLast > 21) perfSlow++;
+        perfFrames++; perfLast = now;
+        if (now - perfWin < 3000) return;
+        if (perfSlow * 2 > perfFrames && perfLevel < 3) { perfLevel++; PerfApply(); GD.Print($"[perf] slow frames {perfSlow}/{perfFrames}, quality step {perfLevel}"); }
+        perfWin = now; perfFrames = perfSlow = 0;
+    }
+    void PerfApply()
+    {
+        var vp = GetViewport();
+        if (perfLevel >= 1) { vp.Msaa3D = Viewport.Msaa.Disabled; vp.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa; }
+        if (perfLevel >= 2)
+        {
+            foreach (var l in world.GetChildren().OfType<DirectionalLight3D>()) l.ShadowEnabled = false;
+            foreach (var e in world.GetChildren().OfType<WorldEnvironment>()) if (e.Environment != null) e.Environment.GlowEnabled = false;
+        }
+        vp.Scaling3DScale = Scale3D;
+    }
+
     public override void _Process(double delta)
     {
         base._Process(delta);
         if (cam == null || matView) return;
         if (vsView != null) { VsAnimate(); return; }
+        PerfWatch();
         foreach (var v in views.Values)
         {
             var p = v.Root.GlobalPosition;
@@ -679,6 +721,7 @@ void fragment() {
             PlaceMarks(v);   // counters, turn count, Level (DuelField.Marks.cs)
         }
         LanWatch();
+        EmReceive();
         Hover();
         UpdateActionChip();
         float t = (float)Time.GetTicksMsec() / 1000f;
@@ -932,11 +975,11 @@ void fragment() {
                 if (p.Source != null && p.Kind is Ask.Pick or Ask.YesNo or Ask.Choose && !(p.Source.Loc == Loc.Hand && !Mine(p.Player) && !handsOpen && !handShown[p.Player]))
                     await EffectFlash(p.Source, Side(p.Player));
                 Command cmd;
-                // Response windows the field doesn't think worth asking about pass for you (Worth).
+                // Response windows you aren't asked about pass for you (Settings.Responses: ON asks all, AUTO = Worth, OFF none).
                 if (Watch != null) cmd = await Watched(p);
                 else if (Mine(p.Player) && liveMove != null && p.Options.FindIndex(o => liveMove(o)) is >= 0 and var lm) { cmd = new Command(Me, new[] { lm }); liveMove = liveMove2; liveMove2 = null; }
                 else if (Mine(p.Player) && liveAuto && D.Turn < 5 && p.Kind is not (Ask.Main or Ask.Battle)) cmd = AutoAnswer(p);   // a scenario's live move (Signature); from your turn 5 you play on yourself
-                else if (Mine(p.Player) && !autoplay && p.Kind == Ask.Respond && !Worth(p))
+                else if (Mine(p.Player) && !autoplay && p.Kind == Ask.Respond && !AskThis(p))
                     cmd = new Command(p.Player, new[] { p.Options.FindIndex(o => o.Act == Act.Pass) });
                 else if (Mine(p.Player) && !autoplay) cmd = await Human(p);   // the sandbox's ME mode answers for the rival too
                 else
@@ -1044,7 +1087,15 @@ void fragment() {
                 // While the engine waits for a battle choice it knows exactly who may attack.
                 if (ready == 1 && D.Pending is { Kind: Ask.Battle } bp && !bp.Options.Any(o => o.Act == Act.Attack && o.Card == c)) ready = 0;
             }
-            return new St(c.Loc, c.Loc == Loc.Field ? 0 : c.Zone, 0, c.FaceUp, c.Defense, Side(c.Controller), mon ? D.Atk(c) : 0, mon ? D.Def(c) : 0, ready, CounterOf(c),
+            int atk = mon ? D.Atk(c) : 0, def = mon ? D.Def(c) : 0;
+            // Damage Step: the battling monsters show the ATK/DEF the damage calculation uses (Skyscraper, Etoile Cyber...).
+            if (mon && D.InDamageStep && D.Attacker is { } ba && (c == ba || c == D.AttackTarget))
+            {
+                var vs = c == ba ? D.AttackTarget : ba;
+                if (c == ba || !c.Defense) atk = D.CalcAtk(c, vs, c == ba ? D.BattleAtk(c) : atk);
+                else def = D.CalcDef(c, vs, def);
+            }
+            return new St(c.Loc, c.Loc == Loc.Field ? 0 : c.Zone, 0, c.FaceUp, c.Defense, Side(c.Controller), atk, def, ready, CounterOf(c),
                 CountersOf(c), mon && c.FaceUp ? D.Level(c) : 0, (c.AsMonster ?? c.Data).Level);
         }
         foreach (var p in D.Players)
@@ -1225,6 +1276,7 @@ void fragment() {
             }
         }
         if (s.Chain == 0 && groupBadged.Count == 0) { ClearBadges(); ChainClear(); }
+        if (s.Chain == 0) await FieldWorldSync();   // the face-up Field Spell's built world (DuelField.FxLab.CityKit.cs)
         double wait = s.Ev == null ? 0 : Flair(s.Ev, s);
         if (sigTask != null) { var t = sigTask; sigTask = null; await t; wait = 0.2; }   // a signature effect: the replay goes on when it is done
         await Wait(s.Together ? 0.05 : Math.Max(wait, moved > 0 ? 0.45 + (moved - 1) * 0.1 : 0.04) + extra);
@@ -1498,6 +1550,9 @@ void fragment() {
         || D.Window?.Kind == EvKind.DamageCalc
         // The rival's turn moving on: into Main Phase 2 (battle over) and its End Phase - your last chance before your turn (playtest 2026-11-20).
         || D.Window is { Kind: EvKind.BattleEnd or EvKind.EndPhase } ph && ph.Player != p.Player
+        // Cards only live in the rival's Main Phase (Cyber Shadow Gardna): ask as it opens, or they never come up (playtest 2026-11-28).
+        || D.Window is { Kind: EvKind.MainStart } ms && ms.Player != p.Player
+            && p.Options.Any(o => o.Card?.Data.Desc.Contains("during your opponent's main phase", StringComparison.OrdinalIgnoreCase) == true)
         || p.Options.Any(o => o.Card != null && D.WantsThisWindow(o.Card));
 
     // ---------------------------------------------------------------- demo bot

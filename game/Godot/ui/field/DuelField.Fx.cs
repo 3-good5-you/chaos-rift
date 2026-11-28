@@ -187,9 +187,26 @@ public partial class DuelField
         RefreshHints();
     }
 
-    static readonly string CoinFace = TurnOrder.Face
-        .Replace("shader_type spatial;", "shader_type spatial;\nrender_mode unshaded;")
-        .Replace("ALBEDO = mix(gold, art.rgb, art.a * inside);", "ALBEDO = mix(gold, art.rgb, art.a * inside) * 0.82;");
+    /// The gold coin face (was the coin-toss screen's, TurnOrder, before rock-paper-scissors replaced it).
+    const string CoinFace = @"shader_type spatial;
+render_mode unshaded;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform float art_scale = 1.0;
+void fragment() {
+  vec2 p = UV - 0.5;
+  float r = length(p);
+  if (r > 0.5) discard;
+  // Brushed gold base with a raised inner ring.
+  vec3 gold = mix(vec3(0.95, 0.76, 0.32), vec3(0.62, 0.42, 0.12), smoothstep(0.0, 0.5, r));
+  gold += vec3(0.12, 0.09, 0.03) * sin(atan(p.y, p.x) * 40.0) * 0.15;
+  float ring = smoothstep(0.012, 0.0, abs(r - 0.455));
+  gold = mix(gold, vec3(1.0, 0.88, 0.5), ring);
+  vec4 art = texture(tex, (UV - 0.5) / art_scale + 0.5);
+  float inside = step(max(abs((UV.x - 0.5) / art_scale), abs((UV.y - 0.5) / art_scale)), 0.5);
+  ALBEDO = mix(gold, art.rgb, art.a * inside) * 0.82;
+  METALLIC = 0.75;
+  ROUGHNESS = 0.28;
+}";
 
     /// Coin toss: 3D coins (Millennium Puzzle = heads, Eye = tails) flip up over the field and land on the
     /// engine's results, then the outcome is spelled out.

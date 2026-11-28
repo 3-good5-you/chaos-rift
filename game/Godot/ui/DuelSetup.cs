@@ -121,7 +121,8 @@ public partial class DuelSetup : RiftMenu
         Session.MatchWins = Session.MatchLosses = 0;
         Session.MatchDeck = Session.Match ? (Session.ModeDeck ?? Session.Playing)!.Copy() : null;
         (Session.RivalDeck, Session.RivalSeen) = (null, new CpuSide.Seen());
-        Transition.Go(this, "res://ui/TurnOrder.tscn");
+        Session.RpsCall = true;   // rock-paper-scissors on the field replaces the coin toss (LAN keeps the host's coin)
+        Transition.Go(this, "res://ui/field/DuelField.tscn");
     }
 
     protected override void OnBack() => Transition.Go(this, Session.Tour != null ? "res://ui/Tournament.tscn" : Session.Run != null ? "res://ui/Gauntlet.tscn" : "res://ui/RivalSelect.tscn");

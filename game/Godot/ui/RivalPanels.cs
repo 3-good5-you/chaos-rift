@@ -47,12 +47,12 @@ public static class RivalPanels
     /// crop for all of them cut some rivals to half a face or just hair (playtest 2026-11-12).
     static readonly Dictionary<string, Vector3> Faces = new()
     {
-        ["yugi"] = new(0.24f, 0.13f, 0.5f), ["kaiba"] = new(0.34f, 0.03f, 0.36f), ["joey"] = new(0.41f, 0f, 0.42f), ["jaden"] = new(0.22f, 0.03f, 0.5f),
-        // tournament duelists (portraits added 2026-11-12; boxes estimated from the cut-outs)
-        ["aster"] = new(0.27f, 0f, 0.62f), ["keith"] = new(0.18f, 0f, 0.5f), ["bastion"] = new(0.28f, 0.01f, 0.34f), ["chazz"] = new(0.22f, 0f, 0.4f),
-        ["crowler"] = new(0.25f, 0f, 0.42f), ["ishizu"] = new(0.25f, 0f, 0.46f), ["mai"] = new(0.1f, 0.02f, 0.8f), ["mako"] = new(0.25f, 0f, 0.5f),
-        ["pegasus"] = new(0.35f, 0f, 0.51f), ["odion"] = new(0.29f, 0f, 0.45f), ["rex"] = new(0.2f, 0.05f, 0.6f), ["bakura"] = new(0.2f, 0.03f, 0.62f),
-        ["alexis"] = new(0.55f, 0f, 0.42f), ["weevil"] = new(0.3f, 0.02f, 0.48f), ["marik"] = new(0.28f, 0.08f, 0.5f), ["syrus"] = new(0.2f, 0f, 0.6f),
+        ["yugi"] = new(0.24f, 0.13f, 0.5f), ["kaiba"] = new(0.34f, 0.03f, 0.36f), ["joey"] = new(0.27f, 0.03f, 0.36f), ["jaden"] = new(0.22f, 0.03f, 0.5f),
+        // tournament duelists (portraits added 2026-11-12; joey/chazz/mako/pegasus/rex/weevil re-measured 2026-11-21)
+        ["aster"] = new(0.27f, 0f, 0.62f), ["keith"] = new(0.18f, 0f, 0.5f), ["bastion"] = new(0.28f, 0.01f, 0.34f), ["chazz"] = new(0.34f, 0.12f, 0.3f),
+        ["crowler"] = new(0.25f, 0f, 0.42f), ["ishizu"] = new(0.25f, 0f, 0.46f), ["mai"] = new(0.1f, 0.02f, 0.8f), ["mako"] = new(0.25f, 0.2f, 0.5f),
+        ["pegasus"] = new(0.33f, 0.05f, 0.42f), ["odion"] = new(0.29f, 0f, 0.45f), ["rex"] = new(0.33f, 0.16f, 0.46f), ["bakura"] = new(0.2f, 0.03f, 0.62f),
+        ["alexis"] = new(0.55f, 0f, 0.42f), ["weevil"] = new(0.34f, 0.12f, 0.48f), ["marik"] = new(0.28f, 0.08f, 0.5f), ["syrus"] = new(0.2f, 0f, 0.6f),
         ["zane"] = new(0.21f, 0f, 0.38f),
     };
 
