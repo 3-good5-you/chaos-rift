@@ -11,6 +11,7 @@ public partial class DuelField
     Label phaseTurn = null!, phaseName = null!;
     Panel phaseCircle = null!;
     Control? phaseMenu;
+    int endTurnAfterBattle = -1;   // END TURN picked in the Battle Phase: the turn number whose Main Phase 2 is passed straight through
     Tween? pulse;
     int lastTurn = -1;
     Prompt? phasePrompt;
@@ -118,7 +119,10 @@ public partial class DuelField
     {
         if (phaseMenu != null) { CloseMenu(); return; }
         var opts = Enumerable.Range(0, p.Options.Count).Where(i => PhaseActs.Contains(p.Options[i].Act))
-            .OrderBy(i => Array.IndexOf(PhaseActs, p.Options[i].Act)).ToList();
+            .OrderBy(i => Array.IndexOf(PhaseActs, p.Options[i].Act)).Select(i => (idx: i, act: p.Options[i].Act)).ToList();
+        // Battle Phase (player feedback 2.2): the engine only offers MAIN 2 here; END TURN goes through it and on.
+        if (p.Kind == Ask.Battle && opts.FirstOrDefault(o => o.act == Act.ToMain2) is { act: Act.ToMain2 } m2 && !opts.Any(o => o.act == Act.EndTurn))
+            opts.Add((m2.idx, Act.EndTurn));
         if (opts.Count == 0) return;
         var cc = phaseCircle.Position + phaseCircle.Size / 2;
         var menu = phaseMenu = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
@@ -127,8 +131,8 @@ public partial class DuelField
         int n = opts.Count;
         for (int k = 0; k < n; k++)
         {
-            int idx = opts[k];
-            var act = p.Options[idx].Act;
+            var (idx, act) = opts[k];
+            bool viaMain2 = act == Act.EndTurn && p.Options[idx].Act == Act.ToMain2;
             var col = act == Act.ToBattle ? FxEmber : act == Act.EndTurn ? EmSilver : RivalPanels.Gold;
             var s = new Vector2(200, 50);
             var pill = new Panel { Size = s, PivotOffset = s / 2, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
@@ -141,7 +145,9 @@ public partial class DuelField
             pill.GuiInput += e =>
             {
                 if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
-                CancelAttack(); CloseMenu(); Answer(idx);
+                CancelAttack(); CloseMenu();
+                if (viaMain2) endTurnAfterBattle = D.Turn;
+                Answer(idx);
             };
             menu.AddChild(pill);
             // > 180 degrees = above the circle's middle; the pill's right end sits on the arc, 148 px out (the circle is 75)

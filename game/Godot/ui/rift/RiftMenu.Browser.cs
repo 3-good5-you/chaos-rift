@@ -14,8 +14,20 @@ public abstract partial class RiftMenu
         public string? Attribute, Frame, Race;
         public int Extra => (Attribute != null ? 1 : 0) + (Frame != null ? 1 : 0) + (Race != null ? 1 : 0);
         public bool Match(CardData d) =>
-            (Text.Length == 0 || d.Name.Contains(Text, StringComparison.OrdinalIgnoreCase) || Lang.Tr(d.Name).Contains(Text, StringComparison.OrdinalIgnoreCase) || d.Desc.Contains(Text, StringComparison.OrdinalIgnoreCase) || Lang.Desc(d).Contains(Text, StringComparison.OrdinalIgnoreCase))
-            && (Kind == null || d.Kind == Kind) && (Attribute == null || d.Attribute == Attribute) && (Frame == null || d.Frame == Frame) && (Race == null || d.Race == Race);
+            TextHit(d, Text) && (Kind == null || d.Kind == Kind) && (Attribute == null || d.Attribute == Attribute) && (Frame == null || d.Frame == Frame) && (Race == null || d.Race == Race);
+        /// Search by name or card text (player feedback 2.2: "cards that negate spells"): the whole query as written, or
+        /// else every word of it somewhere in the name / text, any order, a plural's s dropped, filler words skipped.
+        /// ponytail: plain word match, no synonyms ("cancel" won't find "negate"); a keyword index if that's wanted.
+        public static bool TextHit(CardData d, string q)
+        {
+            if (q.Length == 0) return true;
+            var hay = d.Name + "\n" + Lang.Tr(d.Name) + "\n" + d.Desc + "\n" + Lang.Desc(d);
+            if (hay.Contains(q, StringComparison.OrdinalIgnoreCase)) return true;
+            var words = q.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => !Filler.Contains(w.ToLowerInvariant())).ToList();
+            return words.Count > 0 && words.All(w => hay.Contains(w.Length > 3 && w.EndsWith('s') ? w[..^1] : w, StringComparison.OrdinalIgnoreCase));
+        }
+        static readonly HashSet<string> Filler = new() { "a", "an", "the", "that", "which", "who", "card", "cards", "can", "to", "of", "with", "find", "show", "me", "i", "want" };
+
         public static string[] Frames(Kind? k) => k switch
         {
             PoC.Engine.Kind.Monster => new[] { "Normal", "Effect", "Fusion", "Ritual" },

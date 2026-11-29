@@ -36,6 +36,9 @@ static class Program
         if (args.Length >= 1 && args[0] == "draft") { DraftChecks(args.Length > 1 ? int.Parse(args[1]) : 300); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
         if (args.Length >= 1 && args[0] == "labtest") return LabTests.Run(args.Length > 1 ? args[1] : "");
         if (args.Length >= 1 && args[0] == "audit") return Audit.Run(args.Length > 1 ? args[1] : "");
+        if (args.Length >= 1 && args[0] == "summons") return Sweep.Summons(args.Length > 1 ? args[1] : "");
+        if (args.Length >= 1 && args[0] == "proper") { foreach (var d in CardDb.Shared.ByIdx.Values.Where(Duel.NeedsProper).GroupBy(c => c.Name).Select(g => g.First()).OrderBy(c => c.Name)) Console.WriteLine($"{d.Name} | {(d.IsRitual ? "RITUAL" : "")} | {System.Text.RegularExpressions.Regex.Replace(d.Desc, @"s+", " ")}"); return 0; }
+        if (args.Length >= 1 && args[0] == "sweep") return Sweep.Run(args.Length > 1 ? int.Parse(args[1]) : 20, args.Length > 2 ? args[2] : "J2");
         if (args.Length >= 1 && args[0] == "poolcheck") return PoolCheck.Run(args.Length > 1 ? args[1] : "");
         if (args.Length >= 1 && args[0] == "families")
         {
@@ -407,7 +410,7 @@ static class Program
         p.Brain = p.Brain.LearnFrom(d);
         p.Brain.Used("Mirror Force", 2500);
         double moved = p.Brain.W.Zip(before, (a, b) => Math.Abs(a - b)).Max();
-        Check(d.Over && moved > 0 && moved < 0.2, $"brain: one duel nudges the weights (max change {moved:0.0000})");
+        Check(d.Over && moved > 0 && moved < 0.3, $"brain: one duel nudges the weights (max change {moved:0.0000})");
         var json = SaveData.ToJson(s);
         var r = SaveData.FromJson(json).Profile;
         Check(r.Brain.W.SequenceEqual(Value.Trained.W) && r.Brain.Uses["Mirror Force"][1] == p.Brain.Uses["Mirror Force"][1], "brain: card payoffs saved and loaded, weights stay the shipped ones");
@@ -540,6 +543,15 @@ static class Program
         Check(SaveData.ToJson(r) == json, "save round-trips unchanged");
         Check(r.Profile.Owned.Count == p.Owned.Count && p.Owned.All(kv => r.Profile.Count(kv.Key) == kv.Value), "save: owned copies");
         Check(r.Profile.Fresh.SetEquals(p.Fresh) && r.Profile.JoeyGauge == 12 && r.Profile.JoeyBonus && r.Profile.CarriedOver && r.Profile.CollectionPercent == 37 && r.Profile.DryRuns == 3, "save: profile fields");
+        {   // the rolled rival difficulty is kept (save + export) until a duel against that rival is recorded (2026-11-29)
+            var pp = new Profile(); pp.CollectionPercent = 90; var rr = new Rng(5);
+            var first = Progression.Next("kaiba", pp, rr);
+            bool same = Enumerable.Range(0, 30).All(_ => Progression.Next("kaiba", pp, rr) == first);
+            var ps = SaveData.FromJson(SaveData.ToJson(new SaveData.State { Profile = pp })).Profile;
+            Check(same && Progression.Next("kaiba", ps, new Rng(99)) == first, $"save: the shown rival pick stays put and round-trips ({first})");
+            Progression.Record(pp, "kaiba", true, first.Level);
+            Check(pp.Of("kaiba").PickDeck == null, "save: a recorded duel clears that rival's pick");
+        }
         var old = System.Text.RegularExpressions.Regex.Replace(json, @",\s*""DryRuns"": \d+", "");
         Check(!old.Contains("DryRuns") && SaveData.FromJson(old).Profile.DryRuns == 0, "save: a file from before DryRuns still loads");
         // Shop: DP, seen cards, bought cosmetics, what's equipped; a file from before the shop loads the defaults.

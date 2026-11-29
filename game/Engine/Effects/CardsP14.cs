@@ -368,7 +368,8 @@ public static partial class Scripts
         };
         S("Infernal Dragon").On = async (x, e) =>
         {
-            if (e.Kind == EvKind.EndPhase && Up(x) && x.Self.Attacks > 0 && x.Self.Var("infernalturn") != x.D.Turn) { x.Self.Vars["infernalturn"] = x.D.Turn; await x.D.Destroy(x.Self, x.Self); return; }
+            if (e.Kind == EvKind.AttackDeclared && e.Card == x.Self) x.Self.Vars["infernalatk"] = x.D.Turn;   // Attacks resets after the Battle Phase
+            if (e.Kind == EvKind.EndPhase && Up(x) && x.Self.Var("infernalatk") == x.D.Turn && x.Self.Var("infernalturn") != x.D.Turn) { x.Self.Vars["infernalturn"] = x.D.Turn; await x.D.Destroy(x.Self, x.Self); return; }
             if (e.Is(EvKind.Destroyed, x.Self) && x.Self.Loc == Loc.Grave && e.From == Loc.Monster && x.D.Tributable(x.Me).Any() && await x.Ask("Tribute 1 monster to Special Summon Infernal Dragon from the GY?"))
             {
                 var t = await x.Pick(x.D.Tributable(x.Me), "Tribute 1 monster");

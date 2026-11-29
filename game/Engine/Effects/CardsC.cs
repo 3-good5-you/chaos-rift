@@ -16,9 +16,9 @@ public static partial class Scripts
     {
         var s = S(name);
         bool World(Ctx x) => x.D.CountActive("Toon World", x.Me) > 0;
+        s.NormalSummonOk = World;   // checked from the hand (Forbid only runs for face-up field cards); covers Set too
         s.Forbid = (x, q, c) =>
             c == x.Self && (
-                (q is Q.NormalSummon or Q.SetMonster && !World(x)) ||
                 (q == Q.Attack && (x.Self.SummonTurn == x.D.Turn || x.My.Lp <= 500)) ||
                 (q == Q.DirectAttack && x.OppMonsters().FaceUp().Any(IsToon)))
             || (q == Q.BeAttacked && c != null && x.D.Querying == x.Self && x.OppMonsters().FaceUp().Any(IsToon) && !IsToon(c));

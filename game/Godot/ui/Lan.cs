@@ -16,6 +16,7 @@ public static class Lan
     public static int[] TheirMain = Array.Empty<int>(), TheirExtra = Array.Empty<int>();
     public static ulong Seed;
     public static int First;                 // engine seat that goes first
+    public static int LastDp;                // DP the last LAN duel paid (DuelField)
     public static int LastWinner = -2;       // last LAN duel, 0 you / 1 them / -1 draw / -2 none
 
     /// The duel type, picked by the host (2026-11-19): one duel, best of three, Chaos, today's Limited rule, or a

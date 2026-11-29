@@ -268,6 +268,15 @@ public sealed partial class Duel
         await Raise(new Ev { Kind = EvKind.Damage, Player = player, Amount = amount, Battle = battle, Other = src });
     }
 
+    /// Both players take `amount` at the same time: a double 0 LP is a draw, not a loss for whoever was hit first.
+    public async Flow DamageBoth(int first, int amount, Card? src = null)
+    {
+        holdWin++;
+        try { await Damage(first, amount, src); await Damage(1 - first, amount, src); }
+        finally { holdWin--; }
+        CheckWin();
+    }
+
     public async Flow Gain(int player, int amount, Card? src = null)
     {
         if (amount <= 0) return;
@@ -297,8 +306,25 @@ public sealed partial class Duel
 
     /// Official Summoning conditions. "Must be Fusion Summoned" / "Must be Special Summoned with X" monsters: only that way;
     /// once properly Summoned, an effect that ignores Summoning conditions may bring them back (not Monster Reborn).
+    /// Ritual Monsters and "Cannot be Normal Summoned/Set. Must first be / can only be Special Summoned by ..." monsters
+    /// (Gate Guardian, Dark Necrofear, Spirit of Flames): from the GY or banished only once properly Summoned
+    /// (2026-11-29 summons check: Monster Reborn revived a discarded Black Luster Soldier or Gate Guardian).
+    /// A Ritual Summon is itself the proper Summon, also from the GY (cards that Ritual Summon from the GY).
+    static readonly Dictionary<CardData, bool> proper = new();
+    public static bool NeedsProper(CardData d)
+    {
+        lock (proper)
+        {
+            if (proper.TryGetValue(d, out var v)) return v;
+            var t = d.Desc.ToLowerInvariant();   // the engine follows Desc; PoC text: "This card can only be Special Summoned by ..."
+            return proper[d] = d.IsMonster && !d.IsFusion && (d.IsRitual || t.Contains("can only be special summoned") || t.Contains("cannot be normal summoned")
+                && (t.Contains("must first be special summoned") || t.Contains("can only be special summoned") || t.Contains("must be special summoned")));
+        }
+    }
+
     bool SummonConditionOk(Card c, SummonKind kind, Card? by, bool ignore)
     {
+        if (!ignore && kind != SummonKind.Ritual && c.Loc is Loc.Grave or Loc.Banished && by != c && NeedsProper(c.Data) && !Flags.ContainsKey($"proper{c.Uid}")) return false;
         var s = S(c);
         if (s == null || (!s.MustFusion && s.SummonOk == null)) return true;
         // Ignoring Summoning conditions: from the hand, Deck or Extra Deck; from the GY / banished only once properly Summoned,
@@ -312,7 +338,7 @@ public sealed partial class Duel
     public async Flow<bool> SpecialSummon(Card c, int player, bool defense = false, bool faceUp = true, SummonKind kind = SummonKind.Special, Card? by = null, bool ignore = false, CardData? asMonster = null)
     {
         if (!CanSpecialSummon(c, player, kind, by, ignore)) return false;
-        if (!ignore && S(c) is { } sc && (sc.MustFusion || sc.SummonOk != null)) Flags[$"proper{c.Uid}"] = 1;
+        if (!ignore && (S(c) is { } sc && (sc.MustFusion || sc.SummonOk != null) || NeedsProper(c.Data) && (c.Loc is not (Loc.Grave or Loc.Banished) || kind == SummonKind.Ritual))) Flags[$"proper{c.Uid}"] = 1;
         TurnFlags.Add($"ss{player}");   // "you cannot Special Summon during the turn you activate this"
         var from = c.Loc;
         if (from is Loc.Monster or Loc.Spell) c.ResetFieldState();

@@ -928,6 +928,26 @@ static class Scenarios
             check(left == 1, $"{2 - left} of Mirror Force / Negate Attack used on one attack");
         });
 
+        // User 2.2 feedback 2026-11-29: Dust Tornado, then MST chained on the same lone set card.
+        foreach (var brain in new[] { "game", "Plus", "Classic", "Seer" })
+        foreach (bool faceUp in new[] { false, true })
+        foreach (bool ownTurn in new[] { false, true })
+        T($"CPU ({brain}): one Spell/Trap removal per target ({(faceUp ? "face-up" : "set")} target, {(ownTurn ? "CPU" : "player")} turn)", () =>
+        {
+            var s = new Sc(new[] { faceUp ? "Swords of Revealing Light" : "Trap Hole", Filler }, new[] { "Dust Tornado", Filler, Filler, Filler, Filler, "Mystical Space Typhoon" });
+            if (faceUp) s.Do(Act.Activate, "Swords of Revealing Light").PassAll().EndTurn(); else s.Do(Act.SetSpell, "Trap Hole").EndTurn();
+            s.Do(Act.SetSpell, "Dust Tornado");
+            if (!ownTurn) s.Do(Act.SetSpell, "Mystical Space Typhoon");
+            s.EndTurn();
+            var ai = brain == "game" ? Ai.ForLevel(1, 5, 7) : new Ai(1, 5, Enum.Parse<Brain>(brain));
+            int end = ownTurn ? 5 : 4;
+            if (ownTurn) { s.Do(Act.EndTurn); s.PassAll(); }
+            for (int k = 0; k < 80 && s.D.Turn < end && s.D.Pending != null; k++)
+                if (s.D.Pending.Player == 1) s.D.Submit(ai.Decide(s.D)); else if (s.D.Pending.Kind == Ask.Respond) s.Pass(); else s.Do(Act.EndTurn);
+            var gone = new[] { "Dust Tornado", "Mystical Space Typhoon" }.Where(n => !s.D.P(1).Spells.Any(c => c?.Name == n) && !s.D.P(1).Hand.Any(c => c.Name == n)).ToList();
+            check(gone.Count <= 1, $"both used: {string.Join(", ", gone)}");
+        });
+
         // User 2026-11-16: a wall that beats everything the player has is summoned to attack, not in Defense.
         T("CPU: a wall that outclasses the field attacks", () =>
         {
@@ -967,6 +987,66 @@ static class Scenarios
             int t = s.D.Turn;
             for (int k = 0; k < 60 && !s.D.Over && s.D.Turn == t && s.D.Pending!.Player == 0; k++) { var c = ai.Decide(s.D); if (Environment.GetEnvironmentVariable("AI_TRACE") != null) Console.WriteLine($"  [{s.D.Phase}] mons {string.Join(",", s.D.P(0).MonstersOnField.Select(m => m.Name + (m.Defense ? ":DEF" : ":ATK") + (m.FaceUp ? "" : ":down")))} {s.D.Pending.Kind}: {string.Join(" | ", s.D.Pending.Options)}  ->  {string.Join(",", c.Picks.Select(i => s.D.Pending.Options[i]))}"); s.D.Submit(c); }
             check(s.D.P(1).Lp <= 8000 - 1900, $"opponent LP {s.D.P(1).Lp}");
+        });
+
+        T("Toons need Toon World to be Normal Summoned/Set; Toon Kingdom counts as Toon World (2026-11-29)", () =>
+        {
+            var s = new Sc(new[] { "Toon Mermaid", "Toon Kingdom" }, new string[0]);
+            var mermaid = s.D.P(0).Hand.First(c => c.Name == "Toon Mermaid");
+            check(!s.D.Pending!.Options.Any(o => o.Card == mermaid && o.Act is Act.Summon or Act.Set), $"no Toon World: Toon Mermaid cannot be Summoned/Set ({s.D.Pending})");
+            var tk = s.D.P(0).Hand.First(c => c.Name == "Toon Kingdom");
+            s.D.Place(tk, 0, Loc.Field); tk.FaceUp = true;
+            check(Scripts.NameOf(tk) == "Toon World", $"Toon Kingdom on the field is Toon World ({Scripts.NameOf(tk)})");
+            s.EndTurn().EndTurn();   // options are built at the start of a Main Phase
+            check(s.D.Pending!.Options.Any(o => o.Card == mermaid && o.Act == Act.Summon), $"with Toon Kingdom: Toon Mermaid can be Summoned ({s.D.Pending})");
+        });
+
+        T("Ritual / Nomi monsters are revived only once properly Summoned; Terrorking Flip needs an Archfiend (2026-11-29)", () =>
+        {
+            var s = new Sc(new[] { "Black Luster Soldier", "Gate Guardian", "Monster Reborn" }, new string[0]);
+            var me = s.D.P(0);
+            foreach (var n in new[] { "Black Luster Soldier", "Gate Guardian" })
+            {
+                var c = me.Hand.First(h => h.Name == n);
+                me.Hand.Remove(c); me.Grave.Add(c); c.Loc = Loc.Grave;
+                check(!s.D.CanSpecialSummon(c, 0, SummonKind.Special, by: me.Hand.First(h => h.Name == "Monster Reborn")), $"{n} discarded: no revive");
+            }
+            check(Duel.NeedsProper(CardDb.Shared.Named("Spirit of Flames")) && !Duel.NeedsProper(CardDb.Shared.Named("Summoned Skull")), "Spirit of Flames needs a proper Summon, Summoned Skull doesn't");
+        });
+
+        T("CPU: no Tribute of Dark Magician for a weaker monster, no Set of a Spell it could activate (2026-11-29)", () =>
+        {
+            for (int seed = 1; seed <= 3; seed++)
+            {
+                var s = new Sc(new[] { "Dark Magician Girl", "Summoned Skull", "Dark Magician", "Pot of Greed", "Dian Keto the Cure Master" }, new string[0], classic: false);
+                var me = s.D.P(0);
+                var dm = me.Hand.First(h => h.Name == "Dark Magician");
+                s.D.Place(dm, 0, Loc.Monster); dm.FaceUp = true;
+                var ai = Ai.ForLevel(0, (ulong)seed, 7);
+                for (int k = 0; k < 40 && s.D.Turn == 1 && s.D.Pending is { Player: 0 } p; k++)
+                {
+                    var cmd = ai.Decide(s.D);
+                    var o = p.Options.Count > cmd.Picks[0] && cmd.Picks[0] >= 0 ? p.Options[cmd.Picks[0]] : null;
+                    check(!(o is { Act: Act.Summon or Act.Set, Card.Name: "Summoned Skull" }), $"seed {seed}: no {o} over Dark Magician");
+                    check(!(o is { Act: Act.SetSpell, Card.Name: "Pot of Greed" or "Dian Keto the Cure Master" }), $"seed {seed}: no {o}");
+                    s.D.Submit(cmd);
+                }
+            }
+            // why a Tribute that looks wasteful can be fine
+            var t = new Sc(new[] { "Summoned Skull", "Dark Magician Girl", "Jinzo", "Dark Magician", "Pot of Greed" }, new[] { "Spellbinding Circle" }, classic: false);
+            var p0 = t.D.P(0); var a = new Ai(0, 1);
+            var dm2 = p0.Hand.First(h => h.Name == "Dark Magician"); t.D.Place(dm2, 0, Loc.Monster); dm2.FaceUp = true;
+            Card H(string n) => p0.Hand.First(h => h.Name == n);
+            check(a.WastefulTribute(t.D, H("Summoned Skull")), "Dark Magician for Summoned Skull: wasteful");
+            check(!a.WastefulTribute(t.D, H("Dark Magician Girl")), "Dark Magician for Dark Magician Girl: she names him, fine");
+            check(!a.WastefulTribute(t.D, H("Jinzo")), "vanilla Dark Magician for an effect monster: fine");
+            var sc = t.D.P(1).Hand.First(h => h.Name == "Spellbinding Circle"); t.D.Place(sc, 1, Loc.Spell); sc.FaceUp = true; sc.Vars["target"] = dm2.Uid + 1;
+            check(!a.WastefulTribute(t.D, H("Summoned Skull")), "Dark Magician locked by Spellbinding Circle: fine to Tribute");
+            var g = new Sc(new[] { "Summoned Skull", "Dark Magician", "Pot of Greed", "Pot of Greed", "Pot of Greed" }, new[] { "Gravity Bind" }, classic: false);
+            var dm3 = g.D.P(0).Hand.First(h => h.Name == "Dark Magician"); g.D.Place(dm3, 0, Loc.Monster); dm3.FaceUp = true;
+            var gb = g.D.P(1).Hand.First(h => h.Name == "Gravity Bind"); g.D.Place(gb, 1, Loc.Spell); gb.FaceUp = true;
+            check(g.D.Forbidden(Q.Attack, dm3), "Gravity Bind locks Dark Magician");
+            check(a.WastefulTribute(g.D, g.D.P(0).Hand.First(h => h.Name == "Summoned Skull")), "Gravity Bind locks Summoned Skull too: still wasteful");
         });
 
         Console.WriteLine($"Scenarios: {ok}/{total} ran");

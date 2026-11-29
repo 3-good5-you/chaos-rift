@@ -251,6 +251,7 @@ public partial class LanLobby : RiftMenu
         if (!fresh && autoReady) SetReady(true);
         string last = Lan.LastWinner switch { 0 => "You won the last duel.", 1 => "You lost the last duel.", -1 => "The last duel was a draw.", _ => "" };
         if (Lan.BestOf3 && Lan.MatchOver) last = Lan.Wins > Lan.Losses ? "You won the match." : "You lost the match.";
+        if (last != "" && Lan.LastDp > 0) last = Lang.Tr(last) + "   ·   " + Lang.F("+{0} DP", Lan.LastDp);
         Note(last);
     }
 

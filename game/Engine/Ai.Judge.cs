@@ -15,6 +15,7 @@ public sealed partial class Ai
     const double JudgeMargin = 150;    // LP-equivalent an answer must win by to replace the rule pick
     readonly Dictionary<string, double> gains = new();   // card plays judged this turn, by option @ board
     public static Action<string>? Overruled;
+    public static Action<Exception>? SimError;   // checks: an engine error inside a simulated world (the CPU shrugs it off)
     public static Action<string, double>? Used;     // a Spell/Trap the CPU used and what the judge saw it gain (Value.Uses)
 
     /// Report a chosen activation's gain, adding back the hold value the card gave up (so the record is the payoff).
@@ -33,6 +34,10 @@ public sealed partial class Ai
             case Ask.YesNo when IsRaPay(p): return Rule(d, p);
             case Ask.Battle or Ask.Respond or Ask.YesNo or Ask.Choose:
                 return Best(d, p, Rule(d, p), Enumerable.Range(0, p.Options.Count).Where(i => !Doubled(d, p.Options[i])).Select(i => new[] { i }));
+            // Tributes are the cheapest monsters, in the rules' order: the worlds' noise once picked a Dark Magician over a
+            // weaker monster (user 2026-11-29).
+            case Ask.Pick when p.Text.StartsWith("Tribute"):
+                return Rule(d, p);
             case Ask.Pick:
                 var (order, n) = PickOrder(d, p);
                 var pick = order.Take(n).ToArray();
@@ -147,7 +152,7 @@ public sealed partial class Ai
                     if (cands[i] is { } c) { sim.Submit(new Command(me, c)); if (!Settle(sim, seed, clock)) { cut = true; return; } }
                     s[i] = Eval(sim);
                 }
-                catch (Exception e) { bad[i] = true; Overruled?.Invoke($"simulation failed: {e.InnerException?.Message ?? e.Message}"); }
+                catch (Exception e) { bad[i] = true; Overruled?.Invoke($"simulation failed: {e.InnerException?.Message ?? e.Message}"); SimError?.Invoke(e); }
             });
             if (cut) break;   // a world cut short by the budget is dropped whole
             worlds++;

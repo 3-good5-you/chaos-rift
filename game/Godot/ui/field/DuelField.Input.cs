@@ -105,6 +105,13 @@ public partial class DuelField
                 if (!EffectSheet(p)) ShowSheet(Lang.Duel(p.Text).ToUpperInvariant(), null, p.Options.Select((o, i) => (Label(o), (System.Action)(() => Answer(i)), true)).ToList());
                 break;
         }
+        if (p.Kind == Ask.Main && endTurnAfterBattle >= 0)
+        {
+            bool now = endTurnAfterBattle == D.Turn;
+            endTurnAfterBattle = -1;
+            int e = p.Options.FindIndex(o => o.Act == Act.EndTurn);
+            if (now && e >= 0) Answer(e);
+        }
         RefreshHints();
         TestHooks();
         if (selftest) SelfDrive(p, done);

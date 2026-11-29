@@ -38,7 +38,9 @@ public static class Session
     public static OpponentPick Pick => Tour?.Foe is { } f ? new OpponentPick(f.Key, f.Deck, f.Level)
         : Run?.Current is { } g ? g
         : Mode == GameMode.Legend ? Modes.Legend(Roster[Selected < 0 ? 0 : Selected].File)
+        : Mode == GameMode.Pack && PackPick != null ? PackPick
         : Picks[Selected < 0 ? 0 : Selected];
+    public static OpponentPick? PackPick;   // Pack Draft: the drafted rival deck's difficulty (rival picks stay as they are)
     public static int MatchWins, MatchLosses;   // running score of the current match
 
     /// The duel that just ended, for the results screen. Winner: 0 you, 1 rival, -1 draw.
@@ -130,8 +132,9 @@ public static class Session
                 .Concat(Roster.Skip(4).Select(r => Tournament.Get(r.File)).Select(d => new OpponentPick(d.Key, d.Deck, d.Level))).ToArray();
             return;
         }
-        Picks = Roster.Select(r => Progression.HasLadder(r.File) ? Progression.Pick(r.File, Profile, Rng)
+        Picks = Roster.Select(r => Progression.HasLadder(r.File) ? Progression.Next(r.File, Profile, Rng)
             : Tournament.Get(r.File) is var d ? new OpponentPick(d.Key, d.Deck, d.Level) : null!).ToArray();
+        Save();   // new rolls are kept in the rival records: the same difficulty shows after a relaunch
     }
 
     // The save file (Engine/SaveData.cs) in user://. `-- --demo` neither loads nor saves; screenshot runs
@@ -191,6 +194,7 @@ public static class Session
         Decks.Clear(); Decks.AddRange(s.Decks);
         Playing = s.Playing >= 0 ? Decks[s.Playing] : null;
         MatchDeck = null;
+        Picks = Array.Empty<OpponentPick>();   // the imported rivals' picks (or new rolls) on the next rival screen
         Settings.Saved = s.Options;
         if (UnlockAll) Unlock();
         Save();

@@ -850,7 +850,7 @@ void fragment() {
     // the zones: polished dark slabs, a thin brass line round each
     for (int i = 0; i < 28; i++) {
       if (i >= zone_count) break;
-      float d = w3box(p - zones[i], vec2(0.33, 0.47));
+      float d = w3box(p - zones[i], vec2(0.372, 0.507));   // brass line at 0.36 x 0.495: on the zone frame (DuelField.cs)
       if (d < 0.0) { c = stone * 0.42 * (0.9 + 0.2 * w3fbm(p * 6.0 + float(i))); rough = 0.18; }
       float line = smoothstep(0.006, 0.0, abs(d + 0.012));
       c = mix(c, vec3(0.62, 0.48, 0.24), line); rough = mix(rough, 0.3, line);
@@ -1792,23 +1792,24 @@ void fragment() { float d = length(UV - 0.5) * 2.0; ALBEDO = vec3(0.75, 0.84, 1.
         {
             string code = sm.Shader.Code;
             if (!code.Contains("void light()")) code += ToonLight;
-            t = new ShaderMaterial { Shader = new Shader { Code = code } };
+            t = new ShaderMaterial { Shader = ShaderOf(code) };
             foreach (var u in sm.Shader.GetShaderUniformList()) { var n = (string)((Godot.Collections.Dictionary)u)["name"]; t.SetShaderParameter(n, sm.GetShaderParameter(n)); }
         }
         else if (m is StandardMaterial3D std)
         {
             if (std.Transparency != BaseMaterial3D.TransparencyEnum.Disabled || std.EmissionEnabled) return m;
-            t = new ShaderMaterial { Shader = new Shader { Code = "shader_type spatial;\nuniform vec3 col : source_color;\nvoid fragment() { ALBEDO = col; ROUGHNESS = 0.8; SPECULAR = 0.2; }\n" + ToonLight } };
+            t = new ShaderMaterial { Shader = ShaderOf("shader_type spatial;\nuniform vec3 col : source_color;\nvoid fragment() { ALBEDO = col; ROUGHNESS = 0.8; SPECULAR = 0.2; }\n" + ToonLight) };
             t.SetShaderParameter("col", std.AlbedoColor);
         }
         else return m;
-        t.NextPass = toonLine ??= new ShaderMaterial { Shader = new Shader { Code = @"shader_type spatial;
+        t.NextPass = toonLine ??= new ShaderMaterial { Shader = ShaderOf(@"shader_type spatial;
 render_mode unshaded, cull_front, shadows_disabled;
 void vertex() {
   vec3 wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
   VERTEX += inverse(mat3(MODEL_MATRIX)) * wn * 0.028;
 }
-void fragment() { ALBEDO = vec3(0.09, 0.06, 0.08); }" } };
+void fragment() { ALBEDO = vec3(0.09, 0.06, 0.08); }") };
+        if (WorldTag != null) ShaderOf(toonLine.Shader.Code);   // made once above: still on this world's warm list
         return t;
     }
     static ShaderMaterial? toonLine;
@@ -2858,8 +2859,9 @@ void fragment() {
 
     /// The built world standing round the table: its nodes (Tmp into `world` lands under Root while it is up) and what
     /// to put back (lighting, the mat's material, the hidden slabs and depths).
-    sealed class FieldWorldUp { public Node3D Root = null!; public string Card = ""; public ulong Born; public readonly List<Node3D> Hidden = new(); public readonly List<Action> Restore = new(); }
+    sealed class FieldWorldUp { public Node3D Root = null!; public string Card = ""; public int Side; public ulong Born; public readonly List<Node3D> Hidden = new(); public readonly List<Action> Restore = new(); }
     FieldWorldUp? fwUp;
+    bool recordWorlds;
     List<(string Card, Action<Random> Build, string Mood)>? worldPick;
     Dictionary<string, (Action<Random> Build, string Mood)>? fieldWorlds;
 
@@ -2880,28 +2882,34 @@ void fragment() {
         if (fxLab) return;   // the lab plays its own worlds
         var f = views.Values.FirstOrDefault(v => v.S is { Loc: Loc.Field, Up: true } && FieldWorlds().ContainsKey(v.Card.Name));
         if (f?.Card.Name == fwUp?.Card) return;
-        await FieldWorldOff();
-        if (f == null) return;
-        var (build, mood) = FieldWorlds()[f.Card.Name];
-        await FieldWorldOn(f.Card.Name, build, mood, f.S.Side);
+        var shatter = await FieldWorldOff(snap: true);   // the old world's last frame over the screen: it breaks away, not vanishes
+        if (f == null)
+        {
+            if (shatter == null) return;
+            ShatterAway(shatter);   // destroyed / sent away: the tiles go, showing the bare table
+        }
+        else
+        {
+            var (build, mood) = FieldWorlds()[f.Card.Name];
+            await FieldWorldOn(f.Card.Name, build, mood, f.S.Side, shatter);   // replaced: the old world tiles away into the new one
+        }
         await Wait(1.9);   // the shatter plays out before the duel goes on
     }
 
     /// A still of the screen goes up, the world is built behind it in full, and the still breaks into tiles from
     /// `side`'s Field Zone outward. Everything heavy (lighting swap, the build, first-draw shader compiles and mesh
     /// uploads) happens behind the still, so the hitch on slow GPUs is a held frame, not a jump in the shatter.
-    async Task FieldWorldOn(string card, Action<Random> build, string mood, int side)
+    async Task FieldWorldOn(string card, Action<Random> build, string mood, int side, ShaderMaterial? shatter = null)
     {
-        var up = new FieldWorldUp { Card = card, Born = Time.GetTicksMsec() };
+        var up = new FieldWorldUp { Card = card, Side = side, Born = Time.GetTicksMsec() };
+        WorldTag = card;   // editor: shaders made from here to FieldWorldOff go on this world's warm list (MenuBase)
         if (OS.IsDebugBuild()) GD.Print($"fieldworld: {card} (side {side})");
         var hidden = up.Hidden; var restore = up.Restore;
         void Hide(Node3D? n) { if (n != null && n.Visible) { n.Visible = false; hidden.Add(n); } }
         w3Rise.Clear(); w3Grow.Clear(); w3Fx.Clear();
         var org = ZonePos(Loc.Field, 0, side);
         {
-            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            var still = ImageTexture.CreateFromImage(GetViewport().GetTexture().GetImage());
-            var shatter = CShatter(still, org);
+            shatter ??= CShatter(await Snap(), org);
             if (world.GetChildren().OfType<WorldEnvironment>().FirstOrDefault()?.Environment is { } env)
             {
                 bool fog = env.FogEnabled; float amb = env.AmbientLightEnergy; var ambC = env.AmbientLightColor;
@@ -2929,22 +2937,48 @@ void fragment() {
             foreach (var p in w3Fx) if (IsInstanceValid(p)) p.Emitting = true;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);   // the world draws once, hidden
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            R3Tween(shatter, "reveal", 0, 1, 1.8, Tween.TransitionType.Sine);
-            Sfx("SE_FIELD_MAT032_PHASE4_P");
-            After(1.9, () => { if (IsInstanceValid(shatter.GetMeta("rect").AsGodotObject())) ((Node)shatter.GetMeta("rect").AsGodotObject()).QueueFree(); });
+            ShatterAway(shatter);
         }
     }
 
-    /// The world goes and the table comes back as it was.
-    async Task FieldWorldOff()
+    async Task<Texture2D> Snap()
     {
-        if (fwUp is not { } up) return;
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        return ImageTexture.CreateFromImage(GetViewport().GetTexture().GetImage());
+    }
+
+    /// The still on screen breaks into tiles (1.8 s), then its rect goes.
+    void ShatterAway(ShaderMaterial shatter)
+    {
+        R3Tween(shatter, "reveal", 0, 1, 1.8, Tween.TransitionType.Sine);
+        Sfx("SE_FIELD_MAT032_PHASE4_P");
+        After(1.9, () => { if (IsInstanceValid(shatter.GetMeta("rect").AsGodotObject())) ((Node)shatter.GetMeta("rect").AsGodotObject()).QueueFree(); });
+    }
+
+    /// The world goes and the table comes back as it was.
+    /// Editor (--recordworlds): builds every world once so each one's shaders land on its warm list, then quits.
+    async void RecordWorlds()
+    {
+        foreach (var (card, (build, mood)) in FieldWorlds()) { await FieldWorldOn(card, build, mood, 0); await FieldWorldOff(); }
+        GD.Print($"[recordworlds] {FieldWorlds().Count} worlds");
+        GetTree().Quit();
+    }
+
+    /// `snap`: the world's last frame goes up over the screen (CShatter, not yet breaking) before the world is taken
+    /// down, and its material is returned for ShatterAway / the next FieldWorldOn.
+    async Task<ShaderMaterial?> FieldWorldOff(bool snap = false)
+    {
+        if (fwUp is not { } up) return null;
         // kits add some lamps up to 2.2 s after the build (After): they must still land under up.Root
         while (Time.GetTicksMsec() - up.Born < 2500 && IsInstanceValid(up.Root)) await Wait(0.1);
-        if (fwUp != up) return;
-        fwUp = null;
+        if (fwUp != up) return null;
+        Texture2D? still = snap ? await Snap() : null;
+        if (fwUp != up) return null;
+        var shatter = still == null ? null : CShatter(still, ZonePos(Loc.Field, 0, up.Side));   // up before the world goes
+        fwUp = null; WorldTag = null;
         foreach (var r in up.Restore) r();
         foreach (var n in up.Hidden) if (IsInstanceValid(n)) n.Visible = true;
         if (IsInstanceValid(up.Root)) up.Root.QueueFree();
+        return shatter;
     }
 }

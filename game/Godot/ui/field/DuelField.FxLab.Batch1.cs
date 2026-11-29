@@ -11,10 +11,11 @@ public partial class DuelField
 {
     void CardFxLabEvents(Action<string, string, (string, Func<Task>)[]> add)
     {
-        const string G = "SIGNATURE CARDS · ROUND 8 · PICK ONE PER ROW";
+        const string G = "SIGNATURE CARDS · OG ICONS · PICK ONE PER ROW";
         void Row(int n, string name, Func<int, Task> run, params string[] opts) => add(G, $"{n}  {name}", opts.Select((o, i) => (o, (Func<Task>)(() => run(i + 1)))).ToArray());
         // round 4 rows (this file and Batch2) are locked or replaced; round 5 lists only what is still open (Batch3)
         Batch6Rows((n, name, run, opts) => Row(n, name, run, opts));
+        Batch8Rows((n, name, run, opts) => Row(n, name, run, opts));   // OG icons round 2 (2026-11-21; round 1 = Batch7, rejected)
         if (OS.GetCmdlineUserArgs().Contains("--labfixes")) Batch4Rows((n, name, run, opts) => { if (n >= 900) Row(n, name, run, opts); });
     }
 

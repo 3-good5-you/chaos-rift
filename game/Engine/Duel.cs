@@ -401,6 +401,7 @@ public sealed partial class Duel
         {
             var s = S(c);
             if (s?.On == null) continue;
+            if (c.Loc == Loc.Hand && !c.Data.IsMonster) continue;   // a Spell/Trap in the hand never reacts (Dragon Capture Jar)
             if (c.OnField && ((!c.FaceUp && !s.AlwaysActive) || Negated(c))) continue;
             if (!c.OnField && Flags.ContainsKey($"neg{c.Uid}")) continue;
             int before = Seq;
@@ -457,8 +458,10 @@ public sealed partial class Duel
         finally { Window = prev; }
     }
 
+    int holdWin;   // Ring of Destruction: both players' damage lands before anyone loses (both at 0 = draw)
     void CheckWin()
     {
+        if (holdWin > 0) return;
         bool a = Players[0].Lp <= 0, b = Players[1].Lp <= 0;
         if (a && b) throw new DuelOver(-1, "both players reached 0 LP");
         if (a) throw new DuelOver(1, "LP reached 0");

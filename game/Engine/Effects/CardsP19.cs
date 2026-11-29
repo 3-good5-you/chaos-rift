@@ -147,16 +147,23 @@ public static partial class Scripts
             });
         }
         {
-            var s = Spell("Ordeal of a Traveler", async x => x.Self.Vars["stay"] = 1);
-            s.On = async (x, e) =>
+            // A Continuous Trap: flipped in answer to an attack, it also applies to that attack (it saw the
+            // declaration while still Set; playtest 2026-11-28: nothing happened on the turn it was activated).
+            var s = Spell("Ordeal of a Traveler", async x =>
             {
-                if (!x.Self.OnField || !x.Self.FaceUp || e.Kind != EvKind.AttackDeclared || e.Player != x.Opp || x.My.Hand.Count == 0 || e.Card is not { Loc: Loc.Monster } a) return;
+                x.Self.Vars["stay"] = 1;
+                if (x.Ev is { Kind: EvKind.AttackDeclared } e && x.D.Attacker == e.Card) await Ordeal(x, e);
+            });
+            s.On = async (x, e) => { if (x.Self.OnField && x.Self.FaceUp) await Ordeal(x, e); };
+            static async Flow Ordeal(Ctx x, Ev e)
+            {
+                if (e.Kind != EvKind.AttackDeclared || e.Player != x.Opp || x.My.Hand.Count == 0 || e.Card is not { Loc: Loc.Monster } a) return;
                 var c = x.My.Hand[x.D.Rng.Int(x.My.Hand.Count)];
                 int call = await x.D.ChooseText(x.Opp, "Ordeal of a Traveler: call the type of the random card", new[] { "Monster", "Spell", "Trap" }, x.Self);
                 x.D.Reveal(x.Opp, c);
                 int real = c.Data.IsMonster ? 0 : c.Data.IsSpell ? 1 : 2;
                 if (call != real) await x.D.ToHand(a, x.Self);
-            };
+            }
         }
         {
             var s = S("Orgoth the Relentless");

@@ -16,7 +16,7 @@ public sealed class Filters
 
     public bool Match(CardData d)
     {
-        if (Query.Length > 0 && !d.Name.Contains(Query, StringComparison.OrdinalIgnoreCase) && !Lang.Tr(d.Name).Contains(Query, StringComparison.OrdinalIgnoreCase) && !d.Desc.Contains(Query, StringComparison.OrdinalIgnoreCase) && !Lang.Desc(d).Contains(Query, StringComparison.OrdinalIgnoreCase)) return false;
+        if (!RiftMenu.CardQuery.TextHit(d, Query)) return false;
         if (Kind != null && d.Kind != Kind) return false;
         if (Attribute != null && d.Attribute != Attribute) return false;
         if (Race != null && d.Race != Race) return false;

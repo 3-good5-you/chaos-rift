@@ -148,7 +148,9 @@ public partial class DuelField
     async Task EffectFlash(Card c, int player)
     {
         flashedAt[c.Uid] = D.Seq;
-        if (GlowedNow(c)) { Focus(c); return; }
+        // Already shown: its rays just played, or it is the chain link resolving now (its activation played when it went
+        // on the chain; a response window since then must not replay it with a 1 s pause, player feedback 2.2).
+        if (GlowedNow(c) || (D.IsResolving && D.Resolving?.Card == c)) { Focus(c); return; }
         if (views.TryGetValue(c.Uid, out var v)) GoldRays(v);
         Focus(c);
         await Wait(1.0);

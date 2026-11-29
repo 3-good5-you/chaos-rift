@@ -102,7 +102,7 @@ public static partial class Scripts
             if (x.T0 is not { } t || !t.Valid() || !t.FaceUp) return;
             int atk = x.Atk(t);
             await x.D.Destroy(t, x.Self);
-            if (name == "Ring of Destruction") { await x.D.Damage(x.Me, atk, x.Self); await x.D.Damage(x.Opp, atk, x.Self); }
+            if (name == "Ring of Destruction") await x.D.DamageBoth(x.Me, atk, x.Self);
             if (skipDraw) x.D.Flags[$"skipdraw{x.Me}"] = 1;
         }, x => x.Targetable(x.D.FaceUpMonsters).Any(), async x => await x.Target(x.D.FaceUpMonsters, "Destroy which face-up monster?"));
         RingOfDestruction("Ring of Destruction", false);

@@ -473,6 +473,7 @@ static class League
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
 
+    public static Ai MakeAi(string spec, int seat, ulong seed) => Make(spec, seat, seed);
     static Ai Make(string spec, int seat, ulong seed)
     {
         // "7L" = the CPU before 2026-11-15; "7R" = its rules only (new search), "7P" = its search only (no pruning)
@@ -534,7 +535,8 @@ static class League
         Scripts.Get(db.Named("Pot of Greed"));
         new Ai(0, 0);
         var board = brainFile != null ? Value.FromJson(File.ReadAllText(brainFile)) : Value.Trained;
-        var decks = db.DeckNames().ToList();
+        var decks = db.DeckNames().Concat(Environment.GetEnvironmentVariable("PASSIVE_ALL") == "1" ? db.RemasteredDeckNames() : Array.Empty<string>()).ToList();
+        int setThenUsed = 0, wasteTributes = 0, tributeSummons = 0;   // user 2026-11-29: a Spell Set then activated the same turn; a Tribute as good as the new monster
         int open = 0, missed = 0, tributeSets = 0, wins = 0, turns = 0, unfinished = 0;
         // playtest 2026-11-12 habits: walls flipped to Attack, a winning attack not made, an attacker hidden in Defense,
         // a turn ended with a monster / Trap still playable
@@ -553,6 +555,7 @@ static class League
             cpu.Board = board; cpu.TimeBudgetMs = cpu.JudgeBudgetMs = int.MaxValue;
             var ais = new[] { new Ai(0, rng.Next()), cpu };
             int turn = -1; bool couldAttack = false, attacked = false, couldBeat = false;
+            var setNow = new HashSet<Card>(); Card? summoning = null;
             void Close()
             {
                 if (couldAttack) { Interlocked.Increment(ref open); if (!attacked) { Interlocked.Increment(ref missed); if (trace) { Console.WriteLine($"--- duel {g} turn {turn}: free attack not taken"); foreach (var l in lines) Console.WriteLine(l); } } }
@@ -563,7 +566,7 @@ static class League
             while (!d.Over && steps++ < 4000)
             {
                 var pr = d.Pending!;
-                if (d.Turn != turn) { Close(); turn = d.Turn; }
+                if (d.Turn != turn) { Close(); turn = d.Turn; setNow.Clear(); }
                 var cmd = ais[pr.Player].Decide(d);
                 if (pr.Player == 1 && d.TurnPlayer == 1 && cmd.Picks.Length > 0)
                 {
@@ -588,6 +591,17 @@ static class League
                         if (pr.Options.Any(x => x.Act == Act.SetSpell && x.Card!.Data.IsTrap)) Interlocked.Increment(ref idleTrap);
                     }
                     if (pr.Kind == Ask.Main && o.Act == Act.Set && o.Card!.Data.Level >= 5) Interlocked.Increment(ref tributeSets);
+                    if (pr.Kind == Ask.Main && o is { Act: Act.SetSpell, Card: { } sc } && sc.Data.IsSpell && !sc.Data.Is("Quick-Play")) setNow.Add(sc);
+                    if (pr.Kind == Ask.Main && o is { Act: Act.Activate, Card: { } ac } && setNow.Contains(ac)) { Interlocked.Increment(ref setThenUsed); if (trace) Console.WriteLine($"--- duel {g} turn {turn}: Set then activated {ac.Name}"); }
+                    if (pr.Kind == Ask.Main && o.Act is Act.Summon or Act.Set) summoning = o.Card;
+                    if (pr.Kind == Ask.Pick && pr.Text.StartsWith("Tribute") && summoning is { } big && pr.Text.Contains(big.Name))
+                    {
+                        Interlocked.Increment(ref tributeSummons);
+                        int st = Math.Max(big.Data.Atk, big.Data.Def);
+                        var waste = cmd.Picks.Select(i => pr.Options[i].Card!).Where(t => t.Controller == 1 && !t.IsToken && t.Name is not ("Sangan" or "Witch of the Black Forest")
+                            && (d.Level(t) >= big.Data.Level || (t.FaceUp ? Math.Max(d.Atk(t), d.Def(t)) : Math.Max(t.Data.Atk, t.Data.Def)) >= st)).ToList();
+                        if (waste.Count > 0) { Interlocked.Increment(ref wasteTributes); if (trace || Environment.GetEnvironmentVariable("PASSIVE_WASTE") == "1") Console.WriteLine($"--- duel {g} turn {turn}: Tributed {string.Join(", ", waste.Select(w => $"{w.Name} {d.Atk(w)}{(d.Forbidden(Q.Attack, w) || w.Var("noattack") >= d.Turn ? " [locked]" : "")}{(d.FieldCards.Any(f => f.FaceUp && f.Var("target") == w.Uid + 1) ? " [targeted]" : "")}{(d.Negated(w) ? " [negated]" : "")}"))} for {big.Name} {big.Data.Atk}"); }
+                    }
                 }
                 d.Submit(cmd);
             }
@@ -599,6 +613,7 @@ static class League
             $"free attacks on an empty field {open}, not taken {missed}; tribute Sets {tributeSets}");
         Console.WriteLine($"habits: CPU turns {myTurns}; walls flipped to Attack {wallFlips}; turns with a winning attack {beats}, none made {beatsMissed}; attackers hidden in Defense {hides}; " +
             $"turns ended with a monster to play {idleMon}, with a Trap to set {idleTrap}");
+        Console.WriteLine($"habits 2: Spells Set then activated the same turn {setThenUsed}; Tribute picks {tributeSummons}, spending a monster as good as the new one {wasteTributes}");
     }
 
     /// Which cards the rule brain (the look-ahead's rollout policy) sits on: at every turn it ends, each card it could

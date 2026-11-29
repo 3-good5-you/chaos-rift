@@ -8,7 +8,7 @@ namespace PoC.Engine;
 public static partial class Scripts
 {
     /// The name a card goes by right now ("This card's name is treated as X while face-up on the field").
-    public static string NameOf(Card c) => c.TempName is { } tn && c.Loc == Loc.Monster && c.FaceUp ? tn : Get(c.Data) is { TreatedAs: { } n } s && (s.TreatedAlways || (c.Loc == Loc.Monster && c.FaceUp)) ? n : c.Name;
+    public static string NameOf(Card c) => c.TempName is { } tn && c.Loc == Loc.Monster && c.FaceUp ? tn : Get(c.Data) is { TreatedAs: { } n } s && (s.TreatedAlways || (c.OnField && c.FaceUp)) ? n : c.Name;
 
     /// Archetype membership, by the official rule (the archetype's name is in the card's name, case matters).
     public static bool In(this Card c, string archetype) => NameOf(c).Contains(archetype, StringComparison.Ordinal) || (Get(c.Data)?.AlsoIn?.Contains(archetype) ?? false);

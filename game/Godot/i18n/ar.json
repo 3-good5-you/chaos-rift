@@ -941,5 +941,10 @@
   "YOU GO FIRST": "تبدأ أولًا",
   "YOU GO SECOND": "تبدأ ثانيًا",
   "you go first": "تبدأ أولًا",
-  "you go second": "تبدأ ثانيًا"
+  "you go second": "تبدأ ثانيًا",
+  "RIVAL WINS THE CALL": "الخصم فاز بالقرعة",
+  "RIVAL IS CHOOSING": "الخصم يختار",
+  "RIVAL GOES FIRST": "الخصم يبدأ أولًا",
+  "RIVAL GOES SECOND": "الخصم يبدأ ثانيًا",
+  "DUEL START": "بدء المبارزة"
 }

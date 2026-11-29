@@ -97,7 +97,7 @@ void vertex() { lp = VERTEX; }");
     open_glow = smoothstep(-w, 0.0, k) * step(0.001, reveal) * step(reveal, 0.999);
   }");
         code = code.Replace("  EMISSION = em * dk;", "  EMISSION = em * dk + rim_col * open_glow * 4.0;\n  ALBEDO = mix(ALBEDO, rim_col, open_glow * 0.6);");
-        var m = new ShaderMaterial { Shader = new Shader { Code = code } };
+        var m = new ShaderMaterial { Shader = ShaderOf(code) };   // cached + on the world's warm list
         foreach (var u in orig.Shader.GetShaderUniformList())
         {
             var name = (string)((Godot.Collections.Dictionary)u)["name"];

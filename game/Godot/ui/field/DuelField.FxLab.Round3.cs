@@ -1021,7 +1021,7 @@ void fragment() {
   float well = 0.0, halo = 0.0;
   for (int i = 0; i < 28; i++) {
     if (i >= zone_count) break;
-    float d = rbox(wp.xz - zones[i], vec2(0.33, 0.47), 0.05);
+    float d = rbox(wp.xz - zones[i], vec2(0.36, 0.495), 0.05);
     well = max(well, smoothstep(0.03, -0.03, d));
     halo = max(halo, smoothstep(0.14, 0.0, d));
   }

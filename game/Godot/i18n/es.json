@@ -897,5 +897,10 @@
   "YOU GO FIRST": "EMPIEZAS TÚ",
   "YOU GO SECOND": "VAS SEGUNDO",
   "you go first": "empiezas tú",
-  "you go second": "vas segundo"
+  "you go second": "vas segundo",
+  "RIVAL WINS THE CALL": "EL RIVAL GANA EL SORTEO",
+  "RIVAL IS CHOOSING": "EL RIVAL ESTÁ ELIGIENDO",
+  "RIVAL GOES FIRST": "EL RIVAL EMPIEZA",
+  "RIVAL GOES SECOND": "EL RIVAL VA SEGUNDO",
+  "DUEL START": "¡COMIENZA EL DUELO!"
 }

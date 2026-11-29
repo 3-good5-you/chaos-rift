@@ -62,7 +62,7 @@ public sealed partial class Ai
                     world[i] = Eval(sim);
                     ok[i] = true;
                 }
-                catch (Exception) { }   // an engine error in a simulation says nothing about the option
+                catch (Exception e) { SimError?.Invoke(e); }   // an engine error in a simulation says nothing about the option
             });
             if (cut) break;
             if (!ok[rb]) break;   // no score for the Classic+ pick in this world: nothing to compare with
@@ -144,7 +144,7 @@ public sealed partial class Ai
                     for (int j = 0; j < q.Options.Count; j++)
                         if (!Doubled(sim, q.Options[j]) && seen.Add(Key(sim, q.Options[j]))) jobs.Add((i, j, Key(sim, q.Options[j])));
                 }
-                catch (Exception) { }
+                catch (Exception e) { SimError?.Invoke(e); }
             }
             var score = new double?[jobs.Count];
             bool cut = false;
@@ -157,7 +157,7 @@ public sealed partial class Ai
                     score[k] = Finish(sim, ais);
                 }
                 catch (TimeoutException) { cut = true; }
-                catch (Exception) { }
+                catch (Exception e) { SimError?.Invoke(e); }
             });
             if (cut) break;   // a world cut short is dropped whole
             worlds++;

@@ -129,7 +129,8 @@ public sealed partial class Duel
         }
         foreach (var c in me.MonstersOnField)
         {
-            if (!c.FaceUp && c.SetTurn != Turn && !Forbidden(Q.FlipSummon, c) && !Forbidden(Q.ChangePos, c)) o.Add(new Opt(Act.FlipSummon, c));
+            // its own Flip Summon condition too: Forbid only runs for face-up cards (Terrorking Archfiend)
+            if (!c.FaceUp && c.SetTurn != Turn && !Forbidden(Q.FlipSummon, c) && !Forbidden(Q.ChangePos, c) && S(c)?.Forbid?.Invoke(X(c), Q.FlipSummon, c) != true) o.Add(new Opt(Act.FlipSummon, c));
             if (c.FaceUp && !c.PositionChangedThisTurn && c.SummonTurn != Turn && c.Var("nochangepos") < Turn && !Forbidden(Q.ChangePos, c)) o.Add(new Opt(Act.ChangePos, c));
             if (CanActivate(c, p)) o.Add(new Opt(Act.Activate, c));
         }
@@ -556,7 +557,7 @@ public sealed partial class Duel
                     else if (link.IsCardActivation && Ritual(c) != null) await RitualSummon(c, link.Player);
                 }
                 OnEvent?.Invoke(new Ev { Kind = EvKind.Resolved, Link = link, Card = c, Player = link.Player });
-                foreach (var r in Reactors().ToList()) if (S(r)?.On is { } on && (r.OnField && r.FaceUp && !Negated(r) || r.Loc == Loc.Hand)) await on(X(r, null), new Ev { Kind = EvKind.Resolved, Link = link, Card = c, Player = link.Player });
+                foreach (var r in Reactors().ToList()) if (S(r)?.On is { } on && (r.OnField && r.FaceUp && !Negated(r) || r.Loc == Loc.Hand && r.Data.IsMonster)) await on(X(r, null), new Ev { Kind = EvKind.Resolved, Link = link, Card = c, Player = link.Player });
                 if (link.IsCardActivation && c.OnField)
                 {
                     bool stays = c.Loc == Loc.Monster || !negated && (c.Data.Is("Continuous") || c.Data.Is("Field") || (c.Data.Is("Equip") && c.EquippedTo != null) || c.Var("stay") == 1);

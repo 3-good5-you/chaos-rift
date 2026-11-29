@@ -93,6 +93,12 @@ public sealed partial class Ai
     {
         if (pick == rule || pick < 0 || pick >= p.Options.Count) return pick;
         var o = p.Options[pick];
+        // A Spell it could activate right now is not Set to be flipped a moment later (user 2026-11-29): only a Trap or a
+        // Quick-Play is worth holding face-down.
+        if (o is { Act: Act.SetSpell, Card: { } sp } && sp.Data.IsSpell && !sp.Data.Is("Quick-Play") && p.Options.Any(x => x.Act == Act.Activate && x.Card == sp)) return rule;
+        // No Tribute Summon that spends a monster as good as the one it brings (user 2026-11-29: Dark Magician Tributed
+        // for Summoned Skull / Dark Magician Girl / another Dark Magician).
+        if (o is { Act: Act.Summon or Act.Set, Card: { } big } && WastefulTribute(d, big)) return rule;
         if (o.Act is Act.EndTurn or Act.ToMain2)
         {
             if (p.Options[rule].Act is Act.Summon or Act.Set or Act.SetSpell or Act.Special or Act.FlipSummon or Act.Attack or Act.ToBattle) return rule;
@@ -108,6 +114,34 @@ public sealed partial class Ai
             if (!c.Defense && d.Phase == Phase.Main1 && d.Turn > 1 && d.CanAttack(c) && Opp(d).MonstersOnField.Any(t => d.Atk(c) > Guard(d, t))) return rule;
         }
         return pick;
+    }
+
+    /// A Tribute Summon whose Tributes (the cheapest ones, as the tribute pick takes them) include a monster of the same
+    /// or a higher Level, or one with as much ATK/DEF as the new monster brings, with no reason to spend it. Gods have their
+    /// own rules (GodWorth). Reasons that make it fine: the Tribute is locked (can't attack, Spellbinding Circle and the like,
+    /// effect negated), it has an effect of its own when it goes to the GY or is Tributed (Sangan, Witch), the new monster
+    /// uses it (names it, "Tribute Summoned" effects: Dark Magician into Dark Magician Girl), or a vanilla becomes an effect.
+    public bool WastefulTribute(Duel d, Card c)
+    {
+        if (c.Loc != Loc.Hand || IsGod(c)) return false;
+        int need = d.TributesFor(c);
+        if (need <= 0) return false;
+        int stat = Math.Max(c.Data.Atk, c.Data.Def);
+        string nd = c.Data.Desc.ToLowerInvariant();
+        bool usesTribute = nd.Contains("tribute summon") || nd.Contains("tributed for") || nd.Contains("monsters tributed") || nd.Contains("monster tributed");
+        int Stat(Card t) => t.FaceUp ? Math.Max(d.Atk(t), d.Def(t)) : Math.Max(t.Data.Atk, t.Data.Def);
+        bool Reason(Card t)
+        {
+            if (usesTribute || c.Data.Desc.Contains($"\"{t.Name}\"")) return true;
+            if (t.FaceUp && ((d.Forbidden(Q.Attack, t) || t.Var("noattack") >= d.Turn) && !d.Forbidden(Q.Attack, c)   // a field-wide lock (Gravity Bind) holds the new one too
+                || d.Negated(t) && t.Data.IsEffect || d.FieldCards.Any(f => f.FaceUp && f.Controller != me && f.Var("target") == t.Uid + 1))) return true;
+            string td = t.Data.Desc.ToLowerInvariant();
+            if (td.Contains("this card is sent to the graveyard") || td.Contains("this card is sent to the gy") || td.Contains("this card is tributed")
+                || td.Contains("this card is sent from the field to the")) return true;
+            return c.Data.IsEffect && t.Data.IsNormalMonster;
+        }
+        return d.Tributable(me, c).OrderBy(TributeValue(d)).Take(need)
+            .Any(t => !t.IsToken && t.Controller == me && (d.Level(t) >= c.Data.Level || Stat(t) >= stat) && !Reason(t));
     }
 
     static bool IsFlip(Card c) => c.Data.Desc.StartsWith("FLIP");
@@ -277,7 +311,7 @@ public sealed partial class Ai
         for (int k = 0; k < p.Options.Count; k++)
         {
             var o = p.Options[k];
-            if (o.Act != Act.Summon || o.Card!.Data.Level < 5) continue;
+            if (o.Act != Act.Summon || o.Card!.Data.Level < 5 || WastefulTribute(d, o.Card)) continue;
             int need = d.TributesFor(o.Card);   // the Gods take 3
             // a God on the field is never one of the Tributes (playtest 2026-11-12: Ra went to the GY for Sphere Mode / Summoned Skull)
             if (need > Me(d).MonstersOnField.Count(m => !IsGod(m)) + (d.TurnFlags.Contains($"soulexchange{me}") ? 1 : 0)) continue;
@@ -798,11 +832,14 @@ public sealed partial class Ai
 
     /// "Target 1 Spell/Trap on the field; destroy it" (Mystical Space Typhoon, Breaker...) with nothing of theirs to hit
     /// only destroys our own card (playtest 2026-11-20: the rival MST'd its own Legendary Sword). Every brain, look-ahead included.
+    /// Their cards a link of ours already targets don't count (user 2.2 feedback 2026-11-29: Dust Tornado then a chained
+    /// MST on the same lone set card, the second does nothing).
     bool NoFoeTarget(Duel d, Card c)
     {
         var t = (c.Data.TcgDesc ?? c.Data.Desc).ToLowerInvariant();
-        return t.Contains("destroy") && Has(t, "spell/trap on the field", "spell/trap card on the field", "spell or trap card on the field")
-            && !Opp(d).SpellsOnField.Any(s => s != c);
+        return t.Contains("destroy") && !t.Contains("destroy all") && Has(t, "spell/trap on the field", "spell/trap card on the field", "spell or trap card on the field",
+                "spell/trap your opponent controls", "spell/trap card your opponent controls", "spell or trap card your opponent controls")
+            && !Opp(d).SpellsOnField.Any(s => s != c && !Doomed(d, s));
     }
 
     bool Doubled(Duel d, Opt o) => o.Act == Act.Activate && o.Card is { } c && (ShieldSpent(d, c) || TooEarly(d, c) || NoFoeTarget(d, c) || d.Chain.Any(l => l.Player == me && l.Card.Name == c.Name)

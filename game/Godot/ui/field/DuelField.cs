@@ -206,6 +206,7 @@ public partial class DuelField : MenuBase
             else if (a == "--vfxlab") scenario = "vfxlab";
             else if (a == "--uilab") { scenario = "vfxlab"; uiLab = true; }
             else if (a == "--fxlab") { scenario = "vfxlab"; fxLab = true; }
+            else if (a == "--recordworlds") { scenario = "vfxlab"; recordWorlds = true; }   // editor: record each world's warm list
             else if (a == "--r3lab") { scenario = "vfxlab"; fxLab = r3Lab = true; }   // Round 3 Lab (DuelField.FxLab.Round3.cs, game/round3lab.bat)
             else if (a == "--cardlab") { scenario = "vfxlab"; fxLab = cardLab = true; }
             else if (a == "--trycheck") { TryCheck(); return; }
@@ -261,6 +262,7 @@ public partial class DuelField : MenuBase
         while (!D.Over && D.Turn < turn) D.Submit(D.Pending!.Player != Me ? cpu.Decide(D) : Bot(D.Pending!));
         D.OnEvent += e => steps.Add(Snap(e));
         D.OnTriggered += Triggered;
+        WarmWorlds(D.Cards.Select(c => c.Name));   // both decks' Field Spell worlds compile in the background (MenuBase)
 
         GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
         // Smooth over sharp: the table renders at 77% and FSR upscales it, and the duel holds a steady 60 FPS
@@ -282,6 +284,7 @@ public partial class DuelField : MenuBase
         BuildMenuButton();
         if (Watch == null) { BuildChainTabs(); BuildEmoteButton(); }
         if (sandbox) SandboxPanel();
+        if (recordWorlds) RecordWorlds();
         if (backToLab)
         {
             hud.AddChild(Chips.Make("BACK TO LAB", new Vector2(W - 196 - 12 - 200, 196), new Vector2(200, 46), () => GetTree().ReloadCurrentScene(), 18));   // beside MENU
@@ -400,10 +403,13 @@ public partial class DuelField : MenuBase
             var c = z.Side == 0 ? Pm.You : Pm.Them;
             bool mon = z.Loc == Loc.Monster;
             var size = new Vector2(CW + 0.12f, CH + 0.12f);
+            // the outline sits on the edge of the zone inlay baked into the mats (matforge.py ZW x ZH = this size):
+            // drawn 0.04 inside it, the inlay's own edge showed as a second line (player feedback 2.2)
+            var fsize = size + new Vector2(0.08f, 0.08f);
             var frame = new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = size }, RotationDegrees = new Vector3(-90, 0, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                MaterialOverride = Shade(FrameShader, ("col", c), ("size", size), ("strength", mon ? 0.85f : 0.5f)),
+                Mesh = new QuadMesh { Size = fsize }, RotationDegrees = new Vector3(-90, 0, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = Shade(FrameShader, ("col", c), ("size", fsize), ("strength", mon ? 0.85f : 0.5f)),
             };
             frame.Position = Grid3(z) + new Vector3(0, z.Loc == Loc.Banished ? -0.056f : 0.003f, 0);
             world.AddChild(frame);
@@ -676,32 +682,33 @@ void fragment() {
         return views[uid] = v;
     }
 
-    float Scale3D => Math.Min(0.77f, 1100f / Math.Max(1, GetWindow().Size.Y)) * (perfLevel >= 3 ? 0.7f : 1f);
+    // Never under 50%: a Retina Mac is already at ~49% (the 1100 px cap), and the perf rung's 0.7 on top took it to ~34%,
+    // which FSR blew up into a blurry screen (Mac LAN player, 2026-11-28).
+    float Scale3D => Math.Max(0.5f, Math.Min(0.77f, 1100f / Math.Max(1, GetWindow().Size.Y)) * (perfLevel >= 2 ? 0.7f : 1f));
 
-    // Old GPUs: when most frames in a 3 s window miss ~48 FPS, drop one rung and keep it for the rest of the session
-    // (1: MSAA 4x -> FXAA, 2: sun shadows + glow off, 3: 3D image at 70%, FSR fills the rest). Hitches (a world build,
+    // Old GPUs: when most frames in a 3 s window miss ~48 FPS, drop one rung and keep it for the rest of the session.
+    // Every rung keeps every element of the look (shadows, glow, lamps, particles all stay): 1: MSAA 4x -> FXAA,
+    // 2: 3D image at 70% (FSR fills the rest) and a 2048 sun shadow map instead of 4096. Hitches (a world build,
     // a screen grab) are a few frames, so they never trip it; real time, so fast-forward (TimeScale) doesn't either.
+    // Real duels only: the labs (--fxlab etc.) always show full quality, since that is where the look is judged.
     static int perfLevel;
     ulong perfLast, perfWin; int perfFrames, perfSlow;
     void PerfWatch()
     {
+        if (scenario != null) return;
         ulong now = Time.GetTicksMsec();
         if (perfLast == 0 || !GetWindow().HasFocus()) { perfLast = perfWin = now; perfFrames = perfSlow = 0; return; }
         if (now - perfLast > 21) perfSlow++;
         perfFrames++; perfLast = now;
         if (now - perfWin < 3000) return;
-        if (perfSlow * 2 > perfFrames && perfLevel < 3) { perfLevel++; PerfApply(); GD.Print($"[perf] slow frames {perfSlow}/{perfFrames}, quality step {perfLevel}"); }
+        if (perfSlow * 2 > perfFrames && perfLevel < 2) { perfLevel++; PerfApply(); GD.Print($"[perf] slow frames {perfSlow}/{perfFrames}, quality step {perfLevel}"); }
         perfWin = now; perfFrames = perfSlow = 0;
     }
     void PerfApply()
     {
         var vp = GetViewport();
         if (perfLevel >= 1) { vp.Msaa3D = Viewport.Msaa.Disabled; vp.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa; }
-        if (perfLevel >= 2)
-        {
-            foreach (var l in world.GetChildren().OfType<DirectionalLight3D>()) l.ShadowEnabled = false;
-            foreach (var e in world.GetChildren().OfType<WorldEnvironment>()) if (e.Environment != null) e.Environment.GlowEnabled = false;
-        }
+        if (perfLevel >= 2) RenderingServer.DirectionalShadowAtlasSetSize(2048, true);
         vp.Scaling3DScale = Scale3D;
     }
 
@@ -1027,8 +1034,16 @@ void fragment() {
             if (selftest || backToLab) { GetTree().ReloadCurrentScene(); return; }
             if (Watch != null) { LeaveReplay(); return; }
             KeepReplay(w, D.EndReason);
-            // LAN: no rewards (two PCs would farm them); back to the lobby for a rematch.
-            if (Lan.On) { if (autoplay) GD.Print($"lan: duel over, seat {Me}, winner {w} ({D.EndReason}), turn {D.Turn}, {D.Log.Count} commands, hash {D.Hash():x}"); Lan.Record(w); Transition.Go(this, "res://ui/LanLobby.tscn"); return; }
+            // LAN: a small DP prize, the level-1 rival's (player feedback 2.2), no cards; back to the lobby for a rematch.
+            // ponytail: turn 4+ only, so two PCs can't farm it with instant duels; a daily cap if that's not enough.
+            if (Lan.On)
+            {
+                if (autoplay) GD.Print($"lan: duel over, seat {Me}, winner {w} ({D.EndReason}), turn {D.Turn}, {D.Log.Count} commands, hash {D.Hash():x}");
+                Lan.Record(w);
+                Lan.LastDp = D.Turn >= 4 ? Shop.Earn(1, w == 0) : 0;
+                if (Lan.LastDp > 0) { Session.Profile.Dp += Lan.LastDp; Session.Save(); }
+                Transition.Go(this, "res://ui/LanLobby.tscn"); return;
+            }
             // Mid-match: side-decking before the next duel; results only once the match (or single duel) is over.
             Shop.Observe(Session.Profile, D);   // the rival's revealed cards go on sale
             Session.LastLp = D.P(Me).Lp;
@@ -1869,7 +1884,7 @@ void fragment() {
   vec2 c = abs(p) - (size * 0.5 - 0.12);
   float corner = step(0.0, c.x) * step(0.0, c.y);
   float line = 1.0 - smoothstep(0.0, 0.01, abs(d));
-  float glow = exp(-abs(d) * 40.0) * 0.18;
+  float glow = exp(-abs(d) * 40.0) * 0.18 * (1.0 - smoothstep(0.0, 0.035, d));   // gone before the quad's edge: no box round the Banish zone
   float fill = step(d, 0.0) * 0.015;
   ALBEDO = col.rgb * (line * (0.9 + corner * 1.4) + glow + fill) * strength * (1.0 - table_dim * 0.8);
 }";

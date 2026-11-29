@@ -31,13 +31,15 @@ public partial class DuelField
                          "Summoned Skull", "Gaia The Fierce Knight", "Curse of Dragon", "Feral Imp", "Raigeki", "Trap Hole", "Mirror Force",
                          "Swords of Revealing Light", "Mystical Space Typhoon", "Dark Hole", "Negate Attack", "Harpie's Feather Duster",
                          "Change of Heart", "Heavy Storm", "Graceful Charity", "Brain Control", "Magic Cylinder", "Torrential Tribute", "Ring of Destruction", "Solemn Judgment",
-                         "Red-Eyes B. Dragon", "Obelisk the Tormentor", "Slifer the Sky Dragon", "The Winged Dragon of Ra", "Jinzo", "Time Wizard", "Black Luster Soldier - Envoy of the Beginning" };
+                         "Red-Eyes B. Dragon", "Obelisk the Tormentor", "Slifer the Sky Dragon", "The Winged Dragon of Ra", "Jinzo", "Time Wizard", "Black Luster Soldier - Envoy of the Beginning",
+                         "Dark Magician Girl", "Buster Blader", "Fissure", "Thousand Knives", "Snatch Steal", "Waboku", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Yami", "Mountain", "Umi", "Sogen" };
         string[] them = { "Vorse Raider", "Gemini Elf", "Trap Hole", "Summoned Skull", "Feral Imp", "Gaia The Fierce Knight", "Mirror Force", "Raigeki", "Robbin' Goblin",
-                          "Battle Ox", "Celtic Guardian", "Swords of Revealing Light", "Dark Hole", "Kuriboh", "Curse of Dragon", "Blue-Eyes White Dragon" };
+                          "Battle Ox", "Celtic Guardian", "Swords of Revealing Light", "Dark Hole", "Kuriboh", "Curse of Dragon", "Blue-Eyes White Dragon", "Umi", "Yami" };
         if (r3Lab) { you = FsRecipes.Keys.ToArray(); them = FsRecipes.Keys.ToArray(); }   // Round 3 Lab: every Field Spell on both sides
         var s = new PoC.Engine.DuelSetup { Seed = 1, FirstPlayer = 0, Shuffle = false, Classic = true };
         List<int> Deck(string[] top) => top.Where(db.ByName.ContainsKey).Concat(Enumerable.Range(0, Math.Max(0, 40 - top.Length)).Select(i => Filler[i % Filler.Length])).Select(n => db.Named(n).Idx).ToList();   // names this card pool lacks are left out
         s.Main[0].AddRange(Deck(you)); s.Main[1].AddRange(Deck(them));
+        if (db.ByName.ContainsKey("Blue-Eyes Ultimate Dragon")) s.Extra[0].Add(db.Named("Blue-Eyes Ultimate Dragon").Idx);
         return s;
     }
 
@@ -105,6 +107,7 @@ public partial class DuelField
         if (r3Lab) { Round3Rows((g, n, v) => Add(g, n, v)); return; }   // its own lab: phase jump, who goes first, Field Spells
 
         // Only rows still waiting on a pick are listed (user rule 2026-11-12): a row leaves the lab once it is built.
+        EmoteRows((g, n, v) => Add(g, n, v));   // emotes round (DuelField.FxLab.Emotes.cs, 2026-11-21)
         CardFxLabEvents((g, n, v) => Add(g, n, v));   // signature card effects (DuelField.FxLab.Cards.cs)
 
     }

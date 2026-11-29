@@ -163,6 +163,7 @@ public abstract partial class MenuBase : Control
     public override void _Process(double delta)
     {
         clock += delta;
+        if (warmQueue is { Count: > 0 }) WarmShaders(4);   // Field Spell worlds queued by WarmWorlds
         if (shotPath == null || shotDone) return;
         if (shotHover >= 0 && clock > shotDelay - 0.9 && Focus != shotHover) SetFocus(shotHover);
         if (clock < shotDelay) return;
@@ -212,9 +213,7 @@ public abstract partial class MenuBase : Control
     static readonly Dictionary<string, Shader> shaders = new();
     protected static ShaderMaterial Mat(string code, params (string, Variant)[] uniforms)
     {
-        // one Shader per source text: compiling it again for every material froze the duel's start (2 per card)
-        if (!shaders.TryGetValue(code, out var sh)) { shaders[code] = sh = new Shader { Code = code }; Record(code); }
-        var m = new ShaderMaterial { Shader = sh };
+        var m = new ShaderMaterial { Shader = ShaderOf(code) };
         foreach (var (k, v) in uniforms) m.SetShaderParameter(k, v);
         return m;
     }
@@ -225,6 +224,47 @@ public abstract partial class MenuBase : Control
     const string WarmFile = "res://assets/shader_warm.txt", WarmSep = "\n//----warm----\n";
     static HashSet<string>? recorded;
     static Queue<string>? warmQueue;
+
+    /// One Shader per source text: compiling it again for every material froze the duel's start (2 per card).
+    protected static Shader ShaderOf(string code)
+    {
+        code = code.Replace("\r\n", "\n");   // a CRLF checkout (the release tree) puts \r in @"" shader text: same key as the LF lists
+        if (!shaders.TryGetValue(code, out var sh)) { shaders[code] = sh = new Shader { Code = code }; if (WorldTag == null) Record(code); }
+        if (WorldTag != null) RecordWorld(code);   // a world's shaders stay off the startup list
+        return sh;
+    }
+
+    // Field Spell worlds: ~520 shaders in all, too many to compile at startup (12.8 s on a cached PC). Each world's
+    // own list goes in WorldsFile (recorded from the editor while that world is built, WorldTag = its card), and a
+    // duel queues only the lists of the Field Spells in its two decks, compiled a few per frame (WarmShaders(4) in
+    // _Process) long before one can be played. Mac LAN player froze for seconds on the first Field Spell, 2026-11-28.
+    const string WorldsFile = "res://assets/shader_warm_worlds.txt";
+    protected static string? WorldTag;
+    static HashSet<string>? worldRecorded;
+    static Dictionary<string, List<string>>? worldWarm;
+
+    static void RecordWorld(string code)
+    {
+        if (!OS.HasFeature("editor")) return;
+        worldRecorded ??= Godot.FileAccess.FileExists(WorldsFile) ? Godot.FileAccess.GetFileAsString(WorldsFile).Split(WarmSep, StringSplitOptions.RemoveEmptyEntries).ToHashSet() : new();
+        var entry = WorldTag + "\n" + code;
+        if (worldRecorded.Add(entry)) File.AppendAllText(ProjectSettings.GlobalizePath(WorldsFile), entry + WarmSep);
+    }
+
+    /// Queues the shaders of these cards' Field Spell worlds for warming (cards without a world are skipped).
+    public static void WarmWorlds(IEnumerable<string> cards)
+    {
+        if (worldWarm == null)
+        {
+            worldWarm = new();
+            if (Godot.FileAccess.FileExists(WorldsFile))
+                foreach (var e in Godot.FileAccess.GetFileAsString(WorldsFile).Replace("\r\n", "\n").Split(WarmSep, StringSplitOptions.RemoveEmptyEntries))
+                    if (e.IndexOf('\n') is int nl and > 0) { var k = e[..nl]; if (!worldWarm.TryGetValue(k, out var l)) worldWarm[k] = l = new(); l.Add(e[(nl + 1)..]); }
+        }
+        WarmShaders(0);   // makes sure the queue exists (a 0 ms budget compiles nothing)
+        foreach (var c in cards.Distinct())
+            if (worldWarm.Remove(c, out var codes)) foreach (var code in codes) if (!shaders.ContainsKey(code)) warmQueue!.Enqueue(code);
+    }
 
     static void Record(string code)
     {

@@ -6,6 +6,10 @@ public sealed class RivalRecord
     public bool LastWon;        // last_result_kind == 1
     public int Streak;          // length of the current win/lose streak
     public int Level = 1;       // Joey's ladder level (1..7); Yugi/Kaiba: level of the last duel (remake ratchet)
+    // The next duel's rolled deck + difficulty (2026-11-29): kept until you duel this rival, so the shown difficulty
+    // doesn't change between screens or launches. Older saves: null (rolled on first look).
+    public string? PickDeck;
+    public int PickLevel;
 }
 
 public sealed class Profile
@@ -68,6 +72,18 @@ public static class Progression
         if (pick.Level >= 5 && rng.Int(GodOdds) == 0) return pick with { DeckKey = GodDeck(rng, rival) };
         int deck = LadderLevel(rival, pick.Level);
         return pick with { DeckKey = $"{rival}/x_lv{deck}", Level = deck };
+    }
+
+    /// The rival's next opponent pick: the one rolled earlier (saved with the record) until a duel against them is
+    /// recorded, then a new roll. Record clears it.
+    public static OpponentPick Next(string rival, Profile p, Rng rng)
+    {
+        var r = p.Of(rival);
+        if (r.PickDeck is { } k && (Decks.Contains(k) || CardDb.Shared.DeckNames().Contains(k)) && r.PickLevel is >= 1 and <= 7)
+            return new OpponentPick(rival, k, r.PickLevel);
+        var pick = Pick(rival, p, rng);
+        (r.PickDeck, r.PickLevel) = (pick.DeckKey, pick.Level);
+        return pick;
     }
 
     static HashSet<string>? decks;
@@ -205,6 +221,7 @@ public static class Progression
         var r = p.Of(rival);
         if (r.LastWon == won && r.Streak > 0) r.Streak = Math.Min(255, r.Streak + 1); else r.Streak = 1;
         r.LastWon = won;
+        r.PickDeck = null;   // the next look at this rival rolls a new pick from the new streak / level
         if (rival is "yugi" or "kaiba" || !HasLadder(rival)) { if (level > 0) r.Level = level; return; }
         int co = p.CarriedOver && rival == "joey" ? 1 : 0;
         int u = Math.Max(1, r.Level + 2 * co);

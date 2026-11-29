@@ -10,7 +10,8 @@ namespace PoC.Game.UI;
 /// Run: res://ui/samples/MenuLab.tscn -- --demo   (`--labplay=row:option`, `--labhide`)
 public partial class MenuLab : RiftMenu
 {
-    // Round 4 (2026-11-17) built: champion prize B (Results.Podium). No open rows; add the next round's here.
+    // Round 5 (2026-11-19, LAN duel type picker) rejected: the user asked for a list like the DUEL tab (ui/LanModes).
+    // Round 6 (2026-11-21) built: CHECK FOR UPDATES as an UPDATES row in Options (pick B). No open rows; add the next round's here.
     static readonly (string Name, string[] Vars)[] Rows = Array.Empty<(string, string[])>();
 
     sealed class Pick { public int Choice { get; set; } = -1; public string Note { get; set; } = ""; }
@@ -23,8 +24,8 @@ public partial class MenuLab : RiftMenu
     readonly List<Godot.Button> rowButtons = new(), varButtons = new(), pickButtons = new();
     Label rowTitle = null!, saved = null!;
     LineEdit note = null!;
-    const string File = "user://menu_lab_picks_round4.json";
-    static string TextFile => ProjectSettings.GlobalizePath("res://").TrimEnd('/') + "/../menu_lab_picks_round4.txt";
+    const string File = "user://menu_lab_picks_round6.json";
+    static string TextFile => ProjectSettings.GlobalizePath("res://").TrimEnd('/') + "/../menu_lab_picks_round6.txt";
 
     protected override string? MusicPath => Md("solo_gate");
     protected override int ItemCount => 1;
@@ -162,7 +163,7 @@ public partial class MenuLab : RiftMenu
     {
         using (var f = Godot.FileAccess.Open(File, Godot.FileAccess.ModeFlags.Write)) f?.StoreString(System.Text.Json.JsonSerializer.Serialize(picks));
         try { System.IO.File.WriteAllText(TextFile, Summary()); } catch { }
-        saved.Text = "Saved to game/menu_lab_picks_round4.txt";
+        saved.Text = "Saved to game/menu_lab_picks_round6.txt";
     }
 
     static string Summary()

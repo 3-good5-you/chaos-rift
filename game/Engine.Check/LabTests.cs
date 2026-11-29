@@ -716,6 +716,53 @@ static class LabTests
             c(!Scripts.DiscardsOnResolve("If this card is discarded to the GY: draw 1 card."), "a 'when discarded' trigger doesn't");
         });
 
+        T("Ordeal of a Traveler", c =>
+        {
+            // Continuous Trap flipped in answer to the attack: it applies to that same attack (playtest 2026-11-28)
+            var s = new Sc(new[] { "Ordeal of a Traveler" }, new[] { Neo }, classic: false);
+            s.Do(Act.SetSpell, "Ordeal of a Traveler").EndTurn();
+            s.Do(Act.Summon, Neo).AttackPos().PassAll().Do(Act.ToBattle).PassAll().Do(Act.Attack, Neo, "direct");
+            Until(s, "Ordeal of a Traveler");
+            while (s.Has(Ask.Respond)) s.Pass();
+            var p = s.D.Pending;
+            c(p is { Kind: Ask.Choose, Player: 1 } && p.Text.StartsWith("Ordeal"), $"the attack it was flipped against asks the attacker to call (got {p})");
+            s.Opt("Spell");   // hand is all Mystical Elf: wrong call
+            while (s.Has(Ask.Respond)) s.Pass();
+            c(s.D.P(1).Hand.Any(x => x.Name == Neo) && s.D.P(0).Lp == 8000, $"wrong call returns the attacker (LP {s.D.P(0).Lp})");
+        });
+
+        T("Infernal Dragon", c =>
+        {
+            // Attacks resets after the Battle Phase, so the End Phase check needs its own mark (playtest 2026-11-28)
+            var s = new Sc(new[] { Neo }, new[] { "Infernal Dragon" }, classic: false);
+            s.EndTurn();
+            s.Do(Act.Summon, "Infernal Dragon").AttackPos().PassAll().EndTurn();
+            c(s.Mon(1, "Infernal Dragon") != null, "stays when it did not attack");
+            s.EndTurn();
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Infernal Dragon", "direct").PassAll().EndTurn();
+            c(s.Mon(1, "Infernal Dragon") == null && s.D.P(1).Grave.Any(x => x.Name == "Infernal Dragon"), "destroyed in the End Phase after it attacked");
+        });
+
+        T("Ring of Destruction", c =>
+        {
+            // both at 0 LP at once is a draw, not a loss for whoever took the damage first (playtest 2026-11-29)
+            var s = new Sc(new[] { "Ring of Destruction" }, new[] { Neo }, classic: false);
+            s.Do(Act.SetSpell, "Ring of Destruction").EndTurn();
+            s.D.P(0).Lp = 1000; s.D.P(1).Lp = 1000;
+            s.Do(Act.Summon, Neo).AttackPos();
+            s.Respond("Ring of Destruction").Pick(Neo);
+            while (!s.D.Over && s.D.Pending is { Kind: Ask.Respond }) s.Pass();
+            c(s.D.Over && s.D.Winner == -1, $"draw (over {s.D.Over}, winner {s.D.Winner}, {s.D.EndReason})");
+        });
+
+        T("Dragon Capture Jar", c =>
+        {
+            // in the hand it does nothing (playtest 2026-11-29: it turned a Summoned Dragon to Defense from the hand)
+            var s = new Sc(new[] { "Dragon Capture Jar" }, new[] { "Luster Dragon" }, classic: false);
+            s.EndTurn().Do(Act.Summon, "Luster Dragon").AttackPos().PassAll();
+            c(s.Mon(1, "Luster Dragon") is { Attack: true }, "Dragon stays in Attack Position");
+        });
+
         Console.WriteLine($"labtest: {ok}/{total} cards pass");
         return fails == 0 ? 0 : 1;
     }

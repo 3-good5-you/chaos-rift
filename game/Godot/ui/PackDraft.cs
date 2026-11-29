@@ -218,7 +218,7 @@ public partial class PackDraft : RiftMenu
         Session.Match = match;
         Session.MatchWins = Session.MatchLosses = 0;
         Session.MatchDeck = match ? Session.ModeDeck.Copy() : null;
-        Session.Picks = Session.Roster.Select(r => new OpponentPick(r.File, key, level)).ToArray();
+        Session.PackPick = new OpponentPick(who, key, level);
         Session.Selected = ri;
         (Session.RivalDeck, Session.RivalSeen) = (d.Deck(1, "RIVAL DRAFT"), new CpuSide.Seen());
         Session.Save();
