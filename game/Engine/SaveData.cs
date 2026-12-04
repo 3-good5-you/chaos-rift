@@ -105,12 +105,14 @@ public static partial class SaveData
         void Known(IEnumerable<int> idx) { foreach (var i in idx) if (!db.ByIdx.ContainsKey(i)) throw new InvalidDataException($"unknown card {i}"); }
         var dp = f.Profile ?? throw new InvalidDataException("no profile");
         // Cards taken out of the game (no English HD scan): copies a save still holds are dropped, not rejected.
-        foreach (var r in Removed) dp.Owned.Remove(r);
-        dp.Fresh.RemoveAll(Removed.Contains); dp.Seen?.RemoveAll(Removed.Contains);
+        // So are 3.0 cards in a build without them (CardDb.Upcoming).
+        bool Gone(int i) => Removed.Contains(i) || db.Upcoming.Contains(i);
+        foreach (var r in dp.Owned.Keys.Where(Gone).ToList()) dp.Owned.Remove(r);
+        dp.Fresh.RemoveAll(Gone); dp.Seen?.RemoveAll(Gone);
         foreach (var d in f.Decks ?? new())
         {
-            d.Main.RemoveAll(Removed.Contains); d.Fusion.RemoveAll(Removed.Contains); d.Side.RemoveAll(Removed.Contains);
-            if (Removed.Contains(d.Cover)) d.Cover = -1;
+            d.Main.RemoveAll(Gone); d.Fusion.RemoveAll(Gone); d.Side.RemoveAll(Gone);
+            if (Gone(d.Cover)) d.Cover = -1;
         }
         Known(dp.Owned.Keys); Known(dp.Fresh); Known(dp.Seen ?? new());
         var s = new State { Options = f.Options ?? throw new InvalidDataException("no options") };

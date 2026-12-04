@@ -129,7 +129,8 @@ void fragment() {
 	/// Two cards drawn at random from every card in the game, one on each side; they stay put while you browse.
 	void RandomPair()
 	{
-		var pool = Db.ByIdx.Values.Where(c => Db.Canon(c.Idx) == c.Idx && c.Name.Length > 0 && !c.Name.EndsWith("Token")).GroupBy(c => c.Name).Select(g => g.First()).ToList();
+		// PackMask != 0: collectible cards, as in the Card List (skips internal entries such as idx 1107, which has no picture).
+		var pool = Db.ByIdx.Values.Where(c => c.PackMask != 0 && Db.Canon(c.Idx) == c.Idx && c.Name.Length > 0 && !c.Name.EndsWith("Token")).GroupBy(c => c.Name).Select(g => g.First()).ToList();
 		var rng = new Random(int.TryParse(Demo.Arg("seed"), out var sd) ? sd : System.Environment.TickCount);
 		foreach (var (d, at, tilt) in new[] { (pool[rng.Next(pool.Count)], new Vector2(W * 0.2f, H * 0.54f), -0.055f), (pool[rng.Next(pool.Count)], new Vector2(W * 0.8f, H * 0.6f), 0.055f) })
 		{

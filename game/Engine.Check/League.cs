@@ -368,6 +368,14 @@ static class League
         foreach (var r in keys.Where(k => k.Contains("/x_lv")).Select(k => k.Split('/')[0]).Distinct().Except(new[] { "yugi", "kaiba", "joey", "jaden" }))
             Console.WriteLine($"  {r,-8}" + string.Join("", Enumerable.Range(1, 7).Select(l => { int k = keys.IndexOf($"{r}/x_lv{l}"); return k < 0 ? "    -  " : $"{100.0 * wins[k] / Math.Max(1, games[k]),6:0.0} "; })));
         foreach (var k in keys.Where(k => !k.Contains("/x_lv"))) Console.WriteLine($"  {k}: {100.0 * wins[keys.IndexOf(k)] / Math.Max(1, games[keys.IndexOf(k)]):0.0}%");
+        // 2026-12-04: a level must not be clearly easier than the one below it (5 points ~ 2 sigma at 600 duels a deck).
+        double Rate(string key) { int k = keys.IndexOf(key); return 100.0 * wins[k] / Math.Max(1, games[k]); }
+        foreach (var r in keys.Where(k => k.Contains("/x_lv")).Select(k => k.Split('/')[0]).Distinct())
+        {
+            var lv = Enumerable.Range(1, 7).Where(l => keys.Contains($"{r}/x_lv{l}")).ToList();
+            for (int i = 0; i + 1 < lv.Count; i++)
+                if (Rate($"{r}/x_lv{lv[i]}") > Rate($"{r}/x_lv{lv[i + 1]}") + 5) Console.WriteLine($"  OUT OF ORDER {r}: lv{lv[i]} {Rate($"{r}/x_lv{lv[i]}"):0.0}% > lv{lv[i + 1]} {Rate($"{r}/x_lv{lv[i + 1]}"):0.0}%");
+        }
     }
 
     /// Train the board value (Value.cs) on CPU-vs-CPU duels: half CPU decks, half whole-pool decks. 10% of duels are

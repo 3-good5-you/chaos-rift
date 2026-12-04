@@ -264,14 +264,20 @@ static class Program
         Check(Tournament.Roster.All(d => Modes.HasLegend(d.Key)) && (Modes.Legend("rex", new DateTime(2026, 11, 17)).DeckKey is var lg && (lg == "rex/x_lv7" || Progression.GodDecks.Contains(lg))), "Legend: everyone with a level-7 deck");
         { var q = new Profile(); q.Of("marik").Level = 7; var rr = new Rng(4); var gods = Enumerable.Range(0, 2000).Select(_ => Progression.Pick("marik", q, rr).DeckKey).Where(k => k.Contains("god")).Distinct().ToList();
           Check(gods.SequenceEqual(new[] { "marik/x_god" }) && Progression.OwnGod("bakura") == "bakura/x_god" && Progression.OwnGod("rex") == null, $"Marik and Bakura bring their own God deck ({string.Join(",", gods)})"); }
-        foreach (var rv in new[] { "yugi", "kaiba" })
-        { var q = new Profile(); int top = rv == "yugi" ? 6 : 7; Progression.Record(q, rv, false, top); var rr = new Rng(9);
-          int low = Enumerable.Range(0, 300).Min(_ => Progression.Pick(rv, q, rr).Level);
-          Check(low >= top, $"{rv}: one loss at EXPERT keeps the next rival at EXPERT (lowest {low})"); }
+        // 2026-12-04: one streak rule for every rival, nothing from the collection. A level moves at most one step per
+        // duel, so the tier never skips HARD; the same results give the same levels at 0% and 100% collection.
+        foreach (var rv in Tournament.Roster.Select(d => d.Key).Concat(new[] { "yugi", "kaiba", "joey", "jaden" }).Distinct())
+        { var rr = new Rng(11); var res = Enumerable.Range(0, 120).Select(_ => rr.Int(4) != 0).ToList(); string bad = "";
+          var lv = new[] { 0, 100 }.Select(col => { var q = new Profile { CollectionPercent = col }; var seen = new List<int>(); var pr = new Rng(3);
+              foreach (var w in res) { var pk = Progression.Pick(rv, q, pr); if (seen.Count > 0 && Math.Abs(pk.Level - seen[^1]) > 1) bad = $"{seen[^1]}->{pk.Level}"; seen.Add(pk.Level); Progression.Record(q, rv, w); Progression.Progress(q, rv, w, 1); }
+              return seen; }).ToList();
+          Check(bad == "" && lv[0].SequenceEqual(lv[1]) && lv[0].Max() > 1, $"{rv}: one level at a time, collection ignored, climbs ({bad})"); }
+        { var q = new Profile(); q.Of("mai").Level = 5; var mp = Progression.Pick("mai", q, new Rng(2));
+          Check(mp.Tier == "HARD" && (mp.DeckKey == "mai/x_lv6" || mp.DeckKey.Contains("god")), $"mai at level 5: HARD, level-6 deck ({mp.Tier} {mp.DeckKey})"); }
         { var q = new Profile(); q.Of("rex").Level = 5; var rp = Progression.Pick("rex", q, new Rng(1));
           Check(rp.DeckKey is "rex/x_lv5" || Progression.GodDecks.Contains(rp.DeckKey), $"rex at level 5 brings his level-5 deck ({rp.DeckKey})");
-          Progression.Record(q, "rex", true); Progression.Record(q, "rex", true); Progression.Record(q, "rex", true); Progression.Record(q, "rex", true); Progression.Record(q, "rex", true);
-          Check(q.Of("rex").Level == 6, $"rex climbs Joey's ladder ({q.Of("rex").Level})"); }
+          for (int i = 0; i < 16; i++) Progression.Progress(q, "rex", true, 1);
+          Check(q.Of("rex").Level == 6, $"rex climbs the ladder ({q.Of("rex").Level})"); }
         foreach (var k in keys)
         {
             var (main, extra) = db.Deck(k);
@@ -551,7 +557,7 @@ static class Program
             bool same = Enumerable.Range(0, 30).All(_ => Progression.Next("kaiba", pp, rr) == first);
             var ps = SaveData.FromJson(SaveData.ToJson(new SaveData.State { Profile = pp })).Profile;
             Check(same && Progression.Next("kaiba", ps, new Rng(99)) == first, $"save: the shown rival pick stays put and round-trips ({first})");
-            Progression.Record(pp, "kaiba", true, first.Level);
+            Progression.Record(pp, "kaiba", true);
             Check(pp.Of("kaiba").PickDeck == null, "save: a recorded duel clears that rival's pick");
         }
         var old = System.Text.RegularExpressions.Regex.Replace(json, @",\s*""DryRuns"": \d+", "");
@@ -872,9 +878,6 @@ static class Program
                 var rec = prof.Of(r);
                 rec.LastWon = rng.Int(2) == 0; rec.Streak = rng.Int(8); rec.Level = 1 + rng.Int(7);
                 var pick = Progression.Pick(r, prof, rng);
-                // one loss never drops the rival; a second loss in a row drops it one level at most (playtest 2026-11-12)
-                if (r is "yugi" or "kaiba" && !rec.LastWon && rec.Streak > 0 && rec.Level >= 2 && !pick.DeckKey.StartsWith("god/") && !pick.DeckKey.Contains("exodia"))
-                    Check(pick.Level >= Math.Min(r == "yugi" ? 6 : 7, rec.Level - (rec.Streak % 2 == 0 ? 1 : 0)), $"{r} after {rec.Streak} loss(es) at level {rec.Level}: level {pick.Level}");
                 levels.Add(pick.Level);
                 if (!decks.Contains(pick.DeckKey)) { Check(false, $"progression picked unknown deck {pick.DeckKey}"); return; }
                 if (pick.DeckKey == $"{r}/x_lv{pick.Level}" || (r == "yugi" && pick.DeckKey.StartsWith("yugi/x_exodia") && pick.Level is 1 or 2)) expertDecks++;
@@ -891,25 +894,37 @@ static class Program
         int legendGods = legendDays.Count(day => Progression.GodDecks.Contains(Modes.Legend("kaiba", day).DeckKey));
         Check(legendGods is > 10 and < 60 && legendDays.All(day => Modes.Legend("kaiba", day) == Modes.Legend("kaiba", day)), $"Legend: a God deck on a rare day, the same all day ({legendGods}/366)");
         Check(levels.SetEquals(Enumerable.Range(1, 7)), $"difficulty levels 1..7 all reachable ({string.Join(",", levels.OrderBy(x => x))})");
-        var p = new Profile();
-        for (int i = 0; i < 3; i++) Progression.Record(p, "joey", true);
-        Check(p.Of("joey").Level == 2, $"Joey ladder: 3 wins at level 1 -> level 2 (got {p.Of("joey").Level})");
-        for (int i = 0; i < 3; i++) Progression.Record(p, "joey", false);
-        Check(p.Of("joey").Level == 1, $"Joey ladder: 3 losses at level 2 -> level 1 (got {p.Of("joey").Level})");
-        foreach (var r in new[] { "yugi", "kaiba" })
+        // User 2026-12-04: perfect matches in a row per tier step, harder as you climb: 6 / 7 / 8 / 9 (single duels
+        // twice as many); a 2-1 win counts half; 3 perfect losses take a level away.
+        int Lv(Profile q, string r) => q.Of(r).Level;
+        void Single(Profile q, string r, bool w) { Progression.Record(q, r, w); Progression.Progress(q, r, w, Progression.Halves(false, true)); }
+        void MatchRes(Profile q, string r, bool w, bool perfect) => Progression.Progress(q, r, w, Progression.Halves(true, perfect));
+        foreach (var r in new[] { "yugi", "kaiba", "joey", "mai" })
         {
-            var q = new Profile { CollectionPercent = 30 };
-            Progression.Record(q, r, true, 5);
-            Check(Enumerable.Range(0, 200).All(_ => Progression.Pick(r, q, rng).Level >= 5), $"{r}: after beating HARD the next pick is HARD or harder");
-            Progression.Record(q, r, true, 5); Progression.Record(q, r, true, 5);
-            Check(Enumerable.Range(0, 200).All(_ => Progression.Pick(r, q, rng).Level >= 6), $"{r}: 3 wins in a row at HARD -> EXPERT");
-            Progression.Record(q, r, false, 6);
-            // playtest 2026-11-12: one loss keeps the level, the second in a row lowers it by one (no drop to EASY)
-            Check(Enumerable.Range(0, 200).All(_ => Progression.Pick(r, q, rng).Level >= 6), $"{r}: one loss at EXPERT keeps EXPERT");
-            Progression.Record(q, r, false, 6);
-            Check(Enumerable.Range(0, 200).All(_ => Progression.Pick(r, q, rng).Level >= 5) && Enumerable.Range(0, 200).Any(_ => Progression.Pick(r, q, rng).Level < 6), $"{r}: two losses in a row -> one level down");
+            foreach (var (from, to, matches) in new[] { (1, 3, 6), (3, 5, 7), (5, 6, 8), (6, 7, 9) })
+            {
+                var q = new Profile(); q.Of(r).Level = from; int m = 0, d = 0;
+                while (Lv(q, r) < to && m < 50) { MatchRes(q, r, true, true); m++; }
+                var q2 = new Profile(); q2.Of(r).Level = from;
+                while (Lv(q2, r) < to && d < 100) { Single(q2, r, true); d++; }
+                Check(m == matches && d == 2 * matches, $"{r}: {new OpponentPick(r, "", from).Tier} -> {new OpponentPick(r, "", to).Tier} takes {matches} perfect matches / {2 * matches} single wins (got {m} / {d})");
+            }
+            var q3 = new Profile(); q3.Of(r).Level = 5;
+            for (int i = 0; i < 7; i++) MatchRes(q3, r, true, true);
+            MatchRes(q3, r, true, false);
+            Check(Lv(q3, r) == 5, $"{r}: a 2-1 win counts half (7 perfect + one 2-1 at HARD: level {Lv(q3, r)})");
+            MatchRes(q3, r, true, false);
+            Check(Lv(q3, r) == 6, $"{r}: ...and a second 2-1 completes it (level {Lv(q3, r)})");
+            for (int i = 0; i < 7; i++) MatchRes(q3, r, true, true);
+            MatchRes(q3, r, false, false); MatchRes(q3, r, true, true);
+            Check(Lv(q3, r) == 6, $"{r}: a loss starts the run over (level {Lv(q3, r)})");
+            MatchRes(q3, r, false, true); MatchRes(q3, r, false, true); MatchRes(q3, r, false, true);
+            Check(Lv(q3, r) == 5, $"{r}: 3 matches lost 0-2 -> one level down (level {Lv(q3, r)})");
         }
+        { var q = new Profile(); for (int i = 0; i < 7; i++) Single(q, "kaiba", true);
+          Check(q.Of("kaiba") is { Streak: 7, LastWon: true, Level: 2 }, $"a level change keeps the duel streak (Beat Kaiba 7 in a row): streak {q.Of("kaiba").Streak}, level {q.Of("kaiba").Level}"); }
     }
+    static string OwnGodKey(string r) => Progression.OwnGod(r) ?? "";
 
     static void FlowChecks()
     {

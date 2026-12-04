@@ -460,8 +460,8 @@ public partial class DuelField
     /// Off to the duel: the rift flares, a white flash, the field shows through, DUEL START.
     async Task PreEnter(PreScreen ps)
     {
-        PreRift(ps, 0.5f, 0.35);
-        await Wait(0.4);
+        // a pick already flooded the screen with its side: it stays (playtest 2026-12-04: it snapped back to two halves)
+        if (ps.Rift is > 0 and < 1) { PreRift(ps, 0.5f, 0.35); await Wait(0.4); }
         PreBurst(ps);
         Sfx("G_rps_enter");
         var white = new ColorRect { Size = new Vector2(W, H), Color = new Color(1, 1, 1, 0), MouseFilter = MouseFilterEnum.Ignore };

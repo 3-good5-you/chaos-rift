@@ -69,6 +69,13 @@ public sealed class CardDb
     public readonly Dictionary<int, Dictionary<string, int>> AttributeBoosts = new();
     public readonly Dictionary<string, JsonElement> EffectValues = new(); // "konami" -> values
 
+    /// The 3.0 expansion cards are loaded only where they are being built and tested: editor runs (labs, sandbox) and
+    /// Engine.Check. A player's build leaves them out until 3.0 ships: no pictures packed, in no pack, and they leaked into
+    /// the menu's random cards and the declare-a-card lists. Set before the first `Shared`.
+    public static bool WithExpansion = true;
+    /// The 3.0 cards' idx when they are left out: a save holding one (an `--unlockall` dev save) drops it instead of failing.
+    public readonly HashSet<int> Upcoming = new();
+
     static CardDb? shared;
     public static CardDb Shared => shared ??= new CardDb();
 
@@ -126,9 +133,10 @@ public sealed class CardDb
             Add(ByName, c.Name, c);
         }
 
-        // 3.0 expansion cards: same shape as the pool, no pack bits until 3.0 ships (only the labs and the sandbox see them).
+        // 3.0 expansion cards: same shape as the pool, no pack bits until 3.0 ships (WithExpansion).
         foreach (var e in Res("expansion_cards.json").RootElement.EnumerateArray())
         {
+            if (!WithExpansion) { Upcoming.Add(e.GetProperty("idx").GetInt32()); continue; }
             var c = new CardData
             {
                 Idx = e.GetProperty("idx").GetInt32(), KonamiId = e.GetProperty("konami_id").GetInt32(), Passcode = Int(e, "passcode"),

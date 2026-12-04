@@ -78,7 +78,7 @@ public static partial class Scripts
         S("Fossil Dyna Pachycephalo").Forbid = (x, q, c) => q == Q.SpecialSummon && Up(x);
         S("Fossil Dyna Pachycephalo").On = async (x, e) =>
         {
-            if (e.Is(EvKind.Flipped, x.Self)) await x.D.Destroy(x.AllMonsters().Where(m => m.Summoned is SummonKind.Special or SummonKind.Fusion or SummonKind.Ritual).ToList(), x.Self);
+            if (e.Is(EvKind.Flipped, x.Self)) await x.D.RunFlip(() => x.D.Destroy(x.AllMonsters().Where(m => m.Summoned is SummonKind.Special or SummonKind.Fusion or SummonKind.Ritual).ToList(), x.Self));   // no window per destroyed card
         };
         {
             var s = Spell("Fossil Excavation", async x =>

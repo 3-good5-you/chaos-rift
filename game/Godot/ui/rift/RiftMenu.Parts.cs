@@ -7,6 +7,24 @@ namespace PoC.Game.UI;
 /// rival faces, capsule tags, the gold cup.
 public abstract partial class RiftMenu
 {
+    /// One pill with two halves (Menu Lab pick 2026-11-16): the chosen half ink with gold text. SINGLE DUEL / MATCH on the
+    /// rival setup and in the LAN lobby.
+    protected void Pill(Control host, Vector2 at, float pw, float h, string[] names, int on, int size, Action<int>? pick)
+    {
+        var track = new Panel { Position = at, Size = new Vector2(pw, h), MouseFilter = MouseFilterEnum.Ignore };
+        track.AddThemeStyleboxOverride("panel", Box(new Color(0, 0, 0, 0.06f), Ink * new Color(1, 1, 1, 0.14f), 1.5f, 99));
+        host.AddChild(track);
+        var knob = new Panel { Position = at + new Vector2(on * pw / 2 + 4, 4), Size = new Vector2(pw / 2 - 8, h - 8), MouseFilter = MouseFilterEnum.Ignore };
+        knob.AddThemeStyleboxOverride("panel", Box(Ink, default, 0, 99, 10, new Color(0, 0, 0, 0.25f), new Vector2(0, 3)));
+        host.AddChild(knob);
+        for (int i = 0; i < 2; i++)
+        {
+            int k = i;
+            var l = Mid(host, names[i], Title, size, i == on ? GoldLight : Ink * new Color(1, 1, 1, 0.6f), new Rect2(at + new Vector2(i * pw / 2, 0), new Vector2(pw / 2, h)));
+            if (pick != null) Click(l, () => { if (k != on) pick(k); });
+        }
+    }
+
     /// Text centred in a box. Perpetua's capitals sit high in their line box, so they are nudged down a little.
     protected Label Mid(Control host, string s, Font f, int size, Color c, Rect2 r)
     {

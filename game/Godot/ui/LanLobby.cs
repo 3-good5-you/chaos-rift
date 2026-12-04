@@ -39,7 +39,6 @@ public partial class LanLobby : RiftMenu
         Rift(0.6f, 0.54f);
         back = T(this, "‹  " + Lang.Tr("LAN DUEL"), Title, 18, new Vector2(62, 30), default, HorizontalAlignment.Left, 0.7f);
         Click(back, OnBack, h => back.Mat().P("lit", h ? 1f : 0f));
-        Heading("LAN DUEL", new Vector2(80, 60), 46);
 
         // You, at the right end of the light (beside the heading it ran into the Arabic title, 2026-11-19).
         var me = Cosmetics.Framed(Avatar, P.Frame, 72);
@@ -99,22 +98,22 @@ public partial class LanLobby : RiftMenu
     void Kinds()
     {
         foreach (var c in kinds.GetChildren()) c.QueueFree();
-        Put(kinds, "1   DUEL TYPE", Title, 20, Graphite, new Vector2(110, 150));
-        Put(kinds, Lan.KindName, Title, 34, GoldDeep, new Vector2(110, 186));
-        string line = Lang.Tr(Lan.Kinds.First(k => k.Kind == Lan.Mode).Line);
-        if (Lan.Mode == Lan.Kind.Limited) line = Lang.Tr("TODAY:  ") + Lang.Tr(Lan.Rule.Name) + "  ·  " + Lang.Duel(Lan.Rule.Text);
-        if (Lan.BestOf3) line = (mode == Mode.Vs ? Lang.F("MATCH  {0} – {1}", Lan.Wins, Lan.Losses) : Lang.Tr("BEST OF 3")) + "   ·   " + line;
-        if (IsGuest) line += "   ·   " + Lang.Tr("SET BY THE HOST");
-        var l = Put(kinds, line, Body, 19, Graphite, new Vector2(112, 240), new Vector2(DeckRight - 112, 52));
-        l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        // Best of three, any type (2026-11-30, SINGLE DUEL and MATCH merged): the host flips it before anyone is ready.
-        if (Lan.Mode != Lan.Kind.Duplicate && !IsGuest && !ready && !Lan.MidMatch)
-            Button(kinds, Lang.Tr("BEST OF 3") + ":  " + Lang.Tr(Lan.Bo3 ? "ON" : "OFF"), new Vector2(DeckRight - 130, 206), () =>
-            {
-                Lan.SetMode(Lan.Mode, Lan.RuleIndex, Lan.DraftSeed, !Lan.Bo3);
-                if (mode == Mode.Vs) Lan.Link!.Send(Lan.ModeMsg());
-                Kinds();
-            }, 18);
+        // laid out like the rival setup (playtest 2026-12-04: "too much text"): heading, the SINGLE DUEL / MATCH pill, one
+        // short line under it; the type's long description stays on the LAN DUEL list
+        Put(kinds, "1   DUEL TYPE", Title, 20, Graphite, new Vector2(110, 120));
+        bool can = Lan.Mode != Lan.Kind.Duplicate && !IsGuest && !ready && !Lan.MidMatch;   // the host picks before anyone is ready
+        Pill(kinds, new Vector2(110, 162), 520, 58, new[] { "SINGLE DUEL", "MATCH" }, Lan.BestOf3 ? 1 : 0, 19, can ? k =>
+        {
+            Lan.SetMode(Lan.Mode, Lan.RuleIndex, Lan.DraftSeed, k == 1);
+            if (mode == Mode.Vs) Lan.Link!.Send(Lan.ModeMsg());
+            UiSound(false);
+            Kinds();
+        } : null);
+        string line = Lang.Tr(Lan.KindName);
+        if (Lan.Mode == Lan.Kind.Limited) line += "  ·  " + Lang.Tr(Lan.Rule.Name);
+        if (Lan.MidMatch && mode == Mode.Vs) line += "  ·  " + Lang.F("MATCH  {0} – {1}", Lan.Wins, Lan.Losses);
+        if (IsGuest) line += "  ·  " + Lang.Tr("SET BY THE HOST");
+        Put(kinds, line, Body, 19, Graphite, new Vector2(116, 162 + 58 + 14));
     }
 
     // ---------------------------------------------------------------- find / host / join

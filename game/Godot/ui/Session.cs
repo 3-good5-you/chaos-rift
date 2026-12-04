@@ -88,7 +88,8 @@ public static class Session
             LastDp = Shop.Earn(Pick.Level, winner == 0) + (winner == 0 ? Mode switch { GameMode.Limited => 150, GameMode.Chaos => 200, _ => 0 } : 0);
         else
         {
-            Progression.Record(Profile, Roster[Selected].File, winner == 0, Picks.Length > Selected ? Picks[Selected].Level : 0);
+            Progression.Record(Profile, Roster[Selected].File, winner == 0);
+            if (!Match) Progression.Progress(Profile, Roster[Selected].File, winner == 0, Progression.Halves(false, true));
             LastDp = Shop.Earn(Picks.Length > Selected ? Picks[Selected].Level : 1, winner == 0);
         }
         Profile.Dp += LastDp;
@@ -99,6 +100,9 @@ public static class Session
         if (winner == 0) MatchWins++;
         else if (winner == 1) MatchLosses++;
         if (winner >= 0) YouFirst = winner == 1;
+        // A rival match counts toward the level once, at its end: 2-0 a full step of the run, 2-1 half (user 2026-12-04).
+        if (MatchOver && Tour == null && Run == null && Puzzle == null && Mode == GameMode.Regular)
+        { bool won = MatchWins >= 2; Progression.Progress(Profile, Roster[Selected].File, won, Progression.Halves(true, won ? MatchLosses == 0 : MatchWins == 0)); Save(); }
         return !MatchOver;
     }
     /// The achievement counters a won duel moves (Engine/Achievements.cs).

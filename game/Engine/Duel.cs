@@ -424,8 +424,29 @@ public sealed partial class Duel
         watchers.RemoveAll(w => w.until < Turn);
         CheckWin();
         if (!Respondable.Contains(e.Kind)) return;
-        if (Chain.Count > 0 || resolving > 0) queued.Add(e);
+        if (Chain.Count > 0 || resolving > 0 || flipping > 0) queued.Add(e);
         else await OpenWindow(e);
+    }
+
+    /// A Flip effect runs outside a chain, but no one may respond in the middle of it: its events wait until it is done
+    /// (playtest 2026-12-04: Morphing Jar's discards opened a window per card, so the hands burned one by one).
+    int flipping;
+    public async Flow RunFlip(Func<Flow> run)
+    {
+        flipping++;
+        try { await run(); }
+        finally { flipping--; }
+        await OpenQueued();
+    }
+
+    async Flow OpenQueued()
+    {
+        while (queued.Count > 0 && Chain.Count == 0 && resolving == 0 && flipping == 0)
+        {
+            var e = queued[0];
+            queued.RemoveAt(0);
+            await OpenWindow(e);
+        }
     }
 
     readonly Dictionary<int, int> announcedFx = new();   // card uid -> Seq when its effect announced itself

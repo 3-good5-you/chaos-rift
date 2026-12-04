@@ -484,7 +484,7 @@
       "Fissure": 1
     }
   },
-  "kaiba/x_lv6": {
+  "kaiba/x_lv7": {
     "idea": "EXPERT - Lord of D. + The Flute of Summoning Dragon drops Blue-Eyes straight from the hand; Mystic Tomato and Witch both search Lord of D.; Ultimate Offering and Graceful Charity / Reborn cheat out the rest; Polymerization for Blue-Eyes Ultimate. Ancient Lamp special-summons La Jinn from the hand; beaters (Vorse Raider, La Jinn) and Crush Card keep pressure.",
     "main": {
       "Blue-Eyes White Dragon": 3,
@@ -531,7 +531,7 @@
       "Jinzo": 1
     }
   },
-  "joey/x_lv1": {
+  "joey/x_lv2": {
     "idea": "EASY - Duelist Kingdom Joey: warriors and beasts with equips; Flame Manipulator + Masaki = Flame Swordsman, the M-Warriors = Karbonala Warrior, one Red-Eyes.",
     "main": {
       "Axe Raider": 3,
@@ -573,7 +573,7 @@
       "Fissure": 1
     }
   },
-  "joey/x_lv2": {
+  "joey/x_lv1": {
     "idea": "EASY - Duelist Kingdom finals: two Red-Eyes, Time Wizard + Baby Dragon = Thousand Dragon, Alligator's Sword Dragon, the Battleguards, Graceful Dice and Skull Dice.",
     "main": {
       "Red-Eyes B. Dragon": 2,
@@ -711,8 +711,8 @@
       "Fissure": 1
     }
   },
-  "joey/x_lv5": {
-    "idea": "HARD - Joey's gamble beatdown: Gearfried, Panther + Scapegoat, Goblin Attack Force, Jinzo, Red-Eyes, dice for the swing turns, a full trap line.",
+  "joey/x_lv6": {
+    "idea": "EXPERT - Joey's gamble beatdown: Gearfried, Panther + Scapegoat, Goblin Attack Force, Jinzo, Red-Eyes, dice for the swing turns, a full trap line.",
     "main": {
       "Red-Eyes B. Dragon": 2,
       "Jinzo": 1,
@@ -761,8 +761,8 @@
       "Solemn Judgment": 1
     }
   },
-  "joey/x_lv6": {
-    "idea": "EXPERT - Red-Eyes + Metalmorph into Red-Eyes Black Metal Dragon; Time Wizard's coin wipes the board (and with Baby Dragon + Polymerization, Thousand Dragon); Giant Rat fetches the small EARTH pieces; Scapegoat feeds Panther Warrior; warriors with Axe of Despair / Legendary Sword press; Graceful / Skull Dice for Joey's luck.",
+  "joey/x_lv5": {
+    "idea": "HARD - Red-Eyes + Metalmorph into Red-Eyes Black Metal Dragon; Time Wizard's coin wipes the board (and with Baby Dragon + Polymerization, Thousand Dragon); Giant Rat fetches the small EARTH pieces; Scapegoat feeds Panther Warrior; warriors with Axe of Despair / Legendary Sword press; Graceful / Skull Dice for Joey's luck.",
     "main": {
       "Red-Eyes B. Dragon": 2,
       "Time Wizard": 2,
@@ -863,7 +863,7 @@
       "Ceasefire": 1
     }
   },
-  "kaiba/x_lv7": {
+  "kaiba/x_lv6": {
     "idea": "EXPERT (top) - Thunder and Dragons: three Thunder Dragons thin the deck and feed Twin-Headed Thunder Dragon, Blue-Eyes as the finisher, full control backrow (Jammer, Solemn, Torrential).",
     "main": {
       "Blue-Eyes White Dragon": 3,
@@ -2927,8 +2927,8 @@
       "Dust Tornado": 1
     }
   },
-  "keith/x_lv4": {
-    "idea": "NORMAL - Keith's best: Jinzo shuts traps off, Barrel Dragon and Perfect Machine King, Limiter Removal and the staples.",
+  "keith/x_lv5": {
+    "idea": "HARD - Keith's best: Jinzo shuts traps off, Barrel Dragon and Perfect Machine King, Limiter Removal and the staples.",
     "main": {
       "Jinzo": 1,
       "Barrel Dragon": 3,
@@ -2967,8 +2967,8 @@
       "Dust Tornado": 1
     }
   },
-  "keith/x_lv5": {
-    "idea": "HARD - Machine King: every machine pumps him up; Limiter Removal for the swing turn.",
+  "keith/x_lv4": {
+    "idea": "NORMAL - Machine King: every machine pumps him up; Limiter Removal for the swing turn.",
     "main": {
       "Machine King": 3,
       "Barrel Dragon": 3,
@@ -3113,8 +3113,8 @@
       "Kuriboh": 1
     }
   },
-  "bastion/x_lv2": {
-    "idea": "EASY - The fire deck: FIRE monsters burn and swing, Molten Destruction and Raimei.",
+  "bastion/x_lv3": {
+    "idea": "NORMAL - The fire deck: FIRE monsters burn and swing, Molten Destruction and Raimei.",
     "main": {
       "UFO Turtle": 3,
       "Darkfire Soldier #1": 3,
@@ -3147,7 +3147,7 @@
       "Kuriboh": 1
     }
   },
-  "bastion/x_lv3": {
+  "bastion/x_lv4": {
     "idea": "NORMAL - The wind deck: WIND birds and fairies, Harpie's Brother and Mountain.",
     "main": {
       "Harpie's Brother": 3,
@@ -3180,8 +3180,8 @@
       "Kuriboh": 1
     }
   },
-  "bastion/x_lv4": {
-    "idea": "NORMAL - Bastion Misawa - the water deck: Hydrogeddon and Oxygeddon into Water Dragon through Bonding - H2O.",
+  "bastion/x_lv5": {
+    "idea": "HARD - Bastion Misawa - the water deck: Hydrogeddon and Oxygeddon into Water Dragon through Bonding - H2O.",
     "main": {
       "Hydrogeddon": 3,
       "Oxygeddon": 3,
@@ -3221,8 +3221,8 @@
       "Trap Hole": 1
     }
   },
-  "bastion/x_lv5": {
-    "idea": "HARD - The light deck: LIGHT monsters, Mystical Elf walls, Shining Angel searches and Swords of Revealing Light.",
+  "bastion/x_lv2": {
+    "idea": "EASY - The light deck: LIGHT monsters, Mystical Elf walls, Shining Angel searches and Swords of Revealing Light.",
     "main": {
       "Shining Angel": 3,
       "Mystical Elf": 3,
@@ -3831,7 +3831,7 @@
       "Kuriboh": 1
     }
   },
-  "aster/x_lv1": {
+  "aster/x_lv2": {
     "idea": "EASY - Destiny's draw: Disk Commander and Diamond Dude for cards, Dasher and Double Dude to hit, Clock Tower Prison.",
     "main": {
       "Destiny HERO - Diamond Dude": 3,
@@ -3865,7 +3865,7 @@
       "Kuriboh": 1
     }
   },
-  "aster/x_lv2": {
+  "aster/x_lv1": {
     "idea": "EASY - Aster Phoenix - Destiny HEROes: Disk Commander and Diamond Dude for card advantage, Dogma and Plasma to finish.",
     "main": {
       "Destiny HERO - Diamond Dude": 2,
@@ -4649,8 +4649,8 @@
       "Kuriboh": 1
     }
   },
-  "pegasus/x_lv2": {
-    "idea": "EASY - Maximillion Pegasus - Toon World: Toon monsters attack directly while Relinquished and Thousand-Eyes Restrict steal your monsters.",
+  "pegasus/x_lv3": {
+    "idea": "NORMAL - Maximillion Pegasus - Toon World: Toon monsters attack directly while Relinquished and Thousand-Eyes Restrict steal your monsters.",
     "main": {
       "Toon Mermaid": 2,
       "Toon Summoned Skull": 2,
@@ -4690,8 +4690,8 @@
       "Trap Hole": 1
     }
   },
-  "pegasus/x_lv3": {
-    "idea": "NORMAL - Industrial Illusions: the Duelist Kingdom spellcasters and illusions, Normal monsters and tricks.",
+  "pegasus/x_lv5": {
+    "idea": "HARD - Industrial Illusions: the Duelist Kingdom spellcasters and illusions, Normal monsters and tricks.",
     "main": {
       "Red Archery Girl": 3,
       "Dragon Piper": 3,
@@ -4762,8 +4762,8 @@
       "Kuriboh": 1
     }
   },
-  "pegasus/x_lv5": {
-    "idea": "HARD - The creator's hand: Relinquished and Thousand-Eyes Restrict with Toons as backup and every control card.",
+  "pegasus/x_lv2": {
+    "idea": "EASY - The creator's hand: Relinquished and Thousand-Eyes Restrict with Toons as backup and every control card.",
     "main": {
       "Relinquished": 3,
       "Thousand-Eyes Idol": 3,
@@ -4915,8 +4915,8 @@
       "Kuriboh": 1
     }
   },
-  "crowler/x_lv2": {
-    "idea": "EASY - Iron giants: Ancient Gear Golem alongside Machine King and Perfect Machine King, Limiter Removal and Machine Duplication.",
+  "crowler/x_lv3": {
+    "idea": "NORMAL - Iron giants: Ancient Gear Golem alongside Machine King and Perfect Machine King, Limiter Removal and Machine Duplication.",
     "main": {
       "Ancient Gear Golem": 3,
       "Ancient Gear Beast": 3,
@@ -4952,8 +4952,8 @@
       "Kuriboh": 1
     }
   },
-  "crowler/x_lv3": {
-    "idea": "NORMAL - Ultimate Ancient Gear Golem: Ancient Gear Golem fused with Ancient Gear Beast; Limiter Removal for the swing.",
+  "crowler/x_lv2": {
+    "idea": "EASY - Ultimate Ancient Gear Golem: Ancient Gear Golem fused with Ancient Gear Beast; Limiter Removal for the swing.",
     "main": {
       "Ancient Gear Golem": 3,
       "Ancient Gear Beast": 3,
@@ -5029,8 +5029,8 @@
       "Trap Hole": 1
     }
   },
-  "crowler/x_lv5": {
-    "idea": "HARD - Crowler at his best: three Ancient Gear Golems, Ultimate Ancient Gear Golem and the full staple set.",
+  "crowler/x_lv6": {
+    "idea": "EXPERT - Crowler at his best: three Ancient Gear Golems, Ultimate Ancient Gear Golem and the full staple set.",
     "main": {
       "Ancient Gear Golem": 3,
       "Ancient Gear Beast": 3,
@@ -5069,8 +5069,8 @@
       "Kuriboh": 1
     }
   },
-  "crowler/x_lv6": {
-    "idea": "EXPERT - Obelisk Blue professor: Ancient Gear Golem by Ancient Gear and Statue of the Wicked tributes.",
+  "crowler/x_lv5": {
+    "idea": "HARD - Obelisk Blue professor: Ancient Gear Golem by Ancient Gear and Statue of the Wicked tributes.",
     "main": {
       "Ancient Gear Golem": 3,
       "Ancient Gear Soldier": 3,
@@ -5699,8 +5699,8 @@
       "Kuriboh": 1
     }
   },
-  "mako/x_lv2": {
-    "idea": "EASY - Fisherman's son: Normal sea monsters and Umi.",
+  "mako/x_lv3": {
+    "idea": "NORMAL - Fisherman's son: Normal sea monsters and Umi.",
     "main": {
       "Great White": 3,
       "Jellyfish": 3,
@@ -5729,8 +5729,8 @@
       "Kuriboh": 1
     }
   },
-  "mako/x_lv3": {
-    "idea": "NORMAL - Mako Tsunami - the sea: Umi with Fortress Whale, The Legendary Fisherman and Kairyu-Shin.",
+  "mako/x_lv2": {
+    "idea": "EASY - Mako Tsunami - the sea: Umi with Fortress Whale, The Legendary Fisherman and Kairyu-Shin.",
     "main": {
       "The Legendary Fisherman": 2,
       "Fortress Whale": 1,

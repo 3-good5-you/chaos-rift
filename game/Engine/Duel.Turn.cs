@@ -588,12 +588,7 @@ public sealed partial class Duel
         }
         finally { resolving--; }
         TurnFlags.RemoveWhere(f => f.StartsWith("faketrap"));
-        while (queued.Count > 0 && Chain.Count == 0 && resolving == 0)
-        {
-            var e = queued[0];
-            queued.RemoveAt(0);
-            await OpenWindow(e);
-        }
+        await OpenQueued();
     }
 
     public Link? Resolving;   // the chain link resolving now (Different Dimension Dragon: did this effect target it?)

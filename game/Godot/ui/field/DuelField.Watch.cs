@@ -87,8 +87,7 @@ public partial class DuelField
         var r = Watch!;
         string them = r.Them.ToUpperInvariant();
         await EndTitle(r.Winner == 0 ? "VICTORY" : r.Winner == 1 ? "DEFEAT" : "DRAW", r.Winner == 1 ? Bad : RivalPanels.Gold, r.Winner != 1,
-            r.Reason.ToUpperInvariant() + (r.Winner == 0 ? $"  ·  {them} DEFEATED" : r.Winner == 1 ? $"  ·  {them} WINS" : ""));
-        await Wait(1.5);
+            r.Reason.ToUpperInvariant() + (r.Winner == 0 ? $"  ·  {them} DEFEATED" : r.Winner == 1 ? $"  ·  {them} WINS" : ""), fade: false);
         LeaveReplay();
     }
 

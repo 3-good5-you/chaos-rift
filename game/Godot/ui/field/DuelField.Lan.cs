@@ -78,8 +78,7 @@ public partial class DuelField
             Lan.Record(0);
             await FieldShatters(1);
             Cue("banner_special_win");
-            await EndTitle("VICTORY", RivalPanels.Gold, true, Lang.F("SURRENDER  ·  {0} WINS", Lan.Name));
-            await Wait(1.5);
+            await EndTitle("VICTORY", RivalPanels.Gold, true, Lang.F("SURRENDER  ·  {0} WINS", Lan.Name), fade: false);
             Transition.Go(this, Lan.AfterDuel);
             return;
         }

@@ -77,19 +77,7 @@ public partial class DuelSetup : RiftMenu
         string[] sub = { Lang.F("One duel  ·  {0}", Earns(false)), Lang.F("Best of three, side deck between duels  ·  {0}", Earns(true)) };
         var at = new Vector2(110, 162);
         float pw = 520, h = 58;
-        var track = new Panel { Position = at, Size = new Vector2(pw, h), MouseFilter = MouseFilterEnum.Ignore };
-        track.AddThemeStyleboxOverride("panel", Box(new Color(0, 0, 0, 0.06f), Ink * new Color(1, 1, 1, 0.14f), 1.5f, 99));
-        modes.AddChild(track);
-        var knob = new Panel { Position = at + new Vector2(Session.Match ? pw / 2 + 4 : 4, 4), Size = new Vector2(pw / 2 - 8, h - 8), MouseFilter = MouseFilterEnum.Ignore };
-        knob.AddThemeStyleboxOverride("panel", Box(Ink, default, 0, 99, 10, new Color(0, 0, 0, 0.25f), new Vector2(0, 3)));
-        modes.AddChild(knob);
-        for (int i = 0; i < 2; i++)
-        {
-            bool m = i == 1, on = Session.Match == m;
-            var l = Put(modes, names[i], Title, 19, on ? GoldLight : Ink * new Color(1, 1, 1, 0.6f), at + new Vector2(i * pw / 2, Z(19) * 0.12f), new Vector2(pw / 2, h), HorizontalAlignment.Center);
-            l.VerticalAlignment = VerticalAlignment.Center;
-            Click(l, () => { if (Session.Match == m) return; Session.Match = m; UiSound(false); Modes(); });
-        }
+        Pill(modes, at, pw, h, names, Session.Match ? 1 : 0, 19, k => { Session.Match = k == 1; UiSound(false); Modes(); });
         Put(modes, sub[Session.Match ? 1 : 0], Body, 19, Graphite, at + new Vector2(6, h + 14));
     }
 

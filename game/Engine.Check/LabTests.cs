@@ -69,6 +69,22 @@ static class LabTests
                 c(milled == (inGy ? 0 : 1), $"{(inGy ? "in GY" : "on field")}: milled {milled}");
             }
         });
+        T("Robbin' Goblin", c =>
+        {
+            // 2026-12-04 report: destroyed, it kept making the opponent discard from the GY (GY cards are face-up)
+            foreach (bool inGy in new[] { false, true })
+            {
+                var s = new Sc(new[] { Elf, Elf, Elf, Elf, Elf, Elf }, new[] { "Robbin' Goblin", Neo, Elf, Elf, Elf, Elf, Elf, Elf }, classic: false);
+                Put(s, 1, Neo);
+                var g = inGy ? Gy(s, 1, "Robbin' Goblin") : Put(s, 1, "Robbin' Goblin");
+                if (inGy) g.FaceUp = true; else { s.D.Place(g, 1, Loc.Spell); g.FaceUp = true; }
+                s.EndTurn();
+                int hand = s.D.P(0).Hand.Count;
+                s.Do(Act.ToBattle).PassAll().Do(Act.Attack, Neo, null).PassAll();
+                int lost = hand - s.D.P(0).Hand.Count;
+                c(lost == (inGy ? 0 : 1), $"{(inGy ? "in GY" : "on field")}: discarded {lost}");
+            }
+        });
         T("Card in GY stays quiet", c =>
         {
             // 2026-12-04: the GY gets every event (for "sent to the GY" effects), so a continuous Spell/Trap's
@@ -89,30 +105,45 @@ static class LabTests
                 const string Pd = "Petit Dragon", Pot = "Pot of Greed";
                 try { s = new Sc(new[] { Pd, Pot, Elf, Elf, Elf, Elf, Elf, Elf }, new[] { name, Pd, Pot, Elf, Elf, Elf, Elf, Elf }, classic: false); } catch { continue; }
                 Card me; try { me = Gy(s, 1, name); } catch (InvalidOperationException) { continue; }   // Extra Deck monsters
+                me.FaceUp = true;   // 2026-12-04: the engine turns GY cards face-up; a face-down probe hid FaceUp-only checks (Robbin' Goblin)
                 var a = Put(s, 0, Pd); var b = Put(s, 1, Pd);
                 foreach (var m in new[] { a, b }) { m.Summoned = SummonKind.Flip; m.SummonTurn = s.D.Turn; }
+                // 2026-12-04 (Robbin' Goblin slipped through): also a face-up Spell on the field as the event card, chain
+                // links, a big Amount, and every turn player / phase a reaction may gate on
+                var spell = s.D.P(0).Deck.Concat(s.D.P(0).Hand).First(x => x.Name == Pot);
+                s.D.Place(spell, 0, Loc.Spell); spell.FaceUp = true;
                 var evs = new List<Ev>();
                 foreach (int p in new[] { 0, 1 })
                 {
                     var m = p == 0 ? a : b; var o = p == 0 ? b : a;
-                    foreach (var k in Enum.GetValues<EvKind>())
+                    foreach (var k in Enum.GetValues<EvKind>().Where(k => k != EvKind.Resolved))   // Resolved goes only to the field and hand monsters (Duel.Turn.cs, chain resolve), never the GY
                     {
                         evs.Add(new Ev { Kind = k, Card = m, Other = o, Player = p, Amount = 1, From = Loc.Monster, Arg = (int)SummonKind.Flip, Battle = true });
                         evs.Add(new Ev { Kind = k, Card = m, Other = null, Player = p, Amount = 1, From = Loc.Monster, Arg = (int)SummonKind.Normal });
+                        evs.Add(new Ev { Kind = k, Card = o, Other = m, Player = p, Amount = 1, From = Loc.Monster, Arg = (int)SummonKind.Normal, Battle = true });   // the other side's card hit player p (battle damage)
+                        evs.Add(new Ev { Kind = k, Card = m, Other = o, Player = p, Amount = 3000, From = Loc.Hand, Arg = (int)SummonKind.Special, Cards = new List<Card> { m, o } });
+                        evs.Add(new Ev { Kind = k, Card = spell, Other = null, Player = p, Amount = 1, From = Loc.Hand,
+                            Link = new Link { Card = spell, S = Scripts.Get(spell.Data)!, Player = p, X = s.D.X(spell, null), Number = 1, IsCardActivation = true, FromHand = true } });
                     }
                 }
-                string Snap() => $"{s.D.Seq}|{s.D.P(0).Lp}|{s.D.P(1).Lp}|{string.Join(",", s.D.FieldCards.Select(x => $"{x.Uid}{x.Loc}{x.FaceUp}{x.Defense}"))}"
+                string Snap() => $"{s.D.Seq}|{s.D.TurnPlayer}{s.D.Phase}|" + string.Join("|", new[] { 0, 1 }.Select(i => { var pl = s.D.P(i); return $"{pl.Lp},{pl.Hand.Count},{pl.Grave.Count},{pl.Deck.Count},{pl.Banished.Count}"; }))
+                    + $"|{string.Join(",", s.D.FieldCards.Select(x => $"{x.Uid}{x.Loc}{x.FaceUp}{x.Defense}{x.Controller}[{string.Join(",", x.Vars.OrderBy(v => v.Key))}]"))}"
                     + $"|{string.Join(",", s.D.TurnFlags.OrderBy(x => x))}|{string.Join(",", s.D.Flags.OrderBy(x => x.Key))}|{string.Join(",", s.D.BattleFlags.OrderBy(x => x))}";
                 var hits = new List<string>();
-                foreach (var e in evs)
+                foreach (var (tp, ph) in new[] { (1, Phase.Main1), (0, Phase.Main1), (0, Phase.Standby), (1, Phase.Standby), (0, Phase.Battle), (1, Phase.Battle), (0, Phase.End), (1, Phase.End) })
                 {
-                    var before = Snap();
-                    try
+                    s.D.TurnPlayer = tp; s.D.Phase = ph;
+                    foreach (var e in evs)
                     {
-                        var f = on(s.D.X(me, e), e);
-                        if (!f.IsCompleted || Snap() != before) hits.Add($"{e.Kind}/p{e.Player}");
+                        var before = Snap();
+                        try
+                        {
+                            var f = on(s.D.X(me, e), e);
+                            if (!f.IsCompleted || Snap() != before) hits.Add($"{e.Kind}/p{e.Player}/tp{tp}{ph}");
+                        }
+                        catch (Exception ex) { hits.Add($"{e.Kind}/p{e.Player}!{ex.GetType().Name}"); }
+                        if (me.Loc != Loc.Grave) break;
                     }
-                    catch (Exception ex) { hits.Add($"{e.Kind}/p{e.Player}!{ex.GetType().Name}"); }
                     if (me.Loc != Loc.Grave) break;
                 }
                 c(hits.Count == 0, $"{name} acts from the GY: {string.Join(" ", hits.Distinct())}");

@@ -394,6 +394,23 @@ static class Scenarios
             check(asked > 1 && !askedAfterLanding && landed == asked, $"asked {asked}, landed {landed}, asked after a landing: {askedAfterLanding}");
         });
 
+        T("Morphing Jar: no response window in the middle of its effect (playtest 2026-12-04)", () =>
+        {
+            var s = new Sc(new[] { "Morphing Jar", "Battle Ox", "Celtic Guardian", "Mystical Elf", "Pot of Greed", "Celtic Guardian", "Mystical Elf", "Battle Ox", "Battle Ox", "Battle Ox", "Battle Ox", "Battle Ox", "Battle Ox" },
+                           new[] { "Jar of Greed", "Battle Ox", "Celtic Guardian", "Mystical Elf", "Silver Fang", "Silver Fang", "Mystical Elf", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox", "Battle Ox", "Battle Ox" });
+            s.Do(Act.Set, "Morphing Jar").PassAll().EndTurn();
+            s.Do(Act.SetSpell, "Jar of Greed").PassAll().EndTurn();
+            int windows = 0, mid = 0;
+            s.Do(Act.FlipSummon, "Morphing Jar");
+            for (int k = 0; k < 40 && s.D.Pending is { } p && p.Kind != Ask.Main; k++)
+            {
+                windows++;
+                if (s.D.P(0).Hand.Count == 0 || s.D.P(1).Hand.Count == 0) mid++;   // a hand thrown away, not yet drawn back
+                s.Pass();
+            }
+            check(windows > 0 && mid == 0 && s.D.P(0).Hand.Count == 5 && s.D.P(1).Hand.Count == 5, $"windows {windows}, mid-effect {mid}, hands {s.D.P(0).Hand.Count}/{s.D.P(1).Hand.Count}");
+        });
+
         T("Injection Fairy Lily activates once per damage calculation (playtest 2026-11-21)", () =>
         {
             var s = new Sc(new[] { "Injection Fairy Lily" }, new[] { "Battle Ox" });

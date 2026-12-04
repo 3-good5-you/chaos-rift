@@ -139,7 +139,7 @@ public static partial class Scripts
         OnBattleDeath("The Unhappy Maiden", async x => x.D.TurnFlags.Add("endbattle"));
         Continuous("Robbin' Goblin").On = async (x, e) =>
         {
-            if (e.Kind == EvKind.BattleDamage && e.Player == x.Opp && e.Card!.Controller == x.Me && x.Self.FaceUp) await x.D.DiscardRandom(x.Opp, 1, x.Self);
+            if (e.Kind == EvKind.BattleDamage && x.Self.OnField && e.Player == x.Opp && e.Card!.Controller == x.Me && x.Self.FaceUp) await x.D.DiscardRandom(x.Opp, 1, x.Self);   // 2026-12-04: GY cards stay face-up, FaceUp alone let it discard from the GY
         };
         {
             var s = S("Germ Infection");

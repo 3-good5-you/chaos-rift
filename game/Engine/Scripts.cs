@@ -18,7 +18,7 @@ public static partial class Scripts
         // Every method named Register* in this partial class adds scripts, in declaration order of layers.
         DataDriven(db);
         Templates(db);
-        foreach (var m in typeof(Scripts).GetMethods(BindingFlags.NonPublic | BindingFlags.Static).Where(m => m.Name.StartsWith("Cards")).OrderBy(m => m.Name))
+        foreach (var m in typeof(Scripts).GetMethods(BindingFlags.NonPublic | BindingFlags.Static).Where(m => m.Name.StartsWith("Cards") && (CardDb.WithExpansion || !m.Name.StartsWith("CardsPX"))).OrderBy(m => m.Name))
         {
             wiring = m.Name.StartsWith("CardsP");   // official-card batches: every card they touch is wired in full
             m.Invoke(null, new object[] { db });

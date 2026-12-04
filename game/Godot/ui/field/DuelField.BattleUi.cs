@@ -492,9 +492,11 @@ public partial class DuelField
 
     /// The end of the duel: a win flashes, light rays spin and a shockwave rings out as the title slams in letter by
     /// letter; a loss goes dark red and the letters crash down and crack. A line and the subtitle follow.
-    async Task EndTitle(string word, Color col, bool win, string sub)
+    /// fade false: the screen changes right after, and the rift tears the title away itself (playtest 2026-12-04: the
+    /// title faded out first and the bare field sat there a second before the next screen)
+    async Task EndTitle(string word, Color col, bool win, string sub, bool fade = true)
     {
-        const double life = 3.9;
+        double life = fade ? 3.9 : 6;
         var c = new Vector2(W / 2, H * 0.42f);
         var dim = Track(new ColorRect { Size = new Vector2(W, H), Color = new Color(0, 0, 0, 0), MouseFilter = MouseFilterEnum.Ignore }, life);
         hud.AddChild(dim);
@@ -544,6 +546,7 @@ public partial class DuelField
             pieces.Add(sl);
         }
         await Wait(2.6);
+        if (!fade) return;
         foreach (var n in pieces) if (IsInstanceValid(n)) CreateTween().TweenProperty(n, "modulate:a", 0f, 0.35);
         await Wait(0.35);
     }

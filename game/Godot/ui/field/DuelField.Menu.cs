@@ -144,8 +144,7 @@ public partial class DuelField
         }
         await FieldShatters(0);   // giving up: your monsters break, as an LP loss would
         Sfx("SE_DUEL_LOSE");
-        await EndTitle("DEFEAT", Bad, false, Lang.F("SURRENDER  ·  {0} WINS", surrenderThem.ToUpperInvariant()));
-        await Wait(1.5);
+        await EndTitle("DEFEAT", Bad, false, Lang.F("SURRENDER  ·  {0} WINS", surrenderThem.ToUpperInvariant()), fade: false);
         if (backToLab) { GetTree().ReloadCurrentScene(); return; }
         if (lan) { Transition.Go(this, Lan.On ? Lan.AfterDuel : "res://ui/LanLobby.tscn"); return; }
         Shop.Observe(Session.Profile, D);

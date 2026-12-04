@@ -31,6 +31,7 @@ public partial class DuelField : MenuBase
         public bool InGroup;
         public Card? Thief;              // a card leaving the hand at random: the card whose effect pulls it (Thief's pull)
         public bool Together;            // a discard with the next one (Card Destruction): both hands burn at once
+        public double Pace;              // a Together step's own short wait (a milled pile: Needle Worm's 5 cards drop in a quick run)
         public bool NoDraw, ToEnd;       // the Draw Phase without its draw; the turn skips to its End Phase
         public int Chaos = -1;           // Chaos Duel: the rule in force
         public Card? By;                 // the card whose effect was resolving when this happened (Change of Heart)
@@ -975,7 +976,8 @@ void fragment() {
                 // goes at once, not card by card (lab 01, 2026-11-30: "too slow").
                 foreach (var g in batch.Where(x => x.Ev is { Kind: EvKind.Banished, Other: not null } or { Kind: EvKind.ToGrave, From: Loc.Deck, Other: not null })
                              .GroupBy(x => (x.Ev!.Kind, x.Ev.Other!.Uid)).Where(g => g.Count() >= 2))
-                    foreach (var x in g.SkipLast(1)) x.Together = true;
+                    foreach (var x in g.SkipLast(1)) { x.Together = true; if (x.Ev!.Kind == EvKind.ToGrave) x.Pace = Math.Min(0.25, 2.0 / g.Count()); }
+                // (playtest 2026-12-04: Needle Worm's 5 at once was too fast; a quick run, about 2 s for any pile)
                 // A direct attack and its damage are one event (playtest 2026-11-12): the LP drop rides on the impact.
                 for (int i = 0; i < batch.Count; i++)
                     if (batch[i].Ev is { Kind: EvKind.DamageCalc, Card: { } da, Other: null })
@@ -1085,8 +1087,7 @@ void fragment() {
             // VICTORY slams in / DEFEAT crashes down; the subtitle names a special end (Exodia, deck out...).
             string them = ThemName.ToUpperInvariant(), why = D.EndReason == "LP reached 0" ? "" : D.EndReason.ToUpperInvariant();
             await EndTitle(w == 0 ? "VICTORY" : w == 1 ? "DEFEAT" : "DRAW", w == 1 ? Bad : RivalPanels.Gold, w != 1,
-                why.Length > 0 ? why : w == 0 ? Lang.F("{0} DEFEATED", them) : w == 1 ? Lang.F("{0} WINS", them) : "");
-            await Wait(0.15);   // was 2 s of nothing after the title had already gone (playtest 2026-11-12)
+                why.Length > 0 ? why : w == 0 ? Lang.F("{0} DEFEATED", them) : w == 1 ? Lang.F("{0} WINS", them) : "", fade: false);
             if (selftest || backToLab) { GetTree().ReloadCurrentScene(); return; }
             if (Watch != null) { LeaveReplay(); return; }
             KeepReplay(w, D.EndReason);
@@ -1355,7 +1356,7 @@ void fragment() {
         if (s.Chain == 0) await FieldWorldSync();   // the face-up Field Spell's built world (DuelField.FxLab.CityKit.cs)
         double wait = s.Ev == null ? 0 : Flair(s.Ev, s);
         if (sigTask != null) { var t = sigTask; sigTask = null; await t; wait = 0.2; }   // a signature effect: the replay goes on when it is done
-        await Wait(s.Together ? (discarded != null ? 0 : 0.05) : Math.Max(wait, moved > 0 ? 0.45 + (moved - 1) * 0.1 : 0.04) + extra);
+        await Wait(s.Together ? (discarded != null ? 0 : s.Pace > 0 ? s.Pace : 0.05) : Math.Max(wait, moved > 0 ? 0.45 + (moved - 1) * 0.1 : 0.04) + extra);
     }
 
     string? lastReveal;
