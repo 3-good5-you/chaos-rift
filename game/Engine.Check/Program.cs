@@ -29,11 +29,13 @@ static class Program
             Console.WriteLine(d.StateHash());
             return 0;
         }
-        if (args.Length >= 1 && args[0] == "scenarios") { RemasteredChecks(); OpeningDrawCheck(); Scenarios.Run(Check); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
+        if (args.Length >= 1 && args[0] == "scenarios") { RemasteredChecks(); OpeningDrawCheck(); ScHelpers.SelfCheck(Check); Scenarios.Run(Check); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
         if (args.Length >= 1 && args[0] == "godduels") return GodDuels.Run(args.Length > 1 ? int.Parse(args[1]) : 50, args.Contains("seer"));
         if (args.Length >= 1 && args[0] == "puzzles") { PuzzleChecks(); return 0; }
         if (args.Length >= 1 && args[0] == "menus") { MenuChecks(); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
         if (args.Length >= 1 && args[0] == "draft") { DraftChecks(args.Length > 1 ? int.Parse(args[1]) : 300); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
+        if (args.Length >= 2 && args[0] == "cpucheck") return GroupTest.Cpu(args[1], args.Length > 2 ? int.Parse(args[2]) : 2);
+        if (args.Length >= 2 && args[0] == "grouptest") return GroupTest.Run(args[1]);   // one 3.0 test group (game/labs)
         if (args.Length >= 1 && args[0] == "labtest") return LabTests.Run(args.Length > 1 ? args[1] : "");
         if (args.Length >= 1 && args[0] == "audit") return Audit.Run(args.Length > 1 ? args[1] : "");
         if (args.Length >= 1 && args[0] == "summons") return Sweep.Summons(args.Length > 1 ? args[1] : "");
@@ -658,10 +660,6 @@ static class Program
         Check(DeckRules.Needs(db.Named("Black Luster Soldier")).Any(c => c.Name == "Black Luster Ritual"), "Ritual monster needs its Ritual Spell");
         Check(DeckRules.Needs(db.Named("Black Luster Ritual")).Any(c => c.Name == "Black Luster Soldier"), "Ritual Spell needs its monster");
         Check(DeckRules.Needs(db.Named("Dark Magician Knight")).Any(c => c.Name == "Knight's Title"), "Dark Magician Knight needs Knight's Title");
-        // Starter unlocks: the picked rival's deck never comes again; another rival's comes once.
-        var up = new Profile();
-        DeckRules.GrantStarter(up, 0);
-        Check(DeckRules.UnlockStarter(up, "yugi") == null && DeckRules.UnlockStarter(up, "jaden") != null && DeckRules.UnlockStarter(up, "jaden") == null, "rival starter unlocks once, not the picked one");
         // Side Deck: max 15, shares the copy limit; main deck max 80.
         var sp = new Profile(); var sd = new Deck("s");
         foreach (var c in db.ByIdx.Values.Where(c => !c.IsFusion && DeckRules.Limit(c) == 3).Take(40)) sp.Owned[c.Idx] = 3;

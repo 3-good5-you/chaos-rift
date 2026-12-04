@@ -56,6 +56,8 @@ void fragment() {
 	protected override void Build()
 	{
 		Demo.Ensure();
+		// Every visit, not only at start-up: a cloud folder can bring the other PC's save in late (SyncNews says what happened).
+		if (Session.Syncs) SaveSync.Check(Session.Current);
 		Session.LastReplay = null;   // SAVE REPLAY belongs to the screen right after the duel, not to a later LAN lobby
 		RenderingServer.SetDefaultClearColor(new Color(0.008f, 0.008f, 0.012f));
 		Session.ClearMode();   // back at the menu: no mode left over (a puzzle, a chaos duel ...)   // the intro's shake shows the clear colour at the edges
@@ -79,8 +81,22 @@ void fragment() {
 		introPlayed = true;
 		if (intro) Intro(); else RandomPair();
 		GetTree().CreateTimer(intro ? 4.6 : 0.6).Timeout += () => { if (Focus < 0) SetFocus(0); };
-		Updater.Check(this, v => GetTree().CreateTimer(intro ? 5.0 : 0.5).Timeout += () => { if (starter == null) { Ask(Lang.F("Chaos Rift {0} is out (you have {1}).", v, Updater.Current), ("UPDATE", () => Update(v)), ("LATER", CloseToast)); if (OS.GetCmdlineUserArgs().Contains("--doupdate")) Update(v); } });   // --doupdate (dev): press UPDATE
+		if (SaveSync.Took || SaveSync.AtStart != null) GetTree().CreateTimer(intro ? 5.0 : 0.5).Timeout += SyncNews;
+		Updater.Check(this, v => GetTree().CreateTimer(intro ? 5.2 : 0.7).Timeout += () => { if (starter == null && toast == null) { Ask(Lang.F("Chaos Rift {0} is out (you have {1}).", v, Updater.Current), ("UPDATE", () => Update(v)), ("LATER", CloseToast)); if (OS.GetCmdlineUserArgs().Contains("--doupdate")) Update(v); } });   // --doupdate (dev): press UPDATE
 		if (Session.NeedsStarter && (!Shooting || OS.GetCmdlineUserArgs().Contains("--starter"))) GetTree().CreateTimer(intro ? 5.0 : 1.0).Timeout += StarterPick;
+	}
+
+	/// The shared-folder save on this menu visit (ui/SaveSync.cs): taken already (say so), can't be loaded, or both PCs
+	/// played since the last sync (pick one; the folder one is kept as user://sync-replaced.crsave if you keep yours).
+	void SyncNews()
+	{
+		if (SaveSync.Took) { SaveSync.Took = false; Ask(Lang.Tr("Loaded your newer progress from the sync folder.")); return; }
+		if (SaveSync.AtStart is not { } o) return;
+		SaveSync.AtStart = null;
+		if (o.Theirs == null) { Ask(Lang.Tr("The save in your sync folder can't be loaded. It may be from a newer version of the game."), ("OK", CloseToast)); return; }
+		Ask(Lang.Tr("Both PCs played since the last sync.") + "   " + Lang.Tr("Folder") + " — " + SaveSync.Sum(o.Theirs) + "   " + Lang.Tr("This PC") + " — " + SaveSync.Sum(Session.Current),
+			("USE FOLDER SAVE", () => { CloseToast(); SaveSync.Take(o); Transition.Go(this, "res://ui/MainMenu.tscn"); }),
+			("KEEP THIS PC'S", () => { CloseToast(); SaveSync.Keep(o); }));
 	}
 
 	// ---------------------------------------------------------------- pieces

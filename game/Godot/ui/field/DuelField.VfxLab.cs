@@ -13,7 +13,16 @@ namespace PoC.Game.UI;
 public partial class DuelField
 {
     bool lab, labBusy;
-    (int, int)? labNext;   // clicked while a sample played: runs as soon as it ends
+    int labGen;   // bumped when a playing sample is cut short (another click): its waits stop it, its pending After calls drop
+    sealed class LabCut : Exception { }
+
+    /// Stops the sample that is playing right now, at once (user 2026-11-30: a click must never wait for it to end).
+    void LabCutShort()
+    {
+        if (!labBusy) return;
+        labGen++; labBusy = false; artCancel = true;
+        LabClear();
+    }
     readonly List<(string Group, string Name, (string Label, Func<Task> Run)[] Vars)> labEvents = new();
     readonly List<Button> labRows = new(), labVarButtons = new(), labPickButtons = new();
     readonly Dictionary<string, LabPick> labPicks = new();
@@ -230,8 +239,8 @@ public partial class DuelField
     const int LabMax = 10;   // options per event
     static bool labPlayed;
 
-    string PicksFile => cardLab ? "user://card_lab_picks_pool.json" : fxLab ? "user://fx_lab_picks.json" : uiLab ? "user://ui_lab_picks_round11.json" : "user://sfx_lab_picks_round4.json";   // a new file per round of options, so old answers never sit on new options
-    string PicksName => cardLab ? "card_picks.txt" : fxLab ? "fx_picks.txt" : uiLab ? "ui_picks_round11.txt" : "sfx_picks.txt";
+    string PicksFile => labGroup != null ? $"user://card_lab_{TestGroups.Slug(labGroup)}.json" : cardLab ? "user://card_lab_picks_pool.json" : fxLab ? "user://fx_lab_picks.json" : uiLab ? "user://ui_lab_picks_round11.json" : "user://sfx_lab_picks_round4.json";   // a new file per round of options, so old answers never sit on new options
+    string PicksName => labGroup != null ? $"labs/picks/{TestGroups.Slug(labGroup)}.txt" : cardLab ? "card_picks.txt" : fxLab ? "fx_picks.txt" : uiLab ? "ui_picks_round11.txt" : "sfx_picks.txt";
     string PicksText => ProjectSettings.GlobalizePath("res://").TrimEnd('/') + "/../" + PicksName;
 
     void VfxLab()
@@ -289,6 +298,7 @@ public partial class DuelField
         LabClear();
         LabSelect(Math.Max(0, labEvents.FindIndex(e => e.Name == labReturn)));
         After(0.1, () => scroll.EnsureControlVisible(labRows[labSel]));   // back from the sandbox: the row you tested in view (once laid out)
+        FieldShot();   // --fieldshot works in the labs too
         foreach (var a in OS.GetCmdlineUserArgs())
             if (a == "--labcheck") After(1.0, LabCheck);
             else if (a == "--labhide") { labScroll.Visible = labBox.Visible = false; }   // screenshots without the panel
@@ -332,6 +342,7 @@ public partial class DuelField
     void LabSelect(int i)
     {
         if (i < 0 || i >= labEvents.Count) return;
+        if (i != labSel) LabCutShort();   // another row: whatever was playing stops now
         labSel = i;
         var e = labEvents[i];
         for (int r = 0; r < labRows.Count; r++)
@@ -347,8 +358,8 @@ public partial class DuelField
             labVarButtons[v].Visible = v < e.Vars.Length;
             if (v < e.Vars.Length) labVarButtons[v].Text = $"{(char)('A' + v)}   {e.Vars[v].Label}";
         }
-        if (labShow.TryGetValue(e.Name, out var show) && !labBusy) { LabClear(); show(); }   // FX Lab pages (DuelField.FxLab.cs)
-        bool pickable = e.Group != "LOCKED";
+        if (labShow.TryGetValue(e.Name, out var show) && !labBusy) { LabClear(); show(); }   // FX Lab pages (DuelField.FxLab.cs); a sample on this same row keeps playing
+        bool pickable = e.Group != "LOCKED" && !(labVerdicts.TryGetValue(e.Name, out var vw) && vw.Length == 0);   // pages with nothing to judge (sandbox, not wired yet)
         labPickRow.Visible = pickable;
         if (!pickable) return;
         var pk = labPicks.TryGetValue(e.Name, out var cur) ? cur : null;
@@ -390,12 +401,13 @@ public partial class DuelField
     async void LabRun(int ev, int v)
     {
         if (ev < 0 || ev >= labEvents.Count || v < 0 || v >= labEvents[ev].Vars.Length) return;
-        if (labBusy) { labNext = (ev, v); artCancel = true; return; }   // a painted plate gives way at once; other samples still finish first
+        LabCutShort();   // the one playing stops now; this one starts at once
         labBusy = true;
+        int gen = labGen;
         try { LabClear(); await labEvents[ev].Vars[v].Run(); }
+        catch (LabCut) { }
         catch (Exception e) { GD.PrintErr(e.ToString()); }
-        finally { labBusy = false; }
-        if (labNext is var (ne, nv)) { labNext = null; LabRun(ne, nv); }
+        finally { if (gen == labGen) labBusy = false; }
     }
 
     /// `--labcheck`: plays every variant back to back at 4x speed, prints any failure, then quits (exit code 1 on failure).

@@ -245,7 +245,7 @@ public static partial class Scripts
         }, x => x.D.Players.Any(p => p.Grave.Count > 0) && CanBanishGrave(x));
         Continuous("Magic Thorn").On = async (x, e) =>
         {
-            if (e.Kind == EvKind.Discarded && e.Player == x.Opp && e.Other != null) await x.D.Damage(x.Opp, 500 * e.Amount, x.Self);
+            if (e.Kind == EvKind.Discarded && x.Self.OnField && e.Player == x.Opp && e.Other != null) await x.D.Damage(x.Opp, 500 * e.Amount, x.Self);
         };
         Spell("Fusion Sage", x => x.Search(c => c.Name == "Polymerization", "Add Polymerization to your hand"), x => x.My.Deck.Any(c => c.Name == "Polymerization"));
         {
@@ -281,7 +281,7 @@ public static partial class Scripts
         Spell("Gift of The Mystical Elf", async x => await x.D.Gain(x.Me, 300 * x.AllMonsters().Count(), x.Self));
         Continuous("The Eye of Truth").On = async (x, e) =>
         {
-            if (e.Kind == EvKind.Standby && e.Player == x.Opp)
+            if (e.Kind == EvKind.Standby && x.Self.OnField && e.Player == x.Opp)   // 2026-12-04: only on the field, not from the GY
             {
                 x.D.Reveal(x.Me, x.Their.Hand);
                 if (x.Their.Hand.Any(c => c.Data.IsSpell)) await x.D.Gain(x.Opp, 1000, x.Self);
@@ -341,7 +341,7 @@ public static partial class Scripts
                 x.D.Flags[$"cretin{x.Self.Uid}"] = 0;
                 foreach (var p in new[] { x.Self.Owner, 1 - x.Self.Owner })
                 {
-                    var t = await x.D.PickOne(p, x.D.P(p).Grave.Where(c => c.Data.IsMonster), "Spear Cretin: Special Summon 1 monster", x.Self, optional: true);
+                    var t = await x.D.PickOne(p, x.D.P(p).Grave.Where(c => c.Data.IsMonster && x.D.CanSpecialSummon(c, p, by: x.Self)), "Spear Cretin: Special Summon 1 monster", x.Self, optional: true);
                     if (t == null) continue;
                     bool set = await x.D.ChoosePosition(p, t, allowSet: true);
                     await x.D.SpecialSummon(t, p, set, faceUp: !set, by: x.Self);
@@ -356,7 +356,8 @@ public static partial class Scripts
         S("Respect Play").Marker = true;      // hands revealed on own turn: presentation
         Continuous("Kotodama").On = async (x, e) =>
         {
-            if (e.Kind == EvKind.Summoned && e.Card!.Valid() && x.D.FaceUpMonsters.Any(m => m != e.Card && m.Name == e.Card.Name)) await x.D.Destroy(e.Card, x.Self);
+            // 2026-12-04: only while face-up on the field (it destroyed summons from the GY)
+            if (e.Kind == EvKind.Summoned && x.Self.OnField && e.Card!.Valid() && x.D.FaceUpMonsters.Any(m => m != e.Card && m.Name == e.Card.Name)) await x.D.Destroy(e.Card, x.Self);
         };
         {
             var s = Continuous("Messenger of Peace");
@@ -610,7 +611,8 @@ public static partial class Scripts
                 if (prev != null) await prev(x, e);
             };
         }
-        Weakener(Flip("Slate Warrior", async x => { x.Self.Vars["modatk"] = x.Self.Var("modatk") + 500; x.Self.Vars["moddef"] = x.Self.Var("moddef") + 500; }));
+        // flipped by an attack it resolves after damage: destroyed, the 500 must not stay on it in the GY (2026-12-03 playtest)
+        Weakener(Flip("Slate Warrior", async x => { if (x.Self.Loc != Loc.Monster) return; x.Self.Vars["modatk"] = x.Self.Var("modatk") + 500; x.Self.Vars["moddef"] = x.Self.Var("moddef") + 500; }));
         Weakener(Flip("Electromagnetic Bagworm", async x =>
         {
             var t = await x.Pick(x.Targetable(x.OppMonsters().Where(m => m.FaceUp && x.IsRace(m, "Machine"))), "Take control of which Machine?");

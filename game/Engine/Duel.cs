@@ -51,6 +51,9 @@ public sealed partial class Duel
     /// A rule that outlives its card (e.g. Mesmeric Control): forbids while Turn <= until.
     public int LingerCount => lingering.Count + watchers.Count + endOfTurn.Count + timers.Count;   // lingering effects (Engine.Check audit)
     public void Linger(int until, Func<Q, Card?, int, bool> forbid) => lingering.Add((until, forbid));
+    readonly List<(int until, Func<Q, Card?, int, bool> rule)> lingeringAllow = new();
+    /// An Allow that lasts until the end of turn `until` ("that monster can attack directly this turn").
+    public void LingerAllow(int until, Func<Q, Card?, int, bool> allow) => lingeringAllow.Add((until, allow));
 
     /// Run `f` at the start of `phase` (Standby or End) of turn `turn`.
     public void Later(int turn, Phase phase, Func<Flow> f) => timers.Add((turn, phase, f));
@@ -210,7 +213,8 @@ public sealed partial class Duel
     int depth;
     public bool Negated(Card c)
     {
-        if (Flags.ContainsKey($"neg{c.Uid}")) return true;   // negated where it lies (Ancient Gear Beast's victims, in the GY too)
+        if (Flags.ContainsKey($"neg{c.Uid}")) return true;
+        if (c.Loc == Loc.Monster && c.Var("gemini") == 0 && S(c)?.Gemini == true) return true;   // a Gemini not yet Gemini Summoned: a Normal Monster   // negated where it lies (Ancient Gear Beast's victims, in the GY too)
         if (++depth > 400) { depth = 0; throw new InvalidOperationException($"Negation recursion at {c}"); }
         try { return NegatedCore(c); } finally { depth--; }
     }
@@ -238,6 +242,8 @@ public sealed partial class Duel
     public bool Allowed(Q q, Card? c, int player = -1)
     {
         QueryPlayer = player;
+        foreach (var (until, rule) in lingeringAllow)
+            if (Turn <= until && rule(q, c, player)) return true;
         foreach (var (src, s) in Sources())
             if (s.Allow != null && s.Allow(X(src), q, c)) return true;
         return false;
@@ -268,6 +274,7 @@ public sealed partial class Duel
         foreach (var (sc, s) in src) s.Base?.Invoke(X(sc), c, st);
         foreach (var (sc, s) in src) s.Stats?.Invoke(X(sc), c, st);
         st.Add(c.TempAtk, c.TempDef);
+        if (c.Var("setatkturn") == Turn) st.Atk = c.Var("setatk") - 1 - st.BaseAtk;   // "its ATK becomes X until the end of this turn" (stored +1)
         if (TurnFlags.Contains("reverse")) { st.Atk = -st.Atk; st.Def = -st.Def; }
         return st;
     }
@@ -288,11 +295,12 @@ public sealed partial class Duel
         }
     }
 
-    /// Face-up cards locked onto one card (Spellbinding Circle, Call of the Haunted, Premature Burial...): both ends,
+    /// Face-up cards locked onto one card (Spellbinding Circle, Call of the Haunted, Holding Arms, Nightmare Wheel...): both ends,
     /// for the field's link lines.
     public List<Card> TiedTo(Card c)
     {
-        int Tie(Card s) => Math.Max(s.Var("target"), Flags.GetValueOrDefault($"burial{s.Uid}")) - 1;
+        // 2026-12-03 playtest (Holding Arms showed no thread): also the Tie() helper's link and Re-Fusion's
+        int Tie(Card s) => new[] { s.Var("target"), Flags.GetValueOrDefault($"burial{s.Uid}"), Flags.GetValueOrDefault($"tie{s.Uid}"), Flags.GetValueOrDefault($"refusion{s.Uid}") }.Max() - 1;
         var l = FieldCards.Where(s => s != c && s.FaceUp && Tie(s) == c.Uid).ToList();
         if (c.OnField && Tie(c) is >= 0 and var u && u < cards.Count && cards[u].OnField) l.Add(cards[u]);
         return l;
@@ -308,6 +316,7 @@ public sealed partial class Duel
         if (!c.Data.IsMonster && c.AsMonster == null) return 0;
         int lv = (c.AsMonster ?? c.Data).Level + (c.Loc == Loc.Monster ? c.Var("modlevel") : 0) - (c.Var("lvdownturn") == Turn && c.Loc is Loc.Hand or Loc.Monster ? c.Var("lvdown") : 0);
         if (c.Loc is Loc.Hand or Loc.Monster && c.Data.Level > 0) foreach (var (sc, s) in Sources()) if (s.LevelMod != null) lv += s.LevelMod(X(sc), c);
+        if (c.Var("lvsetturn") == Turn && c.Var("lvset") > 0 && c.Loc is Loc.Hand or Loc.Monster) lv = c.Var("lvset");   // "its Level becomes N until the end of this turn" (Level Conversion Lab)
         return c.Data.Level > 0 ? Math.Max(1, lv) : lv;
     }
 
@@ -394,9 +403,10 @@ public sealed partial class Duel
             if (held != null) { held.Add(e); return; }
         }
         // Automatic (triggered/continuous) reactions. Turn player's cards first.
-        // A card just banished also sees its own Banished event ("If this card is banished": Kaitoptera).
+        // A card just banished also sees its own Banished event ("If this card is banished": Kaitoptera), and its own
+        // Flipped event: a flip effect still resolves after the battle that banished it (Banisher of the Light, Macro Cosmos).
         var reactors = Reactors();
-        if (e.Kind == EvKind.Banished && e.Card is { Loc: Loc.Banished } bc && !reactors.Contains(bc)) reactors.Add(bc);
+        if (e.Kind is EvKind.Banished or EvKind.Flipped && e.Card is { Loc: Loc.Banished } bc && !reactors.Contains(bc)) reactors.Add(bc);
         foreach (var c in reactors)
         {
             var s = S(c);
@@ -447,6 +457,8 @@ public sealed partial class Duel
             foreach (var p in new[] { 1 - TurnPlayer, TurnPlayer })
             {
                 var opts = ResponseOptions(p);
+                if (e is { Kind: EvKind.Summoned, Card: { } ns } && (SummonKind)e.Arg is SummonKind.Normal or SummonKind.Tribute && S(ns)?.NoTrapsOnSummon == true)
+                    opts = opts.Where(o => o.Card?.Data.IsTrap != true).ToList();   // "When this card is Normal Summoned, no Traps can be activated" (Eagle Eye)
                 if (opts.Count == 0) continue;
                 opts.Add(new Opt(Act.Pass));
                 var o = await Choose(p, Ask.Respond, opts, $"Respond to {e.Kind}?");

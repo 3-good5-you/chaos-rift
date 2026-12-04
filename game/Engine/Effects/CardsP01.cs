@@ -7,6 +7,9 @@ public static partial class Scripts
 
     /// Face-up in a Monster Zone (a monster's continuous effects apply only there, not as a Continuous Spell).
     internal static bool Up(Ctx x) => x.Self.Loc == Loc.Monster && x.Self.FaceUp;
+    /// A Gemini monster with its effect: face-up and Gemini Summoned (Normal Summoned again on the field).
+    internal static bool GeminiOn(Ctx x) => Up(x) && x.Self.Var("gemini") == 1;
+    internal static Script GeminiCard(string name) { var s = S(name); s.Gemini = true; return s; }
 
     /// The open window is the opponent activating a card (not an effect): its chain link.
     internal static Link? OppCardActivation(Ctx x, Func<Card, bool> kind) =>

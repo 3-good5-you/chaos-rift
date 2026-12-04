@@ -37,6 +37,7 @@ public partial class SideDeck : RiftMenu
         Render();
         Show(Db.Get(deck.Side.Count > 0 ? deck.Side[0] : deck.Main[0]));
 
+        if (Lan.On && OS.GetCmdlineUserArgs().Contains("--lanready")) { GD.Print($"lan: side deck at {Lan.Wins}-{Lan.Losses}"); GetTree().CreateTimer(1.5).Timeout += Next; }   // dev: LAN autoplay runs on
         var st = Demo.Arg("state");
         if (st is "picked" or "swapped" && deck.Side.Count > 0) GetTree().CreateTimer(0.6).Timeout += () =>
         {
@@ -84,14 +85,18 @@ public partial class SideDeck : RiftMenu
         fusionHost = Zone("FUSION DECK", $"{deck.Extra.Count}", new Color(0.42f, 0.25f, 0.62f), bx, ref y, bw, fusionRows);
 
         // the right (dark): the match so far, the Side Deck, RESET and the next duel
-        var rival = Session.Rival;
-        Put(this, $"{Settings.PlayerName.ToUpperInvariant()}   {Session.MatchWins} – {Session.MatchLosses}   {rival.Name.ToUpperInvariant()}", Title, 26, Silver, new Vector2(dx, 138), new Vector2(dw, 36)).ClipText = true;
+        // LAN match (2026-11-30): the same screen between its duels; START goes back to the lobby, already READY
+        var (won, lost, them) = Lan.On ? (Lan.Wins, Lan.Losses, Lan.TheirName) : (Session.MatchWins, Session.MatchLosses, Session.Rival.Name.ToUpperInvariant());
+        Put(this, $"{Settings.PlayerName.ToUpperInvariant()}   {won} – {lost}   {them}", Title, 26, Silver, new Vector2(dx, 138), new Vector2(dw, 36)).ClipText = true;
         Put(this, "BEST OF 3", Thin, 14, Mist, new Vector2(dx, 178));
         Hair(this, new Vector2(dx, 238), dw, Silver * new Color(1, 1, 1, 0.12f));
         // the way on, big, at the bottom of the dark side (at the top right it read as a label: playtest 2026-11-12)
-        Hair(this, new Vector2(dx, H - 150), dw, Silver * new Color(1, 1, 1, 0.12f));
-        Button(this, "UNDO SWAPS", new Vector2(dx + dw * 0.2f, H - 84), Reset, 20);
-        Button(this, Lang.F("START DUEL {0}  ›", Session.MatchWins + Session.MatchLosses + 1), new Vector2(dx + dw * 0.68f, H - 84), Next, 30);
+        Hair(this, new Vector2(dx, H - 236), dw, Silver * new Color(1, 1, 1, 0.12f));
+        // stacked, centred in the dark column: side by side they overlapped (no room for both in Spanish), and the START
+        // label carried a second arrow beside the capsule's own badge (playtest 2026-12-04)
+        Button(this, "UNDO SWAPS", new Vector2(dx + dw / 2, H - 162), Reset, 18);
+        startBtn = Button(this, Lang.F("START DUEL {0}", won + lost + 1), new Vector2(dx + dw / 2, H - 84), Next, 28);
+        if (Lan.On) waiting = Put(this, "", Title, 18, Mist, new Vector2(dx, H - 226), new Vector2(dw, 30), HorizontalAlignment.Center);
         y = 256;
         sideHost = Zone("SIDE DECK", $"{deck.Side.Count} / {DeckRules.MaxSide}", Teal, dx, ref y, dw, (DeckRules.MaxSide + sideCols - 1) / sideCols);
     }
@@ -174,6 +179,7 @@ public partial class SideDeck : RiftMenu
     /// bright. Second pick on the other side swaps; picking it again drops it.
     void Pick(CardData d, bool side)
     {
+        if (ready) return;   // LAN: your deck was already sent
         if (pick is { } p && p.Side != side)
         {
             var (outCard, inCard) = side ? (p.Card, d) : (d, p.Card);
@@ -227,6 +233,7 @@ public partial class SideDeck : RiftMenu
 
     void Reset()
     {
+        if (ready) return;
         deck.Main.Clear(); deck.Main.AddRange(start.Main);
         deck.Extra.Clear(); deck.Extra.AddRange(start.Extra);
         deck.Side.Clear(); deck.Side.AddRange(start.Side);
@@ -234,5 +241,59 @@ public partial class SideDeck : RiftMenu
         Render();
     }
 
-    void Next() => Transition.Go(this, "res://ui/field/DuelField.tscn");
+    void Next()
+    {
+        if (!Lan.On) { Transition.Go(this, "res://ui/field/DuelField.tscn"); return; }
+        if (ready) return;
+        ready = true;   // the swaps are final: your deck goes to the opponent
+        startBtn.Visible = false;
+        Lan.SendDeck();
+        Pump();
+    }
+
+    // ---------------------------------------------------------------- LAN match (2026-11-30)
+    // Straight from here to the next duel, no lobby in between (playtest: it felt like starting over): START sends
+    // your deck; once both did, the host deals and both open the field. A hang-up drops you to the lobby.
+
+    bool ready, theyReady, going;
+    Control startBtn = null!;
+    Label? waiting;
+
+    public override void _Process(double delta)
+    {
+        base._Process(delta);
+        if (Lan.On && !going) Pump();
+    }
+
+    void Pump()
+    {
+        var link = Lan.Link!;
+        while (!going && link.TryRead(out var m))
+        {
+            if (m.T == "bye") { Leave(); return; }
+            if (m.T == "deck")
+            {
+                if (!Lan.Sane(m.Main ?? Array.Empty<int>(), m.Extra ?? Array.Empty<int>())) { Leave(); return; }
+                (Lan.TheirMain, Lan.TheirExtra, theyReady) = (m.Main!, m.Extra!, true);
+            }
+            else if (m.T == "setup" && !link.IsHost) { (Lan.Seed, Lan.First, Lan.DupKey) = (m.Seed, m.First, m.Deck ?? ""); Go(); return; }
+        }
+        if (link.Closed) { Leave(); return; }
+        if (ready && theyReady && link.IsHost) { Lan.Deal(); Go(); return; }
+        if (waiting != null) waiting.Text = !ready ? (theyReady ? Lang.F("{0} IS READY", Lan.TheirName) : "") : Lang.F("WAITING FOR {0}…", Lan.TheirName);
+    }
+
+    void Go()
+    {
+        going = true;
+        Lan.Begin();
+        Transition.Go(this, "res://ui/field/DuelField.tscn");
+    }
+
+    void Leave()
+    {
+        going = true;
+        Lan.Close();
+        Transition.Go(this, "res://ui/LanLobby.tscn");
+    }
 }

@@ -201,7 +201,8 @@ def mac_dmg(mac_zip, out, ver):
             r = d if rel == "." else f"{rel}/{d}"
             count += 1
             isopath[r] = f"{isopath[rel]}/D{count:05d}"
-            iso.add_directory(isopath[r], rr_name=d)
+            # rwxr-xr-x: pycdlib's default is r-x, and the copy dragged to Applications kept it, so the game could not patch itself
+            iso.add_directory(isopath[r], rr_name=d, file_mode=0o040755)
         for fn in sorted(files):
             r = fn if rel == "." else f"{rel}/{fn}"
             count += 1

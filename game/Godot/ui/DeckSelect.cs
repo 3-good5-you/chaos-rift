@@ -5,8 +5,8 @@ namespace PoC.Game.UI;
 
 /// Your Decks (Chaos Rift sample A, locked 2026-11-08): between the main menu and the Deck Builder. Your decks as
 /// cases (cover card on two card backs) in the light, plus NEW DECK; IMPORT bottom left. The chosen deck opens up in
-/// the dark: cover, name, IN USE, Main / Side / Fusion counts, ban-list legality, EDIT DECK and USE / COPY / RENAME /
-/// EXPORT / DELETE. Pointing at a deck shows it on the right; clicking it opens the Deck Builder.
+/// the dark: cover, name (click to rename), IN USE, Main / Side / Fusion counts, legality, COPY / EXPORT / DELETE.
+/// Pointing at a deck shows it on the right; clicking it opens the Deck Builder. No USE button: the duel setup asks.
 public partial class DeckSelect : RiftMenu
 {
     static Deck? remembered;
@@ -91,8 +91,15 @@ public partial class DeckSelect : RiftMenu
         float rx = W * 0.57f;
         int cover = d.CoverCard();
         if (cover >= 0) Card(detail, Db.Get(cover), new Vector2(rx + 150, H * 0.42f), 400, 0.04f, 1f, large: true);
-        float tx = rx + 340, y = H * 0.12f;
-        Put(detail, d.Name.ToUpperInvariant(), Title, 38, Silver, new Vector2(tx, y), new Vector2(W - tx - 60, 50)).ClipText = true;
+        float tx = rx + 340, y = H * 0.42f - 200;   // level with the cover's top edge
+        // the name is the rename field (user 2026-11-29: no RENAME button)
+        var name = new LineEdit { Text = d.Name, Position = new Vector2(tx - 8, y - 6), Size = new Vector2(W - tx - 52, 62), Flat = true, MaxLength = 24, SelectAllOnFocus = true, TooltipText = "Click to rename" };
+        name.AddThemeFontOverride("font", Title); name.AddThemeFontSizeOverride("font_size", 38);
+        name.AddThemeColorOverride("font_color", Silver); name.AddThemeColorOverride("caret_color", Silver);
+        name.TextChanged += t => { if (t.Trim().Length > 0) { d.Name = t.Trim(); Session.Save(); } };
+        name.TextSubmitted += _ => name.ReleaseFocus();
+        name.FocusExited += () => Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree()) Refresh(); }).CallDeferred();
+        detail.AddChild(name);
         if (d == Session.Playing) Put(detail, "IN USE", Title, 16, GoldLight, new Vector2(tx + 2, y + 56));
         var main = d.Main.Select(Db.Get).ToList();
         y += 104;
@@ -105,13 +112,10 @@ public partial class DeckSelect : RiftMenu
         var why = DeckRules.Problem(d, P);
         if (why != null) Put(detail, Lang.Duel(why), Body, 17, new Color(1f, 0.6f, 0.55f), new Vector2(tx, y), new Vector2(W - tx - 60, 24)).ClipText = true;
 
-        // the main action, then the others as a column of clear buttons
-        Button(detail, "EDIT DECK", new Vector2(rx + 150, H * 0.74f), Edit, 30);
-        var acts = new List<(string, Action)>();
-        if (d != Session.Playing) acts.Add(("USE THIS DECK", Use));
-        acts.AddRange(new (string, Action)[] { ("COPY", CopyDeck), ("RENAME", Rename), ("EXPORT", Export), ("DELETE", Delete) });
-        float bx = tx + 40, by = H * 0.6f;
-        foreach (var (s2, act) in acts) { Button(detail, s2, new Vector2(bx + 120, by), act, 19); by += 62; }
+        // no EDIT / USE / RENAME (user 2026-11-29): click the deck to edit, duel setup picks it, the name is editable.
+        // the rest sit in one row along the bottom, level with IMPORT on the left
+        float bx = (rx + W - 60) / 2 - 230;
+        foreach (var (s2, act) in new (string, Action)[] { ("COPY", CopyDeck), ("EXPORT", Export), ("DELETE", Delete) }) { Button(detail, s2, new Vector2(bx, H - 84), act, 19); bx += 230; }
     }
 
     // ---------------------------------------------------------------- actions
@@ -133,8 +137,6 @@ public partial class DeckSelect : RiftMenu
         Transition.Go(this, "res://ui/DeckBuilder.tscn");
     }
 
-    void Use() { Session.Playing = sel; Session.Save(); Flash("IN USE"); Refresh(); }
-
     void CopyDeck()
     {
         var c = sel!.Copy(UniqueName(sel.Name + " copy"));
@@ -147,24 +149,6 @@ public partial class DeckSelect : RiftMenu
         string s = n; int k = 2;
         while (Session.Decks.Any(d => d.Name == s)) s = $"{n} {k++}";
         return s;
-    }
-
-    void Rename()
-    {
-        CloseToast();
-        toast = new Control { Size = new Vector2(W, 150), Position = new Vector2(0, H - 150), ZIndex = 40 };
-        toast.SetMeta("dark", true);
-        AddChild(toast);
-        toast.AddChild(new ColorRect { Size = toast.Size, Color = new Color(0.02f, 0.02f, 0.03f, 0.94f), MouseFilter = MouseFilterEnum.Stop });
-        Hair(toast, Vector2.Zero, W, GoldC with { A = 0.6f });
-        var e = new LineEdit { Text = sel!.Name, Position = new Vector2(W / 2 - 360, 30), Size = new Vector2(720, 60), MaxLength = 24, SelectAllOnFocus = true, Alignment = HorizontalAlignment.Center, Flat = true };
-        e.AddThemeFontOverride("font", Title); e.AddThemeFontSizeOverride("font_size", 34); e.AddThemeColorOverride("font_color", Silver); e.AddThemeColorOverride("caret_color", Silver);
-        toast.AddChild(e);
-        Hair(toast, new Vector2(W / 2 - 360, 92), 720, Silver * new Color(1, 1, 1, 0.3f));
-        void Done() { if (e.Text.Trim().Length > 0) { sel.Name = e.Text.Trim(); Session.Save(); } CloseToast(); Refresh(); }
-        e.TextSubmitted += _ => Done();
-        Button(toast, "OK", new Vector2(W / 2 + 460, 60), Done, 22);
-        e.GrabFocus();
     }
 
     void Delete()

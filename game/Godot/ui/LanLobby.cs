@@ -9,7 +9,8 @@ namespace PoC.Game.UI;
 /// (click a name to join, or type an address), or, once connected, your opponent. In the light (as the Duel screen,
 /// 2026-11-19): 1 DUEL TYPE (the host picks: one duel, a match, Chaos, today's Limited rule or a Pack draft) and
 /// 2 YOUR DECK (deck cases, or your drafted deck). Both READY; the host deals the seed and the coin, then the coin toss.
-/// Dev args: `--lan=host`, `--lan=join:<address>`, `--lanready` (ready as soon as connected), `--lanmode=N` (Lan.Kind).
+/// Dev args: `--lan=host`, `--lan=join:<address>`, `--lanready` (ready as soon as connected; also starts the next duel
+/// from the Side Deck screen), `--lanmode=N` (Lan.Kind), `--lanbo3` (best of three).
 public partial class LanLobby : RiftMenu
 {
     enum Mode { Find, Hosting, Joining, Vs }
@@ -69,10 +70,12 @@ public partial class LanLobby : RiftMenu
         {
             if (a == "--lanready") autoReady = true;
             else if (a.StartsWith("--lanmode=")) Lan.Mode = (Lan.Kind)int.Parse(a[10..]);   // dev: open on a duel type
+            else if (a == "--lanbo3" && !Lan.On) Lan.Bo3 = true;                              // dev: best of three
             else if (a == "--lan=host") CallDeferred(nameof(Host));
             else if (a.StartsWith("--lan=join:")) { var to = a[11..]; Callable.From(() => Join(to)).CallDeferred(); }
         }
 
+        if (Lan.On && OS.GetCmdlineUserArgs().Contains("--autoplay")) GD.Print($"lan: lobby at {Lan.Wins}-{Lan.Losses}");
         if (Lan.On) Connected(fresh: false);
         else ShowFind();
     }
@@ -100,10 +103,18 @@ public partial class LanLobby : RiftMenu
         Put(kinds, Lan.KindName, Title, 34, GoldDeep, new Vector2(110, 186));
         string line = Lang.Tr(Lan.Kinds.First(k => k.Kind == Lan.Mode).Line);
         if (Lan.Mode == Lan.Kind.Limited) line = Lang.Tr("TODAY:  ") + Lang.Tr(Lan.Rule.Name) + "  ·  " + Lang.Duel(Lan.Rule.Text);
-        if (Lan.BestOf3 && mode == Mode.Vs) line = Lang.F("MATCH  {0} – {1}", Lan.Wins, Lan.Losses) + "   ·   " + line;
+        if (Lan.BestOf3) line = (mode == Mode.Vs ? Lang.F("MATCH  {0} – {1}", Lan.Wins, Lan.Losses) : Lang.Tr("BEST OF 3")) + "   ·   " + line;
         if (IsGuest) line += "   ·   " + Lang.Tr("SET BY THE HOST");
         var l = Put(kinds, line, Body, 19, Graphite, new Vector2(112, 240), new Vector2(DeckRight - 112, 52));
         l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        // Best of three, any type (2026-11-30, SINGLE DUEL and MATCH merged): the host flips it before anyone is ready.
+        if (Lan.Mode != Lan.Kind.Duplicate && !IsGuest && !ready && !Lan.MidMatch)
+            Button(kinds, Lang.Tr("BEST OF 3") + ":  " + Lang.Tr(Lan.Bo3 ? "ON" : "OFF"), new Vector2(DeckRight - 130, 206), () =>
+            {
+                Lan.SetMode(Lan.Mode, Lan.RuleIndex, Lan.DraftSeed, !Lan.Bo3);
+                if (mode == Mode.Vs) Lan.Link!.Send(Lan.ModeMsg());
+                Kinds();
+            }, 18);
     }
 
     // ---------------------------------------------------------------- find / host / join
@@ -242,13 +253,15 @@ public partial class LanLobby : RiftMenu
         {
             Lan.Them = null; heardMode = Lan.Link.IsHost;   // the host knows its own duel type
             Lan.Link.Send(Lan.Hello());
-            if (Lan.Link.IsHost) { Lan.SetMode(Lan.Mode, Lan.RuleIndex, Lan.Mode == Lan.Kind.Pack ? Session.Rng.Next() : 0); Lan.Link.Send(Lan.ModeMsg()); }
+            if (Lan.Link.IsHost) { Lan.SetMode(Lan.Mode, Lan.RuleIndex, Lan.Mode == Lan.Kind.Pack ? Session.Rng.Next() : 0, Lan.Bo3); Lan.Link.Send(Lan.ModeMsg()); }
         }
         else heardMode = true;
+        if (Lan.MatchOver) Session.MatchDeck = null;   // the side-decked copy was for that match only
         ShowThem();
         Kinds();
         SetGo("READY");
-        if (!fresh && autoReady) SetReady(true);
+        // mid-match you come here from the Side Deck screen: straight to READY (playtest 2026-11-30: it felt like starting over)
+        if (!fresh && (autoReady || Lan.MidMatch)) SetReady(true);
         string last = Lan.LastWinner switch { 0 => "You won the last duel.", 1 => "You lost the last duel.", -1 => "The last duel was a draw.", _ => "" };
         if (Lan.BestOf3 && Lan.MatchOver) last = Lan.Wins > Lan.Losses ? "You won the match." : "You lost the match.";
         if (last != "" && Lan.LastDp > 0) last = Lang.Tr(last) + "   ·   " + Lang.F("+{0} DP", Lan.LastDp);
@@ -322,7 +335,7 @@ public partial class LanLobby : RiftMenu
             return;
         }
         deckPage = DeckCases(decks, playable, Session.Playing, 110, DeckRight, 402, deckPage, p => { deckPage = p; Decks(); },
-            ready ? null : d => { Session.Playing = d; Decks(); });
+            ready ? null : d => { Session.Playing = d; Session.MatchDeck = null; Decks(); });
     }
 
     void SetReady(bool on)
@@ -330,9 +343,8 @@ public partial class LanLobby : RiftMenu
         if (on && (Lan.Them == null || !heardMode || !Lan.HaveDeck)) { if (on && Lan.Mode == Lan.Kind.Pack && Lan.PackDeck == null) Flash("Draft your deck first"); return; }
         ready = on;
         SetGo(on ? "NOT READY" : "READY");
-        Decks();
-        var mine = Lan.Mode == Lan.Kind.Duplicate ? new Deck("") : Lan.MyDeck!;
-        Lan.Link!.Send(on ? new LanLink.Msg { T = "deck", Main = mine.Main.ToArray(), Extra = mine.Extra.ToArray() } : new LanLink.Msg { T = "wait" });
+        Kinds(); Decks();
+        if (on) Lan.SendDeck(); else Lan.Link!.Send(new LanLink.Msg { T = "wait" });
         Deal();
     }
 
@@ -340,22 +352,14 @@ public partial class LanLobby : RiftMenu
     void Deal()
     {
         if (!ready || !theyReady || !Lan.Link!.IsHost || starting) return;
-        Lan.Seed = Session.Rng.Next();
-        Lan.First = Session.Rng.Int(2);
-        if (Lan.Mode == Lan.Kind.Duplicate && (Lan.DupKey == "" || Lan.MatchOver)) Lan.DupKey = Lan.RollDup(Session.Rng);   // one deck per match
-        Lan.Link.Send(new LanLink.Msg { T = "setup", Seed = Lan.Seed, First = Lan.First, Deck = Lan.DupKey });
+        Lan.Deal();
         Start();
     }
 
     void Start()
     {
         starting = true;   // from here the field reads the link
-        if (Lan.MatchOver) Lan.Wins = Lan.Losses = 0;   // a new match
-        // the duel type's rules on the field (no rewards: LAN duels pay nothing)
-        Session.Mode = Lan.Mode switch { Lan.Kind.Chaos => GameMode.Chaos, Lan.Kind.Limited => GameMode.Limited, Lan.Kind.Pack => GameMode.Pack, _ => GameMode.Regular };
-        Session.Rule = Lan.Mode == Lan.Kind.Limited ? Lan.Rule : null;
-        Session.Run = null; Session.Puzzle = null; Session.MatchDeck = null; Session.ModeDeck = null;
-        Session.RpsCall = true;   // who goes first: rock-paper-scissors on the field (DuelField.CallFirst)
+        Lan.Begin();
         // Transition ignores a new change while the curtain that brought us here is still running.
         GetTree().CreateTimer(Math.Max(0.05, 1.0 - clock)).Timeout += () => Transition.Go(this, "res://ui/field/DuelField.tscn");
     }
@@ -376,7 +380,7 @@ public partial class LanLobby : RiftMenu
                 case "mode":
                     if (link.IsHost) break;
                     if (ready) SetReady(false);
-                    Lan.SetMode((Lan.Kind)Math.Clamp(m.Mode, 0, Lan.Kinds.Length - 1), m.Rule, m.Seed);
+                    Lan.SetMode((Lan.Kind)Math.Clamp(m.Mode, 0, Lan.Kinds.Length - 1), m.Rule, m.Seed, m.Bo3);
                     heardMode = true;
                     Kinds(); Decks();
                     if (autoReady) SetReady(true);

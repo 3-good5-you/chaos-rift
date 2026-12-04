@@ -6,7 +6,7 @@ namespace PoC.Game.UI;
 /// 3D effects on the table: summon landings, attacks, destruction, activation glow, camera shake.
 public partial class DuelField
 {
-    void After(double s, Action a) => GetTree().CreateTimer(s).Timeout += a;
+    void After(double s, Action a) { int gen = labGen; GetTree().CreateTimer(s).Timeout += () => { if (gen == labGen) a(); }; }   // a cut-short lab sample's leftovers never fire
 
     void Shockwave(Vector3 at, Color c, float size)
     {

@@ -147,7 +147,7 @@ public partial class DuelField
         await EndTitle("DEFEAT", Bad, false, Lang.F("SURRENDER  ·  {0} WINS", surrenderThem.ToUpperInvariant()));
         await Wait(1.5);
         if (backToLab) { GetTree().ReloadCurrentScene(); return; }
-        if (lan) { Transition.Go(this, "res://ui/LanLobby.tscn"); return; }
+        if (lan) { Transition.Go(this, Lan.On ? Lan.AfterDuel : "res://ui/LanLobby.tscn"); return; }
         Shop.Observe(Session.Profile, D);
         bool more = Session.FinishDuel(1, "Surrender");
         if (more) Session.RivalSides(D);

@@ -18,6 +18,11 @@ public sealed class CardData
     public string[] Rulings = Array.Empty<string>();
     public string[] Series = Array.Empty<string>();
     public string Archetype = "";
+    /// 3.0 expansion cards (expansion_cards.json, game/tools/expansion_import.py): the effect group they are tested in
+    /// (game/CARD_TEST_PLAN.md), the in-game card with near the same text, their booster set. Empty for every other card.
+    public string TestGroup = "", Twin = "", SetName = "";
+    public bool TestLocked;   // a Normal Monster: nothing to test
+    public int TestDay;       // its day in the plan
     public bool StatsUnknown;   // printed ATK/DEF "?" (Slifer, Ra): 0 on the field before effects
     public string AtkText => StatsUnknown || Atk < 0 ? "?" : Atk.ToString();
     public string DefText => StatsUnknown || Def < 0 ? "?" : Def.ToString();   // the archetype the card database files it under (card lab families)
@@ -116,6 +121,24 @@ public sealed class CardDb
             c.TcgDesc = c.Desc;
             // Expansion cards (v1.0): bit 16 = every official card (Shop, Tournament prizes), bit 8 = GX cards (Jaden's rewards).
             c.PackMask = Expansion | (c.Series.Contains("GX") ? JadenBit : 0);
+            ByIdx[c.Idx] = c;
+            Add(ByKonami, c.KonamiId, c);
+            Add(ByName, c.Name, c);
+        }
+
+        // 3.0 expansion cards: same shape as the pool, no pack bits until 3.0 ships (only the labs and the sandbox see them).
+        foreach (var e in Res("expansion_cards.json").RootElement.EnumerateArray())
+        {
+            var c = new CardData
+            {
+                Idx = e.GetProperty("idx").GetInt32(), KonamiId = e.GetProperty("konami_id").GetInt32(), Passcode = Int(e, "passcode"),
+                Name = Str(e, "name"), Frame = Str(e, "frame"), Attribute = Str(e, "attribute"), Race = Str(e, "race"),
+                Level = Int(e, "level"), Atk = Int(e, "atk"), Def = Int(e, "def"), Desc = Str(e, "desc"), Modern = true,
+                Kind = Str(e, "kind") switch { "spell" => Kind.Spell, "trap" => Kind.Trap, _ => Kind.Monster },
+                Archetype = Str(e, "archetype"), TestGroup = Str(e, "group"), Twin = Str(e, "twin"), SetName = Str(e, "set"),
+                TestLocked = e.GetProperty("locked").GetBoolean(), TestDay = Int(e, "day"),
+            };
+            c.TcgDesc = c.Desc;
             ByIdx[c.Idx] = c;
             Add(ByKonami, c.KonamiId, c);
             Add(ByName, c.Name, c);

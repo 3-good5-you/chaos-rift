@@ -404,7 +404,7 @@ public static partial class Scripts
         {
             var s = Spell("Nightmare Wheel", async x =>
             {
-                if (x.T0 is not { Loc: Loc.Monster } t || !x.Self.OnField) return;
+                if (x.T0 is not { Loc: Loc.Monster } t || !x.Self.OnField) { await Unbound(x); return; }
                 Tie(x, t); x.Self.Vars["stay"] = 1;
             }, x => x.Targetable(x.OppMonsters()).Any(), async x => await x.Target(x.OppMonsters(), "Target which monster?"));
             s.Forbid = (x, q, c) => q is Q.Attack or Q.ChangePos && x.Self.OnField && x.Self.FaceUp && c != null && c == TiedMonster(x);

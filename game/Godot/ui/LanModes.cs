@@ -67,7 +67,7 @@ public partial class LanModes : RiftMenu
     {
         var k = Lan.Kinds[i].Kind;
         var today = PoC.Engine.Modes.Today(DateTime.Today);
-        Lan.SetMode(k, Array.IndexOf(PoC.Engine.Modes.LimitedRules, today), k == Lan.Kind.Pack ? Session.Rng.Next() : 0);
+        Lan.SetMode(k, Array.IndexOf(PoC.Engine.Modes.LimitedRules, today), k == Lan.Kind.Pack ? Session.Rng.Next() : 0, Lan.Bo3);
         Transition.Go(this, "res://ui/LanLobby.tscn");
     }
 }

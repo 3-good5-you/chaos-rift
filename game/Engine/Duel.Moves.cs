@@ -189,11 +189,13 @@ public sealed partial class Duel
     public async Flow ToHand(Card c, Card? by = null)
     {
         bool searched = c.Loc == Loc.Deck;
+        if (searched && Forbidden(Q.Search, c)) return;   // Deck Lockdown: no adding from the Deck except by drawing
         await MoveTo(c, Loc.Hand, by: by);
         if (searched && c.Loc == Loc.Hand) Reveal(1 - c.Owner, c);
     }
     public async Flow ToDeck(Card c, bool top = true, bool shuffle = false)
     {
+        if (c.Loc == Loc.Grave && Forbidden(Q.GraveToDeck, c)) { await Banish(c); return; }   // Transmigration Break: banished instead
         await MoveTo(c, Loc.Deck, top);
         if (shuffle) Shuffle(c.Owner);
     }
@@ -240,6 +242,7 @@ public sealed partial class Duel
 
     public async Flow Draw(int player, int n, bool drawPhase = false)
     {
+        if (!drawPhase && Forbidden(Q.Draw, null, player)) return;   // Protector of the Sanctuary
         var p = P(player);
         var drawn = new List<Card>();
         for (int i = 0; i < n; i++)
@@ -435,6 +438,7 @@ public sealed partial class Duel
     {
         int mask = 0;
         for (int i = 0; i < n; i++) if (Coin()) mask |= 1 << i;
+        for (int i = 0; i < n; i++) CoinLog.Add((src, (mask & (1 << i)) != 0));
         Seq++;
         OnEvent?.Invoke(new Ev { Kind = EvKind.Coin, Player = player, Other = src, Amount = n, Arg = mask });
         return System.Numerics.BitOperations.PopCount((uint)mask);
@@ -445,17 +449,23 @@ public sealed partial class Duel
     {
         int call = await ChooseText(player, $"{src?.Name ?? "Coin toss"}: call it", new[] { "Heads", "Tails" }, src);
         bool heads = Coin();
+        CoinLog.Add((src, heads));
         Seq++;
         OnEvent?.Invoke(new Ev { Kind = EvKind.Coin, Player = player, Other = src, Amount = 1, Arg = heads ? 1 : 0, Call = call == 0 ? 1 : 0 });
         return heads == (call == 0);
     }
 
     /// Roll a six-sided die for an effect; returns 1-6. Raises a Die event for the field.
+    /// Every coin tossed this duel, in order (Lucky Chance reads the toss a monster effect made).
+    public readonly List<(Card? src, bool heads)> CoinLog = new();
+
     public int Die(int player, Card? src)
     {
-        int r = Rng.Die();
+        int r = Rng.Die(), again = 0;
+        foreach (var p in new[] { 0, 1 })   // Dice Re-Roll: the next die rolled this turn is rolled again, once
+            if (Flags.GetValueOrDefault($"reroll{p}") == Turn) { Flags.Remove($"reroll{p}"); OnEvent?.Invoke(new Ev { Kind = EvKind.Die, Player = player, Other = src, Amount = r }); r = Rng.Die(); again = 1; break; }
         Seq++;
-        OnEvent?.Invoke(new Ev { Kind = EvKind.Die, Player = player, Other = src, Amount = r });
+        OnEvent?.Invoke(new Ev { Kind = EvKind.Die, Player = player, Other = src, Amount = r, Arg = again });
         return r;
     }
 }

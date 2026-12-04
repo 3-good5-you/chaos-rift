@@ -53,6 +53,123 @@ static class LabTests
         }
         string[] none = Array.Empty<string>();
 
+        T("Gravekeeper's Servant", c =>
+        {
+            // 2026-12-04 report: destroyed, it kept milling the attacker's Deck from the GY
+            foreach (bool inGy in new[] { false, true })
+            {
+                var s = new Sc(new[] { "Gravekeeper's Servant", Elf, Elf, Elf, Elf, Elf }, new[] { Neo, Elf, Elf, Elf, Elf, Elf, Elf, Elf }, classic: false);
+                Put(s, 1, Neo);
+                var sv = inGy ? Gy(s, 0, "Gravekeeper's Servant") : Put(s, 0, "Gravekeeper's Servant");
+                if (!inGy) { s.D.Place(sv, 0, Loc.Spell); sv.FaceUp = true; }
+                s.EndTurn();
+                int deck = s.D.P(1).Deck.Count;
+                s.Do(Act.ToBattle).PassAll().Do(Act.Attack, Neo, null).PassAll();
+                int milled = deck - s.D.P(1).Deck.Count;
+                c(milled == (inGy ? 0 : 1), $"{(inGy ? "in GY" : "on field")}: milled {milled}");
+            }
+        });
+        T("Card in GY stays quiet", c =>
+        {
+            // 2026-12-04: the GY gets every event (for "sent to the GY" effects), so a continuous Spell/Trap's
+            // reaction must check it is on the field (Gravekeeper's Servant, Toll, Kotodama kept working from the GY).
+            // Cards whose text works from the GY are listed, and cards that only keep bookkeeping there (Darkblaze Dragon:
+            // "came from the GY"; Man Beast of Ares: chain size; Tualatin: destroyed count for its hand effect).
+            // A new hit is either a bug or belongs here. Fusion monsters (Extra Deck) are not covered.
+            var gyText = new HashSet<string> { "Destiny HERO - Departed", "Malice Ascendant", "Marie the Fallen One", "Samsara Lotus",
+                "Sinister Serpent", "Treeborn Frog", "Volcanic Counter", "Magical Blast",
+                "Darkblaze Dragon", "Man Beast of Ares", "Tualatin" };
+            var db = CardDb.Shared;
+            foreach (var name in db.ByName.Keys.OrderBy(n => n))
+            {
+                var d = db.ByName[name][0];
+                if (gyText.Contains(name) || Scripts.Get(d)?.On is not { } on) continue;
+                Sc s;
+                // a board that wakes most reactions: a Level 2 Dragon on each side just Flip Summoned, a Spell in each hand
+                const string Pd = "Petit Dragon", Pot = "Pot of Greed";
+                try { s = new Sc(new[] { Pd, Pot, Elf, Elf, Elf, Elf, Elf, Elf }, new[] { name, Pd, Pot, Elf, Elf, Elf, Elf, Elf }, classic: false); } catch { continue; }
+                Card me; try { me = Gy(s, 1, name); } catch (InvalidOperationException) { continue; }   // Extra Deck monsters
+                var a = Put(s, 0, Pd); var b = Put(s, 1, Pd);
+                foreach (var m in new[] { a, b }) { m.Summoned = SummonKind.Flip; m.SummonTurn = s.D.Turn; }
+                var evs = new List<Ev>();
+                foreach (int p in new[] { 0, 1 })
+                {
+                    var m = p == 0 ? a : b; var o = p == 0 ? b : a;
+                    foreach (var k in Enum.GetValues<EvKind>())
+                    {
+                        evs.Add(new Ev { Kind = k, Card = m, Other = o, Player = p, Amount = 1, From = Loc.Monster, Arg = (int)SummonKind.Flip, Battle = true });
+                        evs.Add(new Ev { Kind = k, Card = m, Other = null, Player = p, Amount = 1, From = Loc.Monster, Arg = (int)SummonKind.Normal });
+                    }
+                }
+                string Snap() => $"{s.D.Seq}|{s.D.P(0).Lp}|{s.D.P(1).Lp}|{string.Join(",", s.D.FieldCards.Select(x => $"{x.Uid}{x.Loc}{x.FaceUp}{x.Defense}"))}"
+                    + $"|{string.Join(",", s.D.TurnFlags.OrderBy(x => x))}|{string.Join(",", s.D.Flags.OrderBy(x => x.Key))}|{string.Join(",", s.D.BattleFlags.OrderBy(x => x))}";
+                var hits = new List<string>();
+                foreach (var e in evs)
+                {
+                    var before = Snap();
+                    try
+                    {
+                        var f = on(s.D.X(me, e), e);
+                        if (!f.IsCompleted || Snap() != before) hits.Add($"{e.Kind}/p{e.Player}");
+                    }
+                    catch (Exception ex) { hits.Add($"{e.Kind}/p{e.Player}!{ex.GetType().Name}"); }
+                    if (me.Loc != Loc.Grave) break;
+                }
+                c(hits.Count == 0, $"{name} acts from the GY: {string.Join(" ", hits.Distinct())}");
+            }
+        });
+
+        T("Holding Arms", c =>
+        {
+            // 2026-12-03 playtest: its target showed no link thread (TiedTo only read Spellbinding Circle / Call of the Haunted style links)
+            var s = new Sc(new[] { "Holding Arms" }, new[] { Neo }, classic: false);
+            var neo = Put(s, 1, Neo);
+            s.Do(Act.Summon, "Holding Arms").AttackPos();
+            while (s.Has(Ask.Pick)) s.Pick(Neo);
+            s.PassAll();
+            var arms = s.Mon(0, "Holding Arms")!;
+            c(s.D.TiedTo(neo).Contains(arms) && s.D.TiedTo(arms).Contains(neo), "linked both ways");
+        });
+        T("Slate Warrior", c =>
+        {
+            // set, attacked and destroyed by Summoned Skull: revived by Call of the Haunted it is back to 1900/400
+            var s = new Sc(new[] { "Call Of The Haunted", "Slate Warrior" }, new[] { "Luster Dragon" }, classic: false);
+            var sw = Put(s, 0, "Slate Warrior", set: true);
+            s.Do(Act.SetSpell, "Call Of The Haunted").EndTurn();
+            s.Do(Act.Summon, "Luster Dragon").AttackPos().PassAll();
+            Console.WriteLine($"    turn {s.D.Turn} tp {s.D.TurnPlayer} {s.D.Pending}");
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Luster Dragon", "Slate Warrior").PassAll();
+            c(sw.Loc == Loc.Grave, $"destroyed ({sw.Loc})");
+            s.EndTurn();
+            s.Do(Act.Activate, "Call Of The Haunted");
+            while (s.Has(Ask.Pick)) s.Pick("Slate Warrior");
+            s.PassAll();
+            c(sw.Loc == Loc.Monster && s.D.Atk(sw) == 1900 && s.D.Def(sw) == 400, $"revived {sw.Loc} {s.D.Atk(sw)}/{s.D.Def(sw)}");
+        });
+        T("Call Of The Haunted", c =>
+        {
+            // 2026-12-03 playtest: a Ritual Monster never Ritual Summoned is not offered (its Summoning condition)
+            var s0 = new Sc(new[] { "Call Of The Haunted", "Black Luster Soldier" }, new[] { Elf }, classic: false);
+            Gy(s0, 0, "Black Luster Soldier"); Gy(s0, 0, Elf);
+            s0.Do(Act.SetSpell, "Call Of The Haunted").EndTurn().EndTurn();
+            s0.Do(Act.Activate, "Call Of The Haunted");
+            while (s0.Has(Ask.Respond)) s0.Pass();
+            c(s0.Has(Ask.Pick) && !Offers(s0, "Black Luster Soldier") && Offers(s0, Elf), $"pick list: {s0.D.Pending}");
+            // 2026-12-03 playtest: revived in answer to an attack, the attack is replayed: called off, the attacker may attack again
+
+            var s = new Sc(new[] { "Call Of The Haunted", Neo }, new[] { "Luster Dragon", "Celtic Guardian" }, classic: false);
+            Gy(s, 0, Elf); var neo = Put(s, 0, Neo);
+            s.Do(Act.SetSpell, "Call Of The Haunted").EndTurn();
+            s.Do(Act.Summon, "Luster Dragon").AttackPos().PassAll();
+            var ld = s.Mon(1, "Luster Dragon")!;
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Luster Dragon", Neo);
+            Until(s, "Call Of The Haunted");
+            while (s.Has(Ask.Pick)) s.Pick(Elf);
+            while (s.D.Pending is { Kind: Ask.Position }) s.AttackPos();
+            s.PassAll();
+            c(neo.Loc == Loc.Monster && s.D.P(0).Lp == 8000, $"attack called off (Neo {neo.Loc}, LP {s.D.P(0).Lp})");
+            c(s.Has(Ask.Battle) && s.D.Pending!.Options.Any(o => o.Act == Act.Attack && o.Card == ld), "Luster Dragon may attack again");
+        });
         T("Bottomless Trap Hole", c =>
         {
             var s = new Sc(new[] { Neo }, new[] { "Bottomless Trap Hole" }, classic: false);
@@ -320,6 +437,102 @@ static class LabTests
             var up = Put(s2, 1, Neo);
             s2.EndTurn().EndTurn().Do(Act.Activate, "Mind Control").Pick(Neo).PassAll();
             c(!s2.D.Pending!.Options.Any(o => o.Act == Act.ToBattle), "can't attack (no Battle Phase offered: it is the only monster)");
+        });
+
+        T("Nightmare Wheel", c =>
+        {
+            // destroyed by an effect
+            var s = new Sc(new[] { "Nightmare Wheel", "Raigeki" }, new[] { Elf }, classic: false);
+            s.Do(Act.SetSpell, "Nightmare Wheel");
+            s.EndTurn(); Put(s, 1, Elf); s.EndTurn();
+            s.Do(Act.Activate, "Nightmare Wheel").Pick(Elf).PassAll();
+            c(s.D.P(0).SpellsOnField.Any(x => x.Name == "Nightmare Wheel"), "stays on the field after resolving");
+            s.Do(Act.Activate, "Raigeki").PassAll();
+            c(s.D.P(0).Grave.Any(x => x.Name == "Nightmare Wheel"), $"destroyed when its target is destroyed by an effect (field: {string.Join(", ", s.D.P(0).SpellsOnField.Select(x => x.Name))})");
+            // destroyed by battle
+            var b = new Sc(new[] { "Nightmare Wheel", "Summoned Skull" }, new[] { Elf }, classic: false);
+            b.Do(Act.SetSpell, "Nightmare Wheel");
+            b.EndTurn(); Put(b, 1, Elf, set: false); b.EndTurn();
+            Put(b, 0, "Summoned Skull"); b.D.RefreshPrompt();
+            b.Do(Act.Activate, "Nightmare Wheel").Pick(Elf).PassAll();
+            b.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Summoned Skull", Elf).PassAll();
+            c(b.D.P(0).Grave.Any(x => x.Name == "Nightmare Wheel"), $"destroyed when its target is destroyed by battle (field: {string.Join(", ", b.D.P(0).SpellsOnField.Select(x => x.Name))})");
+            // returned to the hand, classic rules too
+            foreach (var classic in new[] { false, true })
+            {
+                var h = new Sc(new[] { "Nightmare Wheel", "Compulsory Evacuation Device" }, new[] { Elf }, classic: classic);
+                h.Do(Act.SetSpell, "Nightmare Wheel").Do(Act.SetSpell, "Compulsory Evacuation Device");
+                h.EndTurn(); Put(h, 1, Elf); h.EndTurn();
+                h.Do(Act.Activate, "Nightmare Wheel").Pick(Elf).PassAll();
+                h.Do(Act.Activate, "Compulsory Evacuation Device").Pick(Elf).PassAll();
+                c(h.D.P(0).Grave.Any(x => x.Name == "Nightmare Wheel"), $"classic={classic}: destroyed when its target returns to the hand (field: {string.Join(", ", h.D.P(0).SpellsOnField.Select(x => x.Name))})");
+            }
+            // tributed by its controller
+            var t = new Sc(new[] { "Nightmare Wheel" }, new[] { Elf, "Summoned Skull" }, classic: false);
+            t.Do(Act.SetSpell, "Nightmare Wheel");
+            t.EndTurn(); Put(t, 1, Elf); t.EndTurn();
+            t.Do(Act.Activate, "Nightmare Wheel").Pick(Elf).PassAll();
+            t.EndTurn(); t.D.RefreshPrompt();
+            t.Do(Act.Summon, "Summoned Skull");
+            while (t.Has(Ask.Pick)) t.Pick(Elf);
+            t.AttackPos().PassAll();
+            c(t.D.P(0).Grave.Any(x => x.Name == "Nightmare Wheel"), $"destroyed when its target is Tributed (field: {string.Join(", ", t.D.P(0).SpellsOnField.Select(x => x.Name))}; P1 mon: {string.Join(", ", t.D.P(1).MonstersOnField.Select(x => x.Name))})");
+            // player 1 owns the Wheel
+            var o = new Sc(new[] { Elf, "Dark Hole" }, new[] { "Nightmare Wheel" }, classic: false);
+            Put(o, 0, Elf); o.EndTurn();
+            o.Do(Act.SetSpell, "Nightmare Wheel"); o.EndTurn(); o.EndTurn();
+            o.Do(Act.Activate, "Nightmare Wheel").Pick(Elf).PassAll();
+            c(o.D.P(1).SpellsOnField.Any(x => x.Name == "Nightmare Wheel" && x.FaceUp), $"P1's Wheel active ({o.D.Pending})");
+            o.EndTurn();
+            o.Do(Act.Activate, "Dark Hole").PassAll();
+            c(o.D.P(1).Grave.Any(x => x.Name == "Nightmare Wheel"), $"P1's Wheel destroyed with its target (field: {string.Join(", ", o.D.P(1).SpellsOnField.Select(x => x.Name))})");
+            // Wheel already on my monster, then the rival's Torrential Tribute on my next summon
+            var w = new Sc(new[] { Elf, Elf }, new[] { "Nightmare Wheel", "Torrential Tribute" }, classic: false);
+            Put(w, 0, Elf); w.EndTurn();
+            w.Do(Act.SetSpell, "Nightmare Wheel").Do(Act.SetSpell, "Torrential Tribute"); w.EndTurn(); w.EndTurn();
+            w.Do(Act.Activate, "Nightmare Wheel").Pick(Elf).PassAll(); w.EndTurn();
+            w.Do(Act.Summon, Elf).AttackPos(); Until(w, "Torrential Tribute").PassAll();
+            c(w.D.P(1).Grave.Any(x => x.Name == "Nightmare Wheel"), "destroyed when Torrential Tribute destroys its target");
+            // playtest 2026-11-29 (Marik): Wheel chain link 1 on my summon, Torrential Tribute link 2 - the target is gone before the Wheel resolves
+            var q = new Sc(new[] { Elf }, new[] { "Nightmare Wheel", "Torrential Tribute" }, classic: false);
+            q.EndTurn();
+            q.Do(Act.SetSpell, "Nightmare Wheel").Do(Act.SetSpell, "Torrential Tribute"); q.EndTurn();
+            q.Do(Act.Summon, Elf).AttackPos(); Until(q, "Nightmare Wheel").Pick(Elf); Until(q, "Torrential Tribute").PassAll();
+            c(q.D.P(1).Grave.Any(x => x.Name == "Nightmare Wheel"), $"no target left when it resolves: it does not stay on the field (field: {string.Join(", ", q.D.P(1).SpellsOnField.Select(x => x.Name))})");
+        });
+
+        // Cards that bind one target and go with it: the target bounced in a chain before they resolve.
+        T("Bind cards, target gone", c =>
+        {
+            foreach (var (card, mon, mine) in new[] { ("Nightmare Wheel", Elf, false), ("Spellbinding Circle", Elf, false), ("Shadow Spell", Elf, false),
+                ("Rare Metalmorph", "Mechanicalchaser", false), ("Battle-Scarred", "Archfiend Soldier", true) })
+            {
+                var s = new Sc(new[] { card, mon }, new[] { mon, "Compulsory Evacuation Device" }, classic: false);
+                s.Do(Act.SetSpell, card); s.EndTurn();
+                s.Do(Act.SetSpell, "Compulsory Evacuation Device"); s.EndTurn();
+                Put(s, mine ? 0 : 1, mon); s.D.RefreshPrompt();
+                s.Do(Act.Activate, card).Pick(mon);
+                Until(s, "Compulsory Evacuation Device").Pick(mon).PassAll();
+                var b = s.D.P(0).Grave.Concat(s.D.P(0).SpellsOnField).First(x => x.Name == card);
+                c(b.Loc == Loc.Grave, $"{card}: leaves the field when its target is gone before it resolves (at {b.Loc})");
+            }
+            // still works when the target stays
+            foreach (var (card, mon, mine) in new[] { ("Spellbinding Circle", Elf, false), ("Shadow Spell", Elf, false), ("Rare Metalmorph", "Mechanicalchaser", false), ("Battle-Scarred", "Archfiend Soldier", true) })
+            {
+                var s = new Sc(new[] { card, mon }, new[] { mon }, classic: false);
+                s.Do(Act.SetSpell, card); s.EndTurn(); s.EndTurn();
+                Put(s, mine ? 0 : 1, mon); s.D.RefreshPrompt();
+                s.Do(Act.Activate, card).Pick(mon).PassAll();
+                c(s.D.P(0).SpellsOnField.Any(x => x.Name == card && x.FaceUp), $"{card}: stays with a target");
+            }
+            // Mask of Dispel: the face-up Spell it targets destroyed in the chain
+            var m = new Sc(new[] { "Mask of Dispel" }, new[] { "Mystical Space Typhoon", "Messenger of Peace" }, classic: false);
+            m.Do(Act.SetSpell, "Mask of Dispel"); m.EndTurn();
+            m.Do(Act.Activate, "Messenger of Peace").PassAll().Do(Act.SetSpell, "Mystical Space Typhoon"); m.EndTurn();
+            m.Do(Act.Activate, "Mask of Dispel").Pick("Messenger of Peace");
+            Until(m, "Mystical Space Typhoon").Pick("Messenger of Peace").PassAll();
+            var md = m.D.P(0).Grave.Concat(m.D.P(0).SpellsOnField).First(x => x.Name == "Mask of Dispel");
+            c(md.Loc == Loc.Grave, $"Mask of Dispel: leaves the field when its Spell is gone before it resolves (at {md.Loc})");
         });
 
         T("Soul Charge", c =>
@@ -761,6 +974,135 @@ static class LabTests
             var s = new Sc(new[] { "Dragon Capture Jar" }, new[] { "Luster Dragon" }, classic: false);
             s.EndTurn().Do(Act.Summon, "Luster Dragon").AttackPos().PassAll();
             c(s.Mon(1, "Luster Dragon") is { Attack: true }, "Dragon stays in Attack Position");
+        });
+
+        // ---- 3.0 expansion, Coin / dice (game/labs/01-coin-dice.bat)
+
+        T("Fire Darts", c =>
+        {
+            static void EmptyHand(Player p) { foreach (var h in p.Hand.ToList()) { p.Hand.Remove(h); h.Loc = Loc.Deck; p.Deck.Add(h); } }
+            // holding cards: never offered
+            var s = new Sc(new[] { Neo }, new[] { "Fire Darts" }, classic: false);
+            s.EndTurn().Do(Act.SetSpell, "Fire Darts").EndTurn().Do(Act.Summon, Neo);
+            bool offered = false;
+            while (s.Has(Ask.Respond)) { offered |= Offers(s, "Fire Darts"); s.Pass(); }
+            c(!offered, "not offered while its controller holds cards");
+            // empty hand: 3 dice x 100 = 300-1800 damage
+            var s2 = new Sc(new[] { Neo }, new[] { "Fire Darts" }, classic: false);
+            s2.EndTurn().Do(Act.SetSpell, "Fire Darts").EndTurn();
+            EmptyHand(s2.D.P(1));
+            s2.Do(Act.Summon, Neo);
+            Until(s2, "Fire Darts").PassAll();
+            int lp = s2.D.P(0).Lp;
+            c(lp is >= 6200 and <= 7700, $"3 dice x 100 damage (LP {lp})");
+        });
+
+        T("Dice Try!", c =>
+        {
+            // the opponent's die card is negated and destroyed: Graceful Dice gives no ATK
+            var s = new Sc(new[] { Neo, "Graceful Dice" }, new[] { "Dice Try!" }, classic: false);
+            s.EndTurn().Do(Act.SetSpell, "Dice Try!").EndTurn();
+            s.Do(Act.Summon, Neo).PassAll().Do(Act.Activate, "Graceful Dice");
+            Until(s, "Dice Try!").PassAll();
+            c(s.D.P(0).Grave.Any(x => x.Name == "Graceful Dice"), "Graceful Dice destroyed");
+            c(s.Mon(0, Neo) is { } n && s.D.Atk(n) == 1700, "no ATK gained");
+            // a card that rolls no die: not offered (Pot of Greed)
+            var s2 = new Sc(new[] { "Pot of Greed" }, new[] { "Dice Try!" }, classic: false);
+            s2.EndTurn().Do(Act.SetSpell, "Dice Try!").EndTurn().Do(Act.Activate, "Pot of Greed");
+            bool offered = false;
+            while (s2.Has(Ask.Respond)) { offered |= Offers(s2, "Dice Try!"); s2.Pass(); }
+            c(!offered, "not offered on Pot of Greed");
+        });
+
+        T("Dice Re-Roll", c =>
+        {
+            // activated earlier this turn: the next die (Graceful Dice) is rolled twice (two Die events)
+            var s = new Sc(new[] { Neo, "Dice Re-Roll", "Graceful Dice" }, new[] { Elf }, classic: false);
+            s.Do(Act.SetSpell, "Dice Re-Roll").EndTurn().EndTurn().Do(Act.Summon, Neo).PassAll().Do(Act.Activate, "Dice Re-Roll").PassAll();
+            int dice = 0; s.D.OnEvent += e => { if (e.Kind == EvKind.Die) dice++; };
+            s.Do(Act.Activate, "Graceful Dice").PassAll();
+            c(dice == 2, $"die rolled again ({dice} rolls)");
+            // chained to the die card itself: still re-rolls it
+            var s2 = new Sc(new[] { Neo, "Dice Re-Roll", "Graceful Dice" }, new[] { Elf }, classic: false);
+            s2.Do(Act.SetSpell, "Dice Re-Roll").EndTurn().EndTurn().Do(Act.Summon, Neo).PassAll();
+            int d2 = 0; s2.D.OnEvent += e => { if (e.Kind == EvKind.Die) d2++; };
+            s2.Do(Act.Activate, "Graceful Dice"); Until(s2, "Dice Re-Roll").PassAll();
+            c(d2 == 2, $"chained: die rolled again ({d2} rolls)");
+        });
+
+        T("Prepare to Strike Back", c =>
+        {
+            // Luster Dragon (1900) attacks face-up DEF Neo (1000). One call is right, the other wrong (same seed):
+            // right = Neo to Attack, 1900 vs 1700 = 200 battle damage; wrong = 900 (1900 - 1000) and Neo just dies.
+            var lps = new List<int>();
+            foreach (var call in new[] { "Heads", "Tails" })
+            {
+                var s = new Sc(new[] { "Prepare to Strike Back", Neo }, new[] { "Luster Dragon" }, classic: false);
+                s.Do(Act.SetSpell, "Prepare to Strike Back");
+                var n = Put(s, 0, Neo); n.Defense = true;
+                s.EndTurn().EndTurn().Do(Act.Activate, "Prepare to Strike Back").EndTurn();
+                s.Do(Act.Summon, "Luster Dragon").AttackPos().PassAll().Do(Act.ToBattle).PassAll().Do(Act.Attack, "Luster Dragon", Neo);
+                while (s.D.Pending is { Kind: Ask.Respond }) s.Pass();
+                s.Opt(call).PassAll();
+                lps.Add(s.D.P(0).Lp);
+            }
+            lps.Sort();
+            c(lps.SequenceEqual(new[] { 7100, 7800 }), $"LP after right / wrong call: {string.Join(", ", lps)} (want 7800 and 7100)");
+        });
+
+        T("Level Conversion Lab", c =>
+        {
+            // a roll of 2-6 sets the shown monster's Level for this turn only; a 1 sends it to the GY
+            var s = new Sc(new[] { "Level Conversion Lab", "Summoned Skull" }, new[] { Elf }, classic: false);
+            s.Do(Act.SetSpell, "Level Conversion Lab").EndTurn().EndTurn();
+            var skull = s.D.P(0).Hand.First(x => x.Name == "Summoned Skull");
+            s.Do(Act.Activate, "Level Conversion Lab");
+            while (s.D.Pending is { Kind: Ask.Pick } pk) s.D.Submit(new Command(pk.Player, new[] { pk.Options.FindIndex(o => o.Card == skull) is >= 0 and var k ? k : 0 }));
+            s.PassAll();
+            int lv = s.D.Level(skull);
+            c(skull.Loc == Loc.Grave || (lv is >= 2 and <= 6 && skull.Loc == Loc.Hand), $"Level {lv}, in {skull.Loc}");
+        });
+
+        T("Different Dimension Dragon", c =>
+        {
+            // 2026-12-03 review: Sakuretsu Armor (targets the attacker) left it alive. Only untargeted Spell/Trap destruction misses it.
+            const string Ddd = "Different Dimension Dragon";
+            bool Alive(Sc s) => s.D.P(0).MonstersOnField.Any(x => x.Name == Ddd);
+            // attack traps: Sakuretsu Armor targets, Mirror Force does not
+            foreach (var (trap, dies) in new[] { ("Sakuretsu Armor", true), ("Mirror Force", false) })
+            {
+                var s = new Sc(new[] { Ddd }, new[] { trap }, classic: false);
+                Put(s, 0, Ddd);
+                s.EndTurn().Do(Act.SetSpell, trap).EndTurn();
+                s.Do(Act.ToBattle).PassAll().Do(Act.Attack, Ddd, "direct");
+                Until(s, trap).PassAll();
+                c(s.D.P(1).Grave.Any(x => x.Name == trap) && Alive(s) != dies, $"{trap}: {(dies ? "destroyed" : "survives")} (on field: {Alive(s)})");
+            }
+            // the opponent's Spells/Traps on its own turn: Ring of Destruction targets; Raigeki and Fissure do not
+            foreach (var (card, dies) in new[] { ("Ring of Destruction", true), ("Raigeki", false), ("Fissure", false) })
+            {
+                var s = new Sc(new[] { Ddd }, new[] { card }, classic: false);
+                Put(s, 0, Ddd);
+                s.EndTurn();
+                if (card == "Ring of Destruction") { s.Do(Act.SetSpell, card).EndTurn().EndTurn(); s.Do(Act.Activate, card).Pick(Ddd).PassAll(); }
+                else { s.Do(Act.Activate, card); while (s.Has(Ask.Pick)) s.Pick(Ddd); s.PassAll(); }
+                c(s.D.P(1).Grave.Any(x => x.Name == card) && Alive(s) != dies, $"{card}: {(dies ? "destroyed" : "survives")} (on field: {Alive(s)}, resolved: {s.D.P(1).Grave.Any(x => x.Name == card)})");
+            }
+            // the CPU reads it the same way: Sakuretsu Armor on its attack, never Mirror Force (Classic never fires Sakuretsu
+            // on a lone direct attack, any attacker; Seer would Mirror Force a normal 1200 attacker here)
+            foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+            foreach (var (trap, use) in new[] { ("Sakuretsu Armor", true), ("Mirror Force", false) })
+            {
+                if (brain == Brain.Classic && use) continue;
+                // a real Tribute Summon: Seer only sees boards reached by real actions
+                var s = new Sc(new[] { Ddd, Elf, Elf, Elf, Elf, Elf }, new[] { trap, Elf, Elf, Elf, Elf, Elf }, classic: false);
+                s.Do(Act.Summon, Elf).PassAll().EndTurn().Do(Act.SetSpell, trap).EndTurn();
+                s.Do(Act.Summon, Ddd).Pick(Elf).PassAll();
+                s.Do(Act.ToBattle).PassAll().Do(Act.Attack, Ddd, "direct");
+                var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+                var pick = s.D.Pending!.Options[ai.Decide(s.D).Picks[0]];
+                c((pick.Card?.Name == trap) == use, $"CPU {brain} vs {trap}: {pick}");
+            }
         });
 
         Console.WriteLine($"labtest: {ok}/{total} cards pass");

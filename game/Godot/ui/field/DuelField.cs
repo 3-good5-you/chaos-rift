@@ -90,6 +90,7 @@ public partial class DuelField : MenuBase
     Vector3 camHome;
     readonly List<MeshInstance3D> crystals = new();
     readonly List<Node3D>[] banishMarks = { new(), new() };
+    readonly List<Node3D> zoneMarks = new();   // frames, labels, closed-zone marks on the mat's top: lowered onto a Field Spell world's zone slabs (FieldWorldOn)
     readonly MeshInstance3D[,] blockMarks = new MeshInstance3D[2, 5];   // a closed Monster Zone (Step.Blocked)
 
     // Master Duel style: a Normal track, Keycard once an ace hits the field, Climax once someone is low on LP.
@@ -209,7 +210,10 @@ public partial class DuelField : MenuBase
             else if (a == "--recordworlds") { scenario = "vfxlab"; recordWorlds = true; }   // editor: record each world's warm list
             else if (a == "--r3lab") { scenario = "vfxlab"; fxLab = r3Lab = true; }   // Round 3 Lab (DuelField.FxLab.Round3.cs, game/round3lab.bat)
             else if (a == "--cardlab") { scenario = "vfxlab"; fxLab = cardLab = true; }
+            else if (a.StartsWith("--cardlab=")) { scenario = "vfxlab"; fxLab = cardLab = true; labGroup = TestGroups.FromSlug(a[10..]) ?? throw new ArgumentException($"no test group {a[10..]}"); }   // one 3.0 test group (DuelField.GroupLab.cs)
             else if (a == "--trycheck") { TryCheck(); return; }
+            else if (a == "--lansurrender") lanSurrender = true;
+            else if (a == "--steptrace") moveTrace = true;   // dev: each step printed with its time (pace checks)
             else if (a.StartsWith("--poolcheck")) { TryCheck(a.Length > 12 ? a[12..] : ""); return; }
             else if (a.StartsWith("--labsweep")) { LabSweep(a.Length > 11 ? a[11..] : ""); return; }
             else if (a.StartsWith("--scenario=")) scenario = a[11..];
@@ -284,6 +288,7 @@ public partial class DuelField : MenuBase
         BuildMenuButton();
         if (Watch == null) { BuildChainTabs(); BuildEmoteButton(); }
         if (sandbox) SandboxPanel();
+        if (sandbox && backToLab) GroupNextChip();
         if (recordWorlds) RecordWorlds();
         if (backToLab)
         {
@@ -308,14 +313,37 @@ public partial class DuelField : MenuBase
         }
         if (scenario == "vfxlab") { VfxLab(); return; }
         // dev: `--fieldshot=<file.png> [--delay=S]` saves the duel as it stands after S seconds (default 6), then quits (mat previews in action)
-        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--fieldshot=")) is { } fs)
-        {
-            var dl = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--delay="));
-            GetTree().CreateTimer(dl != null ? double.Parse(dl[8..], System.Globalization.CultureInfo.InvariantCulture) : 6, true, false, true).Timeout += () => { GetViewport().GetTexture().GetImage().SavePng(fs[12..]); GetTree().Quit(); };
-        }
+        FieldShot(); FrameShots();
         steps.Add(now);
         Loop();
         if (preEnter is { } pe) { preEnter = null; _ = EnterField(pe); }   // the rift opens onto the field
+    }
+
+    bool moveTrace;   // dev: `--frames`: every card move printed (which step moved what, from where to where)
+
+    /// dev: `--frames=<dir> [--delay=S] [--dur=S]`: a screenshot every 0.2 s from S seconds on (default 6) for dur seconds
+    /// (default 12), then quits: an animation captured frame by frame.
+    void FrameShots()
+    {
+        var args = OS.GetCmdlineUserArgs();
+        if (args.FirstOrDefault(a => a.StartsWith("--frames=")) is not { } fr) return;
+        var dir = fr[9..]; System.IO.Directory.CreateDirectory(dir);
+        double Arg(string k, double d) => args.FirstOrDefault(a => a.StartsWith(k)) is { } x ? double.Parse(x[k.Length..], System.Globalization.CultureInfo.InvariantCulture) : d;
+        double start = Arg("--delay=", 6), dur = Arg("--dur=", 12);
+        moveTrace = true;
+        int n = 0, total = (int)(dur / 0.2);
+        var timer = new Godot.Timer { WaitTime = 0.2, Autostart = false, OneShot = false };
+        AddChild(timer);
+        timer.Timeout += () => { var im = GetViewport().GetTexture().GetImage(); im.Resize(im.GetWidth() / 3, im.GetHeight() / 3); im.SavePng($"{dir}/f{n:D3}.png"); GD.Print($"frame f{n:D3}"); if (++n >= total) GetTree().Quit(); };
+        GetTree().CreateTimer(start).Timeout += () => timer.Start();
+    }
+
+    /// dev: `--fieldshot=<file.png> [--delay=S]`: saves the screen after S seconds (default 6), then quits (duels and labs).
+    void FieldShot()
+    {
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--fieldshot=")) is not { } fs) return;
+        var dl = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--delay="));
+        GetTree().CreateTimer(dl != null ? double.Parse(dl[8..], System.Globalization.CultureInfo.InvariantCulture) : 6, true, false, true).Timeout += () => { GetViewport().GetTexture().GetImage().SavePng(fs[12..]); GetTree().Quit(); };
     }
 
     bool matView;
@@ -413,6 +441,7 @@ public partial class DuelField : MenuBase
             };
             frame.Position = Grid3(z) + new Vector3(0, z.Loc == Loc.Banished ? -0.056f : 0.003f, 0);
             world.AddChild(frame);
+            if (z.Loc != Loc.Banished) zoneMarks.Add(frame);
             zoneLines.Add(((ShaderMaterial)frame.MaterialOverride, mon ? 0.85f : 0.5f));
             if (z.Loc == Loc.Banished) { frame.Visible = false; banishMarks[z.Side].Add(frame); }
             if (mon)
@@ -427,6 +456,7 @@ public partial class DuelField : MenuBase
                 glow.TweenProperty(cm, "albedo_color:a", 1f, 0.9).SetTrans(Tween.TransitionType.Sine);
                 glow.TweenProperty(cm, "albedo_color:a", 0.45f, 0.9).SetTrans(Tween.TransitionType.Sine);
                 world.AddChild(bm);
+                zoneMarks.Add(bm);
                 blockMarks[z.Side, z.Index] = bm;
             }
             var label = ZoneLabel(z.Loc);
@@ -436,6 +466,7 @@ public partial class DuelField : MenuBase
             l.Position = Grid3(z) + new Vector3(0, z.Loc == Loc.Banished ? -0.055f : 0.004f, 0);
             world.AddChild(l);
             zoneLabels.Add(l);
+            if (z.Loc != Loc.Banished) zoneMarks.Add(l);
             if (z.Loc == Loc.Banished) { l.Visible = false; banishMarks[z.Side].Add(l); }
         }
 
@@ -650,7 +681,8 @@ void fragment() {
         v.Root.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = v.Face });
         v.Root.AddChild(new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(90, 0, 0), Position = new Vector3(0, -0.0045f, 0),
+            // Yaw 180 so the face-down flip (a roll about Z, see Target) lands the back the same way up as the face.
+            Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(90, 180, 0), Position = new Vector3(0, -0.0045f, 0),
             MaterialOverride = v.BackMat = new StandardMaterial3D { AlbedoTexture = backs[Side(v.Card.Owner)], Roughness = 0.5f, DisableFog = true, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic },
         });
         v.ShineMat = Shade(ShineShader, ("t", -1f));
@@ -883,6 +915,7 @@ void fragment() {
             var v = ViewOf(uid);
             if (v.S == s) continue;
             if (v.S with { Atk = 0, Df = 0, Ready = 0, Counter = 0 } == s with { Atk = 0, Df = 0, Ready = 0, Counter = 0 }) { var was = v.S; bool pulse = s.Atk != was.Atk || s.Df != was.Df; if (s.Counter > 0 && s.Counter != was.Counter) Sfx("SE_CARD_COUNTER"); v.S = s; UpdateStat(v, pulse); if (pulse && s.Loc == Loc.Monster && s.Up) StatChange(v, was); continue; }
+            if (moveTrace) GD.Print($"move: [{ev?.Kind} {ev?.Card?.Name}] {v.Card.Name}#{uid} {v.S.Loc}/side{v.S.Side} -> {s.Loc}/side{s.Side}");
             bool drop = ev?.Card?.Uid == uid && ev.Kind is EvKind.Summoned or EvKind.Set;
             bool draw = v.S.Loc == Loc.Deck && s.Loc == Loc.Hand;
             // Back to the hand from the field flies high; a monster changing sides arcs across; a flipped monster pops up.
@@ -938,6 +971,11 @@ void fragment() {
                     var burn = batch.Where(x => x.Ev is { Kind: EvKind.LeftField or EvKind.ToGrave or EvKind.Destroyed, Card: { } mc } && mass.Contains(mc.Uid)).ToList();
                     foreach (var x in burn.SkipLast(1)) x.Together = true;
                 }
+                // A pile banished or milled by one card (Fiend Comedian: the whole Graveyard, or that many off the Deck)
+                // goes at once, not card by card (lab 01, 2026-11-30: "too slow").
+                foreach (var g in batch.Where(x => x.Ev is { Kind: EvKind.Banished, Other: not null } or { Kind: EvKind.ToGrave, From: Loc.Deck, Other: not null })
+                             .GroupBy(x => (x.Ev!.Kind, x.Ev.Other!.Uid)).Where(g => g.Count() >= 2))
+                    foreach (var x in g.SkipLast(1)) x.Together = true;
                 // A direct attack and its damage are one event (playtest 2026-11-12): the LP drop rides on the impact.
                 for (int i = 0; i < batch.Count; i++)
                     if (batch[i].Ev is { Kind: EvKind.DamageCalc, Card: { } da, Other: null })
@@ -966,6 +1004,21 @@ void fragment() {
                 for (int i = 0; i + 1 < batch.Count; i++)
                     if (batch[i].Ev is { Kind: EvKind.ToGrave, From: Loc.Hand } a && batch[i + 1].Ev is { Kind: EvKind.ToGrave, From: Loc.Hand } b && a.Other == b.Other && batch[i].Thief == null)
                         batch[i].Together = true;
+                // ...and both hands thrown away by one card (Card Destruction) burn at once, then both players draw at once
+                // (playtest 2026-12-03: "super slow, card by card": one hand, a pause, the other hand, a pause, two draws).
+                for (int i = 1; i + 1 < batch.Count; i++)
+                    if (batch[i].Ev is { Kind: EvKind.Discarded, Arg: 0, Other: { } dby } && batch[i - 1].Ev is { Kind: EvKind.ToGrave, From: Loc.Hand } pd && pd.Other == dby
+                        && batch[i - 1].Thief == null && batch[i + 1].Ev is { Kind: EvKind.ToGrave, From: Loc.Hand } nd && nd.Other == dby)
+                        batch[i - 1].Together = batch[i].Together = true;
+                // (a Flip effect runs outside a chain, so it has no By: both players drawing back to back is one effect, Morphing Jar)
+                for (int i = 0; i + 1 < batch.Count; i++)
+                    if (batch[i].Ev is { Kind: EvKind.Drew } da && batch[i + 1].Ev is { Kind: EvKind.Drew } db
+                        && (batch[i].By != null && batch[i].By == batch[i + 1].By || da.Arg == 0 && db.Arg == 0 && da.Player != db.Player))
+                        batch[i].Together = true;
+                // Monsters Special Summoned in a row by one effect (Cyber Jar) land together.
+                for (int i = 0; i + 1 < batch.Count; i++)
+                    if (batch[i].Ev is { Kind: EvKind.Summoned, Arg: (int)SummonKind.Special } && batch[i + 1].Ev is { Kind: EvKind.Summoned, Arg: (int)SummonKind.Special })
+                        batch[i].Together = true;
                 // Several cards answering one event (a Standby Phase with a Graveyard full of them): one chain, numbered.
                 foreach (var g in batch.Where(x => x.Ev?.Kind == EvKind.Triggered && x.Cause != null).GroupBy(x => x.Cause).Where(g => g.Count() > 1))
                 {
@@ -973,7 +1026,7 @@ void fragment() {
                     l[0].Group = l.Select(x => x.Ev!.Card!).ToList();
                     foreach (var x in l) x.InGroup = true;
                 }
-                foreach (var s in batch) { if (surrendered) throw new OperationCanceledException(); await Play(s); }
+                foreach (var s in batch) { if (surrendered) throw new OperationCanceledException(); if (moveTrace) GD.Print($"step {Time.GetTicksMsec()} {s.Ev?.Kind} {s.Ev?.Card?.Name}{(s.Together ? " +" : "")}"); await Play(s); }
                 if (SigCheckOn) { await Wait(1.6); VerifyBoard($"t{D.Turn} {D.Phase}"); }
                 if (D.Over) break;
                 var p = D.Pending!;
@@ -991,8 +1044,9 @@ void fragment() {
                 else if (Mine(p.Player) && !autoplay) cmd = await Human(p);   // the sandbox's ME mode answers for the rival too
                 else
                 {
-                    // A beat before each rival move so you can follow what it does.
-                    if (p.Player != Me && p.Kind is Ask.Main or Ask.Battle) await Wait(0.8);
+                    // A beat before each CPU move so you can follow what it does. Not in LAN: the opponent's PC doesn't wait,
+                    // so each beat put you 0.8 s further behind them (up to 7 s in a busy turn; playtest 2026-11-30).
+                    if (p.Player != Me && !Lan.On && p.Kind is Ask.Main or Ask.Battle) await Wait(0.8);
                     // Seer can think for a second or so: off the main thread so the field keeps animating (it only reads D).
                     thinking = true;
                     try { cmd = p.Player != Me ? (Lan.On ? await Remote() : await Task.Run(() => cpu.Decide(D))) : Bot(p); }
@@ -1007,6 +1061,8 @@ void fragment() {
                 }
                 if (surrendered) throw new OperationCanceledException();
                 if (lanOver) return;
+                // dev (`--lansurrender`, LAN autoplay tests): give up on your first move from turn 2, for quick duels
+                if (lanSurrender && Lan.On && Mine(p.Player) && D.Turn >= 2) { Surrender(); throw new OperationCanceledException(); }
                 if (Lan.On && p.Player == Me) Lan.Link!.Send(new LanLink.Msg { T = "cmd", P = cmd.Player, Picks = cmd.Picks });
                 if (Lan.On && p.Player != Me)
                 {
@@ -1042,7 +1098,7 @@ void fragment() {
                 Lan.Record(w);
                 Lan.LastDp = D.Turn >= 4 ? Shop.Earn(1, w == 0) : 0;
                 if (Lan.LastDp > 0) { Session.Profile.Dp += Lan.LastDp; Session.Save(); }
-                Transition.Go(this, "res://ui/LanLobby.tscn"); return;
+                Transition.Go(this, Lan.AfterDuel); return;
             }
             // Mid-match: side-decking before the next duel; results only once the match (or single duel) is over.
             Shop.Observe(Session.Profile, D);   // the rival's revealed cards go on sale
@@ -1057,7 +1113,12 @@ void fragment() {
         catch (Exception e) { GD.PrintErr(e.ToString()); }
     }
 
-    async Task Wait(double s) => await ToSignal(GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
+    async Task Wait(double s)
+    {
+        int gen = labGen;
+        await ToSignal(GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
+        if (gen != labGen) throw new LabCut();   // a lab sample cut short by a click (labGen never moves in a duel)
+    }
 
     // Duel speed scales the whole clock (waits, tweens, timers alike), so faster speeds never overlap animations.
     public override void _ExitTree() { Godot.Engine.TimeScale = 1; Godot.Engine.MaxFps = 0; base._ExitTree(); }
@@ -1216,7 +1277,7 @@ void fragment() {
             else if (s.Ev.Kind == EvKind.ToGrave && s.Ev.From == Loc.Hand && s.Thief is { } thief && views.TryGetValue(thief.Uid, out var tv) && tv.Root.Visible && tv.S.Loc is Loc.Monster or Loc.Spell or Loc.Field)
             {
                 // Thief's pull: the effect's card glows, a stream reaches the card in the hand and yanks it out, face-up.
-                GoldRays(tv);
+                if (!GlowedNow(thief)) GoldRays(tv);   // its Triggered step may have just glowed it (Robbin' Goblin glowed twice)
                 await Wait(0.5);
                 SoulStream(tv.Root.GlobalPosition + Vector3.Up * 0.1f, lv.Root.GlobalPosition, 14, FxViolet, 0.6, 0.6f);
                 await Wait(0.6);
@@ -1294,7 +1355,7 @@ void fragment() {
         if (s.Chain == 0) await FieldWorldSync();   // the face-up Field Spell's built world (DuelField.FxLab.CityKit.cs)
         double wait = s.Ev == null ? 0 : Flair(s.Ev, s);
         if (sigTask != null) { var t = sigTask; sigTask = null; await t; wait = 0.2; }   // a signature effect: the replay goes on when it is done
-        await Wait(s.Together ? 0.05 : Math.Max(wait, moved > 0 ? 0.45 + (moved - 1) * 0.1 : 0.04) + extra);
+        await Wait(s.Together ? (discarded != null ? 0 : 0.05) : Math.Max(wait, moved > 0 ? 0.45 + (moved - 1) * 0.1 : 0.04) + extra);
     }
 
     string? lastReveal;

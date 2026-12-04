@@ -158,7 +158,8 @@ public partial class DuelField
             bv.Root.Visible = true;   // a card under the top of the Graveyard pile phases out too
             int pile = s.Cards[bc.Uid].Side;
             if (OS.IsDebugBuild()) GD.Print($"sig: {bc.Name} banished (phase out)");
-            await BanishOn(bv, pile);
+            var gone = BanishOn(bv, pile);
+            if (!s.Together) await gone;   // a pile banished at once: the rest phase out alongside the last one
             return (false, null);   // it is a sheet now: KeepSheetedHidden puts the card on the banished pile
         }
         if (by == null) return (false, null);
@@ -168,8 +169,10 @@ public partial class DuelField
             if (by.Name == "Change of Heart") { var heart = await HeartBeats(cv); return (true, () => sigTask = HeartCarry(cv, heart, 0.9)); }
             if (by.Name == "Brain Control" && V(by) is { } bcv) { if (OS.IsDebugBuild()) GD.Print("sig: Brain Control"); await BrainControlOn(bcv, cv); return (true, () => sigTask = BrainControlEnd(cv)); }
         }
-        // Monster Reborn: the monster comes apart in the Graveyard and builds back on its zone (no other arrival)
-        if (by.Name == "Monster Reborn" && e is { Kind: EvKind.Summoned, Card: { } rc } && V(rc) is { } rv && rv.S.Loc == Loc.Grave)
+        // Monster Reborn: the monster comes apart in the Graveyard and builds back on its zone (no other arrival);
+        // a monster with its own arrival (Gods, Dark Magician...) plays that instead (2026-12-03 playtest)
+        if (by.Name == "Monster Reborn" && e is { Kind: EvKind.Summoned, Card: { } rc } && V(rc) is { } rv && rv.S.Loc == Loc.Grave
+            && !(s.Cards[rc.Uid].Up && (GodNames.Contains(rc.Name) || SummonFx.ContainsKey(rc.Name))))
         {
             sigShown.Add(rc.Uid); if (OS.IsDebugBuild()) GD.Print("sig: Monster Reborn");
             await RebornOn(rv, s.Cards[rc.Uid]);
@@ -219,8 +222,12 @@ public partial class DuelField
                 SandboxPut(CardDb.Shared.Named("Mystical Elf"), 1, "SET MONSTER");
                 if (card == "Dark Hole") SandboxPut(CardDb.Shared.Named("Celtic Guardian"), 0, "ATTACK");
                 liveMove = Is(Act.Activate, card); break;
-            case "Pot of Greed":
+            case "Pot of Greed" or "Card Destruction":
                 liveMove = Is(Act.Activate, card); break;
+            case "Morphing Jar":
+                SandboxPut(CardDb.Shared.Named(card), 0, "SET MONSTER");
+                foreach (var n in new[] { "Gaia The Fierce Knight", "Battle Ox" }) SandboxPut(CardDb.Shared.Named(n), 1, "ATTACK");
+                liveMove = Is(Act.EndTurn); break;   // the rival attacks into it
             case "Monster Reborn":
                 SandboxPut(CardDb.Shared.Named("Dark Magician"), 0, "GRAVEYARD");
                 liveMove = Is(Act.Activate, card); break;

@@ -369,7 +369,8 @@ public static partial class Scripts
         }
         Spell("Sage's Stone", async x => { await SummonPick(x, x.My.Hand.Concat(x.My.Deck).Where(c => c.Name == "Dark Magician"), "Special Summon Dark Magician"); x.D.Shuffle(x.Me); },
             x => x.MyMonsters().Any(m => m.FaceUp && Scripts.NameOf(m) == "Dark Magician Girl") && x.My.Hand.Concat(x.My.Deck).Any(c => c.Name == "Dark Magician"));
-        Spell("Sakuretsu Armor", async x => { if (x.D.Attacker is { Loc: Loc.Monster } a) await x.D.Destroy(a, x.Self); }, AttackOnMe);
+        // 2026-12-03: targets the attacker at activation (x.T), so Different Dimension Dragon sees a targeted Trap.
+        Spell("Sakuretsu Armor", async x => { if (x.T0 is { Loc: Loc.Monster } a) await x.D.Destroy(a, x.Self); }, AttackOnMe, async x => x.T.Add(x.Ev!.Card!));
         Spell("Salvage", async x => { foreach (var t in x.T.Where(t => t.Loc == Loc.Grave).ToList()) await x.D.ToHand(t, x.Self); },
             x => x.Targetable(x.My.Grave.Where(c => c.Data.IsMonster && c.Data.Attribute == "WATER" && c.Data.Atk is >= 0 and <= 1500)).Count() >= 2,
             async x => x.T.AddRange(await x.PickN(x.Targetable(x.My.Grave.Where(c => c.Data.IsMonster && c.Data.Attribute == "WATER" && c.Data.Atk is >= 0 and <= 1500)), 2, 2, "Target 2 WATER monsters")));

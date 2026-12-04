@@ -9,11 +9,14 @@ public static partial class Scripts
     /// whose total Levels equal (exact) or reach its Level; `graveMat` adds GY monsters that are banished instead (Chaos Form).
     internal static IEnumerable<Card> RitualTargets(Ctx x, Func<Card, bool> mon, bool exact, Func<Card, bool>? graveMat = null) =>
         x.My.Hand.Where(m => m.Data.IsRitual && mon(m) && x.D.CanSpecialSummon(m, x.Me, SummonKind.Ritual, x.Self, ignoreZones: true)
-            && (exact ? SubsetSum(RitualMats(x, m, graveMat).Select(c => x.D.Level(c)), x.D.Level(m)) : RitualMats(x, m, graveMat).Sum(c => x.D.Level(c)) >= x.D.Level(m))
+            && (Raven(x, m, graveMat) != null || (exact ? SubsetSum(RitualMats(x, m, graveMat).Select(c => x.D.Level(c)), x.D.Level(m)) : RitualMats(x, m, graveMat).Sum(c => x.D.Level(c)) >= x.D.Level(m)))
             && (x.D.FreeMonsterZones(x.Me) > 0 || RitualMats(x, m, graveMat).Any(c => c.Loc == Loc.Monster)));
 
     static List<Card> RitualMats(Ctx x, Card m, Func<Card, bool>? graveMat) =>
         x.My.Hand.Where(h => h != m && h.Data.IsMonster).Concat(x.D.Tributable(x.Me)).Concat(graveMat == null ? Enumerable.Empty<Card>() : x.My.Grave.Where(graveMat)).ToList();
+
+    /// Ritual Raven: "If you Ritual Summon a DARK Ritual Monster, this 1 card can be used as the entire Tribute."
+    static Card? Raven(Ctx x, Card m, Func<Card, bool>? graveMat) => x.D.Attr(m) == "DARK" || m.Data.Attribute == "DARK" ? RitualMats(x, m, graveMat).FirstOrDefault(c => c.Name == "Ritual Raven" && c.Loc != Loc.Grave) : null;
 
     internal static async Flow<bool> RitualSummon(Ctx x, Func<Card, bool> mon, bool exact, Func<Card, bool>? graveMat = null)
     {
@@ -22,7 +25,8 @@ public static partial class Scripts
         var mats = RitualMats(x, m, graveMat);
         int lv = x.D.Level(m);
         List<Card> used;
-        if (exact) used = await PickLevels(x, mats, lv, $"Tribute for {m.Name}");
+        if (Raven(x, m, graveMat) is { } raven && await x.Ask("Use Ritual Raven as the entire Tribute?")) used = new() { raven };
+        else if (exact) used = await PickLevels(x, mats, lv, $"Tribute for {m.Name}");
         else
         {
             used = new();

@@ -248,7 +248,8 @@ public abstract partial class MenuBase : Control
         if (!OS.HasFeature("editor")) return;
         worldRecorded ??= Godot.FileAccess.FileExists(WorldsFile) ? Godot.FileAccess.GetFileAsString(WorldsFile).Split(WarmSep, StringSplitOptions.RemoveEmptyEntries).ToHashSet() : new();
         var entry = WorldTag + "\n" + code;
-        if (worldRecorded.Add(entry)) File.AppendAllText(ProjectSettings.GlobalizePath(WorldsFile), entry + WarmSep);
+        if (worldRecorded.Add(entry))
+            try { File.AppendAllText(ProjectSettings.GlobalizePath(WorldsFile), entry + WarmSep); } catch (IOException) { worldRecorded.Remove(entry); }
     }
 
     /// Queues the shaders of these cards' Field Spell worlds for warming (cards without a world are skipped).
@@ -271,7 +272,8 @@ public abstract partial class MenuBase : Control
         if (!OS.HasFeature("editor")) return;
         recorded ??= Godot.FileAccess.FileExists(WarmFile) ? Godot.FileAccess.GetFileAsString(WarmFile).Split(WarmSep, StringSplitOptions.RemoveEmptyEntries).ToHashSet() : new();
         if (!recorded.Add(code)) return;
-        File.AppendAllText(ProjectSettings.GlobalizePath(WarmFile), code + WarmSep);
+        // two editor windows (LAN test) append at once: skip, never let the bookkeeping kill the duel (froze 2026-11-30)
+        try { File.AppendAllText(ProjectSettings.GlobalizePath(WarmFile), code + WarmSep); } catch (IOException) { recorded.Remove(code); }
     }
 
     /// Compiles listed shaders for about `budgetMs` this frame; true once all are done.

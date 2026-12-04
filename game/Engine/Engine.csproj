@@ -22,6 +22,7 @@
     <!-- Remake-authored content (not decoded data). -->
     <EmbeddedResource Include="remastered_decks.json" LogicalName="remastered_decks.json" />
     <EmbeddedResource Include="pool_cards.json" LogicalName="pool_cards.json" />
+    <EmbeddedResource Include="expansion_cards.json" LogicalName="expansion_cards.json" />
     <EmbeddedResource Include="ai_value.json" LogicalName="ai_value.json" Condition="Exists('ai_value.json')" />
   </ItemGroup>
 </Project>

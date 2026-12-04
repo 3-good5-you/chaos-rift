@@ -43,6 +43,9 @@ public partial class DuelField
             case "mutual": you = new[] { "Celtic Guardian", "Mystical Elf", "Silver Fang", "Battle Ox", "Feral Imp" }; them = new[] { "Celtic Guardian" }; break;
             case "exodia": you = new[] { "Exodia the Forbidden One", "Left Arm of the Forbidden One", "Right Arm of the Forbidden One", "Left Leg of the Forbidden One", "Celtic Guardian", "Mystical Elf", "Right Leg of the Forbidden One" }; them = new[] { "Gemini Elf", "Battle Ox" }; break;
             case not null when scenario.StartsWith("sig:"): you = new[] { scenario[4..], "Battle Ox", "Silver Fang", "Mystical Elf", "Battle Ox" }; them = new[] { "Gemini Elf" }; break;
+            case "reborn": you = new[] { "Mystical Elf", "Dark Hole", "Monster Reborn", "Battle Ox", "Feral Imp" }; them = new[] { "Gemini Elf", "Battle Ox" }; break;
+            case "fiberjar2": you = new[] { "Fiber Jar", "Bottomless Trap Hole", "Silver Fang", "Soul Release", "Mystical Elf", "Feral Imp", "Battle Ox" }; them = new[] { "Gemini Elf", "Battle Ox", "Gemini Elf", "Mystical Elf", "Silver Fang" }; break;
+            case "fiberjar": you = new[] { "Fiber Jar", "Silver Fang", "Dark Hole", "Mystical Elf", "Battle Ox", "Feral Imp" }; them = new[] { "Gemini Elf", "Battle Ox" }; break;
             case "fusion": you = new[] { "Flame Manipulator", "Masaki the Legendary Swordsman", "Polymerization", "Mystical Elf", "Silver Fang" }; them = new[] { "Gemini Elf" }; break;
             case not null when stage != null: you = stage.You; them = stage.Them; break;
             default: you = new[] { "Feral Imp", "Sword of Dark Destruction", "Yami", "Celtic Guardian", "Axe of Despair", "Mystical Elf" }; them = new[] { "Shining Abyss" }; break;
@@ -129,6 +132,29 @@ public partial class DuelField
                 Do(Is(Act.Summon, "Gemini Elf")); Do(Is(Act.EndTurn));
                 Do(Is(Act.Summon, "Masaki the Legendary Swordsman"));
                 Do(Is(Act.Activate, "Polymerization"));          // stops at the Fusion prompts: they and the summon play live
+                break;
+            case "reborn":   // Monster Reborn's pick with both Graveyards in it: the YOURS / OPPONENT tags
+                Do(Is(Act.Summon, "Mystical Elf")); Do(Is(Act.EndTurn));
+                Do(Is(Act.Summon, "Gemini Elf")); Do(Is(Act.ToBattle)); Do(Is(Act.Attack, "Gemini Elf", "Mystical Elf")); Do(Is(Act.ToMain2)); Do(Is(Act.EndTurn));
+                Do(Is(Act.Activate, "Dark Hole")); Do(Is(Act.Activate, "Monster Reborn"));   // stops at the pick
+                break;
+            case "fiberjar2":   // Fiber Jar with cards already in both Graveyards and banished (banished ones must stay put)
+                Do(Is(Act.Set, "Fiber Jar")); Do(Is(Act.SetSpell, "Bottomless Trap Hole")); Do(Is(Act.EndTurn));
+                Do(Is(Act.Summon, "Gemini Elf")); Do(Is(Act.Activate, "Bottomless Trap Hole")); Do(Is(Act.EndTurn));   // their Gemini Elf banished
+                Do(Is(Act.Summon, "Silver Fang")); Do(Is(Act.EndTurn));
+                Do(Is(Act.Summon, "Battle Ox")); Do(Is(Act.ToBattle)); Do(Is(Act.Attack, "Battle Ox", "Silver Fang")); Do(Is(Act.ToMain2)); Do(Is(Act.EndTurn));   // Silver Fang to your GY
+                Do(Is(Act.Activate, "Soul Release"));
+                while (D.Pending is { Kind: not Ask.Main } sr) D.Submit(new Command(sr.Player, sr.Kind == Ask.Pick ? Enumerable.Range(0, Math.Max(1, sr.Min)).ToArray() : new[] { sr.Kind == Ask.Respond ? sr.Options.Count - 1 : 0 }));
+                Do(Is(Act.EndTurn));
+                Do(Is(Act.Summon, "Gemini Elf")); Do(Is(Act.ToBattle));
+                liveMove = Is(Act.Attack, "Gemini Elf", "Fiber Jar");
+                break;
+            case "fiberjar":   // 2026-12-03 playtest: Fiber Jar's reset looked jumbled (hand -> GY -> hand -> Deck)
+                Do(Is(Act.Set, "Fiber Jar")); Do(Is(Act.SetSpell, "Dark Hole")); Do(Is(Act.EndTurn));
+                Do(Is(Act.Summon, "Gemini Elf")); Do(Is(Act.EndTurn));
+                Do(Is(Act.Summon, "Silver Fang")); Do(Is(Act.EndTurn));
+                Do(Is(Act.Summon, "Battle Ox")); Do(Is(Act.ToBattle)); Do(Is(Act.Attack, "Gemini Elf", "Silver Fang"));
+                liveMove = Is(Act.Attack, "Battle Ox", "Fiber Jar");   // Silver Fang is in the GY; the flip plays live
                 break;
             case "sangan":
                 Do(Is(Act.EndTurn)); Do(Is(Act.Summon, "Sangan")); Do(Is(Act.EndTurn));

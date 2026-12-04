@@ -127,44 +127,53 @@ static class Sweep
         foreach (var d in db.ByIdx.Values.Where(c => c.IsMonster && !c.IsFusion && c.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).GroupBy(c => c.Name).Select(g => g.First()).OrderBy(c => c.Name))
         {
             n++;
-            string text = System.Text.RegularExpressions.Regex.Replace(d.Desc.ToLowerInvariant(), @"\s+", " ");
-            bool noNs = text.Contains("cannot be normal summoned") || text.Contains("cannot be normal summon") || d.IsRitual
-                || text.Contains("must be special summoned") || text.Contains("must first be special summoned") || text.Contains("can only be special summoned")
-                || text.Contains("cannot be summoned") || (text.Contains("special summon this card") && text.Contains("cannot be normal"));
-            bool noRevive = text.Contains("cannot be special summoned") && !text.Contains("cannot be special summoned except") && !text.Contains("cannot be special summoned from the graveyard except")
-                || text.Contains("must be special summoned") && !text.Contains("must be special summoned (from your hand)") && !text.Contains("properly")
-                || text.Contains("cannot be special summoned from the graveyard") || text.Contains("can only be special summoned")
-                || text.Contains("must first be special summoned") || text.Contains("cannot be special summoned except") || (d.IsRitual && !text.Contains("properly"));
-            bool okNs, okSet, okRevive;
-            try
-            {
-                var s = new DuelSetup { Seed = 11, Classic = false, Shuffle = false };
-                var elf = db.Named("Mystical Elf").Idx;
-                s.Main[0].AddRange(new[] { d.Idx, d.Idx }.Concat(Enumerable.Repeat(elf, 38)));
-                s.Main[1].AddRange(Enumerable.Repeat(elf, 40));
-                var x = new Duel(s);
-                var me = x.P(0);
-                foreach (var f in me.Hand.Where(c => c.Data.Idx == elf).Take(3).ToList()) { x.Place(f, 0, Loc.Monster); f.FaceUp = true; }
-                var card = me.Hand.First(c => c.Data.Idx == d.Idx);
-                var opts = x.MainOptions(0, true);
-                okNs = opts.Any(o => o.Card == card && o.Act == Act.Summon);
-                if (Environment.GetEnvironmentVariable("SUMMONS_DEBUG") == "1") Console.WriteLine($"  {x.Pending} | hand {string.Join(",", me.Hand)} | opts {string.Join(" | ", opts)}");
-                okSet = opts.Any(o => o.Card == card && o.Act == Act.Set);
-                var gy = me.Hand.Last(c => c.Data.Idx == d.Idx);
-                me.Hand.Remove(gy); me.Grave.Add(gy); gy.Loc = Loc.Grave;
-                var reborn = me.Deck.First(); // any card of ours as the source; Monster Reborn has no summon condition of its own
-                okRevive = x.CanSpecialSummon(gy, 0, SummonKind.Special, by: x.Cards.FirstOrDefault(c => c.Name == "Monster Reborn") ?? reborn);
-            }
-            catch (Exception e) { Console.WriteLine($"CRASH {d.Name}: {e.GetBaseException().Message}"); bad++; continue; }
-            var notes = new List<string>();
-            if (okNs == noNs) notes.Add(okNs ? "Normal Summon offered, text forbids it?" : "no Normal Summon, text allows it?");
-            if (okSet && noNs) notes.Add("Set offered, text forbids it?");
-            if (okRevive == noRevive) notes.Add(okRevive ? "revive allowed, text forbids it?" : "revive refused, text allows it?");
+            var notes = SummonNotes(d);
+            if (notes == null) { bad++; continue; }
             if (notes.Count == 0) continue;
             bad++;
             Console.WriteLine($"{d.Name} (Lv{d.Level}{(d.Modern ? "" : ", PoC")}): {string.Join("; ", notes)}");
         }
         Console.WriteLine($"summons: {n} monsters, {bad} to look at");
         return 0;
+    }
+
+    /// What looks wrong with a monster's Normal Summon / Set / revive against its text (empty = fine, null = crashed).
+    public static List<string>? SummonNotes(CardData d)
+    {
+        var db = CardDb.Shared;
+        string text = System.Text.RegularExpressions.Regex.Replace(d.Desc.ToLowerInvariant(), @"\s+", " ");
+        bool noNs = text.Contains("cannot be normal summoned") || text.Contains("cannot be normal summon") || d.IsRitual
+            || text.Contains("must be special summoned") || text.Contains("must first be special summoned") || text.Contains("can only be special summoned")
+            || text.Contains("cannot be summoned") || (text.Contains("special summon this card") && text.Contains("cannot be normal"));
+        bool noRevive = text.Contains("cannot be special summoned") && !text.Contains("cannot be special summoned except") && !text.Contains("cannot be special summoned from the graveyard except")
+            || text.Contains("must be special summoned") && !text.Contains("must be special summoned (from your hand)") && !text.Contains("properly")
+            || text.Contains("cannot be special summoned from the graveyard") || text.Contains("can only be special summoned")
+            || text.Contains("must first be special summoned") || text.Contains("cannot be special summoned except") || (d.IsRitual && !text.Contains("properly"));
+        bool okNs, okSet, okRevive;
+        try
+        {
+            var s = new DuelSetup { Seed = 11, Classic = false, Shuffle = false };
+            var elf = db.Named("Mystical Elf").Idx;
+            s.Main[0].AddRange(new[] { d.Idx, d.Idx }.Concat(Enumerable.Repeat(elf, 38)));
+            s.Main[1].AddRange(Enumerable.Repeat(elf, 40));
+            var x = new Duel(s);
+            var me = x.P(0);
+            foreach (var f in me.Hand.Where(c => c.Data.Idx == elf).Take(3).ToList()) { x.Place(f, 0, Loc.Monster); f.FaceUp = true; }
+            var card = me.Hand.First(c => c.Data.Idx == d.Idx);
+            var opts = x.MainOptions(0, true);
+            okNs = opts.Any(o => o.Card == card && o.Act == Act.Summon);
+            if (Environment.GetEnvironmentVariable("SUMMONS_DEBUG") == "1") Console.WriteLine($"  {x.Pending} | hand {string.Join(",", me.Hand)} | opts {string.Join(" | ", opts)}");
+            okSet = opts.Any(o => o.Card == card && o.Act == Act.Set);
+            var gy = me.Hand.Last(c => c.Data.Idx == d.Idx);
+            me.Hand.Remove(gy); me.Grave.Add(gy); gy.Loc = Loc.Grave;
+            var reborn = me.Deck.First(); // any card of ours as the source; Monster Reborn has no summon condition of its own
+            okRevive = x.CanSpecialSummon(gy, 0, SummonKind.Special, by: x.Cards.FirstOrDefault(c => c.Name == "Monster Reborn") ?? reborn);
+        }
+        catch (Exception e) { Console.WriteLine($"CRASH {d.Name}: {e.GetBaseException().Message}"); return null; }
+        var notes = new List<string>();
+        if (okNs == noNs) notes.Add(okNs ? "Normal Summon offered, text forbids it?" : "no Normal Summon, text allows it?");
+        if (okSet && noNs) notes.Add("Set offered, text forbids it?");
+        if (okRevive == noRevive) notes.Add(okRevive ? "revive allowed, text forbids it?" : "revive refused, text allows it?");
+        return notes;
     }
 }

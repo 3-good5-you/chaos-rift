@@ -104,8 +104,10 @@ public abstract partial class RiftMenu
             bool on = d == current;
             var cell = new Vector2(left + arrowW + k % perRow * cellW, top + k / perRow * rowH);
             var at = cell + new Vector2((cellW - cw) / 2, on ? -8 : 0);
-            var box = new Control { MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, pick == null && !on ? 0.45f : 1) };
-            host.AddChild(box);
+            var box = new Control { MouseFilter = MouseFilterEnum.Ignore };
+            // READY dims the other decks: faded as one picture, or the backs and shadow showed through the cover card (2026-11-30)
+            if (pick == null && !on) { var grp = new CanvasGroup { SelfModulate = new Color(1, 1, 1, 0.45f) }; host.AddChild(grp); grp.AddChild(box); }
+            else host.AddChild(box);
             for (int b = 2; b >= 1; b--)
             {
                 var back = Pic(box, UI.Cosmetics.Back(P.Back, 256), at + new Vector2(b * cw * 0.05f, -b * cw * 0.04f), new Vector2(cw, ch));

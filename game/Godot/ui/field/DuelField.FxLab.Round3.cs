@@ -443,7 +443,16 @@ public partial class DuelField
         w.AddThemeFontSizeOverride("font_size", 60);
         var y = PreWord(ps, rivalFirst ? "you go second" : "you go first", true, H * 0.75f - 30, 36);
         Sfx("G_rps_choose");
-        await Wait(1.8);
+        await Wait(0.9);
+        // like your own pick (2026-12-04): the side you play floods the screen, white when you open, dark when they do
+        PreBurst(ps);
+        PreRift(ps, rivalFirst ? -0.15f : 1.15f, 0.55);
+        var (keep, gone) = rivalFirst ? (w, y) : (y, w);
+        gone.CreateTween().TweenProperty(gone, "modulate:a", 0f, 0.3);
+        if (!rivalFirst) keep.Text = "YOU GO FIRST";
+        keep.AddThemeFontSizeOverride("font_size", 60);
+        keep.CreateTween().TweenProperty(keep, "position:y", H / 2 - keep.Size.Y / 2, 0.45).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        await Wait(1.6);
         w.QueueFree(); y.QueueFree();
         return !rivalFirst;
     }

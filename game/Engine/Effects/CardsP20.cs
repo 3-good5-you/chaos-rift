@@ -339,7 +339,7 @@ public static partial class Scripts
         {
             var s = Spell("Rare Metalmorph", async x =>
             {
-                if (x.T0 is not { Loc: Loc.Monster } t || !x.Self.OnField) return;
+                if (x.T0 is not { Loc: Loc.Monster } t || !x.Self.OnField) { await Unbound(x); return; }
                 Tie(x, t); x.Self.Vars["stay"] = 1;
             }, x => x.Targetable(x.D.FaceUpMonsters.Where(m => x.IsRace(m, "Machine"))).Any(), async x => await x.Target(x.D.FaceUpMonsters.Where(m => x.IsRace(m, "Machine")), "Target which Machine?"));
             s.Stats = (x, c, st) => { if (x.Self.Var("stay") == 1 && c == TiedMonster(x)) st.Add(500, 0); };

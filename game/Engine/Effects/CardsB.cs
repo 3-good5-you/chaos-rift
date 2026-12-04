@@ -69,7 +69,7 @@ public static partial class Scripts
             var s = Continuous("Goblin Fan");
             bool Hit(Ctx x, Card? c) => c != null && c.Valid() && c.Summoned == SummonKind.Flip && c.SummonTurn == x.D.Turn && c.Data.Level <= 2;
             s.Forbid = (x, q, c) => q == Q.Negate && Hit(x, c);
-            s.On = async (x, e) => { if (e.Kind == EvKind.Summoned && e.Summoned(SummonKind.Flip) && Hit(x, e.Card)) await x.D.Destroy(e.Card!, x.Self); };
+            s.On = async (x, e) => { if (e.Kind == EvKind.Summoned && x.Self.OnField && e.Summoned(SummonKind.Flip) && Hit(x, e.Card)) await x.D.Destroy(e.Card!, x.Self); };   // 2026-12-04: only on the field, not from the GY
         }
         {
             string[] destroyers = { "Harpie's Feather Duster", "Heavy Storm", "Mystical Space Typhoon", "Dust Tornado", "Remove Trap", "Nobleman of Extermination", "Final Destiny", "Breaker the Magical Warrior" };
@@ -175,7 +175,8 @@ public static partial class Scripts
         }, x => x.AllSpells().Any(c => c != x.Self));
         Continuous("Gravekeeper's Servant").On = async (x, e) =>
         {
-            if (e.Kind == EvKind.AttackDeclared && e.Player == x.Opp && x.Their.Deck.Count > 0) await x.D.MoveTo(x.Their.Deck[0], Loc.Grave, by: x.Self);
+            // 2026-12-04: only while on the field (it kept milling from the GY after being destroyed)
+            if (e.Kind == EvKind.AttackDeclared && x.Self.OnField && e.Player == x.Opp && x.Their.Deck.Count > 0) await x.D.MoveTo(x.Their.Deck[0], Loc.Grave, by: x.Self);
         };
         {
             var s = Spell("Curse of Fiend", async x =>
@@ -193,7 +194,7 @@ public static partial class Scripts
         {
             var s = Continuous("Toll");
             s.Forbid = (x, q, c) => q == Q.Attack && c != null && x.D.P(c.Controller).Lp <= 500;
-            s.On = async (x, e) => { if (e.Kind == EvKind.AttackDeclared) x.D.Pay(e.Player, 500); };
+            s.On = async (x, e) => { if (e.Kind == EvKind.AttackDeclared && x.Self.OnField) x.D.Pay(e.Player, 500); };   // 2026-12-04: not from the GY
         }
         Spell("Final Destiny", async x => await x.D.Destroy(x.D.FieldCards.Where(c => c != x.Self).ToList(), x.Self),
             x => x.My.Hand.Count(c => c != x.Self) >= 5 && x.D.FieldCards.Any(c => c != x.Self),
@@ -283,18 +284,18 @@ public static partial class Scripts
             // both players' top 5 are shown first, then each card is placed in turn (yours, then theirs)
             var tops = new[] { x.Me, x.Opp }.Select(p => (p, x.D.P(p).Deck.Take(5).ToList())).ToList();
             foreach (var (_, top) in tops) { x.D.Reveal(0, top); x.D.Reveal(1, top); }
+            // positions are all picked first, then every monster lands at once (playtest 2026-12-04: one by one was slow)
+            var plan = new List<(Card c, int p, bool set)>();
             foreach (var (p, top) in tops)
             {
+                int free = x.D.FreeMonsterZones(p);
                 foreach (var c in top)
-                {
-                    if (c.Data.IsMonster && c.Data.Level <= 4 && !c.Data.IsFusion && !c.Data.IsRitual && x.D.FreeMonsterZones(p) > 0)
-                    {
-                        bool set = await x.D.ChoosePosition(p, c, allowSet: true);
-                        await x.D.SpecialSummon(c, p, set, faceUp: !set, by: x.Self);
-                    }
-                    else await x.D.MoveTo(c, Loc.Hand, by: x.Self);   // already shown: no second reveal (ToHand's)
-                }
+                    if (c.Data.IsMonster && c.Data.Level <= 4 && !c.Data.IsFusion && !c.Data.IsRitual && free-- > 0)
+                        plan.Add((c, p, await x.D.ChoosePosition(p, c, allowSet: true)));
             }
+            foreach (var (c, p, set) in plan) await x.D.SpecialSummon(c, p, set, faceUp: !set, by: x.Self);
+            foreach (var (_, top) in tops)
+                foreach (var c in top.Where(c => plan.All(q => q.c != c))) await x.D.MoveTo(c, Loc.Hand, by: x.Self);   // already shown: no second reveal (ToHand's)
         });
         OnBattleDeath("Giant Germ", async x =>
         {
@@ -348,20 +349,22 @@ public static partial class Scripts
         {
             foreach (var p in new[] { x.Opp, x.Me })
             {
-                var t = await x.D.PickOne(p, x.D.P(p).Grave.Where(c => c.Data.IsMonster), "Special Summon 1 monster face-down", x.Self);
+                var t = await x.D.PickOne(p, x.D.P(p).Grave.Where(c => c.Data.IsMonster && x.D.CanSpecialSummon(c, p, by: x.Self)), "Special Summon 1 monster face-down", x.Self);
                 if (t != null) await x.D.SpecialSummon(t, p, true, faceUp: false, by: x.Self);
             }
         }, x => x.My.Grave.Any(c => c.Data.IsMonster) && (!x.Classic || x.Their.Grave.Any(c => c.Data.IsMonster)) && x.D.FreeMonsterZones(x.Me) > 0);
+        // 2026-12-03 playtest: Call of the Haunted listed monsters that can't be Special Summoned (Summoning conditions).
+        static bool Revivable(Ctx x, Card c) => c.Data.IsMonster && x.D.CanSpecialSummon(c, x.Me, by: x.Self);
         static Script Burial(string name, bool payCost)
         {
             var s = Spell(name, async x =>
             {
-                var t = await x.Pick(x.My.Grave.Where(c => c.Data.IsMonster), "Special Summon which monster?");
+                var t = await x.Pick(x.My.Grave.Where(c => Revivable(x, c)), "Special Summon which monster?");
                 if (t == null || !await x.D.SpecialSummon(t, x.Me, false, by: x.Self)) return;
                 x.Self.Vars["stay"] = 1;
                 x.D.Flags[$"burial{x.Self.Uid}"] = t.Uid + 1;
                 if (name == "Premature Burial") await x.D.Equip(x.Self, t);
-            }, x => (!payCost || x.My.Lp > 800) && x.D.FreeMonsterZones(x.Me) > 0 && x.My.Grave.Any(c => c.Data.IsMonster),
+            }, x => (!payCost || x.My.Lp > 800) && x.My.Grave.Any(c => Revivable(x, c)),
             payCost ? async x => x.D.Pay(x.Me, 800) : null);
             s.On = async (x, e) =>
             {

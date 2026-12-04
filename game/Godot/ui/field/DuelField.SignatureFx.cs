@@ -377,28 +377,217 @@ public partial class DuelField
         FxQuad(GroundGlowFx, t.Root.GlobalPosition with { Y = 0.02f }, new Vector2(1.3f, 1.3f), 0.6, new Color(0.75f, 0.5f, 1f)); Cue("land");
     }
 
-    // ---------------------------------------------------------------- Magic Cylinder: twin cylinders
+    // ---------------------------------------------------------------- Magic Cylinder: the two cannons
 
-    /// One cylinder opens in front of the defender (`guard`, toward the attacker) and swallows the attack; the other
-    /// appears beside the attacker and fires it at `hitSide`'s LP. `lp` (lab only): show the LP drop.
+    const string CylLacCode = @"shader_type spatial;
+render_mode cull_disabled;
+uniform float glow = 0.0;
+void fragment() {
+  vec2 uv = vec2(UV.x + TIME * 0.04, UV.y) * vec2(10.0, 4.0); vec2 id = floor(uv);
+  vec2 cell = fract(uv + vec2(mod(id.y, 2.0) * 0.5, 0.0)) - 0.5;
+  float a = atan(cell.y, cell.x); float r = length(cell);
+  float star = smoothstep(0.02, 0.0, r - (0.12 + 0.07 * cos(a * 5.0)));
+  float band = step(0.47, UV.y) * step(UV.y, 0.53) + step(0.08, UV.y) * step(UV.y, 0.11) + step(0.89, UV.y) * step(UV.y, 0.92);
+  float rune = step(0.485, UV.y) * step(UV.y, 0.515) * step(0.5, fract(UV.x * 40.0 - TIME * 0.6));
+  vec3 lac = mix(vec3(0.2, 0.06, 0.38), vec3(0.42, 0.16, 0.7), UV.y);
+  float gold = clamp(star + band, 0.0, 1.0);
+  ALBEDO = mix(lac, vec3(1.0, 0.76, 0.3), gold);
+  METALLIC = mix(0.3, 0.9, gold); ROUGHNESS = mix(0.15, 0.25, gold); CLEARCOAT = 0.8;
+  EMISSION = vec3(1.0, 0.75, 0.3) * (star * (0.3 + glow) + rune * glow * 2.0);
+}";
+
+    /// A Magic Cylinder cannon: Root (place, aim: -Z = the mouth), Pop (pop-in scale and roll), Body (squash and
+    /// stretch along Z), then the meshes. Bulge = the ring that runs down the barrel while a card is inside.
+    sealed class Cyl
+    {
+        public Node3D Root = null!, Pop = null!, Body = null!; public MeshInstance3D Bulge = null!;
+        public ShaderMaterial Lac = null!, Swirl = null!; public Vector3 Dir; public float Size;
+        public Vector3 Mouth => Root.GlobalPosition + Dir * 0.36f * Size * Body.Scale.Z;
+    }
+
+    Cyl MakeCyl(Vector3 at, Vector3 face, float size, double life)
+    {
+        var c = new Cyl { Dir = face.Normalized(), Size = size };
+        c.Root = new Node3D(); world.AddChild(c.Root);
+        c.Root.GlobalTransform = new Transform3D(Basis.LookingAt(c.Dir, Mathf.Abs(c.Dir.Y) > 0.98f ? Vector3.Back : Vector3.Up).Scaled(Vector3.One * size), at);   // straight up: any up hint but Up
+        c.Pop = new Node3D { Scale = Vector3.One * 0.01f }; c.Root.AddChild(c.Pop);
+        c.Body = new Node3D(); c.Pop.AddChild(c.Body);
+        var brass = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.76f, 0.32f), Metallic = 0.95f, Roughness = 0.18f };
+        var star = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.85f, 0.5f), EmissionEnabled = true, Emission = new Color(1f, 0.7f, 0.3f), EmissionEnergyMultiplier = 1.5f };
+        var inner = new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.02f, 0.09f), EmissionEnabled = true, Emission = new Color(0.25f, 0.08f, 0.45f), EmissionEnergyMultiplier = 0.6f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        c.Lac = Shade(CylLacCode);
+        void Add(Mesh m, Material mat, float z, float rx = 90) => c.Body.AddChild(new MeshInstance3D { Mesh = m, MaterialOverride = mat, Position = new Vector3(0, 0, z), RotationDegrees = new Vector3(rx, 0, 0) });
+        Add(new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.3f, Height = 0.6f, RadialSegments = 48, Rings = 4, CapTop = false, CapBottom = false }, c.Lac, 0);   // the barrel
+        Add(new CylinderMesh { TopRadius = 0.27f, BottomRadius = 0.27f, Height = 0.6f, RadialSegments = 48, CapTop = false, CapBottom = false, FlipFaces = true }, inner, 0);
+        Add(new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.36f, Height = 0.08f, RadialSegments = 48, CapTop = false, CapBottom = false }, brass, -0.33f);   // the flared muzzle
+        Add(new TorusMesh { InnerRadius = 0.3f, OuterRadius = 0.39f, Rings = 48, RingSegments = 12 }, brass, -0.37f);
+        Add(new TorusMesh { InnerRadius = 0.28f, OuterRadius = 0.36f, Rings = 48, RingSegments = 12 }, brass, 0.3f);   // the breech: a flat gold-rimmed end
+        Add(new CylinderMesh { TopRadius = 0.31f, BottomRadius = 0.31f, Height = 0.04f, RadialSegments = 48 }, c.Lac, 0.31f);
+        Add(new CylinderMesh { TopRadius = 0.13f, BottomRadius = 0.16f, Height = 0.05f, RadialSegments = 32 }, brass, 0.345f);   // its gold boss
+        Add(new SphereMesh { Radius = 0.06f, Height = 0.12f, RadialSegments = 16, Rings = 8 }, star, 0.38f);
+        c.Bulge = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.26f, OuterRadius = 0.37f, Rings = 40, RingSegments = 14 }, MaterialOverride = c.Lac, RotationDegrees = new Vector3(90, 0, 0), Scale = Vector3.Zero };
+        c.Body.AddChild(c.Bulge);
+        c.Swirl = Shade(FxAdd.Replace(", depth_test_disabled", "") + VortexFx, ("col", new Color(0.55f, 0.3f, 1f)), ("noise", FxNoise), ("col2", new Color(1f, 0.85f, 1f)), ("amt", 3f), ("seed", R(0, 9)));
+        var swirl = new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(0.62f, 0.62f) }, MaterialOverride = c.Swirl, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(0, 0, -0.27f) };
+        c.Body.AddChild(swirl); Run(swirl, c.Swirl, life);
+        // pops in with a barrel roll, then bobs where it hovers
+        var tw = c.Pop.CreateTween().SetParallel();
+        tw.TweenProperty(c.Pop, "scale", Vector3.One, 0.35).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(c.Pop, "rotation:z", Mathf.Tau, 0.45).From(0f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        var p0 = c.Pop.Position;
+        c.Pop.CreateTween().TweenMethod(Callable.From<float>(k => c.Pop.Position = p0 + new Vector3(0, Mathf.Sin(k * 9f) * 0.035f, 0)), 0f, (float)life, life);
+        FxQuad(GroundGlowFx, at with { Y = 0.02f }, new Vector2(1.2f, 1.2f) * size, life, new Color(0.55f, 0.3f, 1f));   // its glow on the table under it
+        for (int i = 0; i < 8; i++) { float a = i * Mathf.Tau / 8; var o = c.Root.GlobalBasis * new Vector3(Mathf.Cos(a) * 0.45f, Mathf.Sin(a) * 0.45f, 0) / size; Ember(at + o, new Color(1f, 0.8f, 0.4f), o.Normalized() * 0.9f, 0.6, 0.045f, 0.2f); }
+        return c;
+    }
+
+    /// Squash/stretch the barrel: `len` along its axis, `rad` across, then spring back.
+    void Squash(Cyl c, float len, float rad, double hit, double back = 0.5)
+    {
+        var tw = c.Body.CreateTween();
+        tw.TweenProperty(c.Body, "scale", new Vector3(rad, rad, len), hit).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(c.Body, "scale", Vector3.One, back).SetTrans(Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
+    }
+
+    /// The lump of a card running down the barrel from z0 to z1 (mouth -0.3, breech 0.3).
+    void BulgeRun(Cyl c, float z0, float z1, double dur, double delay = 0) =>
+        c.Bulge.CreateTween().TweenMethod(Callable.From<float>(k =>
+        {
+            c.Bulge.Position = new Vector3(0, 0, Mathf.Lerp(z0, z1, k));
+            float s = Mathf.Sin(k * Mathf.Pi); c.Bulge.Scale = new Vector3(s, 0.25f + 0.75f * s, s);
+        }), 0f, 1f, dur).SetDelay(delay).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+
+    void CylGone(Cyl c, double delay)
+    {
+        var tw = c.Pop.CreateTween().SetParallel();
+        tw.TweenProperty(c.Pop, "scale", Vector3.One * 0.01f, 0.28).SetDelay(delay).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.In);
+        tw.TweenProperty(c.Pop, "rotation:z", c.Pop.Rotation.Z - Mathf.Tau, 0.28).SetDelay(delay);
+        tw.Chain().TweenCallback(Callable.From(c.Root.QueueFree));
+    }
+
+    /// One cannon appears in front of the defender (`guard`) facing the attacker; the attacking card dives into its
+    /// mouth (sucked in and squeezed), runs down the barrel, and the second cannon, behind the attacker, loads up and
+    /// fires the card out into `hitSide`'s LP; it bounces back home. `lp` (lab only): show the LP drop.
     async Task CylinderOn(View attacker, Vector3 guard, int hitSide, int lp = -1)
     {
-        var ap = attacker.Root.GlobalPosition; var fire = new Color(1f, 0.55f, 0.25f);
-        var toward = (ap - guard) with { Y = 0 };
-        var mouth = guard + toward.Normalized() * 0.55f + Vector3.Up * 0.45f;
-        var them = hitSide == 1 ? new Vector3(2.9f, 0.5f, -2.8f) : new Vector3(-2.9f, 0.5f, 2.8f);   // the LP corner
-        var c2At = ap + new Vector3(0.95f, 0.5f, 0.1f);
-        var c1 = Cylinder2(mouth, -toward, 0.85f);
-        var c2 = Cylinder2(c2At, them - c2At, 0.85f);
-        await Wait(0.35);
-        var lip = mouth + toward.Normalized() * 0.4f;
-        Orb(Line(ap + Vector3.Up * 0.2f, lip, 0.1f), fire, 0.35, 0.7f, () => { FxQuad(CoreGlowFx, lip, new Vector2(0.8f, 0.8f), 0.2, fire, Bill); Snd("SE_CARD_ST_BREAK"); });
-        await Wait(0.6);
-        var muzzle = c2At + (them - c2At).Normalized() * 0.42f;
-        FxQuad(CoreGlowFx, muzzle, new Vector2(0.8f, 0.8f), 0.25, fire, Bill);
-        Orb(Line(muzzle, them, 0.15f), fire, 0.28, 0.9f, () => { Explosion(them with { Y = 0.25f }, 0.45f); if (lp >= 0) LpHit(hitSide, 8000, 8000 - lp); });
-        await Wait(0.45);
-        foreach (var c in new[] { c1, c2 }) { var tw = c.CreateTween(); tw.TweenProperty(c, "scale", Vector3.One * 0.01f, 0.25).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.In); tw.TweenCallback(Callable.From(c.QueueFree)); }
+        var violet = new Color(0.6f, 0.35f, 1f); var gold = new Color(1f, 0.78f, 0.4f);
+        var start = attacker.Root.GlobalTransform; var ap = start.Origin with { Y = 0 };
+        var toward = ((ap - guard) with { Y = 0 }).Normalized();   // defender -> attacker
+        var them = hitSide == 1 ? new Vector3(2.9f, 0.35f, -2.8f) : new Vector3(-2.9f, 0.35f, 2.8f);   // the LP corner
+        var camUp = cam.GlobalBasis.Z;   // a flying card turns its face to the camera
+        Basis Along(Vector3 t) => Basis.LookingAt(t.Normalized(), camUp);
+        // both stand like mortars, mouths up (the portal faces the camera): A between the rows in front of the
+        // defender leaning to the attacker, B over the attacker's back row leaning to where it will fire
+        var aAt = guard with { Y = 0 } + toward * 0.62f + Vector3.Up * 0.4f;
+        var bAt = ap + toward * 0.95f + Vector3.Up * 0.4f;
+        const float lob = 0.75f;   // how high the shot arcs
+        Vector3 Shot(Vector3 from, float k) => from.Lerp(them, k) + Vector3.Up * Mathf.Sin(k * Mathf.Pi) * lob;
+        var aDir = toward * 0.55f + Vector3.Up; var bDir = Shot(bAt, 0.02f) - bAt;
+        const double life = 2.6;
+        var a = MakeCyl(aAt, aDir, 0.8f, life);
+        await Wait(0.15);
+        var b = MakeCyl(bAt, bDir, 0.8f, life);
+        // the card leaves its zone (the real one waits at home, unseen)
+        Place(attacker, attacker.S);
+        var tex = attacker.Face.AlbedoTexture;
+        attacker.Root.Visible = false; attacker.Stat.Visible = false;
+        var s = NewSheet(tex, start);
+        await Wait(0.2);
+        // A breathes in: stretches up toward the card, mouth wide, its swirl speeds up
+        Squash(a, 1.25f, 1.15f, 0.22, 0.01);
+        Anim(a.Swirl, "amt", 3f, 10f, 0.3);
+        var mouthA = a.Mouth; var over = mouthA + a.Dir * 0.2f;
+        Vector3 Leap(float k) => start.Origin.Lerp(over, k) + Vector3.Up * Mathf.Sin(k * Mathf.Pi) * 0.8f;
+        var wind = start.Origin - ((Leap(0.05f) - start.Origin) with { Y = 0 }).Normalized() * 0.2f + Vector3.Up * 0.05f;   // a little crouch back first
+        await Tw(s.Mi, 0.16, k => s.Mi.GlobalTransform = start.InterpolateWith(new Transform3D(start.Basis, wind), Ease(k)));
+        Snd("SE_ATTACK_A_WIND_DEFAULT_01");
+        await Tw(s.Mi, 0.34, k =>
+        {
+            float e = Mathf.Lerp(k, k * k, 0.5f), st = 1 + 0.5f * Mathf.Sin(k * Mathf.Pi);
+            var p = Leap(e); var tan = Leap(Mathf.Min(1, e + 0.02f)) - Leap(Mathf.Max(0, e - 0.02f));
+            var fly = new Transform3D(Along(tan) * Basis.FromScale(new Vector3(1 / st, 1, st)), p);
+            s.Mi.GlobalTransform = k < 0.25f ? new Transform3D(start.Basis, p).InterpolateWith(fly, k / 0.25f) : fly;
+            if (GD.Randf() < 0.5f) Ember(p, violet, Vector3.Zero, 0.35, 0.04f, 0);
+        });
+        var flyB = Along(-a.Dir);
+        // gulp: the card is squeezed into the mouth, the barrel bulges and swallows it
+        Snd("SE_EXCLUSION_ABSORB");
+        var inA = a.Mouth + a.Dir * -0.3f;
+        _ = Tw(s.Mi, 0.14, k => s.Mi.GlobalTransform = new Transform3D(flyB * Basis.FromScale(new Vector3(Mathf.Lerp(0.8f, 0.12f, k), 1, Mathf.Lerp(1.5f, 0.3f, k))), over.Lerp(inA, k)));
+        Squash(a, 0.72f, 1.32f, 0.1, 0.55);
+        BulgeRun(a, -0.3f, 0.3f, 0.4, 0.08);
+        FxQuad(CoreGlowFx, mouthA, new Vector2(0.9f, 0.9f), 0.25, violet, Bill);
+        FxQuad(RingFx, mouthA, new Vector2(1.1f, 1.1f), 0.35, violet, Basis.LookingAt(a.Dir, Vector3.Up));
+        Anim(a.Lac, "glow", 0f, 1.2f, 0.2); Anim(a.Lac, "glow", 1.2f, 0f, 0.5, 0.3);
+        await Wait(0.16);
+        s.Mi.Visible = false;
+        await Wait(0.3);
+        // B loads: squashes back, trembles, the lump runs up to its mouth, its runes light
+        Anim(b.Lac, "glow", 0f, 1.5f, 0.35); Anim(b.Swirl, "amt", 3f, 14f, 0.35);
+        var bt = b.Body.CreateTween();
+        bt.TweenProperty(b.Body, "scale", new Vector3(1.4f, 1.4f, 0.55f), 0.3).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        b.Pop.CreateTween().TweenMethod(Callable.From<float>(k => b.Pop.Rotation = b.Pop.Rotation with { X = R(-1, 1) * 0.09f * k, Y = R(-1, 1) * 0.09f * k }), 0f, 1f, 0.3);
+        BulgeRun(b, 0.3f, -0.3f, 0.3);
+        await Wait(0.32);
+        // FIRE: the barrel shoots long, the mouth flares, it kicks back; the card bursts out stretched
+        b.Pop.Rotation = b.Pop.Rotation with { X = 0, Y = 0 };
+        var ft = b.Body.CreateTween();
+        ft.TweenProperty(b.Body, "scale", new Vector3(0.82f, 0.82f, 1.4f), 0.05);
+        ft.TweenProperty(b.Body, "scale", Vector3.One, 0.6).SetTrans(Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
+        var home = b.Root.Position;
+        var rt = b.Root.CreateTween();
+        rt.TweenProperty(b.Root, "position", home - b.Dir * 0.28f, 0.06).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        rt.TweenProperty(b.Root, "position", home, 0.55).SetTrans(Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
+        Anim(b.Lac, "glow", 1.5f, 0f, 0.5, 0.1);
+        Snd("SE_ATTACK_A_FIRE_DEFAULT_01");
+        var muzzle = b.Root.GlobalPosition + b.Dir * 0.36f * b.Size * 1.4f;
+        Flash(muzzle, gold, 7f);
+        FxQuad(CoreGlowFx, muzzle, new Vector2(1.2f, 1.2f), 0.25, gold, Bill);
+        FxQuad(RingFx, muzzle, new Vector2(1.3f, 1.3f), 0.4, gold, Basis.LookingAt(b.Dir, Vector3.Up));
+        After(0.08, () => FxQuad(RingFx, muzzle + b.Dir * 0.3f, new Vector2(0.9f, 0.9f), 0.35, violet, Basis.LookingAt(b.Dir, Vector3.Up)));
+        Streaks(muzzle, gold, 14, 3.2f, 0.6f, b.Dir * 1.5f, 0.35f);
+        Puffs(muzzle, 4, new Color(0.55f, 0.45f, 0.7f, 0.55f), 0.55f, 0.35f, 0.15f);
+        s.Mi.Visible = true;
+        await Tw(s.Mi, 0.42, k =>
+        {
+            float st = Mathf.Lerp(1.8f, 1f, Mathf.Min(1, k * 2.5f)), sq = 1 / st;
+            var p = Shot(muzzle, k); var tan = Shot(muzzle, Mathf.Min(1, k + 0.02f)) - Shot(muzzle, Mathf.Max(0, k - 0.02f));
+            s.Mi.GlobalTransform = new Transform3D(Along(tan) * new Basis(Vector3.Back, k * 6f) * Basis.FromScale(new Vector3(sq, 1, st)), p);
+            if (GD.Randf() < 0.7f) Ember(p, gold, Vector3.Zero, 0.4, 0.045f, 0);
+        });
+        // the hit
+        Snd(hitSide == 1 ? "SE_DIRECT_ATTACK_RIVAL" : "SE_DIRECT_ATTACK_PLAYER");
+        Flash(them, gold, 9f);
+        FxQuad(CoreGlowFx, them, new Vector2(1.8f, 1.8f), 0.3, new Color(1f, 0.6f, 0.3f), Bill);
+        FxQuad(RingFx, them with { Y = 0.03f }, new Vector2(2.2f, 2.2f), 0.5, gold);
+        Warp(them, 2.6f, 0.4, 1.4f, false, Bill);
+        Streaks(them, gold, 20, 3.4f);
+        Puffs(them, 3, new Color(0.5f, 0.42f, 0.6f, 0.5f), 0.7f, 0.5f, 0.2f);
+        ScreenFlash(new Color(1f, 0.8f, 0.55f), 0.18f, 0.25);
+        if (lp >= 0) LpHit(hitSide, 8000, 8000 - lp);
+        CylGone(a, 0.1); CylGone(b, 0.25);
+        // the card bounces off and tumbles home
+        var land = attacker.Root.GlobalTransform; var hitXf = s.Mi.GlobalTransform; var flipAxis = land.Basis.X.Normalized();
+        await Tw(s.Mi, 0.6, k =>
+        {
+            float e = Ease(k);
+            var p = them.Lerp(land.Origin, e) + Vector3.Up * Mathf.Sin(e * Mathf.Pi) * 0.9f;
+            var bs = new Basis(hitXf.Basis.GetRotationQuaternion().Slerp(land.Basis.GetRotationQuaternion(), e));
+            s.Mi.GlobalTransform = new Transform3D(new Basis(flipAxis, e * Mathf.Tau) * bs, p);
+        });
+        s.Mi.QueueFree();
+        attacker.Root.Visible = attacker.S.Loc != Loc.None; UpdateStat(attacker, false);
+        FxQuad(GroundGlowFx, land.Origin with { Y = 0.02f }, new Vector2(1.2f, 1.2f), 0.45, violet);
+        Cue("land");
+        await Wait(0.3);
+    }
+
+    /// Runs `f(k)` for k 0..1 over `dur` on `n`'s tree (a card sheet's flight); done when it ends.
+    async Task Tw(Node n, double dur, Action<float> f)
+    {
+        var tw = n.CreateTween();
+        tw.TweenMethod(Callable.From<float>(k => { if (IsInstanceValid(n)) f(k); }), 0f, 1f, dur);
+        await ToSignal(tw, Tween.SignalName.Finished);
     }
 
     // ---------------------------------------------------------------- summons: Blue-Eyes, Red-Eyes, Chaos, Jinzo

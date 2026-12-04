@@ -102,14 +102,19 @@ public sealed partial class Duel
     public int CalcAtk(Card c, Card? vs, int atk)
     {
         foreach (var (sc, s) in Sources().ToList()) if (s.CalcAtk != null) atk = s.CalcAtk(X(sc), c, vs, atk);
+        atk -= AlienDrain(c, vs);
         return Math.Max(0, atk);
     }
 
     public int CalcDef(Card c, Card? vs, int def)
     {
         foreach (var (sc, s) in Sources().ToList()) if (s.CalcDef != null) def = s.CalcDef(X(sc), c, vs, def);
+        def -= AlienDrain(c, vs);
         return Math.Max(0, def);
     }
+
+    /// A-Counters: "If a monster with an A-Counter battles an Alien monster, it loses 300 ATK and DEF for each A-Counter during damage calculation only."
+    int AlienDrain(Card c, Card? vs) => vs != null && c.Counters("a") > 0 && vs.FaceUp && (vs.Name.Contains("Alien") || vs.Data.Archetype == "Alien") ? 300 * c.Counters("a") : 0;
 
     /// An equip that takes the battle destruction instead of `c` (Bubble Blaster).
     Card? ShieldOf(Card c) => EquipsOf(c).FirstOrDefault(e => e.FaceUp && !Negated(e) && S(e)?.BattleShield?.Invoke(X(e), c) == true);
@@ -127,7 +132,17 @@ public sealed partial class Duel
         Card? flipped = null;
         try
         {
+            int oppMons = P(1 - tp).MonstersOnField.Count();
             if (declared) await Raise(new Ev { Kind = EvKind.AttackDeclared, Card = a, Other = t, Player = tp });
+            // Replay (2026-12-03 playtest: Call of the Haunted in answer to an attack): the defender's monster count changed
+            // before the Damage Step, so the attack is called off and the attacker may attack again (any target), or not.
+            if (declared && !AttackNegated && Attacker == a && a.Loc == Loc.Monster && a.Controller == tp && a.FaceUp
+                && P(1 - tp).MonstersOnField.Count() != oppMons)
+            {
+                a.Attacks--;
+                if (t != null) a.Vars.Remove($"hit{t.Uid}");
+                return;
+            }
             if (!BattleValid(ref a, ref t)) return;
 
             // Damage step. A face-down defender is turned face-up; its flip effect resolves after damage
@@ -182,6 +197,8 @@ public sealed partial class Duel
                 if (l != null && ShieldOf(l) is { } sh && S(sh)!.ShieldNoDamage && l.Controller == dmgTo) dmgTo = -1;
 
             if (t != null && t.Var("hat") == 1) dmgTo = -1;
+            int dmgFor = dmgTo;   // whose battle damage it was (decides the source monster)
+            if (dmgTo >= 0 && BattleFlags.Contains($"reflect{dmgTo}")) dmgTo = 1 - dmgTo;   // Dimension Wall: the opponent takes it instead
             if (dmgTo >= 0 && dmg > 0)
             {
                 bool zero = TurnFlags.Contains($"nobattledamage{dmgTo}") || BattleFlags.Contains($"nodamage{dmgTo}")
@@ -190,7 +207,7 @@ public sealed partial class Duel
                     || (t != null && dmgTo == ct && Allowed(Q.NoBattleDamageToController, t));
                 if (!zero)
                 {
-                    var src = dmgTo == ct ? a : t!;
+                    var src = dmgFor == ct ? a : t!;
                     foreach (var (sc, s) in Sources().ToList()) if (s.BattleDamage != null) dmg = Math.Max(0, s.BattleDamage(X(sc), src, dmgTo, dmg));
                     if (BattleFlags.Contains($"double{dmgTo}")) dmg *= 2;   // Cross Counter
                     if (src.Var("fixeddmgturn") == Turn && (t == null || src.Var("fixeddmg") == 0)) dmg = src.Var("fixeddmg");   // Dark Scorpion Combination: 400 on direct attacks; Union Attack: 0 on every battle

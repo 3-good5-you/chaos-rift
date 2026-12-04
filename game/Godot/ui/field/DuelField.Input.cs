@@ -18,12 +18,13 @@ public partial class DuelField
 
     sealed record CardAct(string Name, int Index); // Index -1 = attack (enter target mode)
 
-    bool autoplay, selftest;
+    bool autoplay, selftest, lanSurrender;
     Prompt? ask;
     TaskCompletionSource<Command>? answer;
     readonly Dictionary<int, List<CardAct>> acts = new();
     readonly Dictionary<int, int> actSel = new();
     readonly Dictionary<(int side, Loc loc), List<int>> pileActs = new();
+    readonly HashSet<(int side, Loc loc)> pileLook = new();   // right-clicked: this pile opens the full list, not its actions
     readonly Dictionary<int, Hint> hints = new();
     readonly List<int> picked = new();
     int attacker = -1;
@@ -67,7 +68,7 @@ public partial class DuelField
         ask = p;
         answer = new TaskCompletionSource<Command>();
         var done = answer;
-        acts.Clear(); actSel.Clear(); pileActs.Clear(); picked.Clear(); attacker = -1;
+        acts.Clear(); actSel.Clear(); pileActs.Clear(); pileLook.Clear(); picked.Clear(); attacker = -1;
         HealBoard();
         if (handLine != null && !LinePickable(p)) ReturnHand();   // a revealed hand goes back unless this picks from it
         ShowAims();
@@ -231,7 +232,9 @@ public partial class DuelField
             else if (pileActs.TryGetValue((v.S.Side, v.S.Loc), out var pl) && PileTop(v.S.Side, v.S.Loc) == v)
             {
                 text = ZoneLabel(v.S.Loc) == "" ? "CARDS" : ZoneLabel(v.S.Loc);
-                sub = (pl.Count > 1 ? Lang.F("{0} CARDS WITH ACTIONS", pl.Count) : Lang.Tr("1 CARD WITH ACTIONS"));
+                sub = pileLook.Contains((v.S.Side, v.S.Loc)) ? Lang.Tr("VIEW ALL  ·  RIGHT-CLICK: ACTIONS")
+                    : (pl.Count > 1 ? Lang.F("{0} CARDS WITH ACTIONS", pl.Count) : Lang.Tr("1 CARD WITH ACTIONS"))
+                      + (Lookable(v.S) ? "  ·  " + Lang.Tr("RIGHT-CLICK: VIEW ALL") : "");
             }
             else show = false;
         }
@@ -248,8 +251,13 @@ public partial class DuelField
         if (!show) return;
         actionText.Text = text;
         actionSub.Text = sub;
+        // Grow for a long sub-line (the Graveyard's "... · RIGHT-CLICK: VIEW ALL"), never below 240.
+        float cw = Math.Max(240, Cond.GetStringSize(Lang.Tr(sub), HorizontalAlignment.Left, -1, 15).X + 24);
+        actionChip.Size = new Vector2(cw, 62);
+        actionText.Size = new Vector2(cw, 32);
+        actionSub.Size = new Vector2(cw, 20);
         var at = cam.UnprojectPosition(views[hovered].Root.GlobalPosition);
-        actionChip.Position = new Vector2(Mathf.Clamp(at.X - 120, 10, W - 250), Mathf.Clamp(at.Y - (views[hovered].S.Loc == Loc.Hand ? 190 : 130), 10, H - 80));
+        actionChip.Position = new Vector2(Mathf.Clamp(at.X - cw / 2, 10, W - cw - 10), Mathf.Clamp(at.Y - (views[hovered].S.Loc == Loc.Hand ? 190 : 130), 10, H - 80));
     }
 
     // ---------------------------------------------------------------- clicks
@@ -299,8 +307,7 @@ public partial class DuelField
     {
         if (uid < 0) return;
         var v = views[uid];
-        // Graveyards, banished piles and your Fusion Deck can be looked through whenever no dialog is up.
-        bool look = v.S.Loc is Loc.Grave or Loc.Banished || (v.S.Loc == Loc.Extra && v.S.Side == 0);
+        bool look = Lookable(v.S);
         if (ask == null) { if (look && sheet == null) PileView(v.S); return; }
         if (ask.Kind == Ask.Pick) { TogglePick(ask.Options.FindIndex(o => o.Card?.Uid == uid)); return; }
         if (attacker >= 0)
@@ -318,16 +325,25 @@ public partial class DuelField
             else BeginAttack(uid);
             return;
         }
-        if (pileActs.TryGetValue((v.S.Side, v.S.Loc), out var pl)) { Sfx("SE_DECK_WINDOW_OPEN"); PileSheet(pl); }
+        if (pileActs.TryGetValue((v.S.Side, v.S.Loc), out var pl) && !pileLook.Contains((v.S.Side, v.S.Loc))) { Sfx("SE_DECK_WINDOW_OPEN"); PileSheet(pl); }
         else if (look && ask.Kind is Ask.Main or Ask.Battle) PileView(v.S);
         else if (ask.Kind is Ask.Main or Ask.Battle) Sfx("SE_DUEL_CANCEL");
     }
+
+    /// Graveyards, banished piles and your Fusion Deck can be looked through whenever no dialog is up.
+    static bool Lookable(St s) => s.Loc is Loc.Grave or Loc.Banished || (s.Loc == Loc.Extra && s.Side == 0);
 
     void CardRight(int uid)
     {
         if (ask == null) return;
         if (attacker >= 0) { CancelAttack(); return; }
-        if (uid >= 0 && acts.TryGetValue(uid, out var l) && l.Count > 1) { actSel[uid] = actSel.GetValueOrDefault(uid) + 1; UiSound("cursor"); }
+        if (uid >= 0 && acts.TryGetValue(uid, out var l) && l.Count > 1 && views[uid].S.Loc is Loc.Hand or Loc.Monster or Loc.Spell or Loc.Field) { actSel[uid] = actSel.GetValueOrDefault(uid) + 1; UiSound("cursor"); return; }
+        // A pile with actions (a Graveyard effect): right-click flips between "its actions" and "look through all of it" (QOL 2.5).
+        if (uid >= 0 && ask.Kind is Ask.Main or Ask.Battle && views[uid] is var v && Lookable(v.S) && pileActs.ContainsKey((v.S.Side, v.S.Loc)) && PileTop(v.S.Side, v.S.Loc) == v)
+        {
+            if (!pileLook.Remove((v.S.Side, v.S.Loc))) pileLook.Add((v.S.Side, v.S.Loc));
+            UiSound("cursor");
+        }
     }
 
     void BeginAttack(int uid)
@@ -435,6 +451,7 @@ public partial class DuelField
             grid.AddThemeConstantOverride("v_separation", (int)gap);
             scroll.AddChild(grid);
             sheet.AddChild(scroll);
+            bool ownerTags = cards.Any(c => c.Loc is Loc.Grave or Loc.Banished && Side(c.Owner) != 0);
             for (int i = 0; i < cards.Count; i++)
             {
                 int k = i;
@@ -444,7 +461,9 @@ public partial class DuelField
                 int opt = ask?.Options.FindIndex(o => o.Card == c) ?? -1;
                 bool sel = ask?.Kind == Ask.Pick && picked.Contains(opt);
                 var cell = new Panel { CustomMinimumSize = new Vector2(cw, chh), MouseFilter = MouseFilterEnum.Stop };
-                cell.AddThemeStyleboxOverride("panel", Pill(new Color(0, 0, 0, 0.4f), sel ? Colors.White : new Color(1, 1, 1, 0.15f), 6, 0, sel ? new Color(1, 1, 1, 0.6f) : null, sel ? 12 : 0, sel ? 3 : 1));
+                // whose GY it comes from (2026-12-03 playtest, PoC style): a blue edge for yours, red for the opponent's
+                Color? owner = ownerTags && c.Loc is Loc.Grave or Loc.Banished ? (Side(c.Owner) == 0 ? new Color(0.3f, 0.6f, 1f) : new Color(1f, 0.3f, 0.3f)) : null;
+                cell.AddThemeStyleboxOverride("panel", Pill(new Color(0, 0, 0, 0.4f), owner ?? (sel ? Colors.White : new Color(1, 1, 1, 0.15f)), 6, 0, sel ? new Color(1, 1, 1, 0.6f) : null, sel ? 12 : 0, owner != null ? 2 : sel ? 3 : 1));
                 cell.AddChild(new TextureRect { Texture = known ? CardArt.Small(c.Data) : backs[Side(c.Owner)], ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Size = new Vector2(cw - 8, chh - 8), Position = new Vector2(4, 4), StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore });
                 if (sel && ask!.Max > 1)   // the pick order (Big Eye: 1 = the top card)
                 {

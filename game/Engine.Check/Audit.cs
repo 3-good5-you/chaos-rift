@@ -7,25 +7,42 @@ namespace PoC.Check;
 /// sides have monsters, Set cards and GY cards). Each offered option is played out with fixed answers and the board
 /// is compared before resolution and after. Flags: NOOP (activated, resolved, changed nothing = a missing activation
 /// requirement), CRASH, and cards with nothing offered on either board (fine for triggers; listed for review).
+/// Probes added by the 2026-12-03 tool review (TEST_TOOLS_REVIEW.md), counted in the exit code with CRASH: FROMHAND (a
+/// Trap with no hand rule offered from the hand in any window), LPCOST (offered with half its "Pay N LP" cost), ONCEPER
+/// ("once per turn" / "only activate 1" card offered again the same turn after it resolved). BANISH? (a card it moved
+/// went to the GY, then was banished) is listed for review only.
 static class Audit
 {
     const string Neo = "Neo the Magic Swordsman", Elf = "Mystical Elf", Pot = "Pot of Greed";
 
     enum Where { Hand, Field, Set, Grave }
 
-    public static int Run(string filter)
+    public static int Run(string filter, bool exact = false, bool noopFails = false)
     {
         var db = CardDb.Shared;
         var cards = db.ByIdx.Values.Where(d => d.Modern && !d.IsNormalMonster && Scripts.IsWired(d)
-                && d.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                && (exact ? d.Name == filter : d.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)))
             .GroupBy(d => d.Name).Select(g => g.First()).OrderBy(d => d.Name).ToList();
-        int noop = 0, crash = 0, silent = 0;
+        int noop = 0, crash = 0, silent = 0, bad = 0;
         foreach (var d in cards)
         {
             var places = d.IsMonster ? (d.IsFusion ? new[] { Where.Field, Where.Grave } : new[] { Where.Hand, Where.Field, Where.Grave })
-                : d.IsTrap ? new[] { Where.Set, Where.Grave } : new[] { Where.Hand, Where.Grave, Where.Set };
+                : d.IsTrap ? new[] { Where.Set, Where.Grave, Where.Hand } : new[] { Where.Hand, Where.Grave, Where.Set };
             bool any = false;
             var notes = new List<string>();
+            bool handTrap = d.IsTrap && Scripts.Get(d)?.HandTrap == null;   // a Trap with no hand rule: never offered from the hand
+            // an activation cost, not an upkeep ("During each of your Standby Phases, pay 500 LP or destroy this card")
+            var cost = Regex.Split(d.Desc, @"(?<=[.;:])\s").Where(s => !Regex.IsMatch(s, "Standby Phase|or destroy", RegexOptions.IgnoreCase))
+                .Select(s => Regex.Match(s, @"[Pp]ay (\d+) (Life Points|LP)")).FirstOrDefault(m => m.Success) ?? Match.Empty;
+            if (cost.Success && !d.IsFusion && !d.Is("Continuous") && !d.Is("Field") && !d.Is("Equip"))   // those activate free; the effect pays
+                foreach (bool rich in new[] { false, true })
+                    try
+                    {
+                        int lp = int.Parse(cost.Groups[1].Value) / 2;
+                        Duel Low() => Stage(d, d.IsTrap ? Where.Set : d.IsMonster ? Where.Field : Where.Hand, rich, 3, lp);
+                        if (Windows(Low, d, 3).Any()) { bad++; notes.Add($"LPCOST offered with {lp} LP ({(rich ? "rich" : "bare")})"); }
+                    }
+                    catch (Exception) { }   // a staging crash is reported by the main loop
             foreach (var w in places)
                 foreach (bool rich in new[] { false, true })
                     foreach (int turn in new[] { 3, 2 })   // 3: our Main Phase; 2: the opponent's turn (Pot of Greed, Summon, attacks)
@@ -35,6 +52,11 @@ static class Audit
                         List<(int step, int opt, string label)> wins;
                         try { wins = Windows(Mk, d, turn).Take(8).ToList(); }
                         catch (Exception e) { notes.Add($"CRASH stage {w}/{(rich ? "rich" : "bare")}/t{turn}: {e.GetBaseException().Message}"); crash++; continue; }
+                        if (w == Where.Hand && d.IsTrap)
+                        {
+                            if (handTrap && wins.Count > 0) { bad++; notes.Add($"FROMHAND offered from the hand: {(rich ? "rich" : "bare")}/{(turn == 3 ? "main" : "opp turn")} {wins[0].label}"); }
+                            continue;
+                        }
                         foreach (var (step, opt, label) in wins)
                         {
                             any = true;
@@ -42,7 +64,8 @@ static class Audit
                             try
                             {
                                 var r = Try(Mk, d, turn, step, opt);
-                                if (r != null) { notes.Add(r + " " + tag); noop++; }
+                                if (r == "NOOP") { notes.Add(r + " " + tag); noop++; }
+                                else if (r != null) { notes.Add(r + " " + tag); if (!r.StartsWith("BANISH?")) bad++; }
                                 else if (Debug) notes.Add("ok " + tag);
                             }
                             catch (Exception e)
@@ -60,8 +83,8 @@ static class Audit
                 foreach (var n in notes.Distinct()) Console.WriteLine("  " + n);
             }
         }
-        Console.WriteLine($"audit: {cards.Count} cards, NOOP {noop}, CRASH {crash}, never offered {silent}");
-        return crash == 0 ? 0 : 1;
+        Console.WriteLine($"audit: {cards.Count} cards, NOOP {noop}, CRASH {crash}, never offered {silent}, probe flags {bad}");
+        return crash + bad + (noopFails ? noop : 0) == 0 ? 0 : 1;
     }
 
     static bool Debug => Environment.GetEnvironmentVariable("AUDIT_DEBUG") == "1";
@@ -94,8 +117,11 @@ static class Audit
         var o = x.Pending!.Options[opt];
         var self = o.Card!;
         string? atChain = null, resolved = null;
+        var toGy = new HashSet<Card>(); Card? viaGy = null;
         x.OnEvent += e =>
         {
+            if (atChain != null && resolved == null && e.Kind == EvKind.ToGrave && e.Card is { } g && g != self) toGy.Add(g);
+            if (atChain != null && resolved == null && e.Kind == EvKind.Banished && e.Card is { } b && toGy.Contains(b)) viaGy ??= b;
             if (e.Kind == EvKind.Activated && e.Link?.Card == self && atChain == null) atChain = Fp(x, self, d);
             if (e.Kind == EvKind.Resolved && e.Link?.Card == self && resolved == null) resolved = Fp(x, self, d);
         };
@@ -104,7 +130,32 @@ static class Audit
         // Normal/Quick-Play Spells, Normal/Counter Traps, monster activated effects: resolving must change something.
         bool mustDo = o.Act == Act.Activate && (d.IsMonster || !(d.Is("Continuous") || d.Is("Field") || d.Is("Equip")));
         if (Debug) Console.WriteLine($"    {d.Name} t{turn} s{step} B {atChain} A {resolved}");
-        return mustDo && atChain != null && atChain == resolved ? "NOOP" : null;
+        if (mustDo && atChain != null && atChain == resolved) return "NOOP";
+        var text = d.Desc.ToLowerInvariant();
+        if (viaGy != null && text.Contains("banish") && !text.Contains("send")) return $"BANISH? {viaGy.Name} went to the GY before it was banished";
+        // Once per turn: back at our Main Phase the same turn, the card must not be offered again ("once per turn" = this
+        // copy; "only activate 1 "<name>" per turn" = any copy). Only for a card whose single effect is limited.
+        bool copies = Regex.IsMatch(text, $"only (activate|use) 1 \"{Regex.Escape(d.Name.ToLowerInvariant())}\"( card)? per turn");
+        bool once = Regex.Matches(text, "once per turn").Count == 1 && !Regex.IsMatch(text, @"\(quick effect\)|(from|in) (the|your) (gy|graveyard)|sent to the (gy|graveyard)|each of the following|during the end phase|replace this effect");   // a second effect is the limited one
+        if (turn == 3 && resolved != null && (once || copies) && (d.IsMonster || !(d.Is("Continuous") || d.Is("Field") || d.Is("Equip"))))   // their card activation is not the effect
+        {
+            for (int i = 0; i < 400 && !Stop(x, turn, true); i++) x.Submit(Policy(x, x.Pending!, done));
+            if (x.Pending is { Kind: Ask.Main, Player: 0 } m && x.Turn == 3 && m.Options.Any(o => (copies ? o.Card?.Data == d && o.Card.Loc != Loc.Grave : o.Card == self) && o.Act == Act.Activate))
+                return "ONCEPER offered again the same turn";
+        }
+        // TARGETGONE: a Spell/Trap left on the field tied to one monster must not stay once that monster is destroyed.
+        if (turn == 3 && resolved != null && !d.IsMonster && self.OnField && self.FaceUp)
+        {
+            for (int i = 0; i < 400 && !Stop(x, turn, true); i++) x.Submit(Policy(x, x.Pending!, done));
+            var tied = x.TiedTo(self).Append(self.EquippedTo).OfType<Card>().Where(c => c.Loc == Loc.Monster).Distinct().ToList();
+            if (tied.Count == 1 && x.Pending is { Kind: Ask.Main, Player: 0 } && x.Chain.Count == 0)
+            {
+                var f = x.Destroy(tied[0]);   // runs at once: no prompt on a plain destroy
+                if (f.IsCompleted && tied[0].Loc != Loc.Monster && self.OnField)
+                    return $"TARGETGONE stayed on the field after {tied[0].Name} was destroyed";
+            }
+        }
+        return null;
     }
 
     /// The opponent's turn: Pot of Greed, Normal Summon Neo, attack with everything; then end. Everything else: Answer.
@@ -157,7 +208,7 @@ static class Audit
         }
     }
 
-    static Duel Stage(CardData d, Where w, bool rich, int turn)
+    static Duel Stage(CardData d, Where w, bool rich, int turn, int lp = 0)
     {
         var db = CardDb.Shared;
         var named = Support(d);
@@ -173,6 +224,7 @@ static class Audit
         p0.AddRange(new[] { Neo, Elf, Neo, Elf, Pot }.Select(n => db.Named(n).Idx));
         foreach (var n in named) p0.Add(n.Idx);
         foreach (var n in named) p0.Add(n.Idx);   // 3 of each: hand, field, GY / Deck
+        if (!d.IsFusion) { p0.Add(d.Idx); p0.Add(d.Idx); }   // more copies in the Deck: cards that search / limit themselves
         while (p0.Count < 40) p0.Add(db.Named(p0.Count % 2 == 0 ? Neo : Elf).Idx);
         s.Main[0].AddRange(p0);
         s.Main[1].AddRange(Enumerable.Range(0, 40).Select(i => db.Named(i % 3 == 2 ? Pot : i % 2 == 0 ? Neo : Elf).Idx));
@@ -204,6 +256,7 @@ static class Audit
             foreach (var n in new[] { Neo, Elf, Pot }) ToGy(me, me.Deck.First(c => c.Name == n));
             foreach (var n in named.Take(2)) if (me.Deck.FirstOrDefault(c => c.Name == n.Name) is { } c) ToGy(me, c);
         }
+        if (lp > 0) me.Lp = lp;   // before the Main Phase builds its options
         // Pass to turn 2 (their Main Phase) or 3 (ours, our monsters can attack): options are then built from the staged board.
         for (int i = 0; i < 200 && !x.Over && x.Pending is { } p && !(p.Kind == Ask.Main && p.Player == (turn == 3 ? 0 : 1) && x.Turn == turn); i++)
             x.Submit(Answer(p));
@@ -230,7 +283,7 @@ static class Audit
         return l.Where(c => c.Name != d.Name && !c.IsFusion).GroupBy(c => c.Name).Select(g => g.First()).Take(8).ToList();
     }
 
-    static string Fp(Duel x, Card self, CardData d)
+    internal static string Fp(Duel x, Card self, CardData d)
     {
         var sb = new System.Text.StringBuilder();
         string C(Card c) => c == self && !d.IsMonster ? "" : $"{c.Name}:{(c.FaceUp ? 1 : 0)}{(c.Defense ? 1 : 0)}{x.Atk(c)}/{x.Def(c)}/{c.Controller}/{string.Join(",", c.Vars.Where(v => !v.Key.StartsWith("hopt")).Select(v => v.Key + "=" + v.Value))}";

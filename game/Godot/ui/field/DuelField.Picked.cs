@@ -162,7 +162,7 @@ public partial class DuelField
         g.GlobalTransform = v.Root.GlobalTransform;
         face = (StandardMaterial3D)v.Face.Duplicate();
         g.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = face });
-        g.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(90, 0, 0), Position = new Vector3(0, -0.0045f, 0), MaterialOverride = v.BackMat });
+        g.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(90, 180, 0), Position = new Vector3(0, -0.0045f, 0), MaterialOverride = v.BackMat });
         return g;
     }
 

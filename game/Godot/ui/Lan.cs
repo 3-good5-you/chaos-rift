@@ -21,13 +21,13 @@ public static class Lan
 
     /// The duel type, picked by the host (2026-11-19): one duel, best of three, Chaos, today's Limited rule, or a
     /// Pack draft (both draft from the same two rival decks, each against the AI, then duel with what they drafted).
-    public enum Kind { Duel, Match, Chaos, Limited, Pack, Duplicate }
+    public enum Kind { Duel, Chaos, Limited, Pack, Duplicate }
 
     /// The LAN mode list (LanModes screen, 2026-11-19): name, rule line, a card for the dark side.
+    /// SINGLE DUEL and MATCH merged into DUEL (2026-11-30): best of three is a lobby toggle for every type.
     public static readonly (Kind Kind, string Name, string Line, string Art)[] Kinds =
     {
-        (Kind.Duel, "SINGLE DUEL", "One duel with your own decks.", "Dark Magician"),
-        (Kind.Match, "MATCH", "Best of three with your own decks. You may change decks between duels.", "Blue-Eyes White Dragon"),
+        (Kind.Duel, "DUEL", "A duel with your own decks. The host can make it best of three in the lobby.", "Dark Magician"),
         (Kind.Chaos, "CHAOS DUEL", "Every third turn the rift sets a new rule for both players.", "Chaos Emperor Dragon - Envoy of the End"),
         (Kind.Limited, "LIMITED DUEL", "Today's rule decides what your deck may hold.", "Kuriboh"),
         (Kind.Pack, "PACK DUEL", "You both draft a deck from the same two rival decks, then duel with it.", "Card of Sanctity"),
@@ -41,8 +41,13 @@ public static class Lan
     public static Draft? Draft;              // Pack: the draft in progress (kept while you look at the lobby)
     public static int Wins, Losses;          // Match / Duplicate score
     public static string DupKey = "";        // Duplicate: the deck the host dealt for this match
-    /// Best of three (2026-11-19: Duplicate Deck is a match too, one deck for all its duels).
-    public static bool BestOf3 => Mode is Kind.Match or Kind.Duplicate;
+    /// Best of three: the host's lobby toggle (2026-11-30); Duplicate Deck is always a match, one deck for all its duels.
+    public static bool Bo3;
+    public static bool BestOf3 => Bo3 || Mode == Kind.Duplicate;
+    /// Between the duels of a match (a new match starts at 0 – 0).
+    public static bool MidMatch => BestOf3 && Wins + Losses > 0 && !MatchOver;
+    /// Where a finished LAN duel goes: mid-match with your own deck, the Side Deck screen (as a solo match); else the lobby.
+    public static string AfterDuel => MidMatch && Mode is Kind.Duel or Kind.Chaos or Kind.Limited ? "res://ui/SideDeck.tscn" : "res://ui/LanLobby.tscn";
 
     /// Rivals with a 7-level ladder of decks.
     public static PoC.Game.UI.RivalPanels.Rival[] Rivals => Session.Roster.Where(r => CardDb.Shared.RemasteredDeckNames().Contains($"{r.File}/x_lv1")).ToArray();
@@ -67,14 +72,42 @@ public static class Lan
     }
 
     /// The host's duel type arrived (or the host changed it): a new match, a new draft.
-    public static void SetMode(Kind k, int rule, ulong seed)
+    public static void SetMode(Kind k, int rule, ulong seed, bool bo3)
     {
         if (k != Mode || seed != DraftSeed) { PackDeck = null; Draft = null; }
         DupKey = "";
-        (Mode, RuleIndex, DraftSeed, Wins, Losses) = (k, rule, seed, 0, 0);
+        Session.MatchDeck = null;
+        (Mode, RuleIndex, DraftSeed, Bo3, Wins, Losses) = (k, rule, seed, bo3, 0, 0);
     }
 
-    public static LanLink.Msg ModeMsg() => new() { T = "mode", Mode = (int)Mode, Rule = RuleIndex, Seed = DraftSeed };
+    /// READY: your deck goes to the opponent (Duplicate: nothing to send, the host deals it).
+    public static void SendDeck()
+    {
+        var mine = Mode == Kind.Duplicate ? new Deck("") : MyDeck!;
+        Link!.Send(new LanLink.Msg { T = "deck", Main = mine.Main.ToArray(), Extra = mine.Extra.ToArray() });
+    }
+
+    /// Host, both ready: deal the seed and the coin (Duplicate: one deck per match) and send them.
+    public static void Deal()
+    {
+        Seed = Session.Rng.Next();
+        First = Session.Rng.Int(2);
+        if (Mode == Kind.Duplicate && (DupKey == "" || MatchOver)) DupKey = RollDup(Session.Rng);
+        Link!.Send(new LanLink.Msg { T = "setup", Seed = Seed, First = First, Deck = DupKey });
+    }
+
+    /// The duel is on: the duel type's rules on the field (no rewards: LAN duels pay nothing). The caller opens the field.
+    public static void Begin()
+    {
+        if (MatchOver) Wins = Losses = 0;   // a new match
+        Link!.TheySurrendered = false;      // last duel's surrender must not end this one
+        Session.Mode = Mode switch { Kind.Chaos => GameMode.Chaos, Kind.Limited => GameMode.Limited, Kind.Pack => GameMode.Pack, _ => GameMode.Regular };
+        Session.Rule = Mode == Kind.Limited ? Rule : null;
+        Session.Run = null; Session.Puzzle = null; Session.ModeDeck = null;   // MatchDeck: SetMode / a deck pick / match over clear it
+        Session.RpsCall = true;   // who goes first: rock-paper-scissors on the field (DuelField.CallFirst)
+    }
+
+    public static LanLink.Msg ModeMsg() => new() { T = "mode", Mode = (int)Mode, Rule = RuleIndex, Seed = DraftSeed, Bo3 = Bo3 };
 
     /// Decks you may bring under the duel type (Limited: only cards the rule allows, at most its copies).
     public static bool Allowed(Deck d) => Mode != Kind.Limited || d.Main.Concat(d.Extra).All(i => Rule.Allowed(CardDb.Shared.Get(i)))
@@ -85,7 +118,7 @@ public static class Lan
     {
         Kind.Pack => PackDeck,
         Kind.Duplicate => DupKey != "" ? FromKey(DupKey, "DUPLICATE") : null,
-        _ => Session.Playing,
+        _ => Session.MatchDeck ?? Session.Playing,   // mid-match: the side-decked copy
     };
     /// Your side is set: a deck in hand, or (Duplicate) nothing to pick.
     public static bool HaveDeck => Mode == Kind.Duplicate || MyDeck != null;

@@ -9,6 +9,9 @@ public static partial class Scripts
     /// Remember which monster an equip/continuous card is tied to (cleared fields can't hold it once the card moves).
     internal static Card? TiedMonster(Ctx x) => x.D.Flags.GetValueOrDefault($"tie{x.Self.Uid}") is > 0 and var u ? x.D.CardByUid(u - 1) : null;
     internal static void Tie(Ctx x, Card m) => x.D.Flags[$"tie{x.Self.Uid}"] = m.Uid + 1;
+    /// A card that binds one target and goes with it, resolving after that target left in the chain: nothing to hold, so it
+    /// leaves instead of staying face-up forever (playtest 2026-11-29: Marik's Nightmare Wheel under Torrential Tribute).
+    internal static async Flow Unbound(Ctx x) { if (x.Self.OnField) await x.D.ToGrave(x.Self); }
 
     static void CardsP03(CardDb db)
     {
@@ -26,7 +29,7 @@ public static partial class Scripts
         // Elemental HERO Neos summoned by Battle of Sleeping Spirits: double ATK when it battles an opponent's monster this turn.
         S("Elemental HERO Neos").CalcAtk = (x, c, vs, atk) => c == x.Self && x.Self.Var("doubleturn") == x.D.Turn && vs != null && vs.Controller != x.Me ? atk * 2 : atk;
         {
-            var s = Spell("Battle-Scarred", async x => { if (x.T0 is { } t && t.Valid()) { Tie(x, t); x.Self.Vars["stay"] = 1; } },
+            var s = Spell("Battle-Scarred", async x => { if (x.T0 is { } t && t.Valid()) { Tie(x, t); x.Self.Vars["stay"] = 1; } else await Unbound(x); },
                 x => x.Targetable(x.MyMonsters().FaceUp().Where(m => m.In("Archfiend"))).Any(),
                 async x => await x.Target(x.MyMonsters().FaceUp().Where(m => m.In("Archfiend")), "Select 1 Archfiend monster you control"));
             s.Paid = (x, p, amount, src) => { if (p == x.Me && src != null && src == TiedMonster(x) && x.D.Phase == Phase.Standby) x.D.Pay(x.Opp, amount); };

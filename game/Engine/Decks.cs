@@ -277,11 +277,4 @@ public static class DeckRules
         }
         return deck;
     }
-
-    /// First win against a rival: their starter deck, unless you already have it. Null otherwise.
-    public static Deck? UnlockStarter(Profile p, string rival)
-    {
-        int k = Array.FindIndex(Starters, s => s.Key.StartsWith(rival + "/"));
-        return k < 0 || p.Starters.Contains(rival) ? null : GrantStarter(p, k);
-    }
 }

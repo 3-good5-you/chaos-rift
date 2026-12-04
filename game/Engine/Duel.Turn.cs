@@ -42,7 +42,7 @@ public sealed partial class Duel
         await Raise(new Ev { Kind = EvKind.DrawPhase, Player = tp });
         if (!TurnFlags.Contains($"skipdraw{tp}") && Flags.GetValueOrDefault($"skipdraw{tp}") == 0)
             await Draw(tp, ChaosRule == 0 ? 2 : 1, drawPhase: true);   // PoC (2003 rules): the starting player draws on turn 1 too; Chaos DOUBLE DRAW
-        else Flags[$"skipdraw{tp}"] = 0;
+        else if (Flags.GetValueOrDefault($"skipdraw{tp}") > 0) Flags[$"skipdraw{tp}"]--;   // a count: "skip your next 2 Draw Phases" (Reckless Greed)
 
         Phase = Phase.Standby;
         await RunTimers(Phase.Standby);
@@ -133,6 +133,7 @@ public sealed partial class Duel
             if (!c.FaceUp && c.SetTurn != Turn && !Forbidden(Q.FlipSummon, c) && !Forbidden(Q.ChangePos, c) && S(c)?.Forbid?.Invoke(X(c), Q.FlipSummon, c) != true) o.Add(new Opt(Act.FlipSummon, c));
             if (c.FaceUp && !c.PositionChangedThisTurn && c.SummonTurn != Turn && c.Var("nochangepos") < Turn && !Forbidden(Q.ChangePos, c)) o.Add(new Opt(Act.ChangePos, c));
             if (CanActivate(c, p)) o.Add(new Opt(Act.Activate, c));
+            if (CanGeminiSummon(c)) o.Add(new Opt(Act.Summon, c, Text: "gemini"));
         }
         foreach (var c in me.SpellsOnField)
         {
@@ -160,6 +161,7 @@ public sealed partial class Duel
         int p = TurnPlayer;
         switch (o.Act)
         {
+            case Act.Summon when c.Loc == Loc.Monster: await GeminiSummon(c); break;
             case Act.Summon: await NormalSummon(c, false); break;
             case Act.Set: await NormalSummon(c, true); break;
             case Act.Special:
@@ -226,6 +228,25 @@ public sealed partial class Duel
     public IEnumerable<Card> Tributable(int p, Card? forCard = null) =>
         P(p).MonstersOnField.Where(m => !Forbidden(Q.Tribute, m) && m.Var("notribute") == 0 && (forCard == null || S(forCard)?.TributeOk?.Invoke(X(forCard), m) != false))
             .Concat(TurnFlags.Contains($"soulexchange{p}") ? P(1 - p).MonstersOnField.Where(m => !Forbidden(Q.Tribute, m) && m.Var("notribute") == 0) : Array.Empty<Card>());
+
+    /// Gemini: a face-up Gemini monster can be Normal Summoned again (uses the turn's Normal Summon) to gain its effect.
+    bool CanGeminiSummon(Card c)
+    {
+        var me = P(c.Controller);
+        return c.FaceUp && c.Loc == Loc.Monster && S(c)?.Gemini == true && c.Var("gemini") == 0 && Phase is Phase.Main1 or Phase.Main2 && Chain.Count == 0
+            && !(me.NormalSummoned && me.ExtraSummons == 0) && !Forbidden(Q.NormalSummon, c);
+    }
+
+    async Flow GeminiSummon(Card c)
+    {
+        Flags[$"geminion{c.Uid}"] = 1;   // Gemini Trap Hole: it was an Effect Monster when it fell
+        var me = P(c.Controller);
+        if (me.NormalSummoned) me.ExtraSummons--;
+        me.NormalSummoned = true;
+        c.Vars["gemini"] = 1;
+        Seq++;
+        await Raise(new Ev { Kind = EvKind.Summoned, Card = c, Arg = (int)SummonKind.Normal, Player = c.Controller, Call = 1 });   // Call 1: a Gemini Summon (the card was already on the field)
+    }
 
     bool CanNormalSummon(Card c, bool set)
     {

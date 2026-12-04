@@ -70,7 +70,7 @@ public static partial class Scripts
             var s = Spell("Shadow Spell", async x =>
             {
                 x.Self.Vars["stay"] = 1;
-                if (x.T0 is { } t && t.Valid()) x.Self.Vars["target"] = t.Uid + 1;
+                if (x.T0 is { } t && t.Valid()) x.Self.Vars["target"] = t.Uid + 1; else await Unbound(x);
             },
             x => x.Targetable(x.OppMonsters().Where(m => m.FaceUp)).Any(),
             async x => await x.Target(x.OppMonsters().Where(m => m.FaceUp), "Shadow Spell: which monster?"));

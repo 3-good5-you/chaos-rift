@@ -378,6 +378,22 @@ static class Scenarios
             check(trig.Count == 1 && trig[0].Seq == trig[0].Now, $"Cyber Jar triggered {trig.Count}x ({string.Join(", ", trig)})");
         });
 
+        T("Cyber Jar asks every position first, then the monsters land together (playtest 2026-12-04)", () =>
+        {
+            var s = new Sc(new[] { "Cyber Jar", "Battle Ox", "Celtic Guardian", "Mystical Elf", "Pot of Greed", "Celtic Guardian", "Mystical Elf", "Pot of Greed", "Battle Ox", "Battle Ox" }, new[] { "Gemini Elf", "Battle Ox", "Celtic Guardian", "Mystical Elf", "Pot of Greed", "Silver Fang", "Mystical Elf", "Silver Fang", "Pot of Greed", "Silver Fang", "Battle Ox" });
+            s.Do(Act.Set, "Cyber Jar").PassAll().EndTurn();
+            s.Do(Act.Summon, "Gemini Elf").AttackPos().PassAll().EndTurn();
+            int asked = 0; bool askedAfterLanding = false;
+            s.Do(Act.FlipSummon, "Cyber Jar");
+            for (int k = 0; k < 40 && s.D.Pending is { } p && p.Kind != Ask.Main; k++)
+            {
+                if (p.Kind == Ask.Position) { asked++; askedAfterLanding |= s.D.Cards.Any(c => c.Loc == Loc.Monster && c.Name != "Cyber Jar" && c.Name != "Gemini Elf"); s.AttackPos(); }
+                else s.Pass();
+            }
+            int landed = s.D.Cards.Count(c => c.Loc == Loc.Monster);
+            check(asked > 1 && !askedAfterLanding && landed == asked, $"asked {asked}, landed {landed}, asked after a landing: {askedAfterLanding}");
+        });
+
         T("Injection Fairy Lily activates once per damage calculation (playtest 2026-11-21)", () =>
         {
             var s = new Sc(new[] { "Injection Fairy Lily" }, new[] { "Battle Ox" });
@@ -499,6 +515,144 @@ static class Scenarios
             while (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)) { if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass(); }
             up = s.D.P(1).Spells.Count(c => c != null && c.FaceUp);
             check(up == 2 && s.D.P(1).Lp == lp, $"second attacker: {up} circles, {s.D.P(1).Lp} LP");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        T($"CPU {brain}: no Trap Hole chained onto its own Spellbinding Circle on the summoned monster, and the chain leaves neither card behind", () =>
+        {
+            // playtest 2026-12-03: Circle on the summon, Trap Hole chained on the same monster
+            var s = new Sc(new[] { "Gemini Elf", Filler, Filler, Filler, Filler, Filler }, new[] { "Spellbinding Circle", "Trap Hole" }, classic: false);
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Spellbinding Circle").Do(Act.SetSpell, "Trap Hole").EndTurn();
+            s.Do(Act.Summon, "Gemini Elf").Respond("Spellbinding Circle").Pick("Gemini Elf");
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            var pick = s.D.Pending!.Options[ai.Decide(s.D).Picks[0]];
+            check(pick.Act == Act.Pass, $"chained {pick}");
+            s.Respond("Trap Hole").PassAll();   // forced: the chain still cleans up
+            check(s.D.P(1).FieldCards.Count() == 0 && s.D.P(1).Grave.Count(g => g.Name is "Spellbinding Circle" or "Trap Hole") == 2, $"left on the field: {string.Join(",", s.D.P(1).FieldCards.Select(f => f.Name))}");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        foreach (bool second in new[] { false, true })
+        T($"CPU {brain}: Mirror Force after its own Spellbinding Circle on the attacker only when it hits another monster ({(second ? "two" : "one")} attacker(s))", () =>
+        {
+            // 2026-12-03: Seer bound a lone attacker and then Mirror Forced it too
+            var s = new Sc(new[] { "Gemini Elf", "Vorse Raider", Filler, Filler, Filler, Filler }, new[] { "Spellbinding Circle", "Mirror Force" }, classic: false);
+            s.Do(Act.Summon, "Gemini Elf").PassAll(); if (second) Put(s, 0, "Vorse Raider");
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Spellbinding Circle").Do(Act.SetSpell, "Mirror Force").EndTurn();
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Gemini Elf", "direct");
+            while (s.Has(Ask.Respond) && !s.D.Pending!.Options.Any(o => o.Card?.Name == "Spellbinding Circle")) s.Pass();
+            s.Respond("Spellbinding Circle").Pick("Gemini Elf");
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            var pick = s.D.Pending!.Options[ai.Decide(s.D).Picks[0]];
+            if (!second) check(pick.Act == Act.Pass, $"chained {pick}");
+            else check(pick.Card?.Name == "Mirror Force", $"Vorse Raider still free, yet {pick}");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        foreach (var kill in new[] { "Mirror Force", "Sakuretsu Armor" })
+        foreach (bool second in new[] { false, true })
+        T($"CPU {brain}: {kill} on the attack, Spellbinding Circle (earlier zone) kept Set ({(second ? "two" : "one")} monster(s))", () =>
+        {
+            // user 2026-12-03: Mirror Force clears the attackers and the Circle stays for another turn
+            var s = new Sc(new[] { "Gemini Elf", "Vorse Raider", Filler, Filler, Filler, Filler }, new[] { "Spellbinding Circle", kill }, classic: false);
+            s.Do(Act.Summon, "Gemini Elf").PassAll(); if (second) Put(s, 0, "Vorse Raider");
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Spellbinding Circle").Do(Act.SetSpell, kill).EndTurn();
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Gemini Elf", "direct");
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            var pick = s.D.Pending!.Options[ai.Decide(s.D).Picks[0]];
+            check(pick.Card?.Name == kill, $"opened with {pick}");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        foreach (var kill in new[] { "Mirror Force", "Sakuretsu Armor" })
+        T($"CPU {brain}: no {kill} into a monster unaffected by Traps (Elemental HERO Wildheart)", () =>
+        {
+            // 2026-12-03 matrix: Plus and Seer threw Sakuretsu Armor / Mirror Force into Wildheart for nothing
+            var s = new Sc(new[] { "Elemental HERO Wildheart", Filler, Filler, Filler, Filler, Filler }, new[] { "Spellbinding Circle", kill }, classic: false);
+            Put(s, 0, "Elemental HERO Wildheart");
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Spellbinding Circle").Do(Act.SetSpell, kill).EndTurn();
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Elemental HERO Wildheart", "direct");
+            foreach (ulong seed in new ulong[] { 1, 20 })
+            {
+                var ai = brain == Brain.Seer ? Ai.ForLevel(1, seed, 7) : new Ai(1, seed, brain);
+                var pick = s.D.Pending!.Options[ai.Decide(s.D).Picks[0]];
+                check(pick.Act == Act.Pass, $"seed {seed}: used {pick}");
+            }
+        });
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        T($"CPU {brain}: after Sakuretsu Armor takes the attacker, Spellbinding Circle waits for the next attack", () =>
+        {
+            // 2026-12-03 matrix: the dead attacker still counted as "attacking", and Circle bound the other monster early
+            var s = new Sc(new[] { "Gemini Elf", "Vorse Raider", Filler, Filler, Filler, Filler }, new[] { "Spellbinding Circle", "Sakuretsu Armor" }, classic: false);
+            Put(s, 0, "Gemini Elf"); Put(s, 0, "Vorse Raider");
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Spellbinding Circle").Do(Act.SetSpell, "Sakuretsu Armor").EndTurn();
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Gemini Elf", "direct");
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            while (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)) { if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass(); }
+            var circle = s.D.P(1).Spells.First(x => x?.Name == "Spellbinding Circle")!;
+            check(!circle.FaceUp, "Circle used before Vorse Raider attacked");
+            s.Do(Act.Attack, "Vorse Raider", "direct");
+            while (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)) { if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass(); }
+            check(circle.FaceUp && circle.Var("target") == s.Mon(0, "Vorse Raider")!.Uid + 1, "Circle not used on Vorse Raider's attack");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        foreach (var (other, lp, ownElf) in new[] { ("Ring of Destruction", 1800, false), ("Destruction Ring", 8000, true), ("Call Of The Haunted", 8000, false) })
+        T($"CPU {brain}: Spellbinding Circle, not {other}, against the attack (the swap honours the other card's own rules)", () =>
+        {
+            // 2026-12-03 review: the "destroy card before lock" swap fired Ring of Destruction at 1800 LP (lost the duel)
+            // and Destruction Ring on its own monster
+            var s = new Sc(new[] { "Gemini Elf", Filler, Filler, Filler, Filler, Filler }, new[] { "Spellbinding Circle", other, Filler }, classic: false);
+            s.Do(Act.Summon, "Gemini Elf").PassAll();
+            s.EndTurn();
+            // Seer / Judge rebuild the duel from setup + commands (Duel.Replay): LP via the setup, the monster by a real summon
+            s.D.Setup.Lp = new[] { 8000, lp }; s.D.P(1).Lp = lp;
+            if (ownElf) s.Do(Act.Summon, Filler).AttackPos().PassAll();
+            s.Do(Act.SetSpell, "Spellbinding Circle").Do(Act.SetSpell, other).EndTurn();
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Gemini Elf", ownElf ? Filler : "direct");
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            var pick = s.D.Pending!.Options[ai.Decide(s.D).Picks[0]];
+            check(pick.Card?.Name != other, $"{brain} opened with {pick}");
+        });
+
+        // 2026-12-03 review: Torrential Tribute fired whenever the player had a monster, wiping the CPU's own stronger
+        // board to kill one summoned monster. It fires when the player loses more than the CPU does. Real summons only
+        // (Seer / Judge rebuild the duel from setup + commands).
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        foreach (var (mine, theirs, summon, sets, lp, used) in new[]
+        {
+            (new[] { "La Jinn the Mystical Genie of the Lamp", "Vorse Raider" }, new string[0], "Gemini Elf", new string[0], 8000, 0),   // 2 of ours for 1 of theirs
+            (new string[0], new string[0], "Gemini Elf", new string[0], 8000, 1),                                                          // nothing of ours goes
+            (new[] { "Kuriboh" }, new[] { "Vorse Raider" }, "Gemini Elf", new string[0], 8000, 1),                                         // a 300 for their 1900s
+            (new string[0], new string[0], "Elemental HERO Wildheart", new string[0], 8000, 0),          // unaffected by Traps: nothing of theirs goes
+            (new string[0], new string[0], "Gemini Elf", new[] { "Trap Hole" }, 8000, 1),                // one card for one monster, not Trap Hole + Torrential
+            (new[] { "La Jinn the Mystical Genie of the Lamp", "Vorse Raider" }, new string[0], "Gemini Elf", new string[0], 100, 1),   // 1900 into La Jinn kills at 100 LP
+        })
+        T($"CPU {brain}: {used} card(s) used on the {summon} summon (CPU {lp} LP: {string.Join("+", mine.Concat(sets).Prepend("Torrential Tribute"))}; player: {string.Join("+", theirs)})", () =>
+        {
+            var s = new Sc(new[] { summon }.Concat(theirs).Concat(Enumerable.Repeat(Filler, 5)).ToArray(),
+                           sets.Append("Torrential Tribute").Concat(mine).Concat(Enumerable.Repeat(Filler, 5)).ToArray(), classic: false);
+            foreach (var t in theirs) s.Do(Act.Summon, t).AttackPos().PassAll();
+            s.EndTurn();
+            s.D.Setup.Lp = new[] { 8000, lp }; s.D.P(1).Lp = lp;   // Seer / Judge rebuild LP from the setup
+            foreach (var t in sets) s.Do(Act.SetSpell, t);           // zone order: these left of Torrential
+            s.Do(Act.SetSpell, "Torrential Tribute");
+            for (int i = 0; i < mine.Length; i++)
+            {
+                if (i > 0) { s.EndTurn(); s.EndTurn(); }
+                s.Do(Act.Summon, mine[i]).AttackPos().PassAll();
+            }
+            s.EndTurn();
+            s.Do(Act.Summon, summon);
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            while (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)) { if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass(); }
+            var spent = s.D.P(1).Grave.Where(g => g.Data.IsTrap).Select(g => g.Name).ToList();
+            check(spent.Count == used, $"{brain} used [{string.Join(",", spent)}]; CPU monsters left: {string.Join(",", s.D.P(1).MonstersOnField.Select(m => m.Name))}");
         });
 
         // Strategy the learned board value has to get right (user, 2026-10-30): positions and holding a trap.
@@ -1047,6 +1201,38 @@ static class Scenarios
             var gb = g.D.P(1).Hand.First(h => h.Name == "Gravity Bind"); g.D.Place(gb, 1, Loc.Spell); gb.FaceUp = true;
             check(g.D.Forbidden(Q.Attack, dm3), "Gravity Bind locks Dark Magician");
             check(a.WastefulTribute(g.D, g.D.P(0).Hand.First(h => h.Name == "Summoned Skull")), "Gravity Bind locks Summoned Skull too: still wasteful");
+            // A borrowed monster is the Tribute, their strongest first (user 2026-12-03: Change of Heart took Blue-Eyes,
+            // then the CPU Tributed its own monster instead).
+            var ch = new Sc(new[] { "Change of Heart", "Summoned Skull", "Mystical Elf", "Pot of Greed", "Pot of Greed" }, new[] { "Blue-Eyes White Dragon", "Celtic Guardian" }, classic: false);
+            var elf = ch.D.P(0).Hand.First(h => h.Name == "Mystical Elf"); ch.D.Place(elf, 0, Loc.Monster); elf.FaceUp = true;
+            var bewd = ch.D.P(1).Hand.First(h => h.Name == "Blue-Eyes White Dragon"); ch.D.Place(bewd, 1, Loc.Monster); bewd.FaceUp = true;
+            var cg = ch.D.P(1).Hand.First(h => h.Name == "Celtic Guardian"); ch.D.Place(cg, 1, Loc.Monster); cg.FaceUp = true;
+            ch.D.RefreshPrompt();
+            ch.Do(Act.Activate, "Change of Heart").Pick("Blue-Eyes White Dragon").PassAll();
+            check(bewd.Controller == 0, "Change of Heart takes Blue-Eyes");
+            var ca = new Ai(0, 1);
+            check(!ca.WastefulTribute(ch.D, ch.D.P(0).Hand.First(h => h.Name == "Summoned Skull")), "borrowed Blue-Eyes for Summoned Skull: not wasteful");
+            ch.Do(Act.Summon, "Summoned Skull");
+            if (ch.D.Pending is { Kind: Ask.Pick } tp && tp.Text.StartsWith("Tribute"))
+            {
+                var cmd = ca.Decide(ch.D);
+                check(tp.Options[cmd.Picks[0]].Card == bewd, $"Tributes the borrowed Blue-Eyes, not {tp.Options[cmd.Picks[0]].Card?.Name}");
+            }
+            else check(false, $"expected a Tribute pick, got {ch.D.Pending}");
+        });
+
+        T("Flip effect still resolves when the battle banishes it (Banisher of the Light, bug report 2026-11-29)", () =>
+        {
+            var s = new Sc(new[] { "Morphing Jar" }, new[] { "Celtic Guardian", "Banisher of the Light" });
+            s.Do(Act.Set, "Morphing Jar").PassAll().EndTurn();
+            var ban = s.D.P(1).Hand.First(h => h.Name == "Banisher of the Light"); s.D.Place(ban, 1, Loc.Monster); ban.FaceUp = true;
+            s.D.RefreshPrompt();
+            int deck0 = s.D.P(0).Deck.Count;
+            s.Do(Act.Summon, "Celtic Guardian").AttackPos().PassAll().Do(Act.ToBattle).PassAll().Do(Act.Attack, "Celtic Guardian", "Morphing Jar");
+            for (int k = 0; k < 20 && s.Has(Ask.Respond); k++) s.Pass();
+            var jar = s.D.Cards.First(c => c.Name == "Morphing Jar");
+            check(jar.Loc == Loc.Banished, $"Morphing Jar went to {jar.Loc}");
+            check(s.D.P(0).Deck.Count == deck0 - 5, $"Morphing Jar's flip effect didn't run: drew {deck0 - s.D.P(0).Deck.Count}");
         });
 
         Console.WriteLine($"Scenarios: {ok}/{total} ran");

@@ -33,7 +33,7 @@ public partial class DuelField
             "Gold ring: a ring of gold light rises off your Deck; three cards rise through it to your hand; two leave your hand as falling gold petals",
             "From above: a beam of white light comes down; three cards fall out of it into your hand; two rise up into it and are gone",
             "Spread: a halo turns over your Deck and three cards fan off it in an arc; two cards leave with gold sparkle for the Graveyard" });
-        row(95, "Magic Cylinder", MagicCylinder5, new[] { "Twin cylinders, refined: lacquered violet cylinders with gold stars and rune bands; one opens in front of your monster and swallows the attack, the other appears beside the attacker and fires it into their LP" });
+        row(95, "Magic Cylinder", MagicCylinder5, new[] { "Tilted mortars: a cannon in front of your monster swallows the attacking card, the cannon over the attacker's back row fires it into their LP; the card bounces home" });
         row(96, "Torrential Tribute", Torrential5, new[] {
             "Burst: water bursts out of the trap and splits into jets that hit every monster",
             "Downpour: the sky goes dark and a hard rain pours on every monster; they wash away in the spray",
@@ -485,44 +485,6 @@ public partial class DuelField
 
     // ---------------------------------------------------------------- 95 Magic Cylinder
 
-    const string CylBodyCode = @"shader_type spatial;
-render_mode cull_disabled;
-void fragment() {
-  vec2 uv = UV * vec2(10.0, 4.0); vec2 cell = fract(uv) - 0.5; vec2 id = floor(uv);
-  float off = mod(id.y, 2.0) * 0.5; cell = fract(uv + vec2(off, 0.0)) - 0.5;
-  float a = atan(cell.y, cell.x); float r = length(cell);
-  float star = smoothstep(0.02, 0.0, r - (0.12 + 0.07 * cos(a * 5.0)));
-  float band = step(0.47, UV.y) * step(UV.y, 0.53) + step(0.08, UV.y) * step(UV.y, 0.11) + step(0.89, UV.y) * step(UV.y, 0.92);
-  float rune = step(0.47, UV.y) * step(UV.y, 0.53) * step(0.55, fract(UV.x * 36.0)) * 0.0;
-  vec3 lac = mix(vec3(0.22, 0.07, 0.4), vec3(0.4, 0.15, 0.65), UV.y);
-  float gold = clamp(star + band, 0.0, 1.0);
-  ALBEDO = mix(lac, vec3(1.0, 0.76, 0.3), gold);
-  METALLIC = mix(0.25, 0.9, gold); ROUGHNESS = mix(0.18, 0.25, gold);
-  EMISSION = vec3(1.0, 0.75, 0.3) * star * 0.35;
-}";
-
-    /// A lacquered violet cylinder with gold stars and bands, its mouth (with a turning swirl in it) toward `face`.
-    Node3D Cylinder2(Vector3 at, Vector3 face, float size)
-    {
-        var root = new Node3D { Position = at };
-        world.AddChild(root);
-        root.LookAt(at + face, Vector3.Up);
-        var body = new Node3D { RotationDegrees = new Vector3(90, 0, 0), Scale = Vector3.One * size };
-        root.AddChild(body);
-        var brass = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.75f, 0.3f), Metallic = 0.9f, Roughness = 0.2f };
-        var inner = new StandardMaterial3D { AlbedoColor = new Color(0.04f, 0.02f, 0.07f), CullMode = BaseMaterial3D.CullModeEnum.Disabled };
-        body.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.3f, Height = 0.8f, RadialSegments = 48, Rings = 4, CapTop = true, CapBottom = false }, MaterialOverride = Shade(CylBodyCode) });
-        body.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.275f, BottomRadius = 0.275f, Height = 0.79f, RadialSegments = 48, CapTop = false, CapBottom = false, FlipFaces = true }, MaterialOverride = inner });
-        body.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.27f, OuterRadius = 0.34f, Rings = 48, RingSegments = 12 }, Position = new Vector3(0, -0.41f, 0), MaterialOverride = brass });   // the lip at the mouth
-        body.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.28f, OuterRadius = 0.325f, Rings = 48, RingSegments = 10 }, Position = new Vector3(0, 0.38f, 0), MaterialOverride = brass });
-        var sm = Shade(FxAdd.Replace(", depth_test_disabled", "") + VortexFx, ("col", new Color(0.5f, 0.3f, 0.9f)), ("noise", FxNoise), ("col2", new Color(1f, 0.8f, 1f)), ("amt", 4f), ("seed", R(0, 9)));
-        var swirl = new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(0.5f * size, 0.5f * size) }, MaterialOverride = sm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(0, 0, -0.33f * size) };
-        root.AddChild(swirl); Run(swirl, sm, 3.0);
-        root.Scale = Vector3.One * 0.01f;
-        root.CreateTween().TweenProperty(root, "scale", Vector3.One, 0.3).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-        return root;
-    }
-
     async Task MagicCylinder5(int style)
     {
         var foes = TheirMonsters(); var a = foes[0]; int atk = a.Card.Data.Atk;
@@ -532,24 +494,8 @@ void fragment() {
         Charge(a, mine.Root.GlobalPosition, 0.35, 0.25f);
         await Wait(0.3);
         await Flip(trap, FxPink, "SE_EV_MAGIC_CYLINDER");
-        var mp = mine.Root.GlobalPosition; var ap = a.Root.GlobalPosition; var fire = new Color(1f, 0.55f, 0.25f);
-        var toward = (ap - mp) with { Y = 0 };
-        var mouth = mp + toward.Normalized() * 0.55f + Vector3.Up * 0.45f;
-        var them = new Vector3(2.9f, 0.5f, -2.8f);                        // their LP, top right
-        var c2At = ap + new Vector3(0.95f, 0.5f, 0.1f);
-        var c1 = Cylinder2(mouth, -toward, 0.85f);
-        var c2 = Cylinder2(c2At, them - c2At, 0.85f);
-        await Wait(0.35);
-        var lip = mouth + toward.Normalized() * 0.4f;
-        Orb(Line(ap + Vector3.Up * 0.2f, lip, 0.1f), fire, 0.35, 0.7f, () => { FxQuad(CoreGlowFx, lip, new Vector2(0.8f, 0.8f), 0.2, fire, Bill); Snd("SE_CARD_ST_BREAK"); });
-        await Wait(0.6);
-        var muzzle = c2At + (them - c2At).Normalized() * 0.42f;   // just in front of its mouth
-        FxQuad(CoreGlowFx, muzzle, new Vector2(0.8f, 0.8f), 0.25, fire, Bill);
-        Orb(Line(muzzle, them, 0.15f), fire, 0.28, 0.9f, () => { Explosion(them with { Y = 0.25f }, 0.45f); LpHit(1, 8000, 8000 - atk); });
-        await Wait(0.7);
-        foreach (var c in new[] { c1, c2 }) { var tw = c.CreateTween(); tw.TweenProperty(c, "scale", Vector3.One * 0.01f, 0.25).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.In); tw.TweenCallback(Callable.From(c.QueueFree)); }
-        GoHome(a);
-        await Wait(1.5);
+        await CylinderOn(a, mine.Root.GlobalPosition, 1, atk);
+        await Wait(1.0);
     }
 
     // ---------------------------------------------------------------- 96 Torrential Tribute

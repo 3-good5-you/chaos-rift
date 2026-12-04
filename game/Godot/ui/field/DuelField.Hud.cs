@@ -121,7 +121,7 @@ void fragment() { float r = length((UV - 0.5) * vec2(1.6, 1.0)); COLOR = vec4(co
     {
         var d = c.Data;
         // what the field shows now (the duel itself can be a few steps ahead of the animations)
-        var st = shownCards != null && c.Uid < shownCards.Length ? shownCards[c.Uid] : StateOf(c);
+        var st = shownCards != null && c.Uid >= 0 && c.Uid < shownCards.Length ? shownCards[c.Uid] : StateOf(c);   // Uid -1: a sandbox search preview
         if (st.Loc != Loc.Monster || !st.Up)
         {
             SetStats($"{Lang.Tr("ATK")} {d.AtkText}    {Lang.Tr("DEF")} {d.DefText}", Colors.White, Colors.White, d.AtkText, d.DefText);

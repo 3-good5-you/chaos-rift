@@ -141,7 +141,7 @@ public sealed partial class Ai
             return c.Data.IsEffect && t.Data.IsNormalMonster;
         }
         return d.Tributable(me, c).OrderBy(TributeValue(d)).Take(need)
-            .Any(t => !t.IsToken && t.Controller == me && (d.Level(t) >= c.Data.Level || Stat(t) >= stat) && !Reason(t));
+            .Any(t => !t.IsToken && t.Controller == me && t.Owner == me && (d.Level(t) >= c.Data.Level || Stat(t) >= stat) && !Reason(t));
     }
 
     static bool IsFlip(Card c) => c.Data.Desc.StartsWith("FLIP");
@@ -661,6 +661,9 @@ public sealed partial class Ai
             int i = Find(p, o => o.Act == Act.Activate && o.Card == c);
             if (i < 0) continue;
             if (!c.Data.IsTrap && !c.Data.Is("Quick-Play")) continue;
+            // A lock worth playing, but a Set card that destroys the monster can go now: that one instead, the lock stays
+            // for later (user 2026-12-03: Mirror Force, not Spellbinding Circle, on the attack).
+            if (IsLock(c) && KillFor(d, p) is >= 0 and var k && Approve(d, c)) return k;
             // A second copy of a card already on this chain hits the same thing twice (two Spellbinding Circles on one
             // monster): every brain.
             if (Doubled(d, p.Options[i])) continue;
@@ -674,8 +677,16 @@ public sealed partial class Ai
         if (lists!.Always.Contains(c.Name)) return true;
         var opp = Opp(d); var mine = Me(d);
         var attacker = d.Window?.Kind == EvKind.AttackDeclared ? d.Window.Card : d.Attacker;
+        // gone already (Sakuretsu Armor took it): no attack is coming from it (2026-12-03: a Circle then bound the
+        // player's other monster before it had attacked)
+        if (attacker is { Loc: not Loc.Monster }) attacker = null;
         int incoming = attacker != null && attacker.Controller != me ? d.Atk(attacker) : 0;
         int oppMonsters = opp.MonstersOnField.Count(), myMonsters = mine.MonstersOnField.Count();
+        // A Trap that destroys every monster on the field (Torrential Tribute, Justi-Break): only when the player loses
+        // more than we do (2026-12-03 review: Torrential wiped the CPU's own La Jinn + Vorse Raider to kill one summoned
+        // Gemini Elf). Every brain.
+        if (c.Data.IsTrap && c.Data.Desc.ToLowerInvariant() is var wipe && wipe.Contains("destroy all monsters on the field"))
+            return WipeFavours(d, c, wipe.Contains("except face-up attack position normal monsters") ? m => !(m.FaceUp && !m.Defense && m.Data.IsNormalMonster) : _ => true);
         if (Brain != Brain.Classic && PlusApprove(d, c, incoming) is bool plus) return plus;
         switch (c.Name)
         {
@@ -709,8 +720,6 @@ public sealed partial class Ai
                 return mine.MonstersOnField.Where(m => m.FaceUp).GroupBy(m => m.Name).Any(g => g.Count() > 1);
             case "Magic Cylinder":
                 return incoming > 0 && (incoming * 2 >= opp.Lp || incoming >= mine.Lp || oppMonsters == 1);
-            case "Torrential Tribute":
-                return oppMonsters > 0;
         }
         // The original never fires the other ~60 traps (Acid Trap Hole, Magic Jammer...): a set card that just sits
         // there. Every brain uses the Classic+ rule for those (user: the CPU must not hold cards for nothing).
@@ -747,6 +756,33 @@ public sealed partial class Ai
             return d.Window is { Kind: EvKind.Activated, Link: { } fl } && fl.Player != me && fl.Card.Data.IsMonster;
         return false;
     }
+
+    /// A wipe (`by`) of the monsters `hit` picks out is a good trade when the player loses more than we do: each monster
+    /// it really removes counts its best stat plus CardWorth for the card itself, and the wipe card we spend counts as
+    /// one more of ours. Not lost: monsters it can't destroy (Wildheart vs a Trap) and the player's monsters our chain
+    /// already removes (Trap Hole below it). Any trade is good when it saves the duel: their attack this turn would
+    /// finish us now and not after the wipe (2026-12-03 review).
+    /// ponytail: stats only, one attacker at a time for lethal; Seer / Judge play the lines out when the board says otherwise.
+    bool WipeFavours(Duel d, Card by, Func<Card, bool> hit)
+    {
+        Player mine = Me(d), opp = Opp(d);
+        bool Lost(Card m) => hit(m) && !Immune(d, m, by, true) && !(m.Controller != me && Doomed(d, m));
+        int Worth(Card m) => CardWorth + (m.FaceUp ? Math.Max(d.Atk(m), d.Def(m)) : m.Controller == me ? Math.Max(m.Data.Atk, m.Data.Def) : SetGuess);
+        var theirs = opp.MonstersOnField.Where(Lost).ToList();
+        var ours = mine.MonstersOnField.Where(Lost).ToList();
+        if (theirs.Count == 0) return false;
+        bool Lethal(IEnumerable<Card> attackers, List<Card> guards)
+        {
+            int floor = guards.Count == 0 ? 0 : guards.Where(g => g.FaceUp && !g.Defense).Select(d.Atk).DefaultIfEmpty(int.MaxValue).Min();
+            return attackers.Any(a => a.FaceUp && !a.Defense && d.CanAttack(a) && d.Atk(a) - floor >= mine.Lp);
+        }
+        if (d.TurnPlayer != me && d.Phase <= Phase.Battle && Lethal(opp.MonstersOnField, mine.MonstersOnField.ToList())
+            && !Lethal(opp.MonstersOnField.Except(theirs), mine.MonstersOnField.Except(ours).ToList())) return true;
+        return theirs.Sum(Worth) > ours.Sum(Worth) + CardWorth;
+    }
+
+    /// One card in ATK points: ai_value.json prices a monster at 0.08 and 1000 ATK at 0.12, so one monster ~ 700 ATK.
+    const int CardWorth = 700;
 
     /// Classic+ trap rules: the original approves ~40 of the 101 traps and never fires the rest (Magic Jammer,
     /// Solemn Judgment, Crush Card...). Null = keep the original rule for this card.
@@ -848,9 +884,54 @@ public sealed partial class Ai
             || Opp(d).MonstersOnField.Where(m => m.FaceUp).All(m => m.Defense))
         || Wasted(d, c));
 
+    /// Keeps a monster from attacking without removing it (Spellbinding Circle, Nightmare Wheel...; not Shadow Spell,
+    /// whose text here only lowers ATK and fixes the position).
+    static bool IsLock(Card c) => !c.Data.IsMonster && (c.Name == "Spellbinding Circle"
+        || c.Data.Desc.Contains("cannot attack", StringComparison.OrdinalIgnoreCase) && c.Data.Desc.Contains("target", StringComparison.OrdinalIgnoreCase));
+
+    /// `by` can't get rid of `m`: unaffected by it, or (a destroy card) `m` can't be destroyed by it. Asks the card rules
+    /// as the engine would mid-destruction, then puts Duel.Affecting / Destroyer back (the AI must not change the duel).
+    static bool Immune(Duel d, Card m, Card by, bool destroys)
+    {
+        var (aff, des, res) = (d.Affecting, d.Destroyer, d.Resolving);
+        try
+        {
+            d.Destroyer = by;
+            // 2026-12-03: as if `by` resolved now, targeting `m` when its text targets ("Target the attacking monster"), so
+            // Different Dimension Dragon reads Sakuretsu Armor as able to destroy it and Mirror Force as not.
+            d.Resolving = System.Text.RegularExpressions.Regex.IsMatch(by.Data.Desc, @"\btarget\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                ? new Link { Card = by, X = new Ctx { T = { m } } } : null;
+            return d.Unaffected(m, by) || destroys && d.Forbidden(Q.DestroyByEffect, m);
+        }
+        finally { (d.Affecting, d.Destroyer, d.Resolving) = (aff, des, res); }
+    }
+
+    /// The rules' default only: a Set Trap / Quick-Play of ours that can go now and destroys or banishes the monster this
+    /// window is about (Mirror Force, Sakuretsu Armor, Trap Hole...), and can really get rid of it (not one that can't be
+    /// destroyed by effects or is unaffected by that card): the option index, or -1. Seer and the judge still weigh the
+    /// lock against it by playing both out (user 2026-12-03: weigh outcomes, don't hard-code).
+    int KillFor(Duel d, Prompt p)
+    {
+        var w = d.Window?.Kind is EvKind.Summoned or EvKind.AttackDeclared or EvKind.Flipped ? d.Window.Card : null;
+        if (w is not { Loc: Loc.Monster } || w.Controller == me) return -1;
+        return Find(p, o => o.Act == Act.Activate && o.Card is { OnField: true, FaceUp: false } k && !IsLock(k)
+            && (k.Data.IsTrap || k.Data.Is("Quick-Play")) && FreeKill(k.Data.Desc.ToLowerInvariant())
+            && !Immune(d, w, k, k.Data.Desc.Contains("destroy", StringComparison.OrdinalIgnoreCase)) && !Doubled(d, o));
+    }
+
+    /// Removes the opponent's monster and costs us nothing beyond the card (2026-12-03 review: the swap fired Ring of
+    /// Destruction at 1800 LP and Destruction Ring on the CPU's own monster; Call Of The Haunted's "is destroyed" read as
+    /// removal). Out: damage to both players, LP / discard costs, our own monsters or Graveyard, "all monsters on the
+    /// field"; a "destroy all" only in the "opponent's Attack Position monsters" form (Mirror Force).
+    static bool FreeKill(string txt) => Has(txt, "destroy", "banish", "remove from play") && txt.Contains("monster") && txt.Contains("opponent")
+        && !Has(txt, "spell", "trap card", "both", "pay ", "discard", "you control", "your graveyard", "from your graveyard", "all monsters on the field")
+        && (!txt.Contains(" all ") || MassAttackKill(txt));
+
+    static bool MassAttackKill(string txt) => System.Text.RegularExpressions.Regex.IsMatch(txt, @"destroy all[^.]*(attack position[^.]*opponent|opponent[^.]*attack position)");
+
     /// Already dealt with by us: our lock holds it, or a card of ours on the chain targets it or destroys it as it
     /// resolves (Trap Hole on its summon, Sakuretsu Armor on its attack).
-    bool Doomed(Duel d, Card m) => Bound(d, m) || d.Chain.Any(l => l.Player == me
+    bool Doomed(Duel d, Card m) => Bound(d, m) || d.Chain.Any(l => l.Player == me && !l.Negated
         && (l.X.T.Contains(m) || l.X.Ev?.Card == m && Has(l.Card.Data.Desc.ToLowerInvariant(), "destroy", "banish", "return")));
 
     /// A second answer to one monster (playtest 2026-11-20, again: Spellbinding Circle and then Trap Hole on the same
@@ -860,11 +941,21 @@ public sealed partial class Ai
     {
         if (OffSide(d, c)) return true;
         var opp = Opp(d).MonstersOnField.Where(m => m.FaceUp).ToList();
-        if (c.Name == "Spellbinding Circle" || c.Data.Desc.Contains("cannot attack", StringComparison.OrdinalIgnoreCase) && c.Data.Desc.Contains("target", StringComparison.OrdinalIgnoreCase) && !c.Data.IsMonster)
+        if (IsLock(c))
             if (opp.Count > 0 && opp.All(m => Doomed(d, m))) return true;
         var txt = c.Data.Desc.ToLowerInvariant();
-        return d.Window?.Card is { } w && w.Controller != me && w.Loc == Loc.Monster && Doomed(d, w)
-            && d.Window.Kind is EvKind.Summoned or EvKind.AttackDeclared or EvKind.Flipped
+        // Mirror Force and its kin: every Attack Position monster it would hit is already ours (2026-12-03: Seer
+        // chained Mirror Force onto its own Spellbinding Circle on a lone attacker).
+        bool mass = MassAttackKill(txt);
+        bool destroys = txt.Contains("destroy");   // "destroy ... and banish" still needs the destruction to land
+        if (mass && Opp(d).MonstersOnField.Where(m => !m.Defense).ToList() is { Count: > 0 } hit && hit.All(m => Doomed(d, m) || Immune(d, m, c, destroys))) return true;
+        // Chaining onto our own link, the window is that link's activation: judge the event the chain answers
+        // (playtest 2026-12-03: Spellbinding Circle on the summon, then Trap Hole chained on the same monster).
+        var ev = d.Window?.Kind == EvKind.Activated && d.Chain.Count > 0 ? d.Chain[0].X.Ev ?? d.Window : d.Window;
+        // A one-monster removal of the monster this window is about, when that one is already dealt with or the card
+        // can't touch it (Elemental HERO Wildheart, unaffected by Traps, hit by Sakuretsu Armor: 2026-12-03 matrix).
+        return ev?.Card is { } w && w.Controller != me && w.Loc == Loc.Monster && (Doomed(d, w) || FreeKill(txt) && Immune(d, w, c, destroys))
+            && ev.Kind is EvKind.Summoned or EvKind.AttackDeclared or EvKind.Flipped
             && Has(txt, "destroy", "banish", "return") && !Has(txt, "all ");
     }
 
@@ -905,8 +996,21 @@ public sealed partial class Ai
     /// Tribute order: Sangan, Witch of the Black Forest, then lowest DEF + 2*ATK.
     /// A God is never Tribute fodder, and a monster on the field counts at the ATK / DEF it has there (playtest
     /// 2026-11-12: Ra's printed ATK is 0, so the CPU Tributed its 4000 ATK Ra for Summoned Skull).
-    Func<Card, int> TributeValue(Duel d) => c => c.Name == "Sangan" ? -2 : c.Name == "Witch of the Black Forest" ? -1 : IsGod(c) ? 1_000_000
-        : c.OnField && c.FaceUp ? Math.Max(c.Data.Def, d.Def(c)) + 2 * Math.Max(c.Data.Atk, d.Atk(c)) : c.Data.Def + 2 * c.Data.Atk;
+    /// A monster taken from the opponent (Change of Heart, Brain Control, Snatch Steal) goes first, their strongest first:
+    /// it costs us nothing and them their best card (user 2026-12-03). One whose own effect fires for its owner when it is
+    /// sent to the GY / Tributed (their Sangan) goes after the other borrowed ones.
+    Func<Card, int> TributeValue(Duel d) => c =>
+    {
+        int v = c.OnField && c.FaceUp ? Math.Max(c.Data.Def, d.Def(c)) + 2 * Math.Max(c.Data.Atk, d.Atk(c)) : c.Data.Def + 2 * c.Data.Atk;
+        if (c.OnField && c.Owner != me && !c.IsToken)
+        {
+            string td = c.Data.Desc.ToLowerInvariant();
+            bool helpsOwner = td.Contains("this card is sent to the graveyard") || td.Contains("this card is sent to the gy")
+                || td.Contains("this card is tributed") || td.Contains("this card is sent from the field to the");
+            return helpsOwner ? -50_000 - v : -100_000 - v;
+        }
+        return c.Name == "Sangan" ? -2 : c.Name == "Witch of the Black Forest" ? -1 : IsGod(c) ? 1_000_000 : v;
+    };
 
     int[] PickCards(Duel d, Prompt p)
     {

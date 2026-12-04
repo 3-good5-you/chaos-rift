@@ -80,7 +80,7 @@ public partial class DuelField
             Cue("banner_special_win");
             await EndTitle("VICTORY", RivalPanels.Gold, true, Lang.F("SURRENDER  ·  {0} WINS", Lan.Name));
             await Wait(1.5);
-            Transition.Go(this, "res://ui/LanLobby.tscn");
+            Transition.Go(this, Lan.AfterDuel);
             return;
         }
         Lan.LastWinner = desync ? -2 : 0;   // the one who stays wins

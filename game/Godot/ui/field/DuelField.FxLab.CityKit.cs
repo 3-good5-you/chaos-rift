@@ -13,6 +13,7 @@ public partial class DuelField
 {
     float CG = -1.2f;                             // street level round the table (per town)
     const float CPX = MatW / 2 + 0.35f, CPZ = MatD / 2 + 0.35f, CPTop = -0.2f;   // the raised square the table stands on
+    const float CZoneY = -0.08f;   // the zone slabs inside the opened table (CGrounds / CLand); the zone marks drop to it (FieldWorldOn)
     const float CFh = 0.3f, CGh = CFh * 1.3f;     // floor height, ground floor height
 
     // ---------------------------------------------------------------- mesh building
@@ -850,7 +851,8 @@ void fragment() {
     // the zones: polished dark slabs, a thin brass line round each
     for (int i = 0; i < 28; i++) {
       if (i >= zone_count) break;
-      float d = w3box(p - zones[i], vec2(0.372, 0.507));   // brass line at 0.36 x 0.495: on the zone frame (DuelField.cs)
+      // brass line = the zone frame's own outline (DuelField.cs FrameShader: rbox 0.36 x 0.495, corners 0.05); the slab 0.012 past it
+      float d = w3box(p - zones[i], vec2(0.31, 0.445)) - 0.05 - 0.012;
       if (d < 0.0) { c = stone * 0.42 * (0.9 + 0.2 * w3fbm(p * 6.0 + float(i))); rough = 0.18; }
       float line = smoothstep(0.006, 0.0, abs(d + 0.012));
       c = mix(c, vec3(0.62, 0.48, 0.24), line); rough = mix(rough, 0.3, line);
@@ -1404,7 +1406,7 @@ void fragment() {
             foreach (var l in new[] { Loc.Field, Loc.Grave, Loc.Deck, Loc.Extra }) { var z = ZonePos(l, 0, sd); zones.Add(new Vector2(z.X, z.Z)); }
         }
         var sq = Shade(CStreetShader, ("mode", plazaMode), ("is_plaza", true), ("grid_glow", plazaMode == 5 ? grid : 0f), ("stone", Hx(plaza)), ("wet_amt", wet), ("open_half", new Vector2(OpenHX, OpenHZ)), ("open_r", OpenR), ("zones", zones.ToArray()), ("zone_count", zones.Count));
-        Tmp(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(OpenHX * 2 + 0.1f, OpenHZ * 2 + 0.1f) }, MaterialOverride = sq, Position = new Vector3(0, -0.08f, 0) }, world);
+        Tmp(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(OpenHX * 2 + 0.1f, OpenHZ * 2 + 0.1f) }, MaterialOverride = sq, Position = new Vector3(0, CZoneY, 0) }, world);
     }
 
     /// Rows of houses round the square, a ring street between, lamps. Landmarks go where the camera sees them stand
@@ -2154,7 +2156,7 @@ void fragment() {
             foreach (var l in new[] { Loc.Field, Loc.Grave, Loc.Deck, Loc.Extra }) { var z = ZonePos(l, 0, sd); zones.Add(new Vector2(z.X, z.Z)); }
         }
         var sq = Shade(CStreetShader, ("mode", tMode), ("is_plaza", true), ("stone", Hx(t)), ("wet_amt", -1f), ("open_half", new Vector2(OpenHX, OpenHZ)), ("open_r", OpenR), ("zones", zones.ToArray()), ("zone_count", zones.Count));
-        Tmp(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(OpenHX * 2 + 0.1f, OpenHZ * 2 + 0.1f) }, MaterialOverride = sq, Position = new Vector3(0, -0.08f, 0) }, world);
+        Tmp(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(OpenHX * 2 + 0.1f, OpenHZ * 2 + 0.1f) }, MaterialOverride = sq, Position = new Vector3(0, CZoneY, 0) }, world);
     }
 
     /// A ribbon on the ground along a centre line (paths, rivers): UV.x across 0..1, UV.y along in metres.
@@ -2931,6 +2933,14 @@ void fragment() {
             world.AddChild(up.Root);
             fwUp = up;   // from here Tmp(.., world) builds under up.Root
             var mask = W3Frame(-0.08f, 1, org, Hide, restore);
+            // the mat's top is cut away: the zone frames, labels and marks go down onto the zone slabs, or seen at the
+            // camera's angle they float 0.08 over the slabs' brass lines and every zone shows two outlines (player report 2.3)
+            foreach (var n in zoneMarks)
+            {
+                var at = n.Position;
+                n.Position = at + new Vector3(0, CZoneY, 0);
+                restore.Add(() => { if (IsInstanceValid(n)) n.Position = at; });
+            }
             mask.SetShaderParameter("reveal", 1f);
             build(new Random(card.GetHashCode() & 0x7fff));
             foreach (var g in w3Grow) g.Scale = Vector3.One;

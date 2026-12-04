@@ -307,11 +307,13 @@ public static partial class Scripts
         }
         Flip("Fiber Jar", async x =>
         {
-            foreach (var p in x.D.Players)
-            {
-                foreach (var c in p.Hand.Concat(p.FieldCards).Concat(p.Grave).ToList()) await x.D.ToDeck(c);
-                x.D.Shuffle(p.Index);
-            }
+            // All at once on screen (2026-12-03 playtest: hand -> GY -> hand -> Deck jumble): both hands and GYs first (no events),
+            // so the first field card's move carries them in one sweep; Spells/Traps before monsters, so an equip never drops to the GY.
+            foreach (var p in x.D.Players) foreach (var c in p.Hand.Concat(p.Grave).ToList()) await x.D.ToDeck(c);
+            foreach (var p in x.D.Players) foreach (var c in p.SpellsOnField.ToList()) if (c.OnField) await x.D.ToDeck(c);
+            foreach (var p in x.D.Players) foreach (var c in p.FieldCards.ToList()) if (c.OnField) await x.D.ToDeck(c);
+            foreach (var p in x.D.Players) foreach (var c in p.Grave.ToList()) await x.D.ToDeck(c);   // anything a leaving card sent there
+            foreach (var p in x.D.Players) x.D.Shuffle(p.Index);
             await x.D.Draw(x.D.TurnPlayer, 5); await x.D.Draw(1 - x.D.TurnPlayer, 5);
         });
         Spell("Fiend's Sanctuary", async x =>

@@ -86,6 +86,6 @@ public static class Settings
     {
         int i = AudioServer.GetBusIndex(bus);
         AudioServer.SetBusMute(i, v <= 0.001f);
-        AudioServer.SetBusVolumeDb(i, Mathf.LinearToDb(v));
+        AudioServer.SetBusVolumeDb(i, Mathf.LinearToDb(v * v * v));   // ears hear in dB: cube curve, 1% ≈ -120 dB, 50% ≈ -18 dB
     }
 }

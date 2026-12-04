@@ -352,7 +352,7 @@ public static partial class Scripts
                     if (deck) x.D.Shuffle(x.Me);
                 }
             });
-            s.On = async (x, e) => { if (e.Kind == EvKind.DrawPhase && e.Player == x.Me && Plasma(x)) x.D.TurnFlags.Add($"skipdraw{x.Me}"); };
+            s.On = async (x, e) => { if (e.Kind == EvKind.DrawPhase && x.Self.OnField && e.Player == x.Me && Plasma(x)) x.D.TurnFlags.Add($"skipdraw{x.Me}"); };
             s.Forbid = (x, q, c) => Plasma(x) && c != null && (
                 (q == Q.Target && c.Controller == x.Me && x.D.QueryPlayer == x.Opp)
                 || (q == Q.DestroyByEffect && Scripts.NameOf(c) == "Destiny HERO - Plasma" && c.Controller == x.Me && x.D.Destroyer?.Controller == x.Opp));

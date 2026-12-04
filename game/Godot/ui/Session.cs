@@ -90,8 +90,6 @@ public static class Session
         {
             Progression.Record(Profile, Roster[Selected].File, winner == 0, Picks.Length > Selected ? Picks[Selected].Level : 0);
             LastDp = Shop.Earn(Picks.Length > Selected ? Picks[Selected].Level : 1, winner == 0);
-            LastStarter = winner == 0 ? DeckRules.UnlockStarter(Profile, Roster[Selected].File) : null;
-            if (LastStarter != null) Decks.Add(LastStarter);
         }
         Profile.Dp += LastDp;
         if (winner == 0 && Puzzle == null) Count(reason);
@@ -174,13 +172,17 @@ public static class Session
         Profile.Dp = Math.Max(Profile.Dp, 999_999);
     }
 
-    static SaveData.State Current => new() { Profile = Profile, Decks = Decks.ToList(), Playing = Playing == null ? -1 : Decks.IndexOf(Playing), Options = Settings.Saved };
+    /// The shared-folder sync (SaveSync) runs for the real save only: not demos, screenshots or `--unlockall`.
+    internal static bool Syncs => !NoSave && !UnlockAll;
+
+    internal static SaveData.State Current => new() { Profile = Profile, Decks = Decks.ToList(), Playing = Playing == null ? -1 : Decks.IndexOf(Playing), Options = Settings.Saved };
 
     public static void Save()
     {
         if (NoSave) return;
         try { SaveData.Write(SavePath, Current); }
-        catch (Exception e) { GD.PushError($"Save failed: {e.Message}"); }
+        catch (Exception e) { GD.PushError($"Save failed: {e.Message}"); return; }
+        if (Syncs) SaveSync.Push(Current);
     }
 
     /// Options EXPORT SAVE: your progress as a signed, scrambled file (the same format as the save) at `path`.

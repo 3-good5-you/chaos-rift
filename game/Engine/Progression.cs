@@ -23,7 +23,7 @@ public sealed class Profile
     public bool JoeyBonus;                                 // set when the gauge overflowed on a draw with no new card
     public int DryRuns;                                    // rewards in a row with no new card (remake pity rule)
     public int Dp;                                         // Duelist Points (Shop.cs)
-    public readonly HashSet<string> Starters = new();      // rivals whose starter deck you have (picked, or won by beating them)
+    public readonly HashSet<string> Starters = new();      // rivals whose starter deck you have (the one picked at the start)
     public readonly HashSet<string> Solved = new();        // Challenges solved (puzzle ids)
     public readonly Dictionary<string, int> Stats = new(); // achievement counters ("wins", "beat:kaiba", ...): Achievements.cs
     public readonly HashSet<string> Claimed = new();       // achievements paid out

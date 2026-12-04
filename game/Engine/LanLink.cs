@@ -23,6 +23,7 @@ public sealed class LanLink : IDisposable
         public int Pic, P, Turn, First, Mode, Rule;
         public int[]? Main, Extra, Picks;
         public ulong Seed, Hash;
+        public bool Bo3;
     }
 
     /// Same card data on both PCs, or the duels could drift apart. Hashes the embedded data, not the compiled dll:

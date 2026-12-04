@@ -117,6 +117,7 @@ public partial class DuelField
     void CardLabEvents()
     {
         void Add(string group, string name, params (string, Func<Task>)[] vars) => labEvents.Add((group, name, vars));
+        if (labGroup != null) { GroupLabEvents(labGroup); return; }   // one 3.0 test group's own lab
 
         // ---- the sandbox: any card anywhere, either side
         labVerdicts["6  SANDBOX: build any situation"] = Array.Empty<string>();
@@ -132,7 +133,7 @@ public partial class DuelField
         // Listed by family (archetype / cards naming each other, Engine Families) so dependent cards are tested together;
         // a card with no family (or the only one of its family left to test) is listed A to Z after the families.
         var db = CardDb.Shared;
-        var all = db.ByIdx.Values.Where(d => d.Modern && !d.IsNormalMonster).GroupBy(d => d.Name).Select(g => g.First()).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var all = db.ByIdx.Values.Where(d => d.Modern && !d.IsNormalMonster && d.TestGroup.Length == 0).GroupBy(d => d.Name).Select(g => g.First()).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList();
         var todo = new List<(int i, CardData d, PoC.Engine.Script sc)>();
         for (int i = 0; i < all.Count; i++)
         {
@@ -405,7 +406,7 @@ public partial class DuelField
             }
             if (offered || fired) continue;
             never++;
-            int idx = db.ByIdx.Values.Where(d => d.Modern && !d.IsNormalMonster).GroupBy(d => d.Name).Select(g => g.First()).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList().FindIndex(d => d.Name == name);
+            int idx = db.ByIdx.Values.Where(d => d.Modern && !d.IsNormalMonster && d.TestGroup.Length == 0).GroupBy(d => d.Name).Select(g => g.First()).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList().FindIndex(d => d.Name == name);
             var pk = labPicks.GetValueOrDefault($"{1001 + idx}  {name}");
             var sc = Scripts.Get(db.Named(name))!;
             string why = could ? "SUSPECT (its condition held, never offered)" : sc.Can != null && sc.Run != null

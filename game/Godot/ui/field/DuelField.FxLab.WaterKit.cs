@@ -49,7 +49,8 @@ void fragment() {
   vec2 p = wp.xz;
   float n = w3fbm(p * 1.5 + vec2(TIME * 0.2, TIME * 0.1));
   float sd = sdv;
-  float shoreF = smoothstep(0.3, 0.0, sd + (n - 0.5) * 0.35) * (0.55 + 0.45 * sin(TIME * 1.3 - sd * 6.0)) + smoothstep(0.12, 0.0, abs(sd - 0.45 - 0.25 * fract(TIME * 0.25)) + (n - 0.5) * 0.2) * 0.6;
+  float ring = fract(TIME * 0.25);   // the outgoing foam ring fades in and out, so its restart never shows
+  float shoreF = smoothstep(0.3, 0.0, sd + (n - 0.5) * 0.35) * (0.55 + 0.45 * sin(TIME * 1.3 - sd * 6.0)) + smoothstep(0.12, 0.0, abs(sd - 0.45 - 0.25 * ring) + (n - 0.5) * 0.2) * 0.6 * sin(3.1416 * ring);
   float crestF = smoothstep(0.45, 0.85, crest + (n - 0.5) * 0.5) * smoothstep(0.06, 0.2, amp);   // calm water does not whitecap
   float reefF = reef > 0.0 ? smoothstep(0.4, 0.0, abs(sd - reef) + (n - 0.5) * 0.35) * (0.55 + 0.45 * sin(TIME * 0.9 - p.x * 0.5)) : 0.0;
   float streak = w3fbm(p * vec2(3.0, 1.2) + n * 2.0 + TIME * 0.05);
@@ -64,7 +65,7 @@ void fragment() {
 " + (clear ? "  ALPHA = max(mix(1.0 - clear, 0.97, smoothstep(0.2, 3.5, sd)), foam);\n" : "") + "}";
 
     void NOcean(float y, bool clear, params (string, Variant)[] u) =>
-        DSurface(y, clear ? "render_mode cull_disabled, blend_mix, depth_draw_always;" : "render_mode cull_disabled;", NOceanBody(clear), 220, u);
+        DSurface(y, clear ? "render_mode cull_disabled, blend_mix, depth_draw_always;" : "render_mode cull_disabled;", NOceanBody(clear), 440, u);   // ~12 verts per shortest swell: at 220 the sharp crests hopped vertex to vertex
 
     /// Spray bursting where the swell hits a rock: a puff of white thrown up and falling, again and again.
     void NSpray(Vector3 p, float size, float every)

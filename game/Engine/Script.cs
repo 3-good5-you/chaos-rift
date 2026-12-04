@@ -25,12 +25,13 @@ public enum EvKind
     AfterDamage,     // end of a battle's damage step: Card = attacker, Other = defender
     Revealed,        // cards shown to a player (Cards, Player = who sees them); presentation only
     Coin,            // coin toss: Player = tosser, Other = source card, Amount = coins, Arg = heads bitmask, Call = 1 heads / 0 tails / -1 none; presentation only
-    Die,             // die roll: Player = roller, Other = source card, Amount = result 1-6; presentation only
+    Die,             // die roll: Player = roller, Other = source card, Amount = result 1-6, Arg = 1 when Dice Re-Roll rolled it again; presentation only
     Negated,         // a chain link's activation was negated: Card, Player = who activated it; presentation only
     Triggered,       // never raised by the engine: the field's own step for Duel.OnTriggered
     Banished,        // Card was banished; From = where it was
     AfterCalc,       // after damage calculation, before anything is destroyed: Card = attacker, Other = defender
     Placed,          // a monster card was placed face-up in a Spell & Trap Zone as a Continuous Spell: Card, Player
+    Milled,          // cards sent from the Deck to the GY by an effect that reports it (Lightsworn): Player, Cards, Other = the effect's card
     DamageStart,     // start of the Damage Step, before a face-down defender is flipped: Card = attacker, Other = defender
     Resolved,        // a chain link finished resolving: Link, Card, Player (Chain Burst: "immediately after it resolves")
     Shuffled,        // Player's Deck was shuffled mid-duel; presentation only
@@ -77,6 +78,9 @@ public enum Q
     ChangeControl,     // Forbid: control of this card cannot switch
     DestroyByBattle,   // Forbid: this card cannot be destroyed by battle
     DestroyByEffect,   // Forbid: this card cannot be destroyed by card effects (Duel.Destroyer = the effect's card)
+    GraveToDeck,       // Forbid: this card cannot return from the GY to the Deck (it is banished instead: Transmigration Break)
+    Draw,              // Forbid (Card = null, player): that player cannot draw outside the Draw Phase
+    Search,            // Forbid: this card cannot be added from the Deck to the hand (Deck Lockdown)
 }
 
 /// One Fusion Material: a label for prompts, the test, and the listed name (named materials can be substituted).
@@ -199,6 +203,8 @@ public sealed class Script
     public Func<Ctx, int, int>? HandLimit;   // (player) -> that player's hand size limit, or -1 for no change (Enervating Mist)
     public int TributeMax;                   // with TributeAny: at most this many Tributes in all (Fog King: 0 or 1)
     public bool NoSet;                       // cannot be Normal Set
+    public bool NoTrapsOnSummon;             // "When Normal Summoned successfully, no Trap Cards can be activated"
+    public bool Gemini;                      // Gemini: a Normal Monster until Normal Summoned again face-up on the field (Scripts.GeminiOn)
     public bool SummonLock;                  // "This card's Normal Summon cannot be negated. When Normal Summoned, cards and effects cannot be activated" (Egyptian Gods)
     public Func<Ctx, bool>? HandTrap;        // this Trap may be activated from the hand when this holds (Harpie's Feather Storm)
     public Func<Ctx, Card, bool>? TributeOk;  // on the monster being Normal Summoned: which monsters may be Tributed for it

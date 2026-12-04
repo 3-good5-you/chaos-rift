@@ -254,7 +254,7 @@ public static partial class Scripts
             var s = S("Mask of Dispel");
             s.Can = x => x.Targetable(x.AllSpells().Where(c => c.FaceUp && c.Data.IsSpell && c != x.Self)).Any();
             s.Cost = async x => await x.Target(x.AllSpells().Where(c => c.FaceUp && c.Data.IsSpell && c != x.Self), "Choose a face-up Spell");
-            s.Run = async x => { if (x.T0 is { OnField: true } t) x.Self.Vars["target"] = t.Uid + 1; };
+            s.Run = async x => { if (x.T0 is { OnField: true } t) x.Self.Vars["target"] = t.Uid + 1; else await Unbound(x); };
             s.On = async (x, e) =>
             {
                 int u = x.Self.Var("target") - 1;
@@ -473,7 +473,7 @@ public static partial class Scripts
             if (!await x.Ask("Treat Gilasaurus's summon as a Special Summon?")) return;
             x.Self.Summoned = SummonKind.Special;
             x.My.NormalSummoned = false;
-            var t = await x.D.PickOne(x.Opp, x.Their.Grave.Where(c => c.Data.IsMonster), "Special Summon 1 monster from your Graveyard?", x.Self, optional: true);
+            var t = await x.D.PickOne(x.Opp, x.Their.Grave.Where(c => c.Data.IsMonster && x.D.CanSpecialSummon(c, x.Opp, by: x.Self)), "Special Summon 1 monster from your Graveyard?", x.Self, optional: true);
             if (t != null) await x.D.SpecialSummon(t, x.Opp, await x.D.ChoosePosition(x.Opp, t), by: x.Self);
         }, normalOnly: true);
         Flip("Tornado Bird", async x => { foreach (var c in await x.PickN(x.Targetable(x.AllSpells()), 0, 2, "Return up to 2 Spell/Traps to the hand")) await x.D.ToHand(c, x.Self); });

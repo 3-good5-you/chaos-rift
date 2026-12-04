@@ -135,7 +135,7 @@ public static partial class Scripts
         }
         {
             // House rule (user, 2026-11-02): face-up monsters only (the text and the official ruling allow a face-down one).
-            var s = Spell("Spellbinding Circle", async x => { if (x.T0 is { } t && t.Valid()) x.Self.Vars["target"] = t.Uid + 1; },
+            var s = Spell("Spellbinding Circle", async x => { if (x.T0 is { } t && t.Valid()) x.Self.Vars["target"] = t.Uid + 1; else await Unbound(x); },
                 x => x.Targetable(x.OppMonsters().Where(m => m.FaceUp)).Any(),
                 async x => await x.Target(x.OppMonsters().Where(m => m.FaceUp), "Bind which monster?"));
             s.Forbid = (x, q, c) => q is Q.Attack or Q.ChangePos && c != null && c.Uid + 1 == x.Self.Var("target");
@@ -149,7 +149,7 @@ public static partial class Scripts
             s.Forbid = (x, q, c) => q == Q.ChangePos && c != null && c.FaceUp && x.D.Race(c) == "Dragon";
             s.On = async (x, e) =>
             {
-                if (e.Kind == EvKind.Summoned && e.Card!.Valid() && e.Card.Attack && x.IsRace(e.Card, "Dragon")) await x.D.ChangePosition(e.Card, true);
+                if (e.Kind == EvKind.Summoned && x.Self.OnField && e.Card!.Valid() && e.Card.Attack && x.IsRace(e.Card, "Dragon")) await x.D.ChangePosition(e.Card, true);   // 2026-12-04: only on the field, not from the GY
             };
         }
 

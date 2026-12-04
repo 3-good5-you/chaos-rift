@@ -32,7 +32,7 @@ public partial class OptionsScreen : RiftMenu
         Slider(ref y, "MUSIC", () => Settings.Music, v => { Settings.Music = v; Settings.Apply(false); });
         Slider(ref y, "SOUND", () => Settings.Sound, v => { Settings.Sound = v; Settings.Apply(false); });
         Row(ref y, "SCREEN", new[] { "FULLSCREEN", "WINDOW" }, () => Settings.Fullscreen ? 0 : 1, i => { Settings.Fullscreen = i == 0; Settings.Apply(); });
-        Row(ref y, "SAVE FILE", new[] { "EXPORT", "IMPORT" }, () => -1, i => { if (i == 0) ExportSave(); else ImportSave(); });
+        Row(ref y, "SAVE FILE", new[] { "EXPORT", "IMPORT", "SYNC" }, () => -1, i => { if (i == 0) ExportSave(); else if (i == 1) ImportSave(); else SyncSave(); });
         Updates(ref y);
         Profile();
         Button(this, "DONE", new Vector2(W - 240, H - 100), OnBack);
@@ -204,9 +204,8 @@ public partial class OptionsScreen : RiftMenu
         catch (SaveData.Changed) { Sheet("CAN'T IMPORT", "This save was changed outside the game, so it can't be loaded.", null); return; }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
         { Sheet("CAN'T IMPORT", "That file isn't a Chaos Rift save, or it's from a newer version of the game.", null); return; }
-        var q = s.Profile;
         Sheet("REPLACE YOUR SAVE?",
-            Lang.F("{0}: {1} DP, {2} cards, {3} decks.", s.Options.Name, q.Dp, q.Owned.Values.Sum(), s.Decks.Count) + "\n" +
+            SaveSync.Sum(s) + "\n" +
             Lang.Tr("Your current progress will be replaced by this save."),
             () => { Session.Use(s); Transition.Go(this, "res://ui/MainMenu.tscn"); });
     });
@@ -310,7 +309,46 @@ public partial class OptionsScreen : RiftMenu
     }
 
     /// A message over a dark sheet; with `yes`, a REPLACE (or `yesText`) button too.
-    Label Sheet(string title, string text, Action? yes, string yesText = "REPLACE")
+    /// SYNC (2026-11-30): a shared folder (Dropbox, OneDrive, Google Drive, a NAS) that every save also goes to
+    /// (ui/SaveSync.cs). Pick the same folder on each PC. Already set: shows it, with TURN OFF.
+    void SyncSave()
+    {
+        if (SaveSync.On)
+        {
+            Sheet("SYNC FOLDER", Lang.F("Your progress is also saved to {0}.", SaveSync.Folder), () => { SaveSync.Off(); Sheet("SYNC OFF", Lang.Tr("Your progress is saved on this PC only."), null); }, "TURN OFF");
+            return;
+        }
+        var d = new FileDialog
+        {
+            FileMode = FileDialog.FileModeEnum.OpenDir, Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true,
+            CurrentDir = OS.GetSystemDir(OS.SystemDir.Documents),
+        };
+        d.DirSelected += p => { d.QueueFree(); SyncTo(p); };
+        d.Canceled += d.QueueFree;
+        AddChild(d);
+        d.PopupCentered();
+    }
+
+    void SyncTo(string folder)
+    {
+        string on = Lang.F("Your progress is now also saved to {0}. Choose the same folder on your other PCs.", folder);
+        SaveSync.Use(folder);
+        switch (SaveSync.Pending(Session.Current))
+        {
+            case null: Sheet("SYNC ON", on, null); break;
+            case { Theirs: null }:
+                SaveSync.Off();
+                Sheet("CAN'T SYNC", Lang.Tr("The save in that folder can't be loaded. It may be from a newer version of the game."), null);
+                break;
+            case var o:
+                Sheet("SAVE FOUND", Lang.Tr("This folder already has a save.") + "\n" + Lang.Tr("Folder") + " — " + SaveSync.Sum(o.Theirs) + "\n" + Lang.Tr("This PC") + " — " + SaveSync.Sum(Session.Current),
+                    () => { SaveSync.Take(o); Transition.Go(this, "res://ui/MainMenu.tscn"); }, "USE FOLDER SAVE",
+                    "KEEP THIS PC'S", () => { SaveSync.Keep(o); Sheet("SYNC ON", on, null); });
+                break;
+        }
+    }
+
+    Label Sheet(string title, string text, Action? yes, string yesText = "REPLACE", string noText = "CANCEL", Action? no = null)
     {
         ClosePicker();
         picker = new Control { Size = new Vector2(W, H), ZIndex = 20 };
@@ -323,7 +361,7 @@ public partial class OptionsScreen : RiftMenu
         t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         if (yes == null) { Button(picker, "OK", new Vector2(W / 2, H * 0.72f), ClosePicker, 24); return t; }
         Button(picker, yesText, new Vector2(W / 2 - 160, H * 0.72f), () => { ClosePicker(); yes(); }, 24);
-        Button(picker, "CANCEL", new Vector2(W / 2 + 160, H * 0.72f), ClosePicker, 24);
+        Button(picker, noText, new Vector2(W / 2 + 160, H * 0.72f), () => { ClosePicker(); no?.Invoke(); }, 24);
         return t;
     }
 

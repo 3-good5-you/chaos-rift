@@ -16,6 +16,7 @@ public partial class DuelField
         // round 4 rows (this file and Batch2) are locked or replaced; round 5 lists only what is still open (Batch3)
         Batch6Rows((n, name, run, opts) => Row(n, name, run, opts));
         Batch8Rows((n, name, run, opts) => Row(n, name, run, opts));   // OG icons round 2 (2026-11-21; round 1 = Batch7, rejected)
+        Batch3Rows((n, name, run, opts) => { if (n == 95) Row(n, name, run, opts); });   // Magic Cylinder remake (2026-11-30)
         if (OS.GetCmdlineUserArgs().Contains("--labfixes")) Batch4Rows((n, name, run, opts) => { if (n >= 900) Row(n, name, run, opts); });
     }
 
