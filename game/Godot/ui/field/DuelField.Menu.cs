@@ -126,9 +126,11 @@ public partial class DuelField
         KeepReplay(1, "Surrender");   // before a LAN hang-up below forgets who the opponent was
         (surrenderLan, surrenderThem) = (Lan.On, ThemName);   // hanging up below clears both
         CloseDuelMenu();
-        answer?.TrySetCanceled();   // the duel loop also checks `surrendered` between steps and after the rival's move
-        // LAN: tell them (the link stays for the next duel) and stop waiting on their move.
+        // LAN: tell them (the link stays for the next duel) and stop waiting on their move. BEFORE cancelling the prompt:
+        // TrySetCanceled runs the duel loop on the spot, EndBySurrender sets lanOver, and the message was never sent
+        // (2.5 playtest: surrendering on your own turn left the opponent waiting).
         if (Lan.On && !lanOver) { Lan.Link?.Send(new LanLink.Msg { T = "surrender" }); remoteStop.Cancel(); }
+        answer?.TrySetCanceled();   // the duel loop also checks `surrendered` between steps and after the rival's move
     }
 
     bool surrenderLan;

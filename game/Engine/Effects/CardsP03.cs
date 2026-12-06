@@ -12,6 +12,10 @@ public static partial class Scripts
     /// The link ends when either card leaves the field: a monster that comes back is a new card (2026-12-05 playtest:
     /// Holding Arms' lock and thread came back with its target from the GY / hand).
     internal static void Untie(Ctx x, Ev e) { if (e.Kind == EvKind.LeftField && e.Card is { } c && (c == x.Self || c == TiedMonster(x))) x.D.Flags.Remove($"tie{x.Self.Uid}"); }
+    /// Equip Spells with "if the equipped monster is destroyed and this card is sent to the GY": the link must outlive the
+    /// monster leaving (the Equip follows it to the GY, its effect reads the link on Destroyed), but not an Equip that left
+    /// on its own while the monster stayed (2.5.1 audit: Flint destroyed by MST came back from the GY when its monster died later).
+    internal static void UntieAlone(Ctx x, Ev e) { if (e.Is(EvKind.LeftField, x.Self) && TiedMonster(x) is { OnField: true }) x.D.Flags.Remove($"tie{x.Self.Uid}"); }
     /// A card that binds one target and goes with it, resolving after that target left in the chain: nothing to hold, so it
     /// leaves instead of staying face-up forever (playtest 2026-11-29: Marik's Nightmare Wheel under Torrential Tribute).
     internal static async Flow Unbound(Ctx x) { if (x.Self.OnField) await x.D.ToGrave(x.Self); }

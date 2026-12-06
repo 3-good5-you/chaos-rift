@@ -72,7 +72,7 @@ public sealed class LanLink : IDisposable
             {
                 using var r = new StreamReader(s, Encoding.UTF8);
                 while (await r.ReadLineAsync() is { } line)
-                    if (JsonSerializer.Deserialize<Msg>(line, Json) is { } m) { if (m.T == "emote") { if (m.Name != null) Emotes.Enqueue(m.Name); continue; } if (m.T == "surrender") TheySurrendered = true; inbox.Writer.TryWrite(m); }
+                    if (JsonSerializer.Deserialize<Msg>(line, Json) is { } m) { if (m.T == "emote") { if (m.Name != null) Emotes.Enqueue(m.Name); continue; } inbox.Writer.TryWrite(m); if (m.T == "surrender") TheySurrendered = true; }   // queued first: LanOver drains up to it once it sees the flag
             }
             catch (Exception) { }
             Closed = true;

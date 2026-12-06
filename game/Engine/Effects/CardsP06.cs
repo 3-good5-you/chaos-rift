@@ -294,6 +294,7 @@ public static partial class Scripts
             s.Stats = (x, c, st) => { if (c == x.Self.EquippedTo) st.Add(500, 0); };
             s.On = async (x, e) =>
             {
+                UntieAlone(x, e);
                 if (e.Is(EvKind.Equipped, x.Self)) Tie(x, e.Other!);
                 if (e.Kind == EvKind.Destroyed && !e.Battle && e.Card == TiedMonster(x) && e.Card!.Loc == Loc.Grave && x.Self.Loc == Loc.Grave)
                 {

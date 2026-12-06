@@ -447,6 +447,7 @@ public static partial class Scripts
             s.Forbid = (x, q, c) => q is Q.Attack or Q.ChangePos && c != null && c == x.Self.EquippedTo;
             s.On = async (x, e) =>
             {
+                UntieAlone(x, e);
                 if (e.Is(EvKind.Equipped, x.Self)) Tie(x, e.Other!);
                 if (e.Kind == EvKind.Destroyed && e.Card == TiedMonster(x) && x.Self.Loc == Loc.Grave && x.Targetable(x.AllMonsters()).Any() && x.My.FreeSpellZones > 0)
                 {

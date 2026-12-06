@@ -262,6 +262,7 @@ public static partial class Scripts
             s.Forbid = (x, q, c) => q == Q.DestroyByEffect && c != null && c == x.Self.EquippedTo && x.D.Destroyer?.Controller == x.Opp;
             s.On = async (x, e) =>
             {
+                UntieAlone(x, e);
                 if (e.Is(EvKind.Equipped, x.Self)) Tie(x, e.Other!);
                 if (e.Kind == EvKind.Destroyed && e.Battle && e.Card == TiedMonster(x) && e.Card!.Loc == Loc.Grave && x.Self.Loc == Loc.Grave && Hopt(x)
                     && x.D.CanSpecialSummon(e.Card, x.Me, by: x.Self) && x.My.FreeSpellZones > 0 && await x.Ask($"Special Summon {e.Card.Name} and re-equip Dragon Nails?"))

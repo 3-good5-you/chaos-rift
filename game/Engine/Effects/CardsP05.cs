@@ -237,7 +237,12 @@ public static partial class Scripts
             {
                 if (x.D.Flags.GetValueOrDefault($"soul{x.Self.Uid}") == c.Uid + 1 && TiedMonster(x) is { Loc: Loc.Monster, FaceUp: true } n) st.Add(x.D.StatOf(n).BaseAtk + x.D.StatOf(n).Atk, 0);
             };
-            s.On = async (x, e) => { if (e.Is(EvKind.LeftField, x.Self) && TiedMonster(x) is { Loc: Loc.Monster } n) { x.D.Flags.Remove($"tie{x.Self.Uid}"); await x.D.ToHand(n, x.Self); } };
+            s.On = async (x, e) =>
+            {
+                // 2.5.1 audit: the selected monster leaving ends its ATK gain (back on the field it is a new card)
+                if (e.Kind == EvKind.LeftField && e.Card != null && x.D.Flags.GetValueOrDefault($"soul{x.Self.Uid}") == e.Card.Uid + 1) x.D.Flags.Remove($"soul{x.Self.Uid}");
+                if (e.Is(EvKind.LeftField, x.Self) && TiedMonster(x) is { Loc: Loc.Monster } n) { x.D.Flags.Remove($"tie{x.Self.Uid}"); await x.D.ToHand(n, x.Self); }
+            };
         }
         Spell("Compulsory Evacuation Device", async x => { if (x.T0 is { } t && t.Valid()) await x.D.ToHand(t, x.Self); },
             x => x.Targetable(x.AllMonsters()).Any(), async x => await x.Target(x.AllMonsters(), "Return which monster to the hand?"));

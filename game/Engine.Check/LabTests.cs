@@ -71,6 +71,115 @@ static class LabTests
             check(s.D.TiedTo(neo).Count == 0, "no thread to the returned Neo");
         });
 
+        // 2.5.1 audit (2026-12-06): the Holding Arms bug in every Tie() card. A monster that left the field (bounced,
+        // Fusion back to the Extra Deck) and came back was still the target: the card leaving later took the new monster with it.
+        foreach (var (card, monster) in new[] { ("Soul Resurrection", false), ("Future Fusion", false), ("Common Soul", false), ("Gladiator Beast Darius", true), ("Raging Eria", true) })
+        T($"{card}: a returned monster is no longer its target", check =>
+        {
+            var s = new Sc(new[] { card, Elf, Elf, Elf, Elf, Elf }, new[] { Neo, Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var pl = s.D.P(0); var self = pl.Deck.Concat(pl.Hand).First(c => c.Name == card);
+            s.D.Place(self, 0, monster ? Loc.Monster : Loc.Spell); self.FaceUp = true;
+            var m = Put(s, 0, Elf);
+            s.D.Flags[$"tie{self.Uid}"] = m.Uid + 1;   // what the card's Tie() leaves
+            check(s.D.TiedTo(m).Contains(self), "linked at start");
+            s.D.ToHand(m).GetAwaiter().GetResult();
+            check(self.OnField && m.Loc == Loc.Hand, $"{card} stays when its monster is bounced");
+            s.D.Place(m, 0, Loc.Monster); m.FaceUp = true;   // Summoned again: a new card
+            check(s.D.TiedTo(m).Count == 0, "no link to the returned monster");
+            s.D.Destroy(new[] { self }).GetAwaiter().GetResult();
+            check(!self.OnField && m.Loc == Loc.Monster, $"returned monster stays when {card} leaves (at {m.Loc})");
+        });
+        // Reviewer 2026-12-06: a Crystal Beast placed as a Continuous Spell is moved before its LeftField: the link must last until then
+        foreach (var card in new[] { "Miniaturize", "Shattered Axe" })
+        T($"{card}: its Crystal Beast target placed as a Spell still takes it away", check =>
+        {
+            var s = new Sc(new[] { card, "Fissure", Elf, Elf, Elf, Elf }, new[] { "Crystal Beast Amethyst Cat", Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var pl = s.D.P(0); var self = pl.Deck.Concat(pl.Hand).First(c => c.Name == card);
+            s.D.Place(self, 0, Loc.Spell); self.FaceUp = true;
+            var cat = Put(s, 1, "Crystal Beast Amethyst Cat");
+            s.D.Flags[$"tie{self.Uid}"] = cat.Uid + 1;
+            s.EndTurn().EndTurn().Do(Act.Activate, "Fissure").PassAll();
+            check(s.Has(Ask.YesNo), $"asked to place the Cat as a Spell (pending {s.D.Pending?.Kind})");
+            if (s.Has(Ask.YesNo)) s.Yes().PassAll();
+            check(cat.Loc == Loc.Spell && !self.OnField, $"Cat in the Spell Zone ({cat.Loc}), {card} gone ({self.Loc})");
+        });
+        T("Common Soul: the selected monster back on the field gains no ATK", check =>
+        {
+            var s = new Sc(new[] { "Common Soul", Elf, Elf, Elf, Elf, Elf }, new[] { Neo, Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var pl = s.D.P(0); var cs = pl.Deck.Concat(pl.Hand).First(c => c.Name == "Common Soul");
+            s.D.Place(cs, 0, Loc.Spell); cs.FaceUp = true;
+            var n = Put(s, 0, Elf); var t = Put(s, 1, Neo);
+            s.D.Flags[$"tie{cs.Uid}"] = n.Uid + 1; s.D.Flags[$"soul{cs.Uid}"] = t.Uid + 1;   // what the card's effect leaves
+            check(s.D.Atk(t) == 2500, $"selected Neo gains the Elf's 800 (ATK {s.D.Atk(t)})");
+            s.D.ToHand(t).GetAwaiter().GetResult();
+            s.D.Place(t, 1, Loc.Monster); t.FaceUp = true;
+            check(s.D.Atk(t) == 1700, $"returned Neo is a new card (ATK {s.D.Atk(t)})");
+        });
+        T("Shattered Axe: a returned monster no longer loses ATK", check =>
+        {
+            var s = new Sc(new[] { "Shattered Axe", Elf, Elf, Elf, Elf, Elf }, new[] { Neo, Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var neo = Put(s, 1, Neo); s.Do(Act.SetSpell, "Shattered Axe").EndTurn().EndTurn();   // a Continuous Trap
+            s.Do(Act.Activate, "Shattered Axe");
+            while (!s.Has(Ask.Pick) && s.Has(Ask.Respond)) s.Pass();
+            if (s.Has(Ask.Pick)) s.PickUid(neo.Uid);
+            s.PassAll().EndTurn().EndTurn();
+            check(s.D.Atk(neo) == 1200, $"Neo loses 500 in your Standby Phase (ATK {s.D.Atk(neo)})");
+            s.D.ToHand(neo).GetAwaiter().GetResult();
+            s.D.Place(neo, 1, Loc.Monster); neo.FaceUp = true;
+            s.EndTurn().EndTurn();
+            check(s.D.Atk(neo) == 1700, $"returned Neo keeps its ATK (ATK {s.D.Atk(neo)})");
+        });
+        T("Iron Cage: a monster that left the GY and came back is not its monster", check =>
+        {
+            var s = new Sc(new[] { "Iron Cage", Elf, Elf, Elf, Elf, Elf }, new[] { Neo, Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var elf = Put(s, 0, Elf); s.EndTurn().EndTurn();
+            s.Do(Act.Activate, "Iron Cage");
+            while (!s.Has(Ask.Pick) && s.Has(Ask.Respond)) s.Pass();
+            if (s.Has(Ask.Pick)) s.PickUid(elf.Uid);
+            s.PassAll().EndTurn().EndTurn();
+            check(elf.Loc == Loc.Grave && s.Has(Ask.YesNo), $"Standby offers the caged Elf back (pending {s.D.Pending?.Kind})");
+            if (s.Has(Ask.YesNo)) s.No();
+            s.D.ToHand(elf).GetAwaiter().GetResult(); s.D.ToGrave(elf).GetAwaiter().GetResult();   // GY -> hand -> GY: a new card
+            s.PassAll().EndTurn().EndTurn();
+            check(!s.Has(Ask.YesNo), "no offer for the Elf that came back to the GY");
+        });
+        // An Equip Spell's "if the equipped monster is destroyed and this card is sent to the GY": an Equip destroyed
+        // on its own (MST) kept its link, and fired from the GY when that monster was destroyed later.
+        foreach (var (equip, mon, battle) in new[] { ("Flint", Elf, false), ("Grief Tablet", Elf, false), ("Glass Slippers", Elf, false),
+            ("Cyclone Boomerang", "Elemental HERO Wildheart", false), ("Dragon Nails", "Kuriboh", true), ("Ribbon of Rebirth", Elf, true) })
+        T($"{equip}: destroyed on its own, no effect when its monster dies later", check =>
+        {
+            var s = new Sc(new[] { equip, mon, Elf, Elf, Elf, Elf }, new[] { Neo, "Fissure", Elf, Elf, Elf, Elf }, classic: false);
+            var m = Put(s, 0, mon); Put(s, 1, Neo);
+            var p1 = s.D.P(1); var set = p1.Deck.Concat(p1.Hand).First(c => c.Name == "Fissure"); s.D.Place(set, 1, Loc.Spell);
+            var pl = s.D.P(0); var e = pl.Deck.Concat(pl.Hand).First(c => c.Name == equip);
+            s.D.Place(e, 0, Loc.Spell); e.FaceUp = true; s.D.Equip(e, m).GetAwaiter().GetResult();
+            check(s.D.Flags.GetValueOrDefault($"tie{e.Uid}") == m.Uid + 1, "linked when equipped");
+            s.D.Destroy(new[] { e }).GetAwaiter().GetResult();
+            check(e.Loc == Loc.Grave && m.Loc == Loc.Monster, "Equip alone in the GY");
+            check(!s.D.Flags.ContainsKey($"tie{e.Uid}"), "link ended with the Equip");
+            var pending = s.D.Pending; int lp = p1.Lp, field = s.D.FieldCards.Count();
+            var f = s.D.Destroy(new[] { m }, null, battle);
+            check(f.IsCompleted && s.D.Pending == pending, $"no prompt from the GY (pending {s.D.Pending?.Kind}: {s.D.Pending?.Text})");
+            check(e.Loc == Loc.Grave && p1.Lp == lp && s.D.FieldCards.Count() == field - 1, "nothing else happened");
+            if (f.IsCompleted && equip == "Ribbon of Rebirth") { s.EndTurn(); check(m.Loc == Loc.Grave && !s.Has(Ask.Position), $"Elf not revived (at {m.Loc}, pending {s.D.Pending?.Kind})"); }
+            if (equip == "Glass Slippers") return;   // no Prinzessin in the card pool: the link check above is all
+            // control: still equipped when its monster dies, the effect runs
+            var c2 = new Sc(new[] { equip, mon, Elf, Elf, Elf, Elf }, new[] { Neo, "Fissure", Elf, Elf, Elf, Elf }, classic: false);
+            var m2 = Put(c2, 0, mon); Put(c2, 1, Neo);
+            var q1 = c2.D.P(1); var set2 = q1.Deck.Concat(q1.Hand).First(c => c.Name == "Fissure"); c2.D.Place(set2, 1, Loc.Spell);
+            var e2 = c2.D.P(0).Deck.Concat(c2.D.P(0).Hand).First(c => c.Name == equip);
+            c2.D.Place(e2, 0, Loc.Spell); e2.FaceUp = true; c2.D.Equip(e2, m2).GetAwaiter().GetResult();
+            var f2 = c2.D.Destroy(new[] { m2 }, null, battle);
+            bool fired = equip switch
+            {
+                "Cyclone Boomerang" => set2.Loc == Loc.Grave,
+                "Ribbon of Rebirth" => c2.EndTurn().Has(Ask.Position),
+                _ => !f2.IsCompleted,
+            };
+            check(e2.Loc == Loc.Grave && fired, $"control: equipped when the monster died, {equip} still works (pending {c2.D.Pending?.Kind})");
+        });
+
         // 2026-12-05 playtest: Fissure took the leftmost of two tied monsters in Classic; Hammer Shot asked with one candidate.
         T("Fissure: a tie for lowest ATK is your choice (Classic too)", check =>
         {

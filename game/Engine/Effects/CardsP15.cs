@@ -160,6 +160,8 @@ public static partial class Scripts
             }, x => Hopt(x) && (x.MyMonsters().Any() || (Castle(x) && x.OppMonsters().Any())), async x => UseHopt(x));
             s.On = async (x, e) =>
             {
+                // 2.5.1 audit: the caged monster back in the GY after leaving it (to the hand, the field...) is a new card
+                if (e.Kind == EvKind.ToGrave && e.Card != null && e.Card == TiedMonster(x)) x.D.Flags.Remove($"tie{x.Self.Uid}");
                 if (e.Kind != EvKind.Standby || e.Player != x.Me || !x.Self.OnField || !x.Self.FaceUp || x.Self.Var("stay") != 1) return;
                 if (TiedMonster(x) is not { Loc: Loc.Grave } t || !x.D.CanSpecialSummon(t, x.Me, by: x.Self) || !x.Targetable(new[] { t }).Any()) return;
                 if (!await x.Ask($"Destroy Iron Cage to Special Summon {t.Name}?")) return;

@@ -1071,6 +1071,16 @@ void fragment() {
                 if (SigCheckOn) { await Wait(1.6); VerifyBoard($"t{D.Turn} {D.Phase}"); }
                 if (D.Over) break;
                 var p = D.Pending!;
+                // A Spell/Trap activated with a target is face-up (and in its zone) in the duel before the target is picked,
+                // but no step shows that until the Activated step after the pick: it shone and asked for a target while
+                // still face-down (2.5 playtest). Flip / place it first.
+                if (p.Source is { Loc: Loc.Spell or Loc.Field, FaceUp: true } act && views.TryGetValue(act.Uid, out var av)
+                    && StateOf(act) is var now && (av.S.Loc != now.Loc || !av.S.Up))
+                {
+                    Cue("flip_st");
+                    Move(av, now, 0, 0.45f, 0.3f);
+                    await Wait(0.5);
+                }
                 // Not a card still hidden in the rival's hand (playtest 2026-11-12: the Tribute pick for a monster the rival
                 // was about to Set lit it up in the hand and showed it in the details).
                 if (p.Source != null && p.Kind is Ask.Pick or Ask.YesNo or Ask.Choose && !(p.Source.Loc == Loc.Hand && !Mine(p.Player) && !handsOpen && !handShown[p.Player]))

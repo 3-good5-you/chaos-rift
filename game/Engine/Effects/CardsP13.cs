@@ -265,6 +265,7 @@ public static partial class Scripts
             });
             s.On = async (x, e) =>
             {
+                UntieAlone(x, e);
                 if (e.Is(EvKind.Equipped, x.Self)) Tie(x, e.Other!);
                 if (e.Kind == EvKind.Destroyed && e.Card == TiedMonster(x) && x.Self.Loc == Loc.Grave && await x.Ask("Inflict 500 damage to your opponent (Grief Tablet)?")) { x.D.Flags.Remove($"tie{x.Self.Uid}"); await x.D.Damage(x.Opp, 500, x.Self); }
             };

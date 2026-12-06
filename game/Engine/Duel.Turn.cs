@@ -211,7 +211,7 @@ public sealed partial class Duel
     Card? ExtraSummonFrom(Card c) => TurnFlags.Contains($"extrasummon{c.Controller}") ? null
         : P(c.Controller).FieldCards.FirstOrDefault(f => f.FaceUp && !Negated(f) && S(f)?.ExtraSummon?.Invoke(X(f), c) == true);
 
-    Card? FreeTributeFrom(Card c, bool set) => new[] { c }.Concat(P(c.Controller).Grave).Concat(P(c.Controller).FieldCards.Where(f => f.FaceUp && !Negated(f)))
+    Card? FreeTributeFrom(Card c, bool set) => S(c)?.TributeEitherSide == true ? null : new[] { c }.Concat(P(c.Controller).Grave).Concat(P(c.Controller).FieldCards.Where(f => f.FaceUp && !Negated(f)))
         .Concat(P(1 - c.Controller).FieldZone is { FaceUp: true } fz && !Negated(fz) ? new[] { fz } : Array.Empty<Card>())   // Mausoleum of the Emperor works for both players
         .FirstOrDefault(g => g.Var("freetribute") == 0 && S(g)?.FreeTribute?.Invoke(X(g), c, set) == true);
 
@@ -228,6 +228,10 @@ public sealed partial class Duel
     public IEnumerable<Card> Tributable(int p, Card? forCard = null) =>
         P(p).MonstersOnField.Where(m => !Forbidden(Q.Tribute, m) && m.Var("notribute") == 0 && (forCard == null || S(forCard)?.TributeOk?.Invoke(X(forCard), m) != false))
             .Concat(TurnFlags.Contains($"soulexchange{p}") ? P(1 - p).MonstersOnField.Where(m => !Forbidden(Q.Tribute, m) && m.Var("notribute") == 0) : Array.Empty<Card>());
+
+    /// Ra - Sphere Mode (Script.TributeEitherSide): the opponent's monsters it can Tribute to be Summoned to their side.
+    IEnumerable<Card> OppTributes(Card c) => S(c)?.TributeEitherSide == true
+        ? P(1 - c.Controller).MonstersOnField.Where(m => !Forbidden(Q.Tribute, m) && m.Var("notribute") == 0) : Array.Empty<Card>();
 
     /// Gemini: a face-up Gemini monster can be Normal Summoned again (uses the turn's Normal Summon) to gain its effect.
     bool CanGeminiSummon(Card c)
@@ -262,7 +266,7 @@ public sealed partial class Duel
         if (c.Data.Race == "Divine-Beast" && s?.TributesNeeded == null) return false;   // only the scripted Divine-Beasts (the Gods, Sphere Mode); not Immortal Phoenix
         if (Forbidden(set ? Q.SetMonster : Q.NormalSummon, c, p)) return false;
         int need = TributesFor(c);
-        int have = Tributable(p, c).Sum(t => TributeWeight(t, c));
+        int have = Math.Max(Tributable(p, c).Sum(t => TributeWeight(t, c)), OppTributes(c).Sum(t => TributeWeight(t, c)));
         if (have < need && FreeTributeFrom(c, set) == null) return false;
         return (need > 0 && have >= need) || FreeMonsterZones(p) > 0;
     }
@@ -278,19 +282,25 @@ public sealed partial class Duel
             if (S(free)!.OnFreeTribute is { } use) await use(X(free)); else free.Vars["freetribute"] = 1;
             need = 0;
         }
+        // Ra - Sphere Mode: all 3 Tributes from one side, Summoned to that side (2026-12-06: it could only use your own monsters).
+        int side = p;
+        if (need > 0 && OppTributes(c).Sum(t => TributeWeight(t, c)) >= need
+            && (Tributable(p, c).Sum(t => TributeWeight(t, c)) < need || await YesNo(p, $"Tribute your opponent's monsters to Summon {c.Name} to their field?", c)))
+            side = 1 - p;
+        IEnumerable<Card> Pool(bool ok) => side != p ? OppTributes(c) : ok ? Tributable(p, c) : Tributable(p);
         var tr = new List<Card>();
         // Choosing the tributes comes first and can be backed out of; nothing is spent until they are chosen.
-        if (need > 0 && Tributable(p).Any(t => TributeWeight(t, c) > 1))
+        if (need > 0 && Pool(false).Any(t => TributeWeight(t, c) > 1))
         {
             // Some tributes count double: pick one at a time until enough.
             while (tr.Sum(t => TributeWeight(t, c)) < need)
             {
-                var t = await PickOne(p, Tributable(p).Except(tr), $"Tribute for {c.Name} ({tr.Sum(t => TributeWeight(t, c))}/{need})", c, optional: true);
+                var t = await PickOne(p, Pool(false).Except(tr), $"Tribute for {c.Name} ({tr.Sum(t => TributeWeight(t, c))}/{need})", c, optional: true);
                 if (t == null) return;
                 tr.Add(t);
             }
         }
-        else if (need > 0 && (tr = await Pick(p, Tributable(p, c), need, need, $"Tribute {need} monster(s) for {c.Name}", c, cancelOk: true)).Count == 0) return;
+        else if (need > 0 && (tr = await Pick(p, Pool(true), need, need, $"Tribute {need} monster(s) for {c.Name}", c, cancelOk: true)).Count == 0) return;
         if (me.NormalSummoned)
         {
             if (ExtraSummonFrom(c) != null) TurnFlags.Add($"extrasummon{p}");
@@ -306,20 +316,30 @@ public sealed partial class Duel
                 if (t == null) break;
                 tr.Add(t);
             }
-        if (tr.Any(t => t.Controller != p)) TurnFlags.Add("nobattle"); // Soul Exchange
+        if (side == p && tr.Any(t => t.Controller != p)) TurnFlags.Add("nobattle"); // Soul Exchange
         LastTributes.Clear(); LastTributes.AddRange(tr);
         held = new();
         try { foreach (var t in tr) await Tribute(t); }
         catch { held = null; throw; }
         var late = held; held = null;
-        await SummonTail(c, p, set, need);
+        await SummonTail(c, p, set, need, side);
         foreach (var e in late) await RaiseCore(e, replay: true);
+        // "then shift control to this card's owner during the End Phase of the next turn" (not an effect: Skill Drain doesn't stop it)
+        if (S(c)?.TributeEitherSide == true && c.Loc == Loc.Monster)
+        {
+            int st = c.SummonTurn;
+            Later(Turn + 1, Phase.End, async () =>
+            {
+                if (c.Loc != Loc.Monster || c.SummonTurn != st || c.Controller == c.Owner) return;
+                if (!await TakeControl(c, c.Owner) && FreeMonsterZones(c.Owner) == 0) await MoveTo(c, Loc.Grave);   // no room on the owner's side: sent to the GY
+            });
+        }
     }
 
-    async Flow SummonTail(Card c, int p, bool set, int need)
+    async Flow SummonTail(Card c, int p, bool set, int need, int side)
     {
         if (CountActive("Chain Energy") is > 0 and var ce) Pay(p, 500 * ce);
-        if (!Place(c, p, Loc.Monster)) { await MoveTo(c, Loc.Grave); return; }
+        if (!Place(c, side, Loc.Monster)) { await MoveTo(c, Loc.Grave); return; }
         c.SummonTurn = Turn;
         if (set && !Forbidden(Q.SetFaceDown, c, p))
         {

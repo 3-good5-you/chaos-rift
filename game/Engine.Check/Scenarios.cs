@@ -1174,6 +1174,67 @@ static class Scenarios
             check(s.Mon(0, "The Winged Dragon of Ra") != null, "that Ra stays past the End Phase");
         });
 
+        // 2026-12-06 report: Sphere Mode could not Tribute 3 of the opponent's monsters ("Requires 3 Tributes from either side ... to that side").
+        T("Sphere Mode: Tributes 3 opponent monsters, lands on their field, comes back in the End Phase of the next turn", () =>
+        {
+            var s = new Sc(new[] { "The Winged Dragon of Ra - Sphere Mode" }, new string[0]);
+            for (int i = 0; i < 3; i++) Put(s, 1, Filler); s.D.RefreshPrompt();
+            check(s.D.Pending!.Options.Any(o => o.Act == Act.Summon && o.Card?.Name == "The Winged Dragon of Ra - Sphere Mode"), "Summon offered with only opponent monsters");
+            s.Do(Act.Summon, "The Winged Dragon of Ra - Sphere Mode").Pick(Filler, Filler, Filler).PassAll();
+            check(s.Mon(1, "The Winged Dragon of Ra - Sphere Mode") != null && s.D.P(1).MonstersOnField.Count() == 1, "Sphere Mode alone on the opponent's field");
+            check(!s.D.TurnFlags.Contains("nobattle"), "no Soul Exchange battle lock");
+            s.EndTurn();
+            check(s.Mon(1, "The Winged Dragon of Ra - Sphere Mode") != null, "still theirs through their turn");
+            s.EndTurn();
+            check(s.Mon(0, "The Winged Dragon of Ra - Sphere Mode") != null, "back to its owner after the next turn's End Phase");
+        });
+
+        T("Sphere Mode: with 3 monsters on both sides, asks which side and never mixes them", () =>
+        {
+            foreach (var opp in new[] { true, false })
+            {
+                var s = new Sc(new[] { "The Winged Dragon of Ra - Sphere Mode" }, new string[0]);
+                for (int i = 0; i < 3; i++) { Put(s, 0, Filler); Put(s, 1, Filler); } s.D.RefreshPrompt();
+                s.Do(Act.Summon, "The Winged Dragon of Ra - Sphere Mode");
+                check(s.Has(Ask.YesNo), $"{opp}: side question asked");
+                if (opp) s.Yes(); else s.No();
+                int side = opp ? 1 : 0;
+                check(s.D.Pending!.Options.All(o => o.Card == null || o.Card.Controller == side), $"{opp}: Tribute choices only from one side");
+                s.Pick(Filler, Filler, Filler).PassAll();
+                check(s.Mon(side, "The Winged Dragon of Ra - Sphere Mode") != null && s.D.P(side).MonstersOnField.Count() == 1 && s.D.P(1 - side).MonstersOnField.Count() == 3, $"{opp}: summoned to the chosen side");
+            }
+        });
+
+        T("Sphere Mode on the opponent's field: they Tribute it for their own Ra, not the owner's", () =>
+        {
+            var s = new Sc(new[] { "The Winged Dragon of Ra - Sphere Mode", "The Winged Dragon of Ra" }, new[] { "The Winged Dragon of Ra" });
+            for (int i = 0; i < 3; i++) Put(s, 1, Filler); s.D.RefreshPrompt();
+            s.Do(Act.Summon, "The Winged Dragon of Ra - Sphere Mode").Pick(Filler, Filler, Filler).PassAll().EndTurn();
+            s.Do(Act.Activate, "The Winged Dragon of Ra - Sphere Mode");
+            if (s.Has(Ask.Pick)) s.Pick("The Winged Dragon of Ra");
+            s.PassAll();
+            var ra = s.Mon(1, "The Winged Dragon of Ra");
+            check(ra != null && s.D.Atk(ra) == 4000, "the opponent's own Ra at 4000");
+            check(s.Mon(0, "The Winged Dragon of Ra") == null && s.D.P(0).Grave.Any(c => c.Name == "The Winged Dragon of Ra - Sphere Mode"), "owner's Ra untouched, Sphere in the owner's GY");
+        });
+
+        T("Sphere Mode: owner's Monster Zones full when control returns = sent to the GY; Mausoleum can't skip its Tributes", () =>
+        {
+            var s = new Sc(new[] { "The Winged Dragon of Ra - Sphere Mode" }, new string[0]);
+            for (int i = 0; i < 5; i++) Put(s, 0, Filler);
+            for (int i = 0; i < 3; i++) Put(s, 1, Filler); s.D.RefreshPrompt();
+            s.Do(Act.Summon, "The Winged Dragon of Ra - Sphere Mode").Yes().Pick(Filler, Filler, Filler).PassAll().EndTurn().EndTurn();
+            check(s.D.P(0).Grave.Any(c => c.Name == "The Winged Dragon of Ra - Sphere Mode") && s.Mon(1, "The Winged Dragon of Ra - Sphere Mode") == null, "Sphere sent to the GY, not left with the opponent");
+
+            var m = new Sc(new[] { "The Winged Dragon of Ra - Sphere Mode", "Mausoleum of the Emperor" }, new string[0]);
+            for (int i = 0; i < 3; i++) Put(m, 1, Filler);
+            var mau = m.D.P(0).Deck.Concat(m.D.P(0).Hand).First(c => c.Name == "Mausoleum of the Emperor"); m.D.Place(mau, 0, Loc.Field); mau.FaceUp = true; m.D.RefreshPrompt();
+            m.Do(Act.Summon, "The Winged Dragon of Ra - Sphere Mode");
+            check(m.Has(Ask.Pick) && !m.Has(Ask.YesNo), "Mausoleum: straight to the Tribute pick");
+            m.Pick(Filler, Filler, Filler).PassAll();
+            check(m.Mon(1, "The Winged Dragon of Ra - Sphere Mode") != null && m.D.P(0).Lp == 8000, "Mausoleum: Tributed the opponent's 3, no LP paid");
+        });
+
         // The CPU and the Gods (rules brain: hand-placed boards aren't in the command log the look-ahead replays).
         T("CPU: Tribute Summons Obelisk with 3 monsters, then wipes 3 opponent monsters with it", () =>
         {

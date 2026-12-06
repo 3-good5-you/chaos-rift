@@ -97,9 +97,18 @@ public sealed partial class Duel
             zone = Enumerable.Range(0, 5).FirstOrDefault(z => arr[z] == null && (mask & (1 << (z + sh))) == 0, -1);
             if (zone < 0) return false;
         }
+        if (!c.OnField) Untie(c);   // from off the field only: a Crystal Beast moved to the Spell Zone raises LeftField after this
         Detach(c);
         arr[zone] = c; c.Loc = loc; c.Zone = zone; c.Controller = player;
         return true;
+    }
+
+    /// 2.5.1 audit (2026-12-06): a card arriving on the field is a new card, so no Tie() link (tie{uid} flag) points at it or
+    /// out of it any more. A monster that left and came back was still the target of the card left on the field (Soul
+    /// Resurrection, Future Fusion, Shattered Axe...). Links are made after the arrival, never before it.
+    void Untie(Card c)
+    {
+        foreach (var k in Flags.Where(f => f.Key.StartsWith("tie") && (f.Value == c.Uid + 1 || f.Key == $"tie{c.Uid}")).Select(f => f.Key).ToList()) Flags.Remove(k);
     }
 
     public int FreeMonsterZones(int player)

@@ -513,6 +513,7 @@ public static partial class Scripts
             s.Forbid = (x, q, c) => q == Q.Attack && c != null && c == x.Self.EquippedTo && x.D.Race(c) != "Fairy";
             s.On = async (x, e) =>
             {
+                UntieAlone(x, e);
                 if (e.Is(EvKind.Equipped, x.Self)) Tie(x, e.Other!);
                 if (e.Kind == EvKind.Destroyed && e.Card == TiedMonster(x) && x.Self.Loc == Loc.Grave && Hopt(x) && x.My.FreeSpellZones > 0
                     && x.Targetable(x.MyMonsters().FaceUp().Where(m => m.In("Prinzessin"))).Any() && await x.Ask("Equip Glass Slippers to a Prinzessin?"))

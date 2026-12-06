@@ -76,7 +76,7 @@ public sealed partial class Ai
             Ask.Battle => Battle(d, p),
             Ask.Respond => Respond(d, p),
             Ask.Position => Position(d, p),
-            Ask.YesNo => IsRaPay(p) && !RaPays(d, Others(d, p.Source!)) ? 1 : 0,
+            Ask.YesNo => IsRaPay(p) && !RaPays(d, Others(d, p.Source!)) || IsSphereSide(p) ? 1 : 0,
             Ask.Pick => -1,
             _ => 0,
         };
@@ -368,6 +368,8 @@ public sealed partial class Ai
     // ---------------------------------------------------------------- Egyptian Gods (every brain)
 
     static bool IsGod(Card c) => c.Data.Race == "Divine-Beast";
+    // ponytail: Sphere Mode always goes to the CPU's own side (its summon gate counts own monsters and plans Ra); weighing the opponent side is a later CPU task
+    static bool IsSphereSide(Prompt p) => p.Kind == Ask.YesNo && p.Source?.Name == "The Winged Dragon of Ra - Sphere Mode" && p.Text.StartsWith("Tribute your opponent");
     static bool IsRaPay(Prompt p) => p.Kind == Ask.YesNo && p.Source?.Name == "The Winged Dragon of Ra" && p.Text.StartsWith("Pay");
     List<int> Others(Duel d, Card not) => Me(d).MonstersOnField.Where(m => m != not && m.FaceUp && !m.Defense).Select(d.Atk).ToList();
 

@@ -289,16 +289,18 @@ public static partial class Scripts
             s.SummonOk = (x, by, k) => by?.Name == "The Winged Dragon of Ra - Immortal Phoenix";
             s.TributesNeeded = x => 3;
             s.NoSet = true;
+            s.TributeEitherSide = true;
             s.Forbid = (x, q, c) => c == x.Self && Up(x) && (q == Q.Attack || ((q == Q.BeAttacked || q == Q.Target) && (x.D.Querying ?? x.D.Targeter)?.Controller == x.Opp));
             s.Can = x => Up(x) && !x.D.Forbidden(Q.Tribute, x.Self) && x.My.Hand.Concat(x.My.Deck).Any(c => c.Name == "The Winged Dragon of Ra");
             s.Cost = async x => await x.D.Tribute(x.Self, x.Self);
             s.Run = async x =>
             {
-                var c = await x.Pick(x.My.Hand.Concat(x.My.Deck).Where(c => c.Name == "The Winged Dragon of Ra" && x.D.CanSpecialSummon(c, x.Me, by: x.Self, ignore: true)), "Special Summon The Winged Dragon of Ra");
-                x.D.Shuffle(x.Me);
-                if (c != null && await x.D.SpecialSummon(c, x.Me, false, by: x.Self, ignore: true)) { SetBaseAtk(x, c, 4000); c.Vars["baseatkturn"] = int.MaxValue; c.Vars["basedef"] = 4001; c.Vars["basedefturn"] = int.MaxValue; }
+                // the activating player, not x.Me: the cost sent Sphere to its owner's GY, and the opponent may have controlled it (2026-12-06)
+                int me = x.Link?.Player ?? x.Me;
+                var c = await x.D.PickOne(me, x.D.P(me).Hand.Concat(x.D.P(me).Deck).Where(c => c.Name == "The Winged Dragon of Ra" && x.D.CanSpecialSummon(c, me, by: x.Self, ignore: true)), "Special Summon The Winged Dragon of Ra", x.Self);
+                x.D.Shuffle(me);
+                if (c != null && await x.D.SpecialSummon(c, me, false, by: x.Self, ignore: true)) { SetBaseAtk(x, c, 4000); c.Vars["baseatkturn"] = int.MaxValue; c.Vars["basedef"] = 4001; c.Vars["basedefturn"] = int.MaxValue; }
             };
-            s.Note = "Its Tributes come from your own field only (the game has no Tribute Summon to the opponent's side).";
         }
         SelfBoost("Theban Nightmare", x => x.My.Hand.Count == 0 && !x.My.Spells.Any(c => c != null) ? 1500 : 0);
         S("Thestalos the Firestorm Monarch").On = async (x, e) =>

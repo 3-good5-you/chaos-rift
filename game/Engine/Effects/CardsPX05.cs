@@ -215,6 +215,7 @@ public static partial class Scripts
             var s = EquipStat("Ribbon of Rebirth", 0);
             s.On = async (x, e) =>
             {
+                UntieAlone(x, e);
                 if (e.Is(EvKind.Equipped, x.Self)) Tie(x, e.Other!);
                 if (e.Kind == EvKind.Destroyed && e.Battle && e.Card == TiedMonster(x) && e.Card!.Loc == Loc.Grave) x.Self.Vars["ribbon"] = x.D.Turn;
                 if (e.Kind == EvKind.EndPhase && x.Self.Var("ribbon") == x.D.Turn && TiedMonster(x) is { Loc: Loc.Grave } m && x.D.FreeMonsterZones(x.Me) > 0)

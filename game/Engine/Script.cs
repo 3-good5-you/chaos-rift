@@ -203,6 +203,7 @@ public sealed class Script
     public Func<Ctx, int, int>? HandLimit;   // (player) -> that player's hand size limit, or -1 for no change (Enervating Mist)
     public int TributeMax;                   // with TributeAny: at most this many Tributes in all (Fog King: 0 or 1)
     public bool NoSet;                       // cannot be Normal Set
+    public bool TributeEitherSide;           // Tributes all from one side, Summoned to that side; control returns to the owner the next End Phase (Ra - Sphere Mode)
     public bool NoTrapsOnSummon;             // "When Normal Summoned successfully, no Trap Cards can be activated"
     public bool Gemini;                      // Gemini: a Normal Monster until Normal Summoned again face-up on the field (Scripts.GeminiOn)
     public bool SummonLock;                  // "This card's Normal Summon cannot be negated. When Normal Summoned, cards and effects cannot be activated" (Egyptian Gods)

@@ -399,12 +399,14 @@ public partial class DuelField
     void PileSheet(List<int> uids)
     {
         var cards = uids.Select(u => views[u].Card).ToList();
-        ShowSheet("CHOOSE A CARD", cards, new() { ("CLOSE", CloseSheet, true) }, onCard: k =>
+        // CLOSE / Esc / right-click: back to the chain prompt (2.5 playtest: in a chain prompt CLOSE left no PASS button)
+        ShowSheet("CHOOSE A CARD", cards, new() { ("CLOSE", CloseLook, true) }, onCard: k =>
         {
             var l = acts[cards[k].Uid];
             if (l.Count == 1) { Answer(l[0].Index); return; }
             ShowSheet(cards[k].Name.ToUpperInvariant(), null, l.Select(a => (a.Name, (System.Action)(() => Answer(a.Index)), true)).Append(("BACK", (System.Action)(() => PileSheet(uids)), true)).ToList());
         });
+        sheetClosable = true;
     }
 
     void PileView(St s)
@@ -546,6 +548,7 @@ public partial class DuelField
     {
         sheet?.QueueFree();
         sheet = null;
+        sheetClosable = false;   // 2.5: a Graveyard look left it set, so right-click on the next chain prompt only closed + rebuilt it (no PASS)
         sheetChips.Clear(); sheetCards.Clear();
     }
 
