@@ -11,12 +11,11 @@ public partial class DuelField
 {
     void CardFxLabEvents(Action<string, string, (string, Func<Task>)[]> add)
     {
-        const string G = "SIGNATURE CARDS · OG ICONS · PICK ONE PER ROW";
+        const string G = "SUMMONS · PICK ONE PER ROW";
         void Row(int n, string name, Func<int, Task> run, params string[] opts) => add(G, $"{n}  {name}", opts.Select((o, i) => (o, (Func<Task>)(() => run(i + 1)))).ToArray());
         // round 4 rows (this file and Batch2) are locked or replaced; round 5 lists only what is still open (Batch3)
-        Batch6Rows((n, name, run, opts) => Row(n, name, run, opts));
-        Batch8Rows((n, name, run, opts) => Row(n, name, run, opts));   // OG icons round 2 (2026-11-21; round 1 = Batch7, rejected)
-        Batch3Rows((n, name, run, opts) => { if (n == 95) Row(n, name, run, opts); });   // Magic Cylinder remake (2026-11-30)
+        // user 2026-12-05: the lab lists ONLY the summons round; the older rounds' rows (OG icons, Magic Cylinder) are off
+        SummonLabRows((n, name, run, opts) => Row(n, name, run, opts));   // summons round (2026-12-05, DuelField.FxLab.Summons.cs)
         if (OS.GetCmdlineUserArgs().Contains("--labfixes")) Batch4Rows((n, name, run, opts) => { if (n >= 900) Row(n, name, run, opts); });
     }
 
@@ -85,16 +84,10 @@ public partial class DuelField
         var foes = TheirMonsters();
         var hid = Of(1, "Battle Ox"); Place(hid, Mon(hid, 0, 1, up: false, def: true));
         await PlayCard("Swords of Revealing Light", FxGreen, sound: "SE_EV_GOFUKEN");
-        float rowZ = ZonePos(Loc.Monster, 2, 1).Z;
         var gold = new Color(1f, 0.88f, 0.6f);
-        // seven swords on an arc round their monster row, landing one after another
-        var pts = new List<Vector3>();
-        for (int i = 0; i < 7; i++)
-        {
-            float a = Mathf.Pi * (0.06f + i * 0.88f / 6f);
-            pts.Add(new Vector3(Mathf.Cos(a) * 2.95f, 0, rowZ - 0.1f + Mathf.Sin(a) * 1.05f));
-        }
-        for (int i = 0; i < 7; i++) SwordDrop(pts[i], 1.45f, i * 0.09, 1.9 - i * 0.09, pts[i].X * -0.04f, 0.65f);
+        // eight swords in a line in front of their monster row, landing one after another
+        var pts = SwordLine(1);
+        for (int i = 0; i < pts.Count; i++) SwordDrop(pts[i], 1.45f, i * 0.09, 1.9 - i * 0.09, pts[i].X * -0.04f, 0.65f);
         await Wait(0.75);
         // the chain of light runs from sword to sword
         for (int i = 0; i + 1 < pts.Count; i++)

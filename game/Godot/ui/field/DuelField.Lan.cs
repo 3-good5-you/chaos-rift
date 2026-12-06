@@ -27,6 +27,7 @@ public partial class DuelField
         remoteWait = true;
         while (true)
         {
+            if (Lan.Link!.TheySurrendered) throw new LanEnded("OPPONENT SURRENDERED", false, true);   // its line may be gone (read during the call)
             var m = await Lan.Link!.Read(remoteStop.Token);
             if (m == null || m.T == "bye") throw new LanEnded("OPPONENT LEFT", false);
             if (m.T == "surrender") throw new LanEnded("OPPONENT SURRENDERED", false, true);
@@ -74,6 +75,9 @@ public partial class DuelField
         if (autoplay) GD.Print($"lan: ended, {why}");
         if (surrender)
         {
+            // Noticed by LanWatch (your move), the "surrender" line is still queued: drop it with this duel's leftovers, or
+            // the next duel's first wait read it and ended there on this PC only (2026-12-05 playtest).
+            while (Lan.Link!.TryRead(out var left) && left.T != "surrender") { }
             KeepReplay(0, "Surrender");
             Lan.Record(0);
             await FieldShatters(1);

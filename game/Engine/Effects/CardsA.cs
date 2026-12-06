@@ -42,7 +42,7 @@ public static partial class Scripts
             var l = x.OppMonsters().Where(m => m.Attack).ToList();
             if (l.Count == 0) return;
             int max = l.Max(m => x.Atk(m));
-            var t = await x.Pick(l.Where(m => x.Atk(m) == max), "Destroy which monster?");
+            var t = await x.PickTied(l.Where(m => x.Atk(m) == max), "Destroy which monster?");
             if (t != null) await x.D.Destroy(t, x.Self);
         }, AttackOnMe);
         Spell("Fissure", async x =>
@@ -50,8 +50,8 @@ public static partial class Scripts
             var l = x.OppMonsters().FaceUp().ToList();
             if (l.Count == 0) return;
             int min = l.Min(m => x.Atk(m));
-            var ties = l.Where(m => x.Atk(m) == min).OrderBy(m => m.Zone).ToList();
-            var t = x.Classic ? ties[0] : await x.Pick(ties, "Destroy which monster?");
+            // 2026-12-05 playtest: a tie is your choice in every mode (Classic took the leftmost one).
+            var t = await x.PickTied(l.Where(m => x.Atk(m) == min).OrderBy(m => m.Zone), "Destroy which monster?");
             if (t != null) await x.D.Destroy(t, x.Self);
         }, x => x.OppMonsters().FaceUp().Any());
         Spell("Two-Pronged Attack", async x =>

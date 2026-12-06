@@ -256,6 +256,13 @@ static class Program
         var db = CardDb.Shared;
         var all = new Profile();
         foreach (var c in db.ByIdx.Values) all.Owned[c.Idx] = 3;
+        { // 2026-12-05: tokens show their official card (Idx = -passcode, cards/hd/-<passcode>.jpg)
+          var td = new Duel(Bots.RandomSetup(new Rng(5), chaos: false));
+          var sheep = Enumerable.Range(0, 4).Select(_ => td.MakeToken("Sheep Token", 0, 0, 0).Data.Idx).ToList();
+          var odd = td.MakeToken("Homunculus Token", 0, 800, 800).Data.Idx;
+          var hd = Path.Combine(AppContext.BaseDirectory, "../../../../Godot/cards/hd");
+          Check(sheep.Distinct().Count() == 4 && sheep[0] == db.Named("Sheep Token").Idx && sheep.Skip(1).All(i => i < 0) && odd == -46173680, $"tokens: 4 sheep pictures, Doomsday stand-in ({string.Join(",", sheep)} / {odd})");
+          Check(!Directory.Exists(hd) || td.Cards.Where(c => c.IsToken).All(c => File.Exists($"{hd}/{c.Data.Idx}.jpg")), "tokens: every token picture is in cards/hd"); }
         var keys = db.RemasteredDeckNames().ToList();
         Check(new[] { "yugi", "kaiba", "joey", "jaden" }.All(r => Enumerable.Range(1, 7).All(l => keys.Contains($"{r}/x_lv{l}"))) && keys.Contains("yugi/x_exodia_insta") && keys.Contains("yugi/x_exodia_gy"), "rival decks: one per rival per level 1-7, plus Yugi's Exodia decks");
         string[] four = { "mai", "alexis", "odion" };   // 2026-11-16: levels 2, 4, 6 and 7

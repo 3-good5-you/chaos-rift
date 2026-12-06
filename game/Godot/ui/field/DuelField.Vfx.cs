@@ -60,8 +60,8 @@ void fragment() {
         var edge = edgeColor ?? new Color(1f, 0.55f, 0.2f);
         var front = Shade(DissolveShader, ("tex", CardArt.Small(v.Card.Data)), ("edge", edge));
         var back = Shade(DissolveShader, ("tex", backs[Side(v.Card.Owner)]), ("edge", edge));
-        ghost.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = front, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        ghost.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(90, 180, 0), Position = new Vector3(0, -0.0045f, 0), MaterialOverride = back, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        ghost.AddChild(new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = front, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        ghost.AddChild(new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(90, 180, 0), Position = new Vector3(0, -0.0045f, 0), MaterialOverride = back, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         // Embers lifting off the card while it burns.
         var grad = new Gradient { Offsets = new[] { 0f, 0.25f, 1f }, Colors = new[] { new Color(1f, 0.85f, 0.5f, 1), new Color(edge, 0.9f), new Color(0.35f, 0.3f, 0.35f, 0) } };
         var embers = new GpuParticles3D

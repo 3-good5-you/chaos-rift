@@ -271,7 +271,7 @@ public static partial class Scripts
                 {
                     if (x.T0 is not { Loc: Loc.Monster, FaceUp: true } t) return;
                     t.Vars["modatk"] = t.Var("modatk") + 1000; x.D.Seq++;
-                    var d = x.D; d.Later(d.Turn + 1, Phase.End, async () => { t.Vars["modatk"] = t.Var("modatk") - 1000; d.Seq++; });
+                    var d = x.D; var same = t.SameStay(); d.Later(d.Turn + 1, Phase.End, async () => { if (!same()) return; t.Vars["modatk"] = t.Var("modatk") - 1000; d.Seq++; });
                 };
             });
             s.Note = "The Battle Step is treated as any time in the Battle Phase.";

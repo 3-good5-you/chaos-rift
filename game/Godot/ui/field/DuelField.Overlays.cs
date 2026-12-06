@@ -50,6 +50,7 @@ public partial class DuelField
             case "coincall": CoinCallSheet(new Prompt { Kind = Ask.Choose, Source = card, Options = { new(Act.Option, Text: "Heads"), new(Act.Option, Text: "Tails") } }); break;
             case "coin": Coins(new Ev { Kind = EvKind.Coin, Player = Me, Other = card, Amount = 1, Arg = 1, Call = 1 }); break;
             case "dice": DiceCup(new Ev { Kind = EvKind.Die, Player = Me, Other = card, Amount = 5 }); break;
+            case "dice3": DiceCups(new Ev { Kind = EvKind.Die, Player = Me, Other = card }, new[] { 3, 5, 3 }); break;   // Orgoth
             case "boost": { var was = anyMon.S; Place(anyMon, was with { Atk = was.Atk + 500 }); StatChange(anyMon, was); break; }
             case "links": ShowLinks(anyMon.Card.Uid); break;
             case "lp": LpHit(1, 8000, 6500); break;

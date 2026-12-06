@@ -43,6 +43,8 @@ public static class Shop
         new("23_pharaoh_relic", "Pharaoh's Relic", 3500, Cosmetic.Back), new("24_slifer_scroll", "Slifer Scroll", 3500, Cosmetic.Back), new("25_golden_pharaoh", "Golden Pharaoh", 3500, Cosmetic.Back),
         new("26_yellow_puzzle", "Yellow Puzzle", 3500, Cosmetic.Back), new("27_spirit_duel", "Spirit Duel", 3500, Cosmetic.Back), new("28_neon_dragons", "Neon Dragons", 3500, Cosmetic.Back),
         new("29_gods_tapestry", "Legends", 3500, Cosmetic.Back), new("30_chaos_vortex", "Chaos Vortex", 3500, Cosmetic.Back),
+        // 2026-12-05: the next four of the player's designs, same gold rim.
+        new("31_kaiba", "Kaiba", 3500, Cosmetic.Back), new("32_obelisk_glass", "Obelisk Glass", 3500, Cosmetic.Back), new("33_ra_glass", "Ra Glass", 3500, Cosmetic.Back), new("34_slifer_glass", "Slifer Glass", 3500, Cosmetic.Back),
         // Achievement prizes (2026-11-17, never sold; tools/backforge.py ach_*)
         new("ach_duelist", "Duelist's Rift", -1, Cosmetic.Back), new("ach_grudge", "Grudge Rift", -1, Cosmetic.Back), new("ach_chaos", "Rift of Chaos", -1, Cosmetic.Back),
         new("ach_forbidden", "Forbidden Laurel", -1, Cosmetic.Back), new("ach_dragon_hoard", "Dragon's Laurel", -1, Cosmetic.Back),

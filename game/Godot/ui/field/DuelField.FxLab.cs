@@ -32,7 +32,7 @@ public partial class DuelField
                          "Swords of Revealing Light", "Mystical Space Typhoon", "Dark Hole", "Negate Attack", "Harpie's Feather Duster",
                          "Change of Heart", "Heavy Storm", "Graceful Charity", "Brain Control", "Magic Cylinder", "Torrential Tribute", "Ring of Destruction", "Solemn Judgment",
                          "Red-Eyes B. Dragon", "Obelisk the Tormentor", "Slifer the Sky Dragon", "The Winged Dragon of Ra", "Jinzo", "Time Wizard", "Black Luster Soldier - Envoy of the Beginning",
-                         "Dark Magician Girl", "Buster Blader", "Fissure", "Thousand Knives", "Snatch Steal", "Waboku", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Yami", "Mountain", "Umi", "Sogen" };
+                         "Dark Magician Girl", "Buster Blader", "Fissure", "Thousand Knives", "Snatch Steal", "Waboku", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Yami", "Mountain", "Umi", "Sogen", "Elemental HERO Neos" };
         string[] them = { "Vorse Raider", "Gemini Elf", "Trap Hole", "Summoned Skull", "Feral Imp", "Gaia The Fierce Knight", "Mirror Force", "Raigeki", "Robbin' Goblin",
                           "Battle Ox", "Celtic Guardian", "Swords of Revealing Light", "Dark Hole", "Kuriboh", "Curse of Dragon", "Blue-Eyes White Dragon", "Umi", "Yami" };
         if (r3Lab) { you = FsRecipes.Keys.ToArray(); them = FsRecipes.Keys.ToArray(); }   // Round 3 Lab: every Field Spell on both sides
@@ -107,7 +107,6 @@ public partial class DuelField
         if (r3Lab) { Round3Rows((g, n, v) => Add(g, n, v)); return; }   // its own lab: phase jump, who goes first, Field Spells
 
         // Only rows still waiting on a pick are listed (user rule 2026-11-12): a row leaves the lab once it is built.
-        EmoteRows((g, n, v) => Add(g, n, v));   // emotes round (DuelField.FxLab.Emotes.cs, 2026-11-21)
         CardFxLabEvents((g, n, v) => Add(g, n, v));   // signature card effects (DuelField.FxLab.Cards.cs)
 
     }

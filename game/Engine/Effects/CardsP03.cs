@@ -9,6 +9,9 @@ public static partial class Scripts
     /// Remember which monster an equip/continuous card is tied to (cleared fields can't hold it once the card moves).
     internal static Card? TiedMonster(Ctx x) => x.D.Flags.GetValueOrDefault($"tie{x.Self.Uid}") is > 0 and var u ? x.D.CardByUid(u - 1) : null;
     internal static void Tie(Ctx x, Card m) => x.D.Flags[$"tie{x.Self.Uid}"] = m.Uid + 1;
+    /// The link ends when either card leaves the field: a monster that comes back is a new card (2026-12-05 playtest:
+    /// Holding Arms' lock and thread came back with its target from the GY / hand).
+    internal static void Untie(Ctx x, Ev e) { if (e.Kind == EvKind.LeftField && e.Card is { } c && (c == x.Self || c == TiedMonster(x))) x.D.Flags.Remove($"tie{x.Self.Uid}"); }
     /// A card that binds one target and goes with it, resolving after that target left in the chain: nothing to hold, so it
     /// leaves instead of staying face-up forever (playtest 2026-11-29: Marik's Nightmare Wheel under Torrential Tribute).
     internal static async Flow Unbound(Ctx x) { if (x.Self.OnField) await x.D.ToGrave(x.Self); }

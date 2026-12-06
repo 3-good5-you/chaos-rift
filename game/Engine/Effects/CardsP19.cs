@@ -175,8 +175,8 @@ public static partial class Scripts
                 if (!Up(x)) return;
                 var self = x.Self; var d = x.D; int sum = 100 * r.Sum();
                 self.Vars["modatk"] = self.Var("modatk") + sum; self.Vars["moddef"] = self.Var("moddef") + sum; d.Seq++;
-                int until = d.Turn + 1;
-                d.Later(until, Phase.End, async () => { self.Vars["modatk"] = self.Var("modatk") - sum; self.Vars["moddef"] = self.Var("moddef") - sum; d.Seq++; });
+                int until = d.Turn + 1; var same = self.SameStay();
+                d.Later(until, Phase.End, async () => { if (!same()) return; self.Vars["modatk"] = self.Var("modatk") - sum; self.Vars["moddef"] = self.Var("moddef") - sum; d.Seq++; });
                 var pairs = r.GroupBy(v => v).Where(g => g.Count() >= 2).Select(g => g.Key).ToList();
                 bool all = r.Distinct().Count() == 1;
                 bool Has(int a, int b) => all || pairs.Any(v => v == a || v == b);

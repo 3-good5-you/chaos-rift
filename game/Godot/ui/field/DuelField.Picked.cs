@@ -161,8 +161,8 @@ public partial class DuelField
         var g = new Node3D(); world.AddChild(g);
         g.GlobalTransform = v.Root.GlobalTransform;
         face = (StandardMaterial3D)v.Face.Duplicate();
-        g.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = face });
-        g.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(90, 180, 0), Position = new Vector3(0, -0.0045f, 0), MaterialOverride = v.BackMat });
+        g.AddChild(new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = face });
+        g.AddChild(new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(90, 180, 0), Position = new Vector3(0, -0.0045f, 0), MaterialOverride = v.BackMat });
         return g;
     }
 
@@ -212,7 +212,7 @@ public partial class DuelField
         float u = Mathf.Clamp(local.X / CW + 0.5f, 0.2f, 0.8f), w = Mathf.Clamp(local.Z / CH + 0.5f, 0.15f, 0.85f);
         var cm = Additive(VfxTex("md/crack"), tint);
         cm.TextureRepeat = false;
-        card.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.006f, 0), MaterialOverride = cm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        card.AddChild(new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.006f, 0), MaterialOverride = cm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         // The crack texture spans ~1.7 card widths; it grows out of the hit point.
         CreateTween().TweenMethod(Callable.From<float>(k =>
         {
@@ -493,9 +493,9 @@ void fragment() {
     {
         HideFor(v, dur);
         Cue(cue);
-        var g = new Node3D(); world.AddChild(g); g.GlobalTransform = Target(v, v.S);
+        var g = new Node3D(); world.AddChild(g); g.GlobalTransform = TopUp(Target(v, v.S));
         var m = Shade(DissolveShader, ("tex", v.S.Up || v.S.Loc == Loc.Grave ? CardArt.Small(v.Card.Data) : backs[Side(v.Card.Owner)]), ("edge", edge), ("t", 1f));
-        g.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        g.AddChild(new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         Burst(g.GlobalPosition, edge, 18, 1.2f);
         CreateTween().TweenMethod(Callable.From<float>(t => m.SetShaderParameter("t", t)), 1f, 0f, dur).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
         await Wait(dur);

@@ -38,6 +38,8 @@ public sealed class CardData
     public bool IsRitual => IsMonster && Frame == "Ritual";
     public bool IsEffect => IsMonster && Frame == "Effect";
     public bool IsNormalMonster => IsMonster && Frame == "Normal";
+    /// A Flip monster: its text has a "FLIP:" effect (2026-12-05: was a lookup in the core effect table only, so 50+ pool/expansion Flip monsters were missed).
+    public bool IsFlip => IsMonster && (Desc.Contains("FLIP:", StringComparison.Ordinal) || Desc.Contains("FLIP :", StringComparison.Ordinal));   // PoC text: "FLIP :"
     // Spell/Trap subtype lives in Frame: Normal, Continuous, Equip, Field, Quick-Play, Ritual, Counter.
     public bool Is(string frame) => Frame == frame;
     public override string ToString() => Name;
@@ -106,6 +108,8 @@ public sealed class CardDb
                 Desc = Str(e, "desc"),
                 YgoId = Int(e, "ygoprodeck_id"),
             };
+            // 2026-12-05 playtest: the PoC text left out the tie rule the card follows (the TCG text and translations have it).
+            if (c.Name is "Fissure" or "Widespread Ruin") c.Desc = c.Desc.TrimEnd('.') + " (your choice, if tied).";
             if (e.TryGetProperty("pack_raw", out var p) && p.ValueKind == JsonValueKind.Object)
                 c.PackMask = p.TryGetProperty("joey", out var j) ? j.GetInt32() : 0;
             ByIdx[c.Idx] = c;

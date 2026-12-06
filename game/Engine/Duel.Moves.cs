@@ -358,9 +358,53 @@ public sealed partial class Duel
         return true;
     }
 
+    /// Official token cards (YGOPRODeck passcodes). A token's picture is cards/hd/-<passcode>.jpg: its Idx is the negative
+    /// passcode, clear of every real card's. Several pictures: each new token of that name takes the next (Scapegoat's
+    /// 4 sheep, Ojama Trio). Tokens with no official card (Dark Creator, Doppelganger, Homunculus) show Doomsday Token.
+    static readonly Dictionary<string, int[]> TokenArt = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Army Ant Token"] = new[] { 22493812 },
+        ["Block Token"] = new[] { 48115278 },
+        ["Clone Token"] = new[] { 86871615 },
+        ["Cloudian Token"] = new[] { 56597273 },
+        ["Doomsday Token"] = new[] { 46173680, 46173681 },
+        ["Double Dude Token"] = new[] { 28355719 },
+        ["Evil Token"] = new[] { 75524093 },
+        ["Fluff Token"] = new[] { 15341822, 15341823 },
+        ["Grinder Token"] = new[] { 75732623 },
+        ["Insect Monster Token"] = new[] { 91512836 },
+        ["Kuriboh Token"] = new[] { 40703223 },
+        ["Lamb Token"] = new[] { 60764582, 60764583 },
+        ["Lekunga Token"] = new[] { 62543394 },
+        ["Metabo Token"] = new[] { 49808197 },
+        ["Metal Fiend Token"] = new[] { 24874631 },
+        ["Mirage Token"] = new[] { 63442605 },
+        ["Moon Token"] = new[] { 97452818 },
+        ["Ojama Token"] = new[] { 14470846, 14470847, 29843092, 29843093, 29843094 },
+        ["Option Token"] = new[] { 93130022 },
+        ["Phantasm Token"] = new[] { 69890968 },
+        ["Phantasmal Martyr Token"] = new[] { 93224849 },
+        ["Poisonous Snake Token"] = new[] { 86801872 },
+        ["Regenerating Rose Token"] = new[] { 31986289 },
+        ["Sheep Token"] = new[] { 73915052, 73915053, 73915054, 73915055 },
+        ["Sinister Seed Token"] = new[] { 60406592 },
+        ["Skyblaster Token"] = new[] { 12958920 },
+        ["Slime Token"] = new[] { 21770261 },
+        ["Synthetic Seraphim Token"] = new[] { 16946850 },
+        ["Thunder Option Token"] = new[] { 14089429 },
+        ["Tricky Token"] = new[] { 75622825 },
+        ["Wicked Plant Token"] = new[] { 12965762 },
+        ["Wicked Token"] = new[] { 65810490 },
+        ["Wild Fire Token"] = new[] { 68815402 },
+    };
+
     public Card MakeToken(string name, int player, int atk, int def, string attr = "EARTH", string race = "Beast", int level = 1)
     {
-        var d = Db.ByName.TryGetValue(name, out var l) ? l[0] : new CardData { Name = name, Kind = Kind.Monster, Frame = "Normal", Atk = atk, Def = def, Attribute = attr, Race = race, Level = level, Idx = -1 };
+        var arts = TokenArt.TryGetValue(name, out var a) ? a : TokenArt["Doomsday Token"];
+        int k = cards.Count(c => c.IsToken && c.Data.Name == name) % arts.Length;
+        // The 4 tokens in the PoC database (Insect Monster, Kuriboh, Sheep, Slime) keep their entry for the first picture.
+        var db = Db.ByName.TryGetValue(name, out var l) ? l[0] : null;
+        var d = db != null && k == 0 ? db : new CardData { Name = name, Kind = Kind.Monster, Frame = "Normal", Atk = atk, Def = def, Attribute = attr, Race = race, Level = level, Desc = db?.Desc ?? "", TcgDesc = db?.TcgDesc, Idx = -arts[k] };
         var c = NewCard(d, player);
         c.IsToken = true;
         return c;

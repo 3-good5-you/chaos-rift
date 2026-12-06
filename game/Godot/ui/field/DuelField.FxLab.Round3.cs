@@ -498,7 +498,9 @@ public partial class DuelField
         while (true)
         {
             var m = await Lan.Link!.Read();
-            if (m == null || m.T == "bye") throw new CallLost();
+            // 2026-12-05 playtest: a surrender during the call was skipped here and this side waited forever; the field
+            // opens and LanWatch ends it as a surrender (the reader thread set TheySurrendered).
+            if (m == null || m.T is "bye" or "surrender") throw new CallLost();
             if (m.T == t) return m;
         }
     }

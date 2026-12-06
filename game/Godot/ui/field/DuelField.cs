@@ -35,6 +35,8 @@ public partial class DuelField : MenuBase
         public bool NoDraw, ToEnd;       // the Draw Phase without its draw; the turn skips to its End Phase
         public int Chaos = -1;           // Chaos Duel: the rule in force
         public Card? By;                 // the card whose effect was resolving when this happened (Change of Heart)
+        public int[]? Dice;              // several dice one card rolls in a row (Orgoth): all their results, rolled at once
+        public bool Merged;              // a die already shown by the step before it (Dice)
     }
 
     sealed class View
@@ -600,6 +602,29 @@ void fragment() {
         return st.Commit();
     }
 
+    /// Card corners (2026-12-05 playtest: square cards showed a square corner behind the rounded rim of the card backs).
+    /// The radius matches that rim (34 px of an 813 px back). Meshes, not a shader, so every card material stays as it is.
+    const float CardCorner = CW * 34f / 813f;
+    static ArrayMesh? cardQuad, cardSlab;
+    static StandardMaterial3D? slabMat;
+    /// The face / back of a card: a QuadMesh (CW x CH, facing +Z, same UVs) with rounded corners.
+    static ArrayMesh CardQuad => cardQuad ??= RoundQuad(CW, CH, CardCorner);
+    // The edge: exactly the face's outline (same corners and segments), so nothing pokes out past the picture.
+    static ArrayMesh CardSlab => cardSlab ??= Slab(CW, CH, 0.008f, CardCorner, 12);
+    static ArrayMesh RoundQuad(float w, float h, float r, int seg = 12)
+    {
+        var ring = new List<Vector2>();
+        float hx = w / 2 - r, hy = h / 2 - r;
+        foreach (var (cx, cy, a0) in new[] { (hx, hy, 0f), (-hx, hy, 90f), (-hx, -hy, 180f), (hx, -hy, 270f) })
+            for (int i = 0; i <= seg; i++) { float a = Mathf.DegToRad(a0 + 90f * i / seg); ring.Add(new Vector2(cx + r * Mathf.Cos(a), cy + r * Mathf.Sin(a))); }
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        void V(Vector2 p) { st.SetNormal(Vector3.Back); st.SetUV(new Vector2(p.X / w + 0.5f, 0.5f - p.Y / h)); st.AddVertex(new Vector3(p.X, p.Y, 0)); }
+        for (int i = 0; i < ring.Count; i++) { V(Vector2.Zero); V(ring[(i + 1) % ring.Count]); V(ring[i]); }
+        st.GenerateTangents();
+        return st.Commit();
+    }
+
     static ShaderMaterial Shade(string code, params (string, Variant)[] u) => MenuBase.Mat(code, u);
 
     Vector3 Grid3(St s)
@@ -655,7 +680,8 @@ void fragment() {
                 return new Transform3D(cam.Basis * new Basis(Vector3.Right, Mathf.Pi / 2) * new Basis(Vector3.Up, a), cam.Transform * local);
             }
             float rs = s.Count <= 1 ? 0 : Math.Min(0.55f, 3.2f / (s.Count - 1));
-            var pos = new Vector3((i - mid) * rs, 0.55f + Math.Abs(i - mid) * -0.03f, -2.95f);
+            // Index stagger: with an even count the two middle cards had the same plane and z-fought (playtest 2026-12-05).
+            var pos = new Vector3((i - mid) * rs, 0.55f + Math.Abs(i - mid) * -0.03f, -2.95f + s.Index * 0.006f);
             var face = s.Up ? Basis.Identity : new Basis(Vector3.Forward, Mathf.Pi);   // Ceremonial Bell / hotseat: their hand shows its faces
             return new Transform3D(new Basis(Vector3.Right, 1.0f) * new Basis(Vector3.Up, (i - mid) * 0.04f) * face, pos);
         }
@@ -677,17 +703,17 @@ void fragment() {
         v = new View { Card = D.CardByUid(uid) };
         v.Root = new Node3D();
         // Thin slab for thickness, the face on top and the back underneath.
-        v.Root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(CW, 0.008f, CH) }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.08f, 0.04f), Roughness = 0.6f } });
+        v.Root.AddChild(new MeshInstance3D { Mesh = CardSlab, MaterialOverride = slabMat ??= new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.08f, 0.04f), Roughness = 1f, MetallicSpecular = 0f } });   // matte: the rounded edge's facets glinted
         v.Face = new StandardMaterial3D { AlbedoTexture = backs[Side(v.Card.Owner)], Roughness = 0.5f, DisableFog = true, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, EmissionEnabled = true, Emission = Colors.Black };
-        v.Root.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = v.Face });
+        v.Root.AddChild(new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = v.Face });
         v.Root.AddChild(new MeshInstance3D
         {
             // Yaw 180 so the face-down flip (a roll about Z, see Target) lands the back the same way up as the face.
-            Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(90, 180, 0), Position = new Vector3(0, -0.0045f, 0),
+            Mesh = CardQuad, RotationDegrees = new Vector3(90, 180, 0), Position = new Vector3(0, -0.0045f, 0),
             MaterialOverride = v.BackMat = new StandardMaterial3D { AlbedoTexture = backs[Side(v.Card.Owner)], Roughness = 0.5f, DisableFog = true, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic },
         });
         v.ShineMat = Shade(ShineShader, ("t", -1f));
-        v.Root.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(CW, CH) }, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0052f, 0), MaterialOverride = v.ShineMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        v.Root.AddChild(new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0052f, 0), MaterialOverride = v.ShineMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         var auraSize = new Vector2(CW + 0.4f, CH + 0.4f);
         v.Aura = new MeshInstance3D
         {
@@ -919,13 +945,16 @@ void fragment() {
             if (moveTrace) GD.Print($"move: [{ev?.Kind} {ev?.Card?.Name}] {v.Card.Name}#{uid} {v.S.Loc}/side{v.S.Side} -> {s.Loc}/side{s.Side}");
             bool drop = ev?.Card?.Uid == uid && ev.Kind is EvKind.Summoned or EvKind.Set;
             bool draw = v.S.Loc == Loc.Deck && s.Loc == Loc.Hand;
+            // Deck -> GY (Gravekeeper's Servant, a mill): the Graveyard sits right by the Deck, so the low 0.45 s move read
+            // as a teleport (user 2026-12-04); it lifts off the Deck and turns over like a draw.
+            bool mill = v.S.Loc == Loc.Deck && s.Loc == Loc.Grave;
             // Back to the hand from the field flies high; a monster changing sides arcs across; a flipped monster pops up.
             bool home = ev?.Card?.Uid == uid && ev.Kind == EvKind.ToHand && v.S.Loc is Loc.Monster or Loc.Spell or Loc.Field;
             bool swap = ev?.Card?.Uid == uid && ev.Kind == EvKind.ControlChanged;
             bool pop = ev?.Card?.Uid == uid && ev.Kind == EvKind.Flipped;
             // Cards shifting within the same hand or pile just slide; real moves are staggered.
             if (v.S.Loc == s.Loc && v.S.Side == s.Side && s.Loc is Loc.Hand or Loc.Deck or Loc.Grave or Loc.Extra or Loc.Banished) { Move(v, s, 0, 0.3f, 0); continue; }
-            Move(v, s, k++ * 0.12f, drop ? 0.5f : draw ? 0.55f : swap ? 0.6f : home || pop ? 0.5f : 0.45f, drop ? 1.1f : swap ? 0.9f : pop ? 0.8f : home ? 0.6f : draw ? 0.5f : 0.3f);
+            Move(v, s, k++ * 0.12f, drop ? 0.5f : draw ? 0.55f : mill ? 0.6f : swap ? 0.6f : home || pop ? 0.5f : 0.45f, drop ? 1.1f : swap ? 0.9f : pop ? 0.8f : home ? 0.6f : mill ? 0.9f : draw ? 0.5f : 0.3f);
         }
         return k;
     }
@@ -1021,6 +1050,16 @@ void fragment() {
                 for (int i = 0; i + 1 < batch.Count; i++)
                     if (batch[i].Ev is { Kind: EvKind.Summoned, Arg: (int)SummonKind.Special } && batch[i + 1].Ev is { Kind: EvKind.Summoned, Arg: (int)SummonKind.Special })
                         batch[i].Together = true;
+                // Dice one card rolls in a row (Orgoth the Relentless: 3) land together, not one cup after another (2026-12-05 playtest).
+                for (int i = 0; i < batch.Count; i++)
+                {
+                    if (batch[i].Ev is not { Kind: EvKind.Die, Arg: 0 } d0 || batch[i].Merged) continue;
+                    int j = i + 1;
+                    while (j < batch.Count && batch[j].Ev is { Kind: EvKind.Die, Arg: 0 } dj && dj.Other == d0.Other && dj.Player == d0.Player) j++;
+                    if (j - i < 2) continue;
+                    batch[i].Dice = batch.Skip(i).Take(j - i).Select(x => x.Ev!.Amount).ToArray();
+                    for (int k = i + 1; k < j; k++) batch[k].Merged = true;
+                }
                 // Several cards answering one event (a Standby Phase with a Graveyard full of them): one chain, numbered.
                 foreach (var g in batch.Where(x => x.Ev?.Kind == EvKind.Triggered && x.Cause != null).GroupBy(x => x.Cause).Where(g => g.Count() > 1))
                 {
@@ -1028,7 +1067,7 @@ void fragment() {
                     l[0].Group = l.Select(x => x.Ev!.Card!).ToList();
                     foreach (var x in l) x.InGroup = true;
                 }
-                foreach (var s in batch) { if (surrendered) throw new OperationCanceledException(); if (moveTrace) GD.Print($"step {Time.GetTicksMsec()} {s.Ev?.Kind} {s.Ev?.Card?.Name}{(s.Together ? " +" : "")}"); await Play(s); }
+                foreach (var s in batch) { if (surrendered) throw new OperationCanceledException(); if (s.Merged) continue; if (moveTrace) GD.Print($"step {Time.GetTicksMsec()} {s.Ev?.Kind} {s.Ev?.Card?.Name}{(s.Together ? " +" : "")}"); await Play(s); }
                 if (SigCheckOn) { await Wait(1.6); VerifyBoard($"t{D.Turn} {D.Phase}"); }
                 if (D.Over) break;
                 var p = D.Pending!;
@@ -1303,6 +1342,7 @@ void fragment() {
         var sig = await SigBefore(s);   // a resolving card's own moment, a banished card phasing out (Signature)
         if (!sig.Shown && s.Ev is { Kind: EvKind.ControlChanged, Card: { } cc } && views.TryGetValue(cc.Uid, out var ccv)) { Cue("control_out"); FrameBurst(ccv, FxEmber, 0.95f, 1.2f); }
         int moved = Sync(s.Cards, s.Ev);
+        landIn = moved > 0 ? (moved - 1) * 0.12 + 0.6 : 0;   // when the last staggered move lands
         if (detailCard is { Data.IsMonster: true } dc) DetailStats(dc);
         shownCards = s.Cards; shownStep = $"{s.Ev?.Kind} {s.Ev?.Card?.Name}";
         KeepSheetedHidden(s.Cards);
@@ -1361,6 +1401,7 @@ void fragment() {
 
     string? lastReveal;
     readonly bool[] shuffling = new bool[2];
+    double landIn;   // seconds until this step's card moves (Sync) have landed
     readonly int[] lpAhead = { -1, -1 };
 
     double Flair(Ev e, Step s)
@@ -1541,7 +1582,7 @@ void fragment() {
                 Coins(e);
                 return 2.9;
             case EvKind.Die:
-                return DiceCup(e);
+                return s.Dice is { } rolled ? DiceCups(e, rolled) : DiceCup(e);
             case EvKind.Discarded:
                 return 0.3;   // no words: the cards burnt away when they left the hand (Play)
             case EvKind.Revealed when e.Cards is { Count: > 0 } all:
@@ -1570,10 +1611,13 @@ void fragment() {
                     // the riffle (FX lab pick 2026-11-12); two shuffles of one Deck in a row play once
                     var deck = views.Values.Where(v => v.S.Loc == Loc.Deck && v.S.Side == Side(e.Player)).OrderByDescending(v => v.S.Index).ToList();
                     if (deck.Count < 4 || shuffling[e.Player]) return 0;
+                    // Cards shuffled in this same step (Magical Mallet, Reload) are still flying in from the hand: the riffle
+                    // waits for them to land, or it took their hand spot as home and cut their flight short (user 2026-12-05).
+                    double lag = landIn;
                     shuffling[e.Player] = true;
-                    After(0.9, () => shuffling[e.Player] = false);
-                    _ = ShuffleRiffle(deck);
-                    return 0.9;
+                    After(lag + 0.9, () => shuffling[e.Player] = false);
+                    if (lag > 0) After(lag, () => _ = ShuffleRiffle(deck)); else _ = ShuffleRiffle(deck);
+                    return lag + 0.9;
                 }
             case EvKind.Equipped:
                 if (V(e.Card) is { } ev && V(e.Other) is { } mv) { EquipThread(ev, mv); return 1.2; }

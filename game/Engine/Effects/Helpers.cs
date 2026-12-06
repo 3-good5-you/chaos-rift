@@ -16,6 +16,8 @@ public static class X
         && !(c.Loc == Loc.Monster && x.Self.Data.IsTrap && x.D.Forbidden(Q.AffectedByTrap, c)) && !(c.Loc == Loc.Monster && x.Self.Data.IsMonster && x.D.Unaffected(c, x.Self))).ToList(); }
 
     public static Flow<Card?> Pick(this Ctx x, IEnumerable<Card> l, string text, bool optional = false) => x.D.PickOne(x.Me, l, text, x.Self, optional);
+    /// "Your choice, if tied": only a real tie asks (2026-12-05 playtest: Hammer Shot asked with one candidate).
+    public static async Flow<Card?> PickTied(this Ctx x, IEnumerable<Card> l, string text) { var c = l.ToList(); return c.Count == 1 ? c[0] : await x.Pick(c, text); }
     public static Flow<List<Card>> PickN(this Ctx x, IEnumerable<Card> l, int min, int max, string text) => x.D.Pick(x.Me, l, min, max, text, x.Self);
     public static Flow<bool> Ask(this Ctx x, string text) => x.D.YesNo(x.Me, text, x.Self);
 
@@ -29,6 +31,10 @@ public static class X
     public static int Atk(this Ctx x, Card c) => x.D.Atk(c);
     public static int Def(this Ctx x, Card c) => x.D.Def(c);
     public static bool Valid(this Card c) => c.Loc == Loc.Monster;
+    /// True while the card is still on the field in the same stay as now. For delayed undos of a "modatk"/"moddef"
+    /// boost: once the card has left the field its Vars are gone, so taking the boost back would leave it with a
+    /// minus in the GY / hand that it keeps when it returns (2026-12-04: Orgoth came back with red ATK).
+    public static Func<bool> SameStay(this Card c) { int s = c.Stint; return () => c.Stint == s && c.Loc == Loc.Monster; }
     public static bool Is(this Ev e, EvKind k, Card c) => e.Kind == k && e.Card == c;
     public static bool IsRace(this Ctx x, Card c, string race) => x.D.Race(c) == race;
     public static bool IsAttr(this Ctx x, Card c, string a) => x.D.Attr(c) == a;

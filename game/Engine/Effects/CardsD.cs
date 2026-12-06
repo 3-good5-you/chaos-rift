@@ -145,9 +145,9 @@ public static partial class Scripts
         Continuous("Infinite Dismissal").On = async (x, e) =>
         {
             if (e.Kind == EvKind.EndPhase && x.Self.OnField)
-                await x.D.Destroy(x.D.FaceUpMonsters.Where(m => m.SummonTurn == x.D.Turn && m.Summoned is SummonKind.Normal or SummonKind.Flip && m.Data.Level <= 3).ToList(), x.Self);
+                await x.D.Destroy(x.D.FaceUpMonsters.Where(m => m.SummonTurn == x.D.Turn && m.Summoned is SummonKind.Normal or SummonKind.Flip && x.D.Level(m) <= 3).ToList(), x.Self);
         };
-        Continuous("Gravity Bind").Forbid = (x, q, c) => q == Q.Attack && c != null && c.Data.Level >= 4;
+        Continuous("Gravity Bind").Forbid = (x, q, c) => q == Q.Attack && c != null && x.D.Level(c) >= 4;   // current Level: a Level 4 lowered to 3 may attack (user 2026-12-04)
         Continuous("Type Zero Magic Crusher").On = async (x, e) =>
         {
             if (e.Kind == EvKind.Discarded && e.Player == x.Me && x.Self.OnField) await x.D.Damage(x.Opp, 500 * e.Cards!.Count(c => c.Data.IsSpell), x.Self);
@@ -423,9 +423,9 @@ public static partial class Scripts
             {
                 if (!x.Self.Valid()) return;
                 int n = 300 * x.N;
-                var me = x.Self;
+                var me = x.Self; var same = me.SameStay();
                 me.Vars["modatk"] = me.Var("modatk") + n;
-                x.D.Later(x.D.Turn + 1, Phase.End, async () => { if (me.Valid()) me.Vars["modatk"] = me.Var("modatk") - n; });
+                x.D.Later(x.D.Turn + 1, Phase.End, async () => { if (same()) me.Vars["modatk"] = me.Var("modatk") - n; });
             };
         }
         {
@@ -517,7 +517,7 @@ public static partial class Scripts
             if (n.Defense) await x.D.ChangePosition(n, false);
             x.D.Attacker = n;
         }, x => AttackOnMe(x) && x.OppMonsters().FaceUp().Any(m => m != x.Ev!.Card && m.Attacks == 0));
-        Continuous("Royal Command").Forbid = (x, q, c) => q == Q.Negate && c != null && c.Data.IsMonster && db.Effects.TryGetValue(c.Data.KonamiId, out var ef) && ef.Trig.StartsWith("flip");
+        Continuous("Royal Command").Forbid = (x, q, c) => q == Q.Negate && c != null && c.Data.IsFlip;
         Spell("Riryoku Field", async x => await x.D.Negate(x.Ev!.Link!),
             x => OppActivated(x, l => l.Card.Data.IsSpell && l.X.T.Count == 1 && l.X.T0!.Loc == Loc.Monster));
         {

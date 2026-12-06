@@ -184,7 +184,8 @@ public partial class DuelField
             await Wait(0.3); ZoneWave(0, FxGold, spells: true, cue: "turn_wave"); await Wait(0.4); await Banner("YOUR TURN", RivalPanels.Gold, "TURN 3");
         }));
         Add(L, "33  Coin toss", ("Coin", async () => { await Wait(0.3); Coins(new Ev { Kind = EvKind.Coin, Player = Me, Other = C("Time Wizard").Card, Amount = 1, Arg = 1, Call = 1 }); await Wait(3.0); }));
-        Add(L, "34  Die roll", ("Die", async () => { await Wait(0.3); await Wait(DiceCup(new Ev { Kind = EvKind.Die, Player = Me, Other = C("Time Wizard").Card, Amount = 5 })); }));
+        Add(L, "34  Die roll", ("Die", async () => { await Wait(0.3); await Wait(DiceCup(new Ev { Kind = EvKind.Die, Player = Me, Other = C("Time Wizard").Card, Amount = 5 })); }),
+            ("3 dice at once (Orgoth)", async () => { await Wait(0.3); await Wait(DiceCups(new Ev { Kind = EvKind.Die, Player = Me, Other = C("Time Wizard").Card }, new[] { 3, 5, 3 })); }));
         Add(L, "35  Activation cut-in", ("Side portrait (smaller, below the phase button)", async () => { var v = PutMon("Sangan", 2, 0); await Wait(0.3); GoldRays(v); Portrait(v.Card); await Wait(1.8); }));
 
         Add(L, "5  Chain link", ("Corner number, no chain", async () => await LabChain(new[] { Put("Monster Reborn", SpellZ(1, 0, false)), Put("Trap Hole", SpellZ(2, 1, false)), Put("Mirror Force", SpellZ(3, 0, false)) })));

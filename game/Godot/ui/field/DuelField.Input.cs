@@ -269,9 +269,9 @@ public partial class DuelField
         if (emWheelInput != null) { emWheelInput(e); return; }   // the emote wheel is open (DuelField.Emotes.cs)
         if (lab || duelMenu != null || e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) return;
         if (attacker >= 0) CancelAttack();
+        else if (sheet != null && sheetClosable) CloseLook();   // a Graveyard looked at in a chain prompt closes first: no PASS
         else if (ask is { Kind: Ask.Respond or Ask.YesNo } p && !(hovered >= 0 && acts.TryGetValue(hovered, out var l) && l.Count > 1)
             && p.Options.FindIndex(o => o.Act == Act.Pass || p.Kind == Ask.YesNo && o.Arg == 0) is >= 0 and var no) Answer(no);
-        else if (sheet != null && sheetClosable) CloseSheet();
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -292,7 +292,7 @@ public partial class DuelField
             else if (mb.ButtonIndex == MouseButton.Right) CardRight(hovered);
             return;
         }
-        if (e.IsActionPressed("ui_cancel")) { if (attacker >= 0) CancelAttack(); else if (sheet != null && sheetClosable) CloseSheet(); else ToggleDuelMenu(); return; }
+        if (e.IsActionPressed("ui_cancel")) { if (attacker >= 0) CancelAttack(); else if (sheet != null && sheetClosable) CloseLook(); else ToggleDuelMenu(); return; }
         if (Watch != null && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space }) { TogglePause(); return; }
         // Space: on to the next phase (Battle, Main 2, end turn), when nothing else is waiting on you.
         if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space } && ask is { Kind: Ask.Main or Ask.Battle } && sheet == null && attacker < 0 && duelMenu == null)
@@ -326,7 +326,8 @@ public partial class DuelField
             return;
         }
         if (pileActs.TryGetValue((v.S.Side, v.S.Loc), out var pl) && !pileLook.Contains((v.S.Side, v.S.Loc))) { Sfx("SE_DECK_WINDOW_OPEN"); PileSheet(pl); }
-        else if (look && ask.Kind is Ask.Main or Ask.Battle) PileView(v.S);
+        // in a chain prompt too: both Graveyards help judge whether to respond (user 2026-12-04); CLOSE brings the prompt back
+        else if (look && ask.Kind is Ask.Main or Ask.Battle or Ask.Respond) PileView(v.S);
         else if (ask.Kind is Ask.Main or Ask.Battle) Sfx("SE_DUEL_CANCEL");
     }
 
@@ -412,8 +413,15 @@ public partial class DuelField
         if (cards.Count == 0) return;
         Sfx("SE_DECK_WINDOW_OPEN");
         string what = s.Loc switch { Loc.Grave => "GRAVEYARD", Loc.Banished => "BANISHED CARDS", _ => "FUSION DECK" };
-        ShowSheet($"{(s.Side == 0 ? Lang.Tr($"YOUR {what}") : Lang.F($"{{0}}'S {what}", ThemName.ToUpperInvariant()))}  ·  {cards.Count}", cards, new() { ("CLOSE", CloseSheet, true) });
+        ShowSheet($"{(s.Side == 0 ? Lang.Tr($"YOUR {what}") : Lang.F($"{{0}}'S {what}", ThemName.ToUpperInvariant()))}  ·  {cards.Count}", cards, new() { ("CLOSE", CloseLook, true) });
         sheetClosable = true;
+    }
+
+    /// Close a look-only sheet; in a chain prompt the prompt it covered comes back.
+    void CloseLook()
+    {
+        CloseSheet();
+        if (ask is { Kind: Ask.Respond } r) RespondTiles(r);
     }
 
     /// A modal panel: title, optional card grid, a row (or rows) of chips. `top` docks it near the top so

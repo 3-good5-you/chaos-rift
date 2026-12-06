@@ -123,12 +123,12 @@ public static partial class Scripts
                     if (x.T0 is not { } o || !o.Valid()) return;
                     x.D.AttackNegated = true;
                     o.Vars["modatk"] = o.Var("modatk") + 2000; x.D.Seq++;
-                    var d = x.D; int turn = d.Turn; bool done = false;
+                    var d = x.D; int turn = d.Turn; bool done = false; var same = o.SameStay();
                     d.Watch(int.MaxValue, async ev =>
                     {
                         if (done || ev.Kind != EvKind.AfterDamage || (ev.Card != o && ev.Other != o)) return;
                         done = true;
-                        if (o.Loc == Loc.Monster) o.Vars["modatk"] = o.Var("modatk") - 2000;
+                        if (same()) o.Vars["modatk"] = o.Var("modatk") - 2000;
                     });
                 };
             });

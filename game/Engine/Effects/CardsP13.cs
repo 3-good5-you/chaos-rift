@@ -379,7 +379,7 @@ public static partial class Scripts
             var l = x.AllMonsters().Where(m => m.FaceUp && m.Attack).ToList();
             if (l.Count == 0) return;
             int top = l.Max(m => x.Atk(m));
-            var t = await x.Pick(l.Where(m => x.Atk(m) == top), "Destroy which monster (highest ATK)?");
+            var t = await x.PickTied(l.Where(m => x.Atk(m) == top), "Destroy which monster (highest ATK)?");
             if (t != null) await x.D.Destroy(t, x.Self);
         }, x => x.AllMonsters().Any(m => m.FaceUp && m.Attack));
         {

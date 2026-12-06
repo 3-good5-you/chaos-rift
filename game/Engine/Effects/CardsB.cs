@@ -67,7 +67,7 @@ public static partial class Scripts
         }, x => x.Targetable(x.AllMonsters().FaceDown()).Any(), async x => await x.Target(x.AllMonsters().FaceDown(), "Flip which face-down monster?"));
         {
             var s = Continuous("Goblin Fan");
-            bool Hit(Ctx x, Card? c) => c != null && c.Valid() && c.Summoned == SummonKind.Flip && c.SummonTurn == x.D.Turn && c.Data.Level <= 2;
+            bool Hit(Ctx x, Card? c) => c != null && c.Valid() && c.Summoned == SummonKind.Flip && c.SummonTurn == x.D.Turn && x.D.Level(c) <= 2;   // current Level (2026-12-05, as Gravity Bind)
             s.Forbid = (x, q, c) => q == Q.Negate && Hit(x, c);
             s.On = async (x, e) => { if (e.Kind == EvKind.Summoned && x.Self.OnField && e.Summoned(SummonKind.Flip) && Hit(x, e.Card)) await x.D.Destroy(e.Card!, x.Self); };   // 2026-12-04: only on the field, not from the GY
         }
@@ -330,10 +330,11 @@ public static partial class Scripts
         Spell("Nobleman of Crossout", async x =>
         {
             if (x.T0 is not { } t || !t.Valid()) return;
-            await x.D.Destroy(t, x.Self);
-            await x.D.Banish(t, x.Self);
+            // 2026-12-05 playtest: was Destroy (to the GY, Sangan searched) then Banish. "Destroy ... and banish it" never touches the GY.
+            await x.D.Destroy(new[] { t }, x.Self, banish: true);
+            if (t.Loc != Loc.Banished) return;   // not destroyed (immune, replaced): nothing else happens
             x.D.Reveal(0, t); x.D.Reveal(1, t);
-            if (db.Effects.TryGetValue(t.Data.KonamiId, out var ef) && ef.Trig.StartsWith("flip"))
+            if (t.Data.IsFlip)
             {
                 for (int p = 0; p < 2; p++) { foreach (var c in x.D.P(p).Deck.Where(c => c.Name == t.Name).ToList()) await x.D.Banish(c, x.Self); x.D.Shuffle(p); }
             }
@@ -341,8 +342,8 @@ public static partial class Scripts
         Spell("Nobleman of Extermination", async x =>
         {
             if (x.T0 is not { OnField: true } t) return;
-            await x.D.Destroy(t, x.Self);
-            await x.D.Banish(t, x.Self);
+            await x.D.Destroy(new[] { t }, x.Self, banish: true);   // 2026-12-05: straight to banished, as Crossout
+            if (t.Loc != Loc.Banished) return;
             if (t.Data.IsTrap) for (int p = 0; p < 2; p++) { foreach (var c in x.D.P(p).Deck.Where(c => c.Name == t.Name).ToList()) await x.D.Banish(c, x.Self); x.D.Shuffle(p); }
         }, x => x.Targetable(x.AllSpells().Where(c => !c.FaceUp)).Any(), async x => await x.Target(x.AllSpells().Where(c => !c.FaceUp), "Destroy which face-down card?"));
         Spell("The Shallow Grave", async x =>

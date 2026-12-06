@@ -123,7 +123,7 @@ void fragment() {
     {
         var tex = v.Front || v.S.Up ? v.Face.AlbedoTexture : backs[Side(v.Card.Owner)];
         var holder = new Node3D(); world.AddChild(holder);
-        holder.GlobalTransform = v.Root.GlobalTransform;
+        holder.GlobalTransform = TopUp(v.Root.GlobalTransform);
         var rng = new Random();
         var pts = new Vector2[cols + 1, rows + 1];
         for (int i = 0; i <= cols; i++)

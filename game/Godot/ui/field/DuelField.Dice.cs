@@ -62,12 +62,30 @@ void fragment() { ALBEDO = vec3(0); ALPHA = a * (1. - smoothstep(.1, .5, length(
         return new Basis(a.Cross(b).Normalized(), a.AngleTo(b));
     }
 
+    /// Several dice from one card (Orgoth the Relentless): a cup each, side by side, shaken together and slammed down in a
+    /// quick run; matching dice ring gold as the cups lift. One result chip for the lot.
+    double DiceCups(Ev e, int[] all)
+    {
+        int n = all.Length;
+        for (int i = 0; i < n; i++)
+        {
+            var at = new Vector3(0.2f + (i - (n - 1) / 2f) * 1.3f, 0, 0.15f);
+            DiceCup(new Ev { Kind = EvKind.Die, Player = e.Player, Other = e.Other, Amount = all[i] }, false, at, i * 0.09, lead: i == 0);
+            if (all.Count(v => v == all[i]) > 1) { var ring = at; After(2.0 + i * 0.09, () => { Shockwave(ring, RivalPanels.Gold, 2.4f); }); }
+        }
+        if (all.GroupBy(v => v).Any(g => g.Count() > 1)) After(2.0, () => Cue("die_result"));
+        After(2.5, () => ResultChip(Lang.F("{0}  ·  ROLLED {1}", (e.Other?.Name ?? Lang.Tr("DIE ROLL")).ToUpperInvariant(), string.Join(" · ", all)), RivalPanels.Gold, 2.0));
+        return 3.6 + (n - 1) * 0.09 + 0.6;
+    }
+
     /// Plays the roll; returns how long the field should wait before the next step.
-    double DiceCup(Ev e, bool words = true)
+    /// at / delay / lead: a die among several (DiceCups): its place, its late start, and whether it plays the sounds and focus.
+    double DiceCup(Ev e, bool words = true, Vector3? atOr = null, double delay = 0, bool lead = true)
     {
         int r = Math.Clamp(e.Amount, 1, 6);
-        if (e.Other != null) Focus(e.Other);
-        var at = new Vector3(0.2f, 0, 0.15f);
+        if (e.Other != null && lead) Focus(e.Other);
+        var at = atOr ?? new Vector3(0.2f, 0, 0.15f);
+        void Cue(string id) { if (lead) this.Cue(id); }
 
         // The die, already lying on its result (face r up), hidden until the cup comes down over it.
         var dieRoot = new Node3D { Position = at + Vector3.Up * DieSize / 2, Visible = false };
@@ -97,6 +115,7 @@ void fragment() { ALBEDO = vec3(0); ALPHA = a * (1. - smoothstep(.1, .5, length(
         cup.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.2f, BottomRadius = 0.2f, Height = 0.02f, RadialSegments = 32 }, MaterialOverride = band, Position = new Vector3(0, 0.86f, 0) });
 
         var tw = CreateTween();
+        if (delay > 0) tw.TweenInterval(delay);
         Cue("cup_appear");
         tw.TweenProperty(cup, "scale", Vector3.One, 0.2).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
         // Shake: side to side with a rattle, getting wilder.
@@ -110,7 +129,7 @@ void fragment() { ALBEDO = vec3(0); ALPHA = a * (1. - smoothstep(.1, .5, length(
         // Slam.
         tw.TweenProperty(cup, "rotation", Vector3.Zero, 0.06);
         tw.Parallel().TweenProperty(cup, "position", at, 0.12).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
-        tw.TweenCallback(Callable.From(() => { dieRoot.Visible = true; Shake(0.06f); Shockwave(at, RivalPanels.Gold, 2f); Cue("cup_slam"); }));
+        tw.TweenCallback(Callable.From(() => { dieRoot.Visible = true; if (lead) Shake(0.06f); Shockwave(at, RivalPanels.Gold, 2f); this.Cue("cup_slam"); }));
         tw.TweenProperty(cup, "scale", new Vector3(1.08f, 0.9f, 1.08f), 0.06);
         tw.TweenProperty(cup, "scale", Vector3.One, 0.2).SetTrans(Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
         tw.TweenInterval(0.3);

@@ -339,8 +339,8 @@ public static partial class Scripts
             {
                 if (!Up(x)) return;
                 var me = x.Self; int gain = 300 * x.N;
-                me.Vars["modatk"] = me.Var("modatk") + gain; x.D.Seq++;
-                x.D.Later(x.D.Turn + 1, Phase.End, async () => { if (me.Loc == Loc.Monster) me.Vars["modatk"] = me.Var("modatk") - gain; });
+                me.Vars["modatk"] = me.Var("modatk") + gain; x.D.Seq++; var same = me.SameStay();
+                x.D.Later(x.D.Turn + 1, Phase.End, async () => { if (same()) me.Vars["modatk"] = me.Var("modatk") - gain; });
             };
         }
         {
@@ -409,7 +409,7 @@ public static partial class Scripts
             var l = x.D.FaceUpMonsters.ToList();
             if (l.Count == 0) return;
             int min = l.Min(m => x.Atk(m));
-            var t = await x.Pick(l.Where(m => x.Atk(m) == min), "Destroy which monster (lowest ATK)?");
+            var t = await x.PickTied(l.Where(m => x.Atk(m) == min), "Destroy which monster (lowest ATK)?");
             if (t == null) return;
             int half = x.Atk(t) / 2;
             await x.D.Destroy(t, x.Self);

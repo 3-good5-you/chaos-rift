@@ -181,7 +181,7 @@ public static partial class Scripts
             var l = x.OppMonsters().FaceUp().ToList();
             if (l.Count == 0) return;
             int max = l.Max(m => x.Def(m));
-            if (await x.Pick(l.Where(m => x.Def(m) == max), "Destroy which monster?") is { } t) await x.D.Destroy(t, x.Self);
+            if (await x.PickTied(l.Where(m => x.Def(m) == max), "Destroy which monster?") is { } t) await x.D.Destroy(t, x.Self);
         }, x => x.OppMonsters().FaceUp().Any());
         S("Begone, Knave!").On = async (x, e) =>
         {
@@ -239,6 +239,7 @@ public static partial class Scripts
             var s = Spell("Ninjitsu Art of Decoy", async x => { if (x.T0 is { Loc: Loc.Monster } t) { x.Self.Vars["stay"] = 1; Tie(x, t); } else await Unbound(x); },
                 x => x.Targetable(x.MyMonsters().Where(m => m.FaceUp && NameOf(m).Contains("Ninja"))).Any(), async x => await x.Target(x.MyMonsters().Where(m => m.FaceUp && NameOf(m).Contains("Ninja")), "Which Ninja?"));
             s.Forbid = (x, q, c) => q == Q.DestroyByBattle && c != null && x.Self.OnField && x.Self.FaceUp && c == TiedMonster(x);
+            s.On = async (x, e) => Untie(x, e);
         }
         {
             var s = S("Harpies' Hunting Ground");
@@ -285,6 +286,7 @@ public static partial class Scripts
             var s = Spell("Lone Wolf", async x => { if (x.MyMonsters().SingleOrDefault() is { } m) { Tie(x, m); x.Self.Vars["stay"] = 1; } },
                 x => x.MyMonsters().Count() == 1 && MonkNames.Contains(NameOf(x.MyMonsters().First())));
             s.Forbid = (x, q, c) => x.Self.OnField && x.Self.FaceUp && c != null && c == TiedMonster(x) && (q == Q.DestroyByBattle || q == Q.AffectedByMonster && x.D.Affecting?.Controller == x.Opp);
+            s.On = async (x, e) => Untie(x, e);
         }
         Spell("Kaminote Blow", async x =>
         {

@@ -140,6 +140,11 @@ void fragment() {
 
     /// The card replaced by a smooth sheet of its own picture that can bend, stretch, flutter and burn away (the real
     /// card is hidden and leaves the board, as CardBreak did).
+    /// A face-down card is its face turned over (a roll about Z, see Target). A one-sided copy of it (a sheet, the pieces
+    /// of a break) taking that pose lay upside down: the back drawn from underneath, mirrored left-right (Harpie's
+    /// Feather Duster, MST, Heavy Storm on set cards, playtest 2026-12-05). Rolled back, it lies top up like the real back.
+    static Transform3D TopUp(Transform3D t) => t.Basis.Y.Y < 0 ? t.RotatedLocal(Vector3.Forward, Mathf.Pi) : t;
+
     Sheet CardSheet(View v)
     {
         var tex = v.Front || v.S.Up ? v.Face.AlbedoTexture : backs[Side(v.Card.Owner)];
@@ -147,7 +152,7 @@ void fragment() {
         var mi = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(CW, CH), SubdivideWidth = 16, SubdivideDepth = 22 }, MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             CustomAabb = new Aabb(new Vector3(-4, -4, -4), new Vector3(8, 8, 8)) };
         world.AddChild(mi);
-        mi.GlobalTransform = v.Root.GlobalTransform.TranslatedLocal(new Vector3(0, 0.006f, 0));
+        mi.GlobalTransform = TopUp(v.Root.GlobalTransform).TranslatedLocal(new Vector3(0, 0.006f, 0));
         v.Tw?.Kill();
         v.S = v.S with { Loc = Loc.None };
         v.Root.Visible = false; v.Stat.Visible = false;   // no timed re-show: in duels its real card may still sit on the field

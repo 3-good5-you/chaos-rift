@@ -239,16 +239,21 @@ public sealed partial class Ai
         // Stage 1: first-use cards (heal, burn, spell/trap removal) when their condition holds.
         foreach (var name in lists!.First)
         {
-            i = Find(p, o => o.Act == Act.Activate && o.Card!.Name == name && !Done("a" + o.Card.Uid) && FirstUseOk(d, o.Card));
+            i = Find(p, o => o.Act == Act.Activate && o.Card!.Name == name && !Done("a" + o.Card.Uid) && FirstUseOk(d, o.Card) && !OffSide(d, o.Card));
             if (i >= 0) return Take(p, i, "a" + p.Options[i].Card!.Uid);
         }
         // Classic+: draws and searches first, so the summon is chosen from the fuller hand.
         if (Brain != Brain.Classic && !Legacy)
         {
             i = Find(p, o => o.Act == Act.Activate && o.Card is { Loc: Loc.Hand } c && !c.Data.IsMonster && !c.Data.IsTrap && !Done("a" + c.Uid)
-                && Fills(c) && PlusSpellOk(d, c));
+                && Fills(c) && PlusSpellOk(d, c) && !OffSide(d, c));
             if (i >= 0) return Take(p, i, "a" + p.Options[i].Card!.Uid);
         }
+        // Removal that empties their field goes before the summon, so the summon is picked for the open field (user
+        // 2026-12-06: the CPU set a monster first, then 1 vs 1 held Nobleman of Crossout all duel; every brain).
+        i = Find(p, o => o.Act == Act.Activate && o.Card is { Loc: Loc.Hand } c && !c.Data.IsMonster && !c.Data.IsTrap && !Done("a" + c.Uid)
+            && OpensAttack(d, c) && !OffSide(d, c));
+        if (i >= 0) return Take(p, i, "a" + p.Options[i].Card!.Uid);
         // Stage 2: summon, monster effects, spells, then normal summon / set.
         i = SummonChoice(d, p);
         if (i >= 0) return Take(p, i, "s");
@@ -306,12 +311,15 @@ public sealed partial class Ai
         int oppBest = OppBestAtk(d);
         var current = Me(d).MonstersOnField.Where(c => c.FaceUp && !c.Defense).Select(d.Atk).ToList();
         int baseScore = Score(d, current);
+        // A summon / set the Judge vetoed for this card only (Ai.Judge.cs); the other position may still be fine.
+        bool V(int k) => tried.Contains($"v{p.Options[k].Act}{p.Options[k].Card!.Uid}");
+        int P(int k, bool def) { int i = Pos(p, k, def); if (!V(i)) return i; int j = Pos(p, k, !def); return V(j) ? -1 : j; }
         // Tribute summons: score the board with the new monster replacing its tributes; keep the best.
         int best = -1, bestScore = int.MinValue;
         for (int k = 0; k < p.Options.Count; k++)
         {
             var o = p.Options[k];
-            if (o.Act != Act.Summon || o.Card!.Data.Level < 5 || WastefulTribute(d, o.Card)) continue;
+            if (o.Act != Act.Summon || o.Card!.Data.Level < 5 || V(k) || WastefulTribute(d, o.Card)) continue;
             int need = d.TributesFor(o.Card);   // the Gods take 3
             // a God on the field is never one of the Tributes (playtest 2026-11-12: Ra went to the GY for Sphere Mode / Summoned Skull)
             if (need > Me(d).MonstersOnField.Count(m => !IsGod(m)) + (d.TurnFlags.Contains($"soulexchange{me}") ? 1 : 0)) continue;
@@ -327,29 +335,32 @@ public sealed partial class Ai
         // A piece of a plan we hold (contact fusion, Ojama Delta Hurricane!!, Phoenix Formation) before the strongest stat.
         if (!Legacy)
         {
-            int piece = Find(p, o => o.Act is Act.Summon && o.Card!.Data.Level <= 4 && ComboPiece(d, o.Card));
+            int piece = Find(p, o => o.Act is Act.Summon && o.Card!.Data.Level <= 4 && !tried.Contains($"v{o.Act}{o.Card.Uid}") && ComboPiece(d, o.Card));
             if (piece >= 0) return Pos(p, piece, false);   // face-up: the plans count face-up monsters
         }
         // Flip monsters (set) when the opponent has monsters.
         if (opp.Count > 0)
         {
-            int i = Find(p, o => o.Act == Act.Set && IsFlip(o.Card!));
+            int i = Find(p, o => o.Act == Act.Set && IsFlip(o.Card!) && !tried.Contains($"v{o.Act}{o.Card!.Uid}"));
             if (i >= 0) return i;
         }
         // Highest relevant stat that at least matches the opponent's best, else any level 1-4.
         var cands = Enumerable.Range(0, p.Options.Count).Where(k => p.Options[k].Act is Act.Summon or Act.Set && p.Options[k].Card!.Data.Level <= 4 && !IsExodia(p.Options[k].Card!))
-            .OrderByDescending(k => Math.Max(p.Options[k].Card!.Data.Atk, p.Options[k].Card!.Data.Def)).ToList();
+            // nothing of theirs on the field in Main Phase 1: the best attacker hits now, a wall deals nothing (user 2026-12-06:
+            // Mystical Elf set after Nobleman of Crossout cleared their only monster; every brain)
+            .OrderByDescending(k => !Legacy && opp.Count == 0 && d.Phase == Phase.Main1 && d.Turn > 1 ? p.Options[k].Card!.Data.Atk
+                : Math.Max(p.Options[k].Card!.Data.Atk, p.Options[k].Card!.Data.Def)).ToList();
         foreach (var k in cands)
         {
             var c = p.Options[k].Card!;
             int stat = Math.Max(c.Data.Atk, c.Data.Def);
-            if (stat < oppBest) continue;
-            return Pos(p, k, WantsDefense(d, c.Data.Atk, c.Data.Def));
+            if (stat < oppBest || P(k, WantsDefense(d, c.Data.Atk, c.Data.Def)) is not (>= 0 and var pk)) continue;
+            return pk;
         }
-        if (cands.Count > 0)
+        foreach (var k in cands)
         {
-            var c = p.Options[cands[0]].Card!;
-            return Pos(p, cands[0], WantsDefense(d, c.Data.Atk, c.Data.Def) || opp.Count > 0);
+            var c = p.Options[k].Card!;
+            if (P(k, WantsDefense(d, c.Data.Atk, c.Data.Def) || opp.Count > 0) is >= 0 and var pk) return pk;
         }
         return -1;
     }
@@ -514,7 +525,11 @@ public sealed partial class Ai
     {
         if (Done("s") || d.Phase != Phase.Main1 || !Opp(d).MonstersOnField.Any()) return false;
         int have = Me(d).MonstersOnField.Count(m => !IsGod(m));
-        return Me(d).Hand.Any(h => h.Data.IsMonster && d.TributesFor(h) is var need && need >= 2 && have < need && have + 1 >= need);
+        // one of theirs makes up the last Tribute: a Level 5-6 from an empty field too (user 2026-12-04: Kaiba held
+        // Soul Exchange + Thunder Dragon with no monsters, turn after turn)
+        // (a Ritual / Fusion or a "cannot be Normal Summoned" monster is no use for it: 2026-12-05 review, Hungry Burger)
+        return Me(d).Hand.Any(h => h.Data.IsMonster && !h.Data.IsRitual && !h.Data.IsFusion && d.S(h) is not { NoNormalSummon: true }
+            && d.TributesFor(h) is var need && need >= 1 && have < need && have + 1 >= need);
     }
 
     /// A monster's own effect (Main Phase, on the field, in hand or in the GY), judged from its text: the costs it asks
@@ -562,6 +577,28 @@ public sealed partial class Ai
     /// 1 in 8 "skip this activation", only while the opponent controls Magic Jammer.
     bool SkipRoll(Duel d) => Opp(d).SpellsOnField.Any(c => c.Name == "Magic Jammer") && rng.Int(8) == 0;
 
+    /// A one-monster removal Spell on their last monster, when the attack it opens is one we could not make anyway: an
+    /// attacker ready this turn (on the field, or a Normal Summon still to come that would go in Attack Position) and
+    /// their monster face-down or too strong for it (user 2026-12-06). Its destroy clause must name a monster and not
+    /// "all"/"your"/"both" (2026-12-06 review: MST / De-Spell / Nobleman of Extermination destroyed the CPU's own set
+    /// card); no discard cost (Tribute to The Doomed threw away the attacker it was for); no attack lock on the field.
+    bool OpensAttack(Duel d, Card c)
+    {
+        var does = Does(d, c);
+        if (does == null || !System.Text.RegularExpressions.Regex.IsMatch(does, @"^destroy (1|that|the opponent's) ")) return false;
+        var first = does.Split(';')[0];
+        if (!first.Contains("monster") || Has(first, "all ", "your", "both") || c.Data.Desc.ToLowerInvariant().Contains("discard")) return false;
+        Player mine = Me(d), opp = Opp(d);
+        if (d.Phase != Phase.Main1 || d.Turn <= 1 || opp.MonstersOnField.Count() != 1) return false;
+        if (mine.FieldCards.Concat(opp.FieldCards).Any(f => f.FaceUp && Has(f.Data.Desc.ToLowerInvariant(), "cannot attack", "cannot declare an attack"))) return false;
+        var ready = mine.MonstersOnField.Where(m => m.FaceUp && !m.Defense && d.CanAttack(m)).Select(d.Atk).ToList();
+        if (!Done("s") && mine.FreeMonsterZones > 0)
+            ready.AddRange(mine.Hand.Where(h => h.Data.IsMonster && h.Data.Level <= 4 && h.Data.Atk > 0 && !IsExodia(h) && !WantsDefense(d, h.Data.Atk, h.Data.Def)).Select(h => h.Data.Atk));
+        if (ready.Count == 0) return false;
+        var them = opp.MonstersOnField.First();
+        return !them.FaceUp || ready.Max() <= Guard(d, them);   // a face-up one we beat in battle needs no Spell
+    }
+
     bool GenericSpellOk(Duel d, Card c)
     {
         var does = Does(d, c);
@@ -571,7 +608,11 @@ public sealed partial class Ai
         if (c.Data.Is("Equip") && !does.Contains("control"))
             return does.Contains("gain") ? mine.MonstersOnField.Any(m => m.FaceUp) : does.Contains("lose") || does.Contains("cannot") ? opp.MonstersOnField.Any(m => m.FaceUp) : false;
         if (does.Contains("destroy") && does.Contains("monster"))
-            return opp.MonstersOnField.Count() > mine.MonstersOnField.Count() || OppBestAtk(d) > MyBest(d);
+            return opp.MonstersOnField.Count() > mine.MonstersOnField.Count() || OppBestAtk(d) > MyBest(d)
+                // user 2026-12-06: one-monster removal on their last monster opens a direct attack this turn (the CPU
+                // summoned first, then 1 vs 1 held Nobleman of Crossout all duel). Not when its destroy clause says "all"/"your"/
+                // "both": that also hits our attacker or costs us.
+                || OpensAttack(d, c);
         if (does.Contains("destroy")) return opp.SpellsOnField.Any();
         if (does.Contains("control")) return opp.MonstersOnField.Any();
         if (does.Contains("special summon")) return mine.FreeMonsterZones > 0;
@@ -654,7 +695,11 @@ public sealed partial class Ai
             int q = Find(p, o => o.Act == Act.Activate && o.Card is { Data.IsMonster: true } mc && mc.Name != "Kuriboh" && !Doubled(d, o) && Approve(d, mc));
             if (q >= 0) return q;
         }
-        // First face-down Spell/Trap in zone order whose approval passes.
+        // First face-down Spell/Trap in zone order whose approval passes. A shield that only stops the attack (Kunai
+        // with Chain, Negate Attack, Waboku) waits behind an approved one that also destroys or burns (Mirror Force,
+        // Magic Cylinder): only one answers an attack (Shields), and the stop-only card used up the better answer
+        // (2026-12-05 review: Kunai, then Mirror Force held back with one attacker left).
+        int stopOnly = -1;
         foreach (var c in Me(d).Spells)
         {
             if (c == null || c.FaceUp) continue;
@@ -667,8 +712,11 @@ public sealed partial class Ai
             // A second copy of a card already on this chain hits the same thing twice (two Spellbinding Circles on one
             // monster): every brain.
             if (Doubled(d, p.Options[i])) continue;
-            if (Approve(d, c)) return i;
+            if (!Approve(d, c)) continue;
+            if (Shield(c) && !Has(c.Data.Desc.ToLowerInvariant(), "destroy", "inflict direct damage", "damage to your opponent")) { if (stopOnly < 0) stopOnly = i; continue; }
+            return i;
         }
+        if (stopOnly >= 0) return stopOnly;
         return p.Options.Count - 1; // Pass
     }
 
@@ -843,7 +891,8 @@ public sealed partial class Ai
     static bool Has(string? s, params string[] w) => s != null && w.Any(s.Contains);
 
     /// A second copy of a card already on this chain, or a lock on an attacker one already holds.
-    static readonly HashSet<string> Shields = new() { "Mirror Force", "Waboku", "Negate Attack", "Magic Cylinder", "Sakuretsu Armor", "Draining Shield", "Widespread Ruin", "Threatening Roar", "Hallowed Life Barrier" };
+    static readonly HashSet<string> Shields = new() { "Mirror Force", "Waboku", "Negate Attack", "Magic Cylinder", "Sakuretsu Armor", "Draining Shield", "Widespread Ruin", "Threatening Roar", "Hallowed Life Barrier",
+        "Kunai with Chain" };   // its Defense Position switch ends the attack (Duel.Battle.cs): user 2026-12-04, Kunai then Magic Cylinder on one attacker
 
     /// One answer per attack (playtest 2026-11-12: Waboku and Mirror Force fired on the same attack). A second shield
     /// on a chain that already has one, or in a turn Waboku already covers, is kept for the next turn.
@@ -883,6 +932,18 @@ public sealed partial class Ai
             // nothing but Defense Position monsters to bind: a wasted card (every brain, look-ahead included)
             || Opp(d).MonstersOnField.Where(m => m.FaceUp).All(m => m.Defense))
         || Wasted(d, c));
+
+    /// A Spell/Trap card activation the field would negate as it resolves (user 2026-12-05: the CPU's own Royal Decree /
+    /// Imperial Order, then the Traps / Spells it played next did nothing). Asks the engine's own resolve check about a
+    /// face-up copy in its zone: the real card is never touched (Decide runs off the main thread in Godot). Every brain,
+    /// look-ahead included. Follows the engine: a Trap chained to an activating Decree counts as negated there too.
+    static bool SelfNegated(Duel d, Card c)
+    {
+        if (c.Data.IsMonster || c.Loc is not (Loc.Hand or Loc.Spell or Loc.Field) || c.FaceUp) return false;
+        var copy = new Card(c.Uid, c.Data, c.Owner) { Controller = c.Controller, Zone = c.Zone, TempName = c.TempName, FaceUp = true,
+            Loc = c.Loc != Loc.Hand ? c.Loc : c.Data.Is("Field") ? Loc.Field : Loc.Spell };
+        return d.Negated(copy);
+    }
 
     /// Keeps a monster from attacking without removing it (Spellbinding Circle, Nightmare Wheel...; not Shadow Spell,
     /// whose text here only lowers ATK and fixes the position).
@@ -966,8 +1027,11 @@ public sealed partial class Ai
     bool OffSide(Duel d, Card c)
     {
         if (c.Data.IsMonster) return false;
+        if (SelfNegated(d, c)) return true;
+        // the same Field Spell over our own face-up copy: it only sends the first one to the GY (user 2026-12-04, every brain)
+        if (c.Data.Is("Field") && c.Loc != Loc.Field && Me(d).FieldZone is { FaceUp: true } fz && fz.Name == c.Name) return true;
         var t = c.Data.Desc.ToLowerInvariant();
-        var mine = Me(d).MonstersOnField.Where(m => m.FaceUp);
+        var mine = Me(d).MonstersOnField.Where(m => m.FaceUp && BoostFits(d, c, m));
         if (c.Name is "Reinforcements" or "Castle Walls" or "Rush Recklessly" or "The Reliable Guardian"
             || Has(t,"equipped with this card increases", "equipped monster gains", "monster equipped with this card increases"))
         {
@@ -979,6 +1043,18 @@ public sealed partial class Ai
         if (c.Name is "Book of Moon" or "Shrink" or "Ring of Destruction" or "Snake Fang") return !theirs.Any(m => m.FaceUp);
         return false;
     }
+
+    /// A one-stat boost only helps a monster in the position that uses that stat: +DEF (Castle Walls, The Reliable
+    /// Guardian) a Defense Position one, +ATK (Reinforcements, Rush Recklessly) an Attack Position one (user 2026-12-04:
+    /// Castle Walls on the CPU's own Attack Position monster). Every other card fits any monster.
+    static bool BoostFits(Duel d, Card src, Card m) => src.Name switch
+    {
+        "Castle Walls" or "The Reliable Guardian" => m.Defense,
+        "Reinforcements" or "Rush Recklessly" => !m.Defense,
+        // 2026-12-05: Kay'est destroys the other Equip Spells on the monster: never on one carrying our own
+        "Rod of Silence - Kay'est" => !d.EquipsOf(m).Any(e => e != src && e.Controller == src.Controller && e.Data.IsSpell && e.Data.Is("Equip")),
+        _ => true,
+    };
 
     /// A face-up lock (Spellbinding Circle, Invitation to a Dark Sleep...) already holds this monster.
     static bool Bound(Duel d, Card m) => d.FieldCards.Any(f => f.FaceUp && f.Var("target") == m.Uid + 1);
@@ -1043,7 +1119,7 @@ public sealed partial class Ai
         // A lock on a Defense Position monster stops nothing (playtest 2026-11-09: Spellbinding Circle on a wall).
         bool circle = p.Source?.Name == "Spellbinding Circle";
         // Our own picks in a fight (Reinforcements, Castle Walls...): the monster in the battle, not our best one.
-        int Aim(Card c) => !hostile ? (!cost && c.Controller == me && c.OnField && (c == d.AttackTarget || c == d.Attacker) ? 1 : 0) :circle && c.OnField && c.Defense ? -2 : c.Controller != me && c.OnField && Doomed(d, c) ? -1 : c == d.Attacker && c.Controller != me ? 1
+        int Aim(Card c) => !hostile ? (!cost && p.Source != null && c.OnField && !BoostFits(d, p.Source, c) ? -1 : !cost && c.Controller == me && c.OnField && (c == d.AttackTarget || c == d.Attacker) ? 1 : 0) :circle && c.OnField && c.Defense ? -2 : c.Controller != me && c.OnField && Doomed(d, c) ? -1 : c == d.Attacker && c.Controller != me ? 1
             : c == d.AttackTarget && c.Controller != me && d.Attacker?.Controller == me ? 1   // the monster we attack (Snake Fang, Shrink)
             : p.Source != null && d.FieldCards.Any(f => f != p.Source && f.Name == p.Source.Name && f.Var("target") == c.Uid + 1) ? -1 : 0;
         var order = Enumerable.Range(0, p.Options.Count).OrderByDescending(i => Preferred(p.Options[i].Card!)).ThenByDescending(i => Aim(p.Options[i].Card!));

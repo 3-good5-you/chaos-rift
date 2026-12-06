@@ -219,12 +219,23 @@ public sealed partial class Duel
         try { return NegatedCore(c); } finally { depth--; }
     }
 
+    readonly HashSet<Card> negChecking = new();
     bool NegatedCore(Card c)
     {
-        // ponytail: negation sources are not themselves checked for negation (avoids Jinzo/Royal Decree recursion).
-        foreach (var (src, s) in Sources(false))
-            if (src != c && s.Forbid != null && s.Forbid(X(src), Q.Negate, c)) return true;
-        return false;
+        // 2026-12-05: "negate ... this turn" rules (Metal Detector, Mystic Probe, World Suppression, Armored Glass, Gorgon's Eye)
+        foreach (var (until, rule) in lingering)
+            if (Turn <= until && rule(Q.Negate, c, -1)) return true;
+        if (!negChecking.Add(c)) return false;   // a negation cycle (two Royal Decrees): the source asking counts as live
+        try
+        {
+            foreach (var (src, s) in Sources(false))
+                if (src != c && s.Forbid != null && s.Forbid(X(src), Q.Negate, c)
+                    // 2026-12-05: a lock counts once its own activation has resolved (Dust Tornado chained to Royal Decree
+                    // destroys it), and not while it is negated itself (Imperial Order under Metal Detector)
+                    && !Chain.Any(l => l.Card == src && l.IsCardActivation) && !Negated(src)) return true;
+            return false;
+        }
+        finally { negChecking.Remove(c); }
     }
 
     public int QueryPlayer = -1; // player argument for player-level queries (TakeDamage)

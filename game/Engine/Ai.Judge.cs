@@ -62,7 +62,7 @@ public sealed partial class Ai
         var plays = new List<int>();
         var seen = new HashSet<string>();
         for (int i = 0; i < p.Options.Count; i++)
-            if (IsPlay(p.Options[i]) && !(p.Options[i].Card is { } nc && p.Options[i].Act == Act.Activate && NoFoeTarget(d, nc)) && seen.Add(Key(d, p.Options[i]))) plays.Add(i);
+            if (IsPlay(p.Options[i]) && !(p.Options[i].Card is { } nc && p.Options[i].Act == Act.Activate && (NoFoeTarget(d, nc) || OffSide(d, nc))) && seen.Add(Key(d, p.Options[i]))) plays.Add(i);
         if (plays.Count == 0) return new[] { rule };
         string board = "@" + d.StateHash();
         var todo = plays.Where(i => !gains.ContainsKey(Key(d, p.Options[i]) + board)).ToList();
@@ -85,14 +85,37 @@ public sealed partial class Ai
             return new[] { best };
         }
         // A God the rules chose to summon stays summoned: three Tributes look like a loss until it swings.
-        for (int guard = 0; IsPlay(p.Options[rule]) && Gain(rule) < -JudgeMargin && !(p.Options[rule] is { Act: Act.Summon, Card: { } g } && IsGod(g)) && guard < 20; guard++)
+        // A vetoed summon / set rules out that card in that position only, not every summon this turn; and when the
+        // vetoes leave no play at all, the rules' summon / set stands (the guard rail in Sane: never "do nothing" over
+        // it). User 2026-12-04: rivals ended turns with 5 cards in hand, nothing summoned or set; one noisy world's
+        // verdict on one monster had blocked every other summon (`tried.Add("s")`).
+        // A veto is for a play that hurts the board, not one that pays less than the card's usual payoff: the card's own
+        // hold value is added back (Pot of Greed's +1 card scored below its hold value, so it sat in hand all duel:
+        // user 2026-12-04). The hold value still steers which play the Judge prefers above.
+        double Raw(int i) => Gain(i) + (p.Options[i] is { Act: Act.Activate, Card: { } hc } && (hc.Loc == Loc.Hand || !hc.FaceUp) ? Board?.Hold(hc) ?? 0 : 0);
+        int first = rule; var preVeto = tried.ToList();
+        for (int guard = 0; IsPlay(p.Options[rule]) && Raw(rule) < -JudgeMargin && !(p.Options[rule] is { Act: Act.Summon, Card: { } g } && IsGod(g)) && guard < 20; guard++)
         {
             int uid = p.Options[rule].Card!.Uid;
             Overruled?.Invoke($"Main veto {p.Options[rule]} {Gain(rule):0}");
-            if (p.Options[rule].Act is Act.Summon or Act.Set) { tried.Add("s"); rule = Rule(d, p)[0]; continue; }
+            if (p.Options[rule].Act is Act.Summon or Act.Set)
+            {
+                // Rule() marked the Normal Summon spent ("s") when it chose this one: open it again for the other monsters.
+                // A Flip monster's Summon comes back as its Set (SetFlips), so both go (2026-12-05 review).
+                tried.Remove("s"); tried.Add($"v{p.Options[rule].Act}{uid}");
+                if (IsFlip(p.Options[rule].Card!)) { tried.Add($"v{Act.Summon}{uid}"); tried.Add($"v{Act.Set}{uid}"); }
+                rule = Rule(d, p)[0]; continue;
+            }
             if (p.Options[rule].Act is Act.ChangePos or Act.FlipSummon) { tried.Add("p" + uid); rule = Rule(d, p)[0]; continue; }
             tried.UnionWith(new[] { "a" + uid, "e" + uid, "x" + uid });
             rule = Rule(d, p)[0];
+        }
+        // every summon / set vetoed: the least bad of them by the Judge's own score, still not "do nothing"
+        if (rule != first && !IsPlay(p.Options[rule]) && p.Options[first].Act is Act.Summon or Act.Set)
+        {
+            tried.Clear(); tried.UnionWith(preVeto);
+            rule = plays.Where(i => p.Options[i].Act is Act.Summon or Act.Set && !(p.Options[i].Card is { } sm && WastefulTribute(d, sm))).DefaultIfEmpty(first).MaxBy(Gain);
+            Mark(p.Options[rule]);
         }
         if (IsPlay(p.Options[rule])) Report(p.Options[rule], Gain(rule));
         return new[] { rule };

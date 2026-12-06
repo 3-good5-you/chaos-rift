@@ -13,18 +13,13 @@ public partial class DuelField
 {
     // ---------------------------------------------------------------- Swords of Revealing Light: the cage
 
-    /// Seven swords land on an arc round `side`'s monster row, a chain of light runs between them, bars rise: a cage.
+    /// Eight swords land in a straight line in front of `side`'s monster row (no arc, user 2026-12-05), a chain of light
+    /// runs between them, bars rise: a cage.
     async Task SwordsOn(int side)
     {
-        float rowZ = ZonePos(Loc.Monster, 2, side).Z, outward = side == 1 ? 1 : -1;
         var gold = new Color(1f, 0.88f, 0.6f);
-        var pts = new List<Vector3>();
-        for (int i = 0; i < 7; i++)
-        {
-            float a = Mathf.Pi * (0.06f + i * 0.88f / 6f);
-            pts.Add(new Vector3(Mathf.Cos(a) * 2.95f, 0, rowZ - 0.1f * outward + Mathf.Sin(a) * 1.05f * outward));
-        }
-        for (int i = 0; i < 7; i++) SwordDrop(pts[i], 1.45f, i * 0.09, 1.9 - i * 0.09, pts[i].X * -0.04f, 0.65f);
+        var pts = SwordLine(side);
+        for (int i = 0; i < pts.Count; i++) SwordDrop(pts[i], 1.45f, i * 0.09, 1.9 - i * 0.09, pts[i].X * -0.04f, 0.65f);
         await Wait(0.75);
         for (int i = 0; i + 1 < pts.Count; i++)
         {
@@ -49,6 +44,14 @@ public partial class DuelField
         foreach (var v in views.Values.Where(v => v.Root.Visible && v.S is { Loc: Loc.Monster } s && s.Side == side))
             FxQuad(GroundGlowFx, v.Root.GlobalPosition with { Y = 0.02f }, new Vector2(1.1f, 1.1f), 0.6, gold);
         await Wait(1.0);
+    }
+
+    /// The eight sword points, a straight line along the front of the monster row: in the gaps between the zones and two
+    /// past each end (the edges looked empty with one, user 2026-12-05), so no sword stands over a monster.
+    List<Vector3> SwordLine(int side)
+    {
+        float z = ZonePos(Loc.Monster, 2, side).Z + (CH * 0.5f + 0.18f) * (side == 1 ? 1 : -1);
+        return Enumerable.Range(0, 8).Select(i => new Vector3((i - 3.5f) * PX, 0, z)).ToList();
     }
 
     // ---------------------------------------------------------------- Mystical Space Typhoon: the tight cyclone

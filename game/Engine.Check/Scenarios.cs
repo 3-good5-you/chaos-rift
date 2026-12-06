@@ -181,8 +181,9 @@ static class Scenarios
                 var left = s.D.P(1).Monsters[0]!; var right = s.D.P(1).Monsters[1]!;
                 s.Do(Act.Activate, "Fissure");
                 s.PassAll();
-                if (!classic) { check(s.Has(Ask.Pick), "modern Fissure lets you choose among ties"); s.PickUid(right.Uid); s.PassAll(); }
-                check(classic ? left.Loc == Loc.Grave && right.Valid() : right.Loc == Loc.Grave && left.Valid(), $"Fissure classic={classic} destroyed the expected monster");
+                // 2026-12-05 playtest: a tie is your choice in Classic too (it used to take the leftmost)
+                check(s.Has(Ask.Pick), $"Fissure classic={classic} lets you choose among ties"); if (s.Has(Ask.Pick)) { s.PickUid(right.Uid); s.PassAll(); }
+                check(right.Loc == Loc.Grave && left.Valid(), $"Fissure classic={classic} destroyed the expected monster");
             }
         });
 
@@ -535,6 +536,75 @@ static class Scenarios
         });
 
         foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        T($"CPU {brain}: Nobleman of Crossout on a lone set monster, then attacks directly", () =>
+        {
+            // user 2026-12-06: the CPU never cast Crossout on a single face-down monster (it set a monster first,
+            // then 1 vs 1 read as "no need to remove")
+            var s = new Sc(new[] { "Gemini Elf", Filler, Filler, Filler, Filler, Filler }, new[] { "Nobleman of Crossout", "Neo the Magic Swordsman", Filler, Filler, Filler, Filler }, classic: false);
+            s.Do(Act.Set, "Gemini Elf").EndTurn();
+            var elf = s.D.P(0).Monsters.First(m => m != null)!;
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            check(s.SeerBlind() == null, $"replay differs: {s.SeerBlind()}");
+            int lp = s.D.P(0).Lp;
+            for (int i = 0; i < 200 && s.D.Turn == 2 && (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)); i++)
+                if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass();
+            check(elf.Loc == Loc.Banished, $"{brain}: Gemini Elf {elf.Loc}");
+            check(s.D.P(0).Lp < lp, $"{brain}: no direct attack ({s.D.P(0).Lp} LP)");
+        });
+
+        // 2026-12-06 review of the Crossout fix: boards where the "clear their last monster" rule must stay quiet.
+        void CpuTurn(Sc s, Ai ai) { int t = s.D.Turn; for (int i = 0; i < 200 && s.D.Turn == t && (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)); i++) if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass(); }
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        foreach (ulong seed in new ulong[] { 1, 20 })
+        foreach (var rm in new[] { "Mystical Space Typhoon", "De-Spell", "Nobleman of Extermination" })
+        T($"CPU {brain} seed {seed}: {rm} never destroys its own set Mirror Force to clear a lone set monster", () =>
+        {
+            var s = new Sc(new[] { "Gemini Elf", Filler, Filler, Filler, Filler, Filler }, new[] { "Mirror Force", rm, "Neo the Magic Swordsman", Filler, Filler, Filler }, classic: false);
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Mirror Force").EndTurn();
+            s.Do(Act.Set, "Gemini Elf").EndTurn();
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, seed, 7) : new Ai(1, seed, brain);
+            check(s.SeerBlind() == null, $"replay differs: {s.SeerBlind()}");
+            check(s.D.Pending!.Options.Any(o => o.Act == Act.Activate && o.Card?.Name == rm), $"{rm} was never offered: the test missed its case");
+            CpuTurn(s, ai);
+            check(s.D.P(1).SpellsOnField.Any(c => c.Name == "Mirror Force"), $"{brain}: own Mirror Force gone ({string.Join(",", s.D.P(1).Grave.Select(g => g.Name))})");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus })
+        foreach (ulong seed in new ulong[] { 1, 20 })
+        T($"CPU {brain} seed {seed}: Tribute to The Doomed does not discard its only attacker", () =>
+        {
+            var s = new Sc(new[] { "Gemini Elf", Filler, Filler, Filler, Filler, Filler }, new[] { "Tribute to The Doomed", "Neo the Magic Swordsman", "Mirror Force", "Mirror Force", "Mirror Force", "Mirror Force" }, classic: false);
+            s.Do(Act.Set, "Gemini Elf").EndTurn();
+            CpuTurn(s, new Ai(1, seed, brain));
+            check(!s.D.P(1).Grave.Any(g => g.Name == "Neo the Magic Swordsman"), $"{brain}: discarded Neo");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        T($"CPU {brain}: Nobleman of Crossout is not spent when only walls are in hand (no attack follows)", () =>
+        {
+            var s = new Sc(new[] { "Gemini Elf", Filler, Filler, Filler, Filler, Filler }, new[] { "Nobleman of Crossout", Filler, Filler, Filler, Filler, Filler }, classic: false);
+            s.Do(Act.Set, "Gemini Elf").EndTurn();
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            check(s.SeerBlind() == null, $"replay differs: {s.SeerBlind()}");
+            int lp = s.D.P(0).Lp;
+            CpuTurn(s, ai);
+            bool used = s.D.P(1).Grave.Any(g => g.Name == "Nobleman of Crossout");
+            check(!used || s.D.P(0).Lp < lp, $"{brain}: Crossout spent with no attack after it");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        T($"CPU {brain}: Fissure kept when its attacker already beats their lone weak monster", () =>
+        {
+            var s = new Sc(new[] { "Mystical Elf", Filler, Filler, Filler, Filler, Filler }, new[] { "Fissure", "Neo the Magic Swordsman", "Mirror Force", "Mirror Force", "Mirror Force", "Mirror Force" }, classic: false);
+            s.Do(Act.Summon, "Mystical Elf").PassAll().EndTurn();
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            check(s.SeerBlind() == null, $"replay differs: {s.SeerBlind()}");
+            CpuTurn(s, ai);
+            check(s.D.P(1).Hand.Any(h => h.Name == "Fissure"), $"{brain}: Fissure spent on an 800 ATK monster Neo beats");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
         T($"CPU {brain}: no Trap Hole chained onto its own Spellbinding Circle on the summoned monster, and the chain leaves neither card behind", () =>
         {
             // playtest 2026-12-03: Circle on the summon, Trap Hole chained on the same monster
@@ -547,6 +617,62 @@ static class Scenarios
             check(pick.Act == Act.Pass, $"chained {pick}");
             s.Respond("Trap Hole").PassAll();   // forced: the chain still cleans up
             check(s.D.P(1).FieldCards.Count() == 0 && s.D.P(1).Grave.Count(g => g.Name is "Spellbinding Circle" or "Trap Hole") == 2, $"left on the field: {string.Join(",", s.D.P(1).FieldCards.Select(f => f.Name))}");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        T($"CPU {brain}: no Trap under its own Royal Decree (it would only negate itself)", () =>
+        {
+            // user 2026-12-05: the CPU's own Royal Decree / Imperial Order negated the Traps / Spells it played next
+            var s = new Sc(new[] { "Gemini Elf", "Vorse Raider", Filler, Filler, Filler, Filler }, new[] { "Royal Decree", "Sakuretsu Armor" }, classic: false);
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Royal Decree").Do(Act.SetSpell, "Sakuretsu Armor").EndTurn();
+            s.Do(Act.Summon, "Gemini Elf").Respond("Royal Decree").PassAll();
+            s.EndTurn(); s.EndTurn();
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            check(s.SeerBlind() == null, $"replay differs: {s.SeerBlind()}");
+            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Gemini Elf", "direct");
+            bool offered = false;
+            while (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)) { offered |= s.D.Pending!.Options.Any(o => o.Act == Act.Activate && o.Card?.Name == "Sakuretsu Armor"); if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass(); }
+            check(offered, "Sakuretsu Armor was never offered: the test missed its case");
+            check(s.D.P(1).FieldCards.Any(c => c.Name == "Sakuretsu Armor" && !c.FaceUp), "Sakuretsu Armor was activated under Royal Decree");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        T($"CPU {brain}: chains Dust Tornado onto an activating Royal Decree", () =>
+        {
+            // 2026-12-05: Duel.Negated counted the Decree while its own activation was still on the chain, so Ai.SelfNegated
+            // read Dust Tornado as negated and every brain passed
+            var s = new Sc(new[] { "Royal Decree", Filler, Filler, Filler, Filler, Filler }, new[] { "Dust Tornado", Filler, Filler, Filler, Filler, Filler }, classic: false);
+            s.Do(Act.SetSpell, "Royal Decree").EndTurn();
+            s.Do(Act.SetSpell, "Dust Tornado").EndTurn();
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            check(s.SeerBlind() == null, $"replay differs: {s.SeerBlind()}");
+            s.Do(Act.Activate, "Royal Decree");
+            check(s.Has(Ask.Respond) && s.D.Pending!.Options.Any(o => o.Card?.Name == "Dust Tornado"), "Dust Tornado was never offered: the test missed its case");
+            for (int i = 0; i < 50 && (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)); i++)
+                if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass();
+            check(s.D.P(0).Grave.Any(c => c.Name == "Royal Decree"), $"Royal Decree left alone: {string.Join(",", s.D.P(1).FieldCards.Select(f => f.Name + (f.FaceUp ? "" : "(set)")))}");
+        });
+
+        foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+        T($"CPU {brain}: no Spell from hand under its own Imperial Order", () =>
+        {
+            var s = new Sc(new[] { "Gemini Elf", Filler, Filler, Filler, Filler, Filler }, new[] { "Imperial Order", "Pot of Greed", Filler, Filler, Filler, "Dark Hole" }, classic: false);
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Imperial Order").EndTurn();
+            s.Do(Act.Summon, "Gemini Elf").Respond("Imperial Order").PassAll();
+            s.EndTurn();
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain);
+            var log = new List<string>();
+            s.D.OnEvent += e => { if (e.Kind == EvKind.Activated && e.Player == 1 && e.Card?.Data.IsSpell == true) log.Add(e.Card.Name); };
+            bool offered = false;
+            for (int i = 0; i < 200 && (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)); i++)
+            {
+                offered |= s.D.Pending!.Options.Any(o => o.Act == Act.Activate && o.Card?.Name == "Pot of Greed");
+                if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass();
+            }
+            check(offered, "Pot of Greed was never offered: the test missed its case");
+            check(log.Count == 0, $"activated under Imperial Order: {string.Join(",", log)}");
         });
 
         foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })

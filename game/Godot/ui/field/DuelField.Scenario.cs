@@ -4,6 +4,7 @@ using PoC.Engine;
 namespace PoC.Game.UI;
 
 /// Fixed duels that stop at one moment, for screenshots and manual checks (`--scenario=NAME`):
+/// respondgy — the same after Kaiba's Dark Hole: both Graveyards hold cards (look at them from the chain prompt).
 /// respond — Kaiba summons Gemini Elf into your set Trap Hole: the chain prompt.
 /// aim     — two set Mirror Force + Dust Tornado; Kaiba's MST targets the second Mirror Force: the TARGET marker.
 /// search  — Sangan is destroyed in battle: its deck search.
@@ -17,6 +18,7 @@ namespace PoC.Game.UI;
 /// mutualtrap — the same with a set Call Of The Haunted on their side (a window after the first destruction): response windows split the battle's steps.
 /// exodia  — four pieces in hand; Kaiba ends his turn and your draw brings the fifth: the Exodia finish.
 /// fusion  — Flame Manipulator and Masaki on your field, Polymerization activated: the Fusion plays live.
+/// servant — Battle Ox attacks with Kaiba's Gravekeeper's Servant up: your top card is sent Deck -> GY.
 /// robbin / robbingy — Battle Ox attacks directly with Robbin' Goblin face-up (Kaiba discards 1) or in your GY (no discard).
 /// Test hooks: `--point=Card Name` moves the mouse onto that card, `--click=Card Name` clicks it once your
 /// first prompt is up, `--chip=LABEL` presses the dialog button with that label when it appears.
@@ -33,6 +35,7 @@ public partial class DuelField
         var stage = StageFor(scenario);
         switch (scenario)
         {
+            case "respondgy": you = new[] { "Mystical Elf", "Trap Hole", "Silver Fang", "Battle Ox", "Celtic Guardian" }; them = new[] { "Dark Hole", "Gemini Elf" }; break;   // 2026-12-04: both GYs open from the chain prompt
             case "respond": you = new[] { "Trap Hole", "Mystical Elf", "Silver Fang", "Battle Ox", "Celtic Guardian" }; them = new[] { "Gemini Elf" }; break;
             case "aim": you = new[] { "Mirror Force", "Mirror Force", "Dust Tornado", "Mystical Elf", "Silver Fang" }; them = new[] { "Mystical Space Typhoon" }; break;
             case "barrel": you = new[] { "Mystical Elf", "Silver Fang", "Barrel Dragon", "Battle Ox", "Celtic Guardian" }; them = new[] { "Gemini Elf" }; break;
@@ -48,6 +51,7 @@ public partial class DuelField
             case "fiberjar2": you = new[] { "Fiber Jar", "Bottomless Trap Hole", "Silver Fang", "Soul Release", "Mystical Elf", "Feral Imp", "Battle Ox" }; them = new[] { "Gemini Elf", "Battle Ox", "Gemini Elf", "Mystical Elf", "Silver Fang" }; break;
             case "fiberjar": you = new[] { "Fiber Jar", "Silver Fang", "Dark Hole", "Mystical Elf", "Battle Ox", "Feral Imp" }; them = new[] { "Gemini Elf", "Battle Ox" }; break;
             case "robbin" or "robbingy": you = new[] { "Robbin' Goblin", "Battle Ox", "Mystical Elf", "Silver Fang", "Feral Imp" }; them = scenario == "robbingy" ? new[] { "Mystical Space Typhoon" } : new[] { "Mystical Elf" }; break;   // 2026-12-04: Robbin' Goblin on the field vs in the GY
+            case "servant": you = new[] { "Battle Ox", "Mystical Elf", "Silver Fang", "Feral Imp", "Celtic Guardian" }; them = new[] { "Gravekeeper's Servant" }; break;   // 2026-12-04: the milled card must fly Deck -> GY
             case "fusion": you = new[] { "Flame Manipulator", "Masaki the Legendary Swordsman", "Polymerization", "Mystical Elf", "Silver Fang" }; them = new[] { "Gemini Elf" }; break;
             case not null when stage != null: you = stage.You; them = stage.Them; break;
             default: you = new[] { "Feral Imp", "Sword of Dark Destruction", "Yami", "Celtic Guardian", "Axe of Despair", "Mystical Elf" }; them = new[] { "Shining Abyss" }; break;
@@ -94,6 +98,10 @@ public partial class DuelField
         if (scenario!.StartsWith("sig:")) { SigScenario(scenario[4..]); return; }
         switch (scenario)
         {
+            case "respondgy":   // Kaiba's Dark Hole fills both GYs, then Gemini Elf meets your Trap Hole: --click=Dark Hole opens his GY
+                Do(Is(Act.Summon, "Mystical Elf")); Do(Is(Act.SetSpell, "Trap Hole")); Do(Is(Act.EndTurn));
+                Do(Is(Act.Activate, "Dark Hole")); Do(Is(Act.Summon, "Gemini Elf"));
+                break;
             case "respond":
                 Do(Is(Act.SetSpell, "Trap Hole")); Do(Is(Act.EndTurn));
                 Do(Is(Act.Summon, "Gemini Elf"));               // stops at your chain prompt
@@ -141,6 +149,11 @@ public partial class DuelField
                 Do(Is(Act.EndTurn));                                            // Kaiba's turn 2
                 if (scenario == "robbin") Do(Is(Act.Activate, "Robbin' Goblin"));
                 Do(Is(Act.ToBattle)); liveMove = Is(Act.Attack, "Battle Ox");     // the attack and any discard play live
+                break;
+            case "servant":   // Battle Ox attacks into Kaiba's Gravekeeper's Servant: your top card goes to the GY, live
+                Do(Is(Act.Summon, "Battle Ox")); Do(Is(Act.EndTurn));
+                Do(Is(Act.Activate, "Gravekeeper's Servant")); Do(Is(Act.EndTurn));
+                Do(Is(Act.ToBattle)); liveMove = Is(Act.Attack, "Battle Ox");
                 break;
             case "reborn":   // Monster Reborn's pick with both Graveyards in it: the YOURS / OPPONENT tags
                 Do(Is(Act.Summon, "Mystical Elf")); Do(Is(Act.EndTurn));
@@ -213,7 +226,7 @@ public partial class DuelField
             if (name == "phasemenu") { After(1.0, () => { if (phasePrompt != null) OpenMenu(phasePrompt); }); return; }   // --click=phasemenu: the right-click phase arc
             After(1.0, () =>
             {
-                var v = views.Values.FirstOrDefault(v => v.Card.Name == name && v.S.Loc is Loc.Hand or Loc.Monster or Loc.Spell or Loc.Field);
+                var v = views.Values.FirstOrDefault(v => v.Card.Name == name && v.S.Loc is Loc.Hand or Loc.Monster or Loc.Spell or Loc.Field or Loc.Grave);
                 if (v != null) { GetViewport().WarpMouse(cam.UnprojectPosition(v.Root.GlobalPosition)); CardLeft(v.Card.Uid); }
             });
         }

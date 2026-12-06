@@ -144,7 +144,8 @@ public static partial class Scripts
         Spell("Vehicroid Connection Zone", async x =>
         {
             if (!await x.D.FusionSummon(x.Me, x.Self, resultOk: f => f.In("Vehicroid")) || x.D.LastFusion is not { Loc: Loc.Monster } f) return;
-            var d = x.D; d.Linger(int.MaxValue, (q, c, p) => c == f && f.Loc == Loc.Monster && q is Q.DestroyByEffect or Q.Negate && f.Var("vczone") == 1 && !d.Flags.ContainsKey($"vczoff{f.Uid}"));
+            // 2026-12-05: Q.Negate dropped: a Linger rule forbids, so it negated the Fusion once Duel.Negated read lingering rules ("cannot be negated" has no hook)
+            var d = x.D; d.Linger(int.MaxValue, (q, c, p) => c == f && f.Loc == Loc.Monster && q == Q.DestroyByEffect && f.Var("vczone") == 1 && !d.Flags.ContainsKey($"vczoff{f.Uid}"));
             f.Vars["vczone"] = 1;
         }, x => x.D.FusionOptions(x.Me, resultOk: f => f.In("Vehicroid"), by: x.Self).Any());
         {

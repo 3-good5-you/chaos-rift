@@ -182,9 +182,9 @@ public static partial class Scripts
                 if (!Up(x)) return;
                 var self = x.Self; var d = x.D;
                 self.Vars["modatk"] = self.Var("modatk") + 1000; self.Vars["moddef"] = self.Var("moddef") + 1000; d.Seq++;
-                bool done = false;
-                d.Watch(d.Turn, async ev => { if (!done && ev.Kind == EvKind.BattleEnd) { done = true; self.Vars["modatk"] = self.Var("modatk") - 1000; self.Vars["moddef"] = self.Var("moddef") - 1000; d.Seq++; } });
-                d.Later(d.Turn, Phase.End, async () => { if (!done) { done = true; self.Vars["modatk"] = self.Var("modatk") - 1000; self.Vars["moddef"] = self.Var("moddef") - 1000; d.Seq++; } });
+                bool done = false; var same = self.SameStay();
+                d.Watch(d.Turn, async ev => { if (!done && ev.Kind == EvKind.BattleEnd) { done = true; if (!same()) return; self.Vars["modatk"] = self.Var("modatk") - 1000; self.Vars["moddef"] = self.Var("moddef") - 1000; d.Seq++; } });
+                d.Later(d.Turn, Phase.End, async () => { if (!done && same()) { done = true; self.Vars["modatk"] = self.Var("modatk") - 1000; self.Vars["moddef"] = self.Var("moddef") - 1000; d.Seq++; } });
             };
         }
         {

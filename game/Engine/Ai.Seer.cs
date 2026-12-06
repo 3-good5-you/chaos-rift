@@ -30,6 +30,8 @@ public sealed partial class Ai
         // The rules every brain keeps (no second copy of a card already on this chain) hold for the search too.
         var reps = Enumerable.Range(0, p.Options.Count).Where(i => keys.IndexOf(keys[i]) == i && !Doubled(d, p.Options[i])).ToList();
         if (reps.Count < 2) return null;
+        // a Classic+ pick the search rules out (Doubled) has no score to compare with (2026-12-06 review: it threw here)
+        if (!reps.Any(i => keys[i] == keys[baseline])) return null;
         int rb = reps.First(i => keys[i] == keys[baseline]);
         var sum = new double[p.Options.Count];
         var lost = new int[p.Options.Count];   // worlds an option scored below the leader of that world

@@ -27,6 +27,7 @@ public sealed class Card
     public bool IsToken;
     public string SummonedBy = "";
     public CardData? AsMonster;
+    public int Stint;                            // bumped each time it leaves the field (Helpers.SameStay)
     public string? TempName;                     // a name it takes for a while (Elemental HERO Prisma); cleared when it leaves the field                  // a Trap Card Special Summoned as a monster (its monster stats); null otherwise               // name of the card whose effect Special Summoned it ("" = none / procedure)
 
     public Card(int uid, CardData data, int owner) { Uid = uid; Data = data; Owner = owner; Controller = owner; }
@@ -42,6 +43,7 @@ public sealed class Card
 
     internal void ResetFieldState()
     {
+        Stint++;
         Summoned = SummonKind.None; SummonTurn = -1; SetTurn = -1; PositionChangedThisTurn = false; Attacks = 0;
         EquippedTo = null; TempAtk = TempDef = 0; Vars.Clear(); FaceUp = false; Defense = false; SummonedBy = ""; AsMonster = null; TempName = null;
     }

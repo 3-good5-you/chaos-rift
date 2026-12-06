@@ -222,6 +222,7 @@ public static partial class Scripts
             static Card? Held(Ctx x) => TiedMonster(x) is { Loc: Loc.Monster, FaceUp: true } m ? m : null;
             s.On = async (x, e) =>
             {
+                Untie(x, e);
                 if (e.Is(EvKind.Summoned, x.Self) && e.Arg != (int)SummonKind.Flip && x.Targetable(x.OppMonsters().FaceUp()).Any())
                 { var t = await x.Pick(x.Targetable(x.OppMonsters().FaceUp()), "Target 1 face-up monster your opponent controls"); if (t != null) Tie(x, t); }
             };

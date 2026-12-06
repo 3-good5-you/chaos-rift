@@ -235,7 +235,16 @@ public static partial class Scripts
             s.Allow = (x, q, c) => q is Q.DoubleAttack or Q.Piercing && x.Self.Loc == Loc.Spell && c != null && c == x.Self.EquippedTo;
         }
         {
-            var s = Spell("Rod of Silence - Kay'est", async x => { if (x.T0 is { } t && t.Valid() && t.FaceUp) await x.D.Equip(x.Self, t); },
+            // 2026-12-05 playtest: Equip Spells already on the monster stayed. UDE ruling: equipping Kay'est to a monster
+            // equipped with other Equip Spell Cards destroys those cards.
+            var s = Spell("Rod of Silence - Kay'est", async x =>
+            {
+                if (x.T0 is not { } t || !t.Valid() || !t.FaceUp) return;
+                await x.D.Equip(x.Self, t);
+                if (x.Self.EquippedTo != t) return;
+                foreach (var e in x.D.EquipsOf(t).Where(e => e != x.Self && e.Data.IsSpell && e.Data.Is("Equip")).ToList())
+                    if (e.OnField) await x.D.Destroy(e, x.Self);
+            },
                 x => x.Targetable(x.D.FaceUpMonsters).Any(), async x => await x.Target(x.D.FaceUpMonsters, "Equip to which monster?"));
             s.Stats = (x, c, st) => { if (c == x.Self.EquippedTo) st.Add(0, 500); };
             s.On = async (x, e) =>

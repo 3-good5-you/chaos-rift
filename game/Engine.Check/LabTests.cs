@@ -53,6 +53,167 @@ static class LabTests
         }
         string[] none = Array.Empty<string>();
 
+        // 2026-12-05 playtest: Holding Arms kept its link to a target that went to the GY; back on the field it was locked again.
+        T("Holding Arms: the lock ends when its target leaves the field", check =>
+        {
+            var s = new Sc(new[] { "Holding Arms", "Fissure", Elf, Elf, Elf, Elf }, new[] { Neo, Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var neo = Put(s, 1, Neo); s.EndTurn().EndTurn();
+            s.Do(Act.Summon, "Holding Arms");
+            while (!s.Has(Ask.Pick) && s.Has(Ask.Respond)) s.Pass();
+            if (s.Has(Ask.Position)) s.D.Submit(new Command(s.D.Pending!.Player, new[] { 0 }));
+            while (!s.Has(Ask.Pick) && s.Has(Ask.Respond)) s.Pass();
+            s.PickUid(neo.Uid).PassAll();
+            check(s.D.Forbidden(Q.Attack, neo) && s.D.TiedTo(neo).Count == 1, "Neo locked + thread while held");
+            s.Do(Act.Activate, "Fissure").PassAll();
+            check(neo.Loc == Loc.Grave, $"Neo destroyed (at {neo.Loc})");
+            s.D.P(1).Grave.Remove(neo); s.D.Place(neo, 1, Loc.Monster); neo.FaceUp = true; neo.Defense = false;   // back from the GY
+            check(!s.D.Forbidden(Q.Attack, neo), "returned Neo is free to attack");
+            check(s.D.TiedTo(neo).Count == 0, "no thread to the returned Neo");
+        });
+
+        // 2026-12-05 playtest: Fissure took the leftmost of two tied monsters in Classic; Hammer Shot asked with one candidate.
+        T("Fissure: a tie for lowest ATK is your choice (Classic too)", check =>
+        {
+            var s = new Sc(new[] { "Fissure", Elf, Elf, Elf, Elf, Elf }, new[] { Elf, Elf, Neo, Elf, Elf, Elf }, classic: true);
+            Put(s, 1, Elf); var e2 = Put(s, 1, Elf); Put(s, 1, Neo); s.EndTurn().EndTurn();
+            s.Do(Act.Activate, "Fissure").PassAll();
+            check(s.Has(Ask.Pick) && s.D.Pending!.Options.Count(o => o.Card != null) == 2, $"asked to pick between the 2 Elves (pending {s.D.Pending?.Kind})");
+            if (s.Has(Ask.Pick)) s.PickUid(e2.Uid).PassAll();
+            check(e2.Loc == Loc.Grave && s.D.P(1).Monsters.Count(m => m != null) == 2, "picked Elf destroyed, the rest stay");
+            check(CardDb.Shared.Named("Fissure").Desc.Contains("if tied"), "text says your choice if tied");
+        });
+        T("Hammer Shot: one highest-ATK monster is destroyed without asking", check =>
+        {
+            var s = new Sc(new[] { "Hammer Shot", Elf, Elf, Elf, Elf, Elf }, new[] { Neo, Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var neo = Put(s, 1, Neo); var elf = Put(s, 0, Elf); elf.Defense = false; s.EndTurn().EndTurn();
+            s.Do(Act.Activate, "Hammer Shot").PassAll();
+            check(!s.Has(Ask.Pick), "no pick prompt");
+            check(neo.Loc == Loc.Grave && elf.Loc == Loc.Monster, "Neo destroyed");
+        });
+
+        // 2026-12-05 playtest: Nobleman of Crossout destroyed the monster to the GY and banished it after, so
+        // "sent to the GY" effects (Sangan) ran. "Destroy ... and banish it" never touches the GY.
+        bool WentToGy(Sc s, Card c) => s.D.LeftFieldLog.Any(l => l.c == c && l.to == Loc.Grave);
+        T("Nobleman of Crossout: set Sangan banished straight, no search", check =>
+        {
+            var s = new Sc(new[] { "Nobleman of Crossout", Elf, Elf, Elf, Elf, Elf }, new[] { "Sangan", Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var sg = Put(s, 1, "Sangan", set: true); s.EndTurn().EndTurn();
+            int deck = s.D.P(1).Deck.Count;
+            s.Do(Act.Activate, "Nobleman of Crossout").PickUid(sg.Uid).PassAll();
+            check(sg.Loc == Loc.Banished, $"Sangan banished (at {sg.Loc})");
+            check(!WentToGy(s, sg), "Sangan never went to the GY");
+            check(s.Has(Ask.Main) && s.D.P(1).Deck.Count == deck, $"no Sangan search (pending {s.D.Pending?.Kind})");
+        });
+        T("Nobleman of Crossout: Flip monster banishes its copies from both Decks", check =>
+        {
+            var s = new Sc(new[] { "Nobleman of Crossout", Elf, Elf, Elf, Elf, Elf, Elf, "Man-Eater Bug" }, new[] { "Man-Eater Bug", Elf, Elf, Elf, Elf, Elf, Elf, "Man-Eater Bug", "Man-Eater Bug" }, classic: false);
+            var bug = Put(s, 1, "Man-Eater Bug", set: true); s.EndTurn().EndTurn();
+            check(s.D.P(0).Deck.Any(c => c.Name == bug.Name) && s.D.P(1).Deck.Any(c => c.Name == bug.Name), "copies start in both Decks");
+            s.Do(Act.Activate, "Nobleman of Crossout").PickUid(bug.Uid).PassAll();
+            check(bug.Loc == Loc.Banished && !WentToGy(s, bug), "target banished straight");
+            check(!s.D.P(0).Deck.Concat(s.D.P(1).Deck).Any(c => c.Name == "Man-Eater Bug"), "copies left in a Deck");
+        });
+        // Reviewer 2026-12-05: the Flip clause only knew the core cards' Flip monsters (Night Assailant copies stayed).
+        T("Nobleman of Crossout: pool Flip monster (Night Assailant) banishes its copies", check =>
+        {
+            var s = new Sc(new[] { "Nobleman of Crossout", Elf, Elf, Elf, Elf, Elf, Elf, "Night Assailant" }, new[] { "Night Assailant", Elf, Elf, Elf, Elf, Elf, Elf, "Night Assailant", "Night Assailant" }, classic: false);
+            var na = Put(s, 1, "Night Assailant", set: true); s.EndTurn().EndTurn();
+            check(s.D.P(0).Deck.Any(c => c.Name == na.Name) && s.D.P(1).Deck.Any(c => c.Name == na.Name), "copies start in both Decks");
+            s.Do(Act.Activate, "Nobleman of Crossout").PickUid(na.Uid).PassAll();
+            check(na.Loc == Loc.Banished, "target banished");
+            check(!s.D.P(0).Deck.Concat(s.D.P(1).Deck).Any(c => c.Name == "Night Assailant"), "copies left in a Deck");
+        });
+        T("IsFlip: every core Flip-effect card counts", check =>
+        {
+            var db = CardDb.Shared;
+            var miss = db.Effects.Where(e => e.Value.Trig.StartsWith("flip") && db.ByKonami.TryGetValue(e.Key, out var l) && l.Any(d => !d.IsFlip))
+                .Select(e => db.ByKonami[e.Key][0].Name).ToList();
+            check(miss.Count == 0, "not IsFlip: " + string.Join(", ", miss));
+        });
+        T("Nobleman of Extermination: set card banished straight", check =>
+        {
+            var s = new Sc(new[] { "Nobleman of Extermination", Elf, Elf, Elf, Elf, Elf }, new[] { "Mystical Space Typhoon", Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var pl = s.D.P(1); var mst = pl.Deck.Concat(pl.Hand).First(c => c.Name == "Mystical Space Typhoon");
+            s.D.Place(mst, 1, Loc.Spell); mst.FaceUp = false; s.EndTurn().EndTurn();
+            s.Do(Act.Activate, "Nobleman of Extermination").PickUid(mst.Uid).PassAll();
+            check(mst.Loc == Loc.Banished && !WentToGy(s, mst), $"MST banished straight (at {mst.Loc})");
+        });
+
+        // 2026-12-05 playtest: Kay'est equipped to a monster left the Equip Spells already on it in place
+        // (UDE ruling: "When you equip Kay'est to a monster equipped with other Equip Spell Cards, those cards are destroyed.")
+        T("Rod of Silence - Kay'est: destroys Axe of Despair already on the monster", check =>
+        {
+            var s = new Sc(new[] { "Axe of Despair", "Rod of Silence - Kay'est", "Dark Magician", Elf, Elf, Elf }, new[] { Elf, Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var dm = Put(s, 0, "Dark Magician"); s.EndTurn().EndTurn();
+            s.Do(Act.Activate, "Axe of Despair").PickUid(dm.Uid).PassAll();
+            check(s.D.Atk(dm) == 3500, $"Axe applied first (ATK {s.D.Atk(dm)})");
+            s.Do(Act.Activate, "Rod of Silence - Kay'est").PickUid(dm.Uid).PassAll();
+            check(s.D.P(0).Grave.Any(c => c.Name == "Axe of Despair"), "Axe of Despair destroyed");
+            check(s.D.Atk(dm) == 2500 && s.D.Def(dm) == 2600, $"DM back to 2500 ATK, 2100+500 DEF (got {s.D.Atk(dm)}/{s.D.Def(dm)})");
+            check(s.D.EquipsOf(dm).Select(c => c.Name).SequenceEqual(new[] { "Rod of Silence - Kay'est" }), "Kay'est stays equipped");
+        });
+        T("Rod of Silence - Kay'est: destroys Snatch Steal, the monster goes home", check =>
+        {
+            var s = new Sc(new[] { "Snatch Steal", "Rod of Silence - Kay'est", Elf, Elf, Elf, Elf }, new[] { "Dark Magician", Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var dm = Put(s, 1, "Dark Magician"); s.EndTurn().EndTurn();
+            s.Do(Act.Activate, "Snatch Steal").PickUid(dm.Uid).PassAll();
+            check(dm.Controller == 0, "stolen first");
+            s.Do(Act.Activate, "Rod of Silence - Kay'est").PickUid(dm.Uid).PassAll();
+            check(s.D.P(0).Grave.Any(c => c.Name == "Snatch Steal"), "Snatch Steal destroyed");
+            check(dm.Controller == 1, "Dark Magician back with its owner");
+        });
+
+        // 2026-12-05: a lock still activating (its link on the chain) negated the cards chained to it
+        foreach (var (lockCard, answer) in new[] { ("Royal Decree", "Dust Tornado"), ("Imperial Order", "Mystical Space Typhoon") })
+        T($"{lockCard}: {answer} chained to its activation resolves", check =>
+        {
+            var s = new Sc(new[] { lockCard, Elf, Elf, Elf, Elf, Elf }, new[] { answer, Elf, Elf, Elf, Elf, Elf }, classic: false);
+            s.Do(Act.SetSpell, lockCard).EndTurn();
+            s.Do(Act.SetSpell, answer).EndTurn();
+            s.Do(Act.Activate, lockCard).Respond(answer).Pick(lockCard).PassAll();
+            check(s.D.P(0).Grave.Any(c => c.Name == lockCard), $"{lockCard} not destroyed (still {s.D.P(0).FieldCards.FirstOrDefault(c => c.Name == lockCard)?.Loc})");
+            check(s.D.P(1).Grave.Any(c => c.Name == answer), $"{answer} not in GY");
+        });
+
+        // 2026-12-05: lingering "negate ... this turn" rules (Metal Detector, Mystic Probe...) were never read by Duel.Negated
+        T("Metal Detector: chained to Imperial Order, Order is negated", check =>
+        {
+            var s = new Sc(new[] { "Imperial Order", Elf, Elf, Elf, Elf, Elf }, new[] { "Metal Detector", Elf, Elf, Elf, Elf, Elf }, classic: false);
+            s.Do(Act.SetSpell, "Imperial Order").EndTurn();
+            s.Do(Act.SetSpell, "Metal Detector").EndTurn();
+            s.Do(Act.Activate, "Imperial Order").Respond("Metal Detector").PassAll();
+            check(s.D.P(0).Grave.Any(c => c.Name == "Imperial Order"), "Imperial Order stayed: its activation was not negated");
+        });
+
+        // its "cannot be negated" Linger rule listed Q.Negate, which negated the Fusion once those rules were read
+        T("Vehicroid Connection Zone: its Fusion keeps its effects", check =>
+        {
+            var s = new Sc(new[] { "Vehicroid Connection Zone", "Steamroid", "Drillroid", "Submarineroid", Elf, Elf }, new[] { Elf, Elf, Elf, Elf, Elf, Elf }, classic: false, extra0: new[] { "Super Vehicroid Jumbo Drill" });
+            s.Do(Act.Activate, "Vehicroid Connection Zone");
+            for (int i = 0; i < 20 && s.D.Pending is { Player: 0 } p && p.Kind != Ask.Main; i++)
+                if (p.Kind == Ask.Respond) s.Pass(); else s.D.Submit(new Command(0, Enumerable.Range(0, Math.Max(1, p.Min)).ToArray()));
+            var drill = s.D.P(0).MonstersOnField.FirstOrDefault(c => c.Name == "Super Vehicroid Jumbo Drill");
+            check(drill != null, "Super Vehicroid Jumbo Drill was not Fusion Summoned: the test missed its case");
+            check(drill == null || !s.D.Negated(drill), "the Fusion is negated");
+        });
+
+        // ...and a negated lock no longer negates (Sources(false) never asked whether the source itself was negated)
+        T("Metal Detector: a face-up Imperial Order it negates stops negating Spells", check =>
+        {
+            var s = new Sc(new[] { "Imperial Order", "Call Of The Haunted", "Pot of Greed", Elf, Elf, Elf }, new[] { "Metal Detector", Elf, Elf, Elf, Elf, Elf }, classic: false);
+            Gy(s, 0, Elf);
+            s.Do(Act.SetSpell, "Imperial Order").Do(Act.SetSpell, "Call Of The Haunted").EndTurn();
+            s.Do(Act.SetSpell, "Metal Detector").EndTurn();
+            s.Do(Act.Activate, "Imperial Order").PassAll();
+            check(s.D.P(0).FieldCards.Any(c => c.Name == "Imperial Order" && c.FaceUp), "Imperial Order did not resolve");
+            s.Do(Act.Activate, "Call Of The Haunted").Respond("Metal Detector").PassAll();
+            while (s.D.Pending is { Kind: Ask.Pick }) s.Pick(Elf);
+            check(s.D.P(1).Grave.Any(c => c.Name == "Metal Detector"), "Metal Detector did not resolve");
+            int hand = s.D.P(0).Hand.Count;
+            s.Do(Act.Activate, "Pot of Greed").PassAll();
+            check(s.D.P(0).Hand.Count == hand + 1, $"Pot of Greed drew {s.D.P(0).Hand.Count - hand + 1}: negated by a negated Imperial Order");
+        });
+
         T("Gravekeeper's Servant", c =>
         {
             // 2026-12-04 report: destroyed, it kept milling the attacker's Deck from the GY
@@ -1136,6 +1297,137 @@ static class LabTests
             }
         });
 
+
+
+        T("Orgoth the Relentless", c =>
+        {
+            // 2026-12-04 report: random red ATK. The boost's "until the end of your opponent's turn" undo still ran after
+            // Orgoth had left the field, so it came back from the GY at 2500 minus the roll.
+            const string Org = "Orgoth the Relentless";
+            foreach (bool leaves in new[] { false, true })
+            {
+                var s = new Sc(new[] { Org, "Monster Reborn", Elf, Elf, Elf, Elf, Elf, Elf, Elf, Elf }, new[] { Elf, Elf, Elf, Elf, Elf, Elf, Elf, Elf }, classic: false);
+                var o = Put(s, 0, Org); s.EndTurn().EndTurn();
+                s.Do(Act.Activate, Org).PassAll();
+                c(s.D.Atk(o) > 2500, $"roll raised ATK ({s.D.Atk(o)})");
+                s.EndTurn();
+                if (leaves) s.D.MoveTo(o, Loc.Grave).GetAwaiter();
+                s.EndTurn();
+                if (leaves) { s.Do(Act.Activate, "Monster Reborn"); while (s.Has(Ask.Pick)) s.Pick(Org); while (s.Has(Ask.Position)) s.D.Submit(new Command(s.D.Pending!.Player, new[] { 0 })); s.PassAll(); }
+                c(o.Loc == Loc.Monster && s.D.Atk(o) == 2500 && s.D.Def(o) == 2450, $"{(leaves ? "revived" : "stayed")}: back to 2500/2450 after the opponent's turn ({s.D.Atk(o)}/{s.D.Def(o)})");
+            }
+        });
+        T("Gravity Bind", c =>
+        {
+            // 2026-12-04 user: a Level 4 lowered to Level 3 may attack (its current Level counts, not the printed one)
+            foreach (int mod in new[] { 0, -1 })
+            {
+                var s = new Sc(new[] { Neo, Elf, Elf, Elf, Elf, Elf }, new[] { "Gravity Bind", Elf, Elf, Elf, Elf, Elf }, classic: false);
+                var n = Put(s, 0, Neo);
+                var g = Put(s, 1, "Gravity Bind"); s.D.Place(g, 1, Loc.Spell); g.FaceUp = true;
+                n.Vars["modlevel"] = mod;
+                c(s.D.Forbidden(Q.Attack, n) == (mod == 0), $"Level {s.D.Level(n)}: attack forbidden {s.D.Forbidden(Q.Attack, n)}");
+            }
+        });
+        T("Kunai with Chain", c =>
+        {
+            // 2026-12-04 report: Kunai with Chain, then Magic Cylinder chained on the same lone attacker. One answer per attack.
+            foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+            {
+                var s = new Sc(new[] { Neo, Elf, Elf, Elf, Elf, Elf }, new[] { "Kunai with Chain", "Magic Cylinder", Elf, Elf, Elf, Elf }, classic: false);
+                s.Do(Act.Summon, Neo).PassAll().EndTurn();
+                s.Do(Act.SetSpell, "Kunai with Chain").Do(Act.SetSpell, "Magic Cylinder").EndTurn();
+                s.Do(Act.ToBattle).PassAll();
+                c(s.SeerBlind() == null, "board replays for Seer");
+                s.Do(Act.Attack, Neo, "direct");
+                s.CpuPlays(brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain));
+                int used = s.D.P(1).Grave.Count(x => x.Name is "Kunai with Chain" or "Magic Cylinder");
+                c(used == 1, $"{brain}: {used} answer(s) to one attack [{string.Join(",", s.D.P(1).Grave.Select(x => x.Name))}]");
+            }
+            // 2026-12-05 review: Kunai (first in zone order) used up the attack's one answer, so Mirror Force stayed down
+            // with two attackers coming. The card that also destroys goes first.
+            foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+            foreach (ulong seed in new ulong[] { 1, 20 })
+            {
+                var s = new Sc(new[] { Neo, Neo, Elf, Elf, Elf, Elf, Elf }, new[] { "Kunai with Chain", "Mirror Force", Elf, Elf, Elf, Elf }, classic: false);
+                s.Do(Act.Summon, Neo).PassAll().EndTurn();
+                s.Do(Act.SetSpell, "Kunai with Chain").Do(Act.SetSpell, "Mirror Force").EndTurn();
+                s.Do(Act.Summon, Neo).PassAll().EndTurn().EndTurn();
+                s.Do(Act.ToBattle).PassAll();
+                s.Do(Act.Attack, Neo, "direct");
+                s.CpuPlays(brain == Brain.Seer ? Ai.ForLevel(1, seed, 7) : new Ai(1, seed, brain));
+                c(s.D.P(1).Grave.Any(x => x.Name == "Mirror Force") && s.D.P(0).MonstersOnField.Count() == 0,
+                    $"{brain} {seed}: Mirror Force on two attackers [{string.Join(",", s.D.P(1).Grave.Select(x => x.Name))}], left {s.D.P(0).MonstersOnField.Count()}");
+            }
+        });
+        T("Rod of Silence - Kay'est: CPU never clears its own Equip Spell", c =>
+        {
+            // 2026-12-05: Kay'est now destroys the other Equip Spells on its monster: the CPU's target pick must skip
+            // a monster carrying its own Axe while another one is there
+            foreach (var brain in new[] { Brain.Classic, Brain.Plus })
+            {
+                var s = new Sc(new[] { Elf, Elf, Elf, Elf, Elf, Elf }, new[] { "Rod of Silence - Kay'est", "Dark Magician", "Axe of Despair", "Mystical Elf", Elf, Elf }, classic: false);
+                var dm = Put(s, 1, "Dark Magician");
+                var axe = s.D.P(1).Hand.First(x => x.Name == "Axe of Despair");
+                s.D.Place(axe, 1, Loc.Spell); axe.FaceUp = true; s.D.Equip(axe, dm).GetAwaiter().GetResult();
+                Put(s, 1, "Mystical Elf");
+                s.EndTurn();
+                s.Do(Act.Activate, "Rod of Silence - Kay'est");
+                var p = s.D.Pending!;
+                c(p.Kind == Ask.Pick && p.Options.Any(o => o.Card == dm), $"{brain}: target prompt offers Dark Magician");
+                var pick = p.Options[new Ai(1, 1, brain).Decide(s.D).Picks[0]].Card;
+                c(pick?.Name == "Mystical Elf", $"{brain}: Kay'est aimed at {pick?.Name}, not the Axe-equipped Dark Magician");
+            }
+        });
+        T("Yami", c =>
+        {
+            // 2026-12-04 report: the CPU replaced its face-up Field Spell with another copy of the same one
+            foreach (var brain in new[] { Brain.Classic, Brain.Plus, Brain.Seer })
+            {
+                var s = new Sc(new[] { Elf, Elf, Elf, Elf, Elf, Elf, Elf, Elf }, new[] { "Yami", "Yami", "Ryu-Kishin Powered", Elf, Elf, Elf, Elf, Elf }, classic: false);
+                s.EndTurn(); s.CpuPlays(brain == Brain.Seer ? Ai.ForLevel(1, 1, 7) : new Ai(1, 1, brain));
+                s.EndTurn(); s.CpuPlays(brain == Brain.Seer ? Ai.ForLevel(1, 2, 7) : new Ai(1, 2, brain));
+                c(s.D.P(1).FieldZone?.Name == "Yami" && s.D.P(1).Grave.All(x => x.Name != "Yami"), $"{brain}: Yami up, none in the GY [{string.Join(",", s.D.P(1).Grave.Select(x => x.Name))}]");
+            }
+        });
+        T("Soul Exchange", c =>
+        {
+            // 2026-12-04 sweep: Kaiba held Soul Exchange + Thunder Dragon (1 Tribute) on an empty field turn after turn
+            var s = new Sc(new[] { Neo, Elf, Elf, Elf, Elf, Elf }, new[] { "Soul Exchange", "Thunder Dragon", "Thunder Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon" }, classic: false);
+            s.Do(Act.Summon, Neo).PassAll().EndTurn();
+            s.CpuPlays(new Ai(1, 1, Brain.Plus));
+            c(s.D.P(1).MonstersOnField.Any(m => m.Name == "Thunder Dragon") && s.D.P(0).MonstersOnField.Count() == 0, $"CPU: [{string.Join(",", s.D.P(1).MonstersOnField.Select(m => m.Name))}] vs [{string.Join(",", s.D.P(0).MonstersOnField.Select(m => m.Name))}]");
+            // 2026-12-05 review: not for a monster it can't Normal Summon (a Ritual: Hungry Burger)
+            var r = new Sc(new[] { Neo, Elf, Elf, Elf, Elf, Elf }, new[] { "Soul Exchange", "Hungry Burger", "Hungry Burger", "Hungry Burger", "Hungry Burger", "Hungry Burger" }, classic: false);
+            r.Do(Act.Summon, Neo).PassAll().EndTurn();
+            r.CpuPlays(new Ai(1, 1, Brain.Plus));
+            c(r.D.P(1).Grave.All(x => x.Name != "Soul Exchange"), $"Ritual in hand: Soul Exchange kept [{string.Join(",", r.D.P(1).Grave.Select(x => x.Name))}]");
+        });
+
+        T("Castle Walls", c =>
+        {
+            // 2026-12-04 report: the CPU used Castle Walls on its own Attack Position monster. +DEF only helps a Defense
+            // Position monster: that is the target, and with none the card is not worth activating.
+            foreach (bool wall in new[] { true, false })
+            {
+                var s = new Sc(new[] { Elf, Elf, Elf, Elf, Elf, Elf, Elf, Elf }, new[] { "Castle Walls", Neo, "Kuriboh", Elf, Elf, Elf, Elf, Elf }, classic: false);
+                s.EndTurn().Do(Act.SetSpell, "Castle Walls").EndTurn();
+                Put(s, 1, Neo);
+                if (wall) { var k = Put(s, 1, "Kuriboh"); k.FaceUp = true; k.Defense = true; }
+                s.EndTurn();
+                var ai = new Ai(1, 1, Brain.Plus);
+                if (!wall)
+                {
+                    var m = s.D.Pending!;
+                    int pick = ai.Decide(s.D).Picks[0];
+                    c(m.Options[pick].Card?.Name != "Castle Walls", $"no Defense monster: not activated ({m.Options[pick]})");
+                    continue;
+                }
+                s.Do(Act.Activate, "Castle Walls");
+                var pr = s.D.Pending!;
+                c(pr.Kind == Ask.Pick && pr.Options[ai.Decide(s.D).Picks[0]].Card?.Name == "Kuriboh", $"target: {(pr.Kind == Ask.Pick ? pr.Options[ai.Decide(s.D).Picks[0]].Card?.Name : pr.Kind.ToString())}");
+            }
+        });
         Console.WriteLine($"labtest: {ok}/{total} cards pass");
         return fails == 0 ? 0 : 1;
     }

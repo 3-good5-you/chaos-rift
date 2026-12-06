@@ -6,7 +6,7 @@ namespace PoC.Game.UI;
 /// Signature card effects in real duels (locked in the FX Lab, 2026-11-13; the effects live in
 /// DuelField.FxLab.Batch6.cs and DuelField.SignatureFx.cs). Play hooks them in where the plain effect would have played:
 /// summons (the three Gods with their tributes taken by lightning, Dark Magician, Blue-Eyes, Red-Eyes, the Envoys,
-/// Jinzo), cards destroyed by a card's effect (Feather Duster, MST, Dark Hole, Raigeki, Heavy Storm, Trap Hole, Ring of
+/// Jinzo, and from 2.5 Summoned Skull, Dark Magician Girl and Elemental HERO Neos), cards destroyed by a card's effect (Feather Duster, MST, Dark Hole, Raigeki, Heavy Storm, Trap Hole, Ring of
 /// Destruction, Torrential Tribute, Mirror Force, Time Wizard), and moments inside a card's resolution, before the
 /// cards move (Change of Heart, Brain Control, Monster Reborn, Pot of Greed, Magic Cylinder, Negate Attack, Swords of
 /// Revealing Light), plus every banished card (phase out).
@@ -28,6 +28,10 @@ public partial class DuelField
         ["Black Luster Soldier - Envoy of the Beginning"] = (f, v, at) => f.ChaosOn(v, at),
         ["Chaos Emperor Dragon - Envoy of the End"] = (f, v, at) => f.ChaosOn(v, at),
         ["Jinzo"] = (f, v, at) => f.JinzoOn(v, at),
+        // locked 2026-12-05 (FX Lab "summons", DuelField.FxLab.Summons.cs)
+        ["Summoned Skull"] = (f, v, at) => f.SkullMist(v, at),
+        ["Dark Magician Girl"] = (f, v, at) => f.DmgRibbons(v, at),
+        ["Elemental HERO Neos"] = (f, v, at) => f.NeosAurora(v, at),
     };
 
     readonly HashSet<int> sigShown = new();   // summons already shown by a resolution's own effect (Monster Reborn)
@@ -149,7 +153,9 @@ public partial class DuelField
     async Task<(bool Shown, Action? Then)> SigBefore(Step s)
     {
         var e = s.Ev; var by = s.By;
-        if (by == null) byShown = -1;
+        // a new activation of that card may play its moment again; a FLIP effect run inside the resolution (no By) must
+        // not reset it, or the moment plays twice (Swords flipping Man-Eater Bug, 2026-12-05)
+        if (e is { Kind: EvKind.Activated, Card: { } ac } && ac.Uid == byShown) byShown = -1;
         View? V(Card? c) => c != null && views.TryGetValue(c.Uid, out var v) ? v : null;
         // a banished card phases out where it was, and a cold orb takes it to its owner's pile
         if (e is { Kind: EvKind.Banished, Card: { } bc } && V(bc) is { } bv && bv.S.Loc is not (Loc.Banished or Loc.None or Loc.Deck or Loc.Extra)
@@ -219,7 +225,7 @@ public partial class DuelField
                 liveMove = Is(Act.Activate, card); break;
             case "Dark Hole" or "Raigeki" or "Swords of Revealing Light":
                 foreach (var n in new[] { "Gaia The Fierce Knight", "Battle Ox" }) SandboxPut(CardDb.Shared.Named(n), 1, "ATTACK");
-                SandboxPut(CardDb.Shared.Named("Mystical Elf"), 1, "SET MONSTER");
+                SandboxPut(CardDb.Shared.Named(card == "Swords of Revealing Light" ? "Man-Eater Bug" : "Mystical Elf"), 1, "SET MONSTER");   // Swords flips it: its FLIP effect runs inside the resolution
                 if (card == "Dark Hole") SandboxPut(CardDb.Shared.Named("Celtic Guardian"), 0, "ATTACK");
                 liveMove = Is(Act.Activate, card); break;
             case "Pot of Greed" or "Card Destruction":
