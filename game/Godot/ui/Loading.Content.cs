@@ -43,12 +43,13 @@ public partial class Loading
         ContentSay(Lang.Tr("Downloading the game data..."), null);
         bar!.Size = new Vector2(0, 2);
         double tLast = Time.GetTicksMsec() / 1000.0, speed = 0;
-        long nLast = 0;
+        long nLast = -1;   // the first report sets it: a resumed download starts at what is already on disk
         Updater.GetContent(this, (n, all) =>
         {
             if (!IsInstanceValid(this)) return;
             double now = Time.GetTicksMsec() / 1000.0;
-            if (now - tLast >= 1) { double s = (n - nLast) / (now - tLast); speed = speed == 0 ? s : speed * 0.7 + s * 0.3; tLast = now; nLast = n; }   // smoothed bytes/s
+            if (nLast < 0 || n < nLast) { nLast = n; tLast = now; }   // start, or a failed piece asked again
+            else if (now - tLast >= 1) { double s = (n - nLast) / (now - tLast); speed = speed == 0 ? s : speed * 0.7 + s * 0.3; tLast = now; nLast = n; }   // smoothed bytes/s
             string mb(long b) => (b / 1048576.0).ToString("0");
             var line = all > 0 ? $"{mb(n)} / {mb(all)} MB" : $"{mb(n)} MB";
             if (speed > 0) line += $"   ·   {speed / 1048576.0:0.0} MB/s";

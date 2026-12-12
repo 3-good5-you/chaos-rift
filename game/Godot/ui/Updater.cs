@@ -31,6 +31,7 @@ public static class Updater
     static bool asked;
 
     const long SetupUpload = 20408561;   // the windows-setup channel's upload on itch (stable across butler pushes)
+    const long ApkUpload = 21347248;     // the android channel's upload on itch (the APK; same POST link as Setup's)
     /// Patches (2026-11-22): off the itch page (a patch alone is no game, and itch gives no link to a hidden upload), on the
     /// public code repo's newest GitHub release instead: patch.txt ("<version> base <base version>") + one file per
     /// platform, always under the same names (publish/itch/push.ps1 -Base makes the release). Plain file downloads, not
@@ -63,16 +64,59 @@ public static class Updater
 
     /// Android first start: the content pack into the game's storage (a .part first, renamed when whole). Older
     /// packs are deleted once the new one is in.
+    /// Resumable (2026-12-12, players: slow, stalls, starts over after a failure): the pack comes in 16 MB pieces
+    /// (Range requests) appended to the .part, which is kept on a failure, so TRY AGAIN or the next start goes on from
+    /// where it stopped. A piece that fails or stalls (Get) is asked again 5 times (2-32 s apart) before the player
+    /// sees TRY AGAIN. Every piece asks github.com again, so its hour-long signed file link never runs out.
     public static void GetContent(Node host, Action<long, long> progress, Action<string?> done)
     {
-        var part = ContentFile + ".part";
-        Fetch(host, Test ? TestServer + "ChaosRift-Android-Content.pck" : string.Format(ContentUrl, ContentVersion), part, progress, why =>
+        string part = ContentFile + ".part", piece = part + ".piece";
+        var url = Test ? TestServer + "ChaosRift-Android-Content.pck" : string.Format(ContentUrl, ContentVersion);
+        long total = -1;
+        int fails = 0;
+        void Next()
         {
-            if (why != null) { try { File.Delete(part); } catch { } done(why); return; }
+            if (!GodotObject.IsInstanceValid(host)) return;
+            long have = File.Exists(part) ? new FileInfo(part).Length : 0;
+            if (total > 0 && have == total) { Finish(); return; }
+            Get(host, url, piece, new[] { $"Range: bytes={have}-{have + (16 << 20) - 1}" }, (n, _) => progress(have + n, total), (why, code, headers) =>
+            {
+                if (!GodotObject.IsInstanceValid(host)) return;
+                // Content-Range "bytes <from>-<to>/<size>" (206), or "bytes */<size>" (416: nothing left past `have`)
+                var range = headers.FirstOrDefault(h => h.StartsWith("Content-Range:", StringComparison.OrdinalIgnoreCase));
+                long size = range != null && long.TryParse(range[(range.LastIndexOf('/') + 1)..].Trim(), out var s) ? s : -1;
+                if (why == null && code == 206 && size > 0 && range!.Contains($" {have}-"))
+                {
+                    total = size;
+                    using (var to = new FileStream(part, FileMode.Append)) using (var from = File.OpenRead(piece)) from.CopyTo(to);
+                    fails = 0;
+                    Next();
+                    return;
+                }
+                if (why == null && code == 200 && new FileInfo(piece).Length > 0)   // the host sent the whole file, not the piece
+                {
+                    File.Move(piece, part, true);
+                    total = new FileInfo(part).Length;
+                    Next();
+                    return;
+                }
+                if (why == null && code == 416) { if (size == have) { Finish(); return; } File.Delete(part); }   // the .part is not this pack: start over
+                try { File.Delete(piece); } catch { }
+                why ??= $"download: {code}";
+                if (++fails > 5) { fails = 0; done(why); return; }
+                GD.PrintErr($"content: {why}, again in {1 << fails} s");
+                host.GetTree().CreateTimer(1 << fails).Timeout += Next;
+            });
+        }
+        void Finish()
+        {
+            try { File.Delete(piece); } catch { }
             File.Move(part, ContentFile, true);
-            foreach (var old in Directory.GetFiles(OS.GetUserDataDir(), "content-*.pck")) if (old != ContentFile) try { File.Delete(old); } catch { }
+            foreach (var old in Directory.GetFiles(OS.GetUserDataDir(), "content-*"))
+                if (old != ContentFile) try { File.Delete(old); } catch { }   // older packs and their .part files
             done(null);
-        });
+        }
+        Next();
     }
 
     /// The version of the main .pck (project.godot application/config/version at export).
@@ -86,6 +130,7 @@ public static class Updater
         // replaceFiles false: the content pack also carries the export's code and project files (Godot adds them to every
         // Android pack); the APK's own, newer ones must stay
         if (Android && File.Exists(ContentFile) && !ProjectSettings.LoadResourcePack(ContentFile, false)) GD.PrintErr("update: could not load " + ContentFile);
+        if (Android) try { File.Delete(ApkFile); } catch { }   // an APK update, installed (or given up) by now
         string json = Path.Combine(PackDir, "patch.json"), pck = Path.Combine(PackDir, "patch.pck");
         if (OS.HasFeature("editor") || !File.Exists(json)) return;
         var d = Json.ParseString(File.ReadAllText(json));
@@ -97,10 +142,15 @@ public static class Updater
     }
 
     static string? patch;   // the patch file to take (PatchFile), when the check found one that fits this install
+    static bool apk;        // Android: the itch android channel holds a newer APK than this install
 
-    /// The game can update itself here: a patch fits this install, or Windows with Setup.exe's install.
-    public static bool CanInstall => !OS.HasFeature("editor") && (patch != null || Windows && File.Exists(Path.Combine(GameDir, "uninstall.exe")));
-    /// Android: a new APK (code changed) is installed from the itch page; only patches install in the game.
+    /// The game can update itself here: a patch fits this install, Windows with Setup.exe's install, or a newer APK.
+    public static bool CanInstall => !OS.HasFeature("editor") && (patch != null || apk || Windows && File.Exists(Path.Combine(GameDir, "uninstall.exe")));
+    /// Android APK update (2026-12-12, 2.6.1 sent players to the itch page): the game downloads the new APK from itch
+    /// into its storage and opens it (OS.ShellOpen gives Android a FileProvider link); Android's installer asks to
+    /// update (the first time, to allow Chaos Rift to install apps) and keeps the save. Needs the export's
+    /// REQUEST_INSTALL_PACKAGES permission and the same signing key. The APK is deleted at the next start.
+    static string ApkFile => Path.Combine(OS.GetUserDataDir(), "ChaosRift-Update.apk");
 
     /// Downloads the update (reporting "x / y MB"), installs it and restarts the game. `failed(why)` on any error.
     public static void Install(Node host, Action<string> progress, Action<string> failed)
@@ -116,13 +166,21 @@ public static class Updater
             });
             return;
         }
-        Itch(host, $"{Page}/file/{SetupUpload}?source=game_download", true, (result, code, body) =>
+        Itch(host, $"{Page}/file/{(Android ? ApkUpload : SetupUpload)}?source=game_download", true, (result, code, body) =>
         {
             var json = result == (long)HttpRequest.Result.Success && code == 200 ? Json.ParseString(System.Text.Encoding.UTF8.GetString(body)) : default;
             if (json.VariantType != Variant.Type.Dictionary || !json.AsGodotDictionary().TryGetValue("url", out var url)) { failed($"link: {(HttpRequest.Result)result} {code}"); return; }
-            Download(host, url.AsString(), false, progress, failed);
+            if (Android) InstallApk(host, url.AsString(), progress, failed); else Download(host, url.AsString(), false, progress, failed);
         });
     }
+
+    static void InstallApk(Node host, string url, Action<string> progress, Action<string> failed) =>
+        Fetch(host, url, ApkFile, (n, all) => progress(all > 0 ? Lang.F("Downloading the update...  {0} / {1} MB", n >> 20, all >> 20) : "Downloading the update..."), why =>
+        {
+            if (why != null) { failed(why); return; }
+            if (OS.ShellOpen(ApkFile) != Error.Ok) { failed("could not open the installer"); return; }
+            progress(Lang.Tr("Tap INSTALL in Android's window to finish the update."));
+        });
 
     /// `url` to a temp file, then: Windows runs it as Setup (--update), Mac / Linux unpack it over the game (`unpack`); restart.
     static void Download(Node host, string url, bool unpack, Action<string> progress, Action<string> failed)
@@ -150,21 +208,35 @@ public static class Updater
 
     /// `url` to the file `path`, reporting (bytes so far, total or -1) 4 times a second; `done(null)` when it is all
     /// there, else `done(why)`.
-    static void Fetch(Node host, string url, string path, Action<long, long> progress, Action<string?> done)
+    static void Fetch(Node host, string url, string path, Action<long, long> progress, Action<string?> done) =>
+        Get(host, url, path, System.Array.Empty<string>(), progress, (why, code, _) =>
+            done(why ?? (code != 200 || !File.Exists(path) || new FileInfo(path).Length == 0 ? $"download: {code}" : null)));
+
+    /// One request, its body into `path`. `done(why or null, HTTP code, headers)`; `why` when the connection failed,
+    /// the body came short, or no byte came for 20 s (2026-12-12: a phone's stalled download hung for good, no error).
+    static void Get(Node host, string url, string path, string[] headers, Action<long, long> progress, Action<string?, long, string[]> done)
     {
         var get = new HttpRequest { DownloadFile = path, DownloadChunkSize = 1 << 20, AcceptGZip = false };   // no gzip: a compressed reply has no known size (no progress)   // follows GitHub's redirect to its file host
         host.AddChild(get);
         var tick = new Godot.Timer { WaitTime = 0.25, Autostart = true };
         host.AddChild(tick);
-        tick.Timeout += () => progress(get.GetDownloadedBytes(), get.GetBodySize());
-        get.RequestCompleted += (r2, c2, h2, b2) =>
+        long last = -1;
+        ulong since = Time.GetTicksMsec();
+        bool over = false;
+        void End(string? why, long code, string[] h) { if (over) return; over = true; tick.QueueFree(); get.QueueFree(); done(why, code, h); }
+        tick.Timeout += () =>
+        {
+            long n = get.GetDownloadedBytes();
+            progress(n, get.GetBodySize());
+            if (n != last) { last = n; since = Time.GetTicksMsec(); }
+            else if (Time.GetTicksMsec() - since > 20_000) { get.CancelRequest(); End("download: no data for 20 s", 0, System.Array.Empty<string>()); }
+        };
+        get.RequestCompleted += (r, c, h, _) =>
         {
             long all = get.GetBodySize(), got = File.Exists(path) ? new FileInfo(path).Length : 0;
-            tick.QueueFree(); get.QueueFree();
-            if (r2 != (long)HttpRequest.Result.Success || c2 != 200 || got == 0 || all > 0 && got != all) { done($"download: {(HttpRequest.Result)r2} {c2}"); return; }
-            done(null);
+            End(r != (long)HttpRequest.Result.Success ? $"download: {(HttpRequest.Result)r} {c}" : all > 0 && got != all ? $"download: {got} of {all} bytes" : null, c, h);
         };
-        if (get.Request(url) is var e2 and not Error.Ok) { tick.QueueFree(); get.QueueFree(); done($"download: {e2}"); }
+        if (get.Request(url, headers) is var e and not Error.Ok) End($"download: {e}", 0, System.Array.Empty<string>());
     }
 
     /// One request to itch; on 429 it waits 3, 6, 12, then 24 s and asks again. `done(result, code, body)`.
@@ -227,13 +299,15 @@ public static class Updater
     {
         if (OS.HasFeature("editor")) { done(""); return; }
         patch = null;
+        apk = false;
         var plat = Android ? "android" : Mac ? "mac" : OS.GetName() == "Linux" ? "linux" : "windows";
         LatestOn(host, plat == "windows" ? "windows-setup" : plat, full => Itch(host, Patches + "patch.txt", false, (result, code, body) =>
         {
             string? small = result == (long)HttpRequest.Result.Success && code == 200 ? System.Text.Encoding.UTF8.GetString(body).Trim() : null;
             string? best = full != null && Newer(full, Current) ? full : null;
+            apk = Android && best != null;   // the patch below wins when it is as new
             // "<version> base <base version>": only for the install it was made against, and only when it is the newest
-            if (small?.Split(" base ") is [var v, var b] && b == Base && Newer(v, Current) && (best == null || !Newer(best, v))) { patch = PatchFile[plat]; best = v; }
+            if (small?.Split(" base ") is [var v, var b] && b == Base && Newer(v, Current) && (best == null || !Newer(best, v))) { patch = PatchFile[plat]; best = v; apk = false; }
             // reached = itch or the patch host answered (Android has no itch channel yet: its patch host alone counts)
             done(best ?? (full == null && small == null ? null : ""));
         }));
