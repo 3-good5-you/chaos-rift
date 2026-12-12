@@ -180,6 +180,8 @@ public abstract partial class RiftMenu
 		ulong t0 = 0;
 		double touchAt = -1;
 		Control? carry = null;
+		// like Click: an Ignore control (Card()'s root) never gets GuiInput (2.6.3: Pack Duel prize cards untappable on a phone)
+		if (c.MouseFilter == Control.MouseFilterEnum.Ignore) c.MouseFilter = Control.MouseFilterEnum.Pass;
 		c.GuiInput += e =>
 		{
 			if (TouchInput.On && hold != null && e is InputEventMouseMotion { ButtonMask: 0 } && TouchInput.Down && touchAt != TouchInput.LastTouch)
