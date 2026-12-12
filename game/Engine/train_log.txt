@@ -1,0 +1,16 @@
+2026-10-30 01:42 training loop start: 6 h, 1200 duels a round
+2026-10-30 02:49 round 1: new model vs best 49.3% -> dropped (66 min); weights -0.036 0.149 0.112 -0.583 0.160 0.116 -0.013 -0.001 0.122 0.195 0.245 0.591 -3.096; top holds: Mirror Force, Magic-Arm Shield, Snatch Steal, Change of Heart, Widespread Ruin
+2026-10-30 03:55 round 2: new model vs best 46.3% -> dropped (66 min); weights 0.003 0.210 0.077 -0.371 0.212 0.067 -0.116 0.095 0.030 0.207 0.260 0.513 -4.344; top holds: Magic-Arm Shield, Snatch Steal, Mirror Force, Change of Heart, Widespread Ruin
+2026-10-30 05:01 round 3: new model vs best 48.7% -> dropped (66 min); weights -0.012 0.202 0.109 -0.215 0.149 0.100 -0.023 0.089 0.097 0.160 0.196 0.246 -4.076; top holds: Snatch Steal, Mirror Force, Magic-Arm Shield, Change of Heart, Widespread Ruin
+2026-10-30 05:59 round 4: new model vs best 45.7% -> dropped (58 min); weights -0.015 0.225 0.129 -0.245 0.154 0.054 -0.036 0.081 0.251 0.273 0.225 0.286 -2.093; top holds: Magic-Arm Shield, Mirror Force, Snatch Steal, Change of Heart, Widespread Ruin
+2026-10-30 07:03 round 5: new model vs best 52.0% -> KEPT (64 min); weights -0.010 0.179 0.097 0.187 0.151 0.157 -0.029 0.107 0.162 0.179 0.241 0.473 -3.797; top holds: Magic-Arm Shield, Snatch Steal, Mirror Force, Change of Heart, Widespread Ruin
+2026-10-30 08:03 round 6: new model vs best 51.7% -> KEPT (60 min); weights -0.037 0.199 0.138 0.035 0.055 0.205 0.105 0.117 -0.021 0.160 0.146 0.488 -4.075; top holds: Magic-Arm Shield, Snatch Steal, Mirror Force, Change of Heart, Widespread Ruin
+2026-10-30 08:03 training loop done
+2026-11-16 14:19 training loop start: 2 h, 1200 duels a round
+2026-11-16 14:36 round 1: new model vs best 49.3% -> dropped (17 min); weights -0.035 0.184 0.111 -0.491 0.187 0.099 -0.064 0.030 0.141 0.151 0.348 0.128 -3.861; top holds: Magic-Arm Shield, Mirror Force, Mind Control, Change of Heart, Snatch Steal
+2026-11-16 14:50 round 2: new model vs best 49.7% -> dropped (14 min); weights -0.050 0.262 0.173 -0.006 0.090 0.080 0.005 0.148 0.161 0.227 0.216 0.110 -3.142; top holds: Snatch Steal, Double Magical Arm Bind, Mirror Force, Magic-Arm Shield, Widespread Ruin
+2026-11-16 15:06 round 3: new model vs best 48.0% -> dropped (16 min); weights -0.058 0.270 0.196 0.256 0.061 0.154 -0.014 0.242 0.235 0.238 0.198 -0.010 -3.770; top holds: Snatch Steal, Magic-Arm Shield, Mirror Force, Brain Control, Change of Heart
+2026-11-16 15:31 round 4: new model vs best 49.3% -> dropped (24 min); weights -0.030 0.226 0.139 0.036 0.088 0.157 0.020 0.164 0.164 0.131 0.250 0.243 -2.910; top holds: Attack Guidance Armor, Magic-Arm Shield, Snatch Steal, Clay Charge, Widespread Ruin
+2026-11-16 16:01 round 5: new model vs best 44.3% -> dropped (30 min); weights -0.064 0.223 0.170 -0.051 0.198 0.022 -0.024 0.193 0.229 0.243 0.290 0.274 -3.883; top holds: Nutrient Z, The Flute of Summoning Dragon, Magic-Arm Shield, Snatch Steal, Mirror Force
+2026-11-16 16:20 round 6: new model vs best 50.0% -> dropped (20 min); weights -0.078 0.183 0.195 0.055 0.050 0.212 0.117 0.243 0.335 0.126 0.265 0.105 -3.366; top holds: Magic-Arm Shield, Widespread Ruin, Mind Control, Snatch Steal, Mirror Force
+2026-11-16 16:20 training loop done

@@ -16,10 +16,10 @@ files and patch.json {version, base}). Patches are cumulative from the base, so 
   ChaosRift-<v>-Patch-Mac.zip      paths inside Chaos Rift.app; the game unpacks it itself
   ChaosRift-<v>-Patch-Linux.zip    paths inside the game folder; the game unpacks it itself
 """
-import filecmp, glob, json, os, re, shutil, subprocess, sys, zipfile, stat
+import filecmp, glob, json, os, re, shutil, subprocess, sys, tempfile, zipfile, stat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-GODOT = r"C:\Users\norma\tools\godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
+GODOT = r"C:\Users\norma\tools\godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe"   # not _console: see godot()
 NAME = "Chaos Rift"
 APP = "Yu-Gi-Oh! Chaos Rift"
 FILE = "ChaosRift"   # release file prefix
@@ -32,15 +32,33 @@ def run(*args, **kw):
     subprocess.run(args, check=True, **kw)
 
 
+def godot(*args):
+    """Godot headless on the project: (exit code, output). The output goes to a file and we wait for the process, never
+    for its pipes: an export starts adb (the editor's Android plugin), adb inherits Godot's handles and outlives it, so a
+    pipe never closed and the _console wrapper hung ~25 min after the Mac export (2.6.0, 2026-12-12)."""
+    print(">", GODOT, "--headless --path", PROJ, *args, flush=True)
+    with tempfile.TemporaryFile() as log:
+        code = subprocess.Popen([GODOT, "--headless", "--path", PROJ, *args], stdout=log, stderr=subprocess.STDOUT,
+                                stdin=subprocess.DEVNULL).wait()
+        log.seek(0)
+        out = log.read().decode("utf-8", "replace")
+    print(out, flush=True)
+    return code, out
+
+
+def export_release(preset, target):
+    code, _ = godot("--export-release", preset, target)
+    if code: sys.exit(f"export failed ({code}): {preset}")
+
+
 def export(out, ver):
-    proj = PROJ
     win, mac, lin = (os.path.join(out, "build", p) for p in ("windows", "mac", "linux"))
     for d in (win, mac, lin):
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(d)
-    run(GODOT, "--headless", "--path", proj, "--export-release", "Windows Desktop", os.path.join(win, NAME + ".exe"))
-    run(GODOT, "--headless", "--path", proj, "--export-release", "macOS", os.path.join(mac, NAME + ".zip"))
-    if LINUX: run(GODOT, "--headless", "--path", proj, "--export-release", "Linux", os.path.join(lin, FILE + ".x86_64"))
+    export_release("Windows Desktop", os.path.join(win, NAME + ".exe"))
+    export_release("macOS", os.path.join(mac, NAME + ".zip"))
+    if LINUX: export_release("Linux", os.path.join(lin, FILE + ".x86_64"))
     else: print("! no Linux export templates: skipping Linux")
     return win, os.path.join(mac, NAME + ".zip"), lin if LINUX else None
 
@@ -49,13 +67,12 @@ def export(out, ver):
 
 def patch_pck(preset, base_pck, target):
     """Godot's --export-patch: the resources that differ from the base release's pack. None when none do."""
-    r = subprocess.run([GODOT, "--headless", "--path", PROJ, "--export-patch", preset, target, "--patches", base_pck],
-                       capture_output=True, text=True, errors="replace")
-    if r.returncode == 0 and os.path.exists(target): return target
-    if "No files or changes to export" in r.stdout + r.stderr:
+    code, out = godot("--export-patch", preset, target, "--patches", base_pck)
+    if code == 0 and os.path.exists(target): return target
+    if "No files or changes to export" in out:
         if os.path.exists(target): os.remove(target)
         return None
-    sys.exit(r.stdout[-4000:] + r.stderr[-4000:] + "\npatch export failed: " + preset)
+    sys.exit(out[-4000:] + "\npatch export failed: " + preset)
 
 
 def folder_changes(new, old):

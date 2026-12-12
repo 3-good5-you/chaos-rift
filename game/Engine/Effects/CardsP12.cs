@@ -288,18 +288,24 @@ public static partial class Scripts
                     int n = x.Self.Inc("futurestandby");
                     if (n == 1)
                     {
-                        var f = await x.Pick(x.My.Extra.Where(f => f.Data.IsFusion), "Show which Fusion Monster?");
+                        // Only a Fusion whose listed materials are all in the Deck (no substitutes): showing Cyber End Dragon
+                        // with 1 Cyber Dragon left sent that 1 and still Summoned it (CPU Zane, 2026-12-12).
+                        List<Mat>? Sendable(Card f) => x.D.Recipes(f).FirstOrDefault(r => x.D.Completable(r, 0, x.My.Deck.ToList(), true));
+                        var f = await x.Pick(x.My.Extra.Where(f => f.Data.IsFusion && Sendable(f) != null), "Show which Fusion Monster?");
                         if (f == null) return;
                         x.D.Reveal(x.Opp, f);
                         x.Self.Vars["futureidx"] = f.Data.Idx + 1;
-                        var mats = x.D.Recipes(f).FirstOrDefault() ?? new();
+                        var mats = Sendable(f)!;
                         var used = new List<Card>();
-                        foreach (var m in mats)
+                        // each pick leaves the materials still to come sendable (a Machine pick may not take the only Cyber Dragon)
+                        bool Leaves(int i, Card c) => x.D.Completable(mats, i + 1, x.My.Deck.Where(d => d != c && !used.Contains(d)).ToList(), true);
+                        for (int i = 0; i < mats.Count; i++)
                         {
-                            var c = await x.Pick(x.My.Deck.Where(c => !used.Contains(c) && m.Ok(c)), $"Send {m.Label} from your Deck to the GY");
+                            var m = mats[i];
+                            var c = await x.Pick(x.My.Deck.Where(c => !used.Contains(c) && m.Ok(c) && Leaves(i, c)), $"Send {m.Label} from your Deck to the GY");
                             if (c != null) used.Add(c);
                             // "1+" (Chimeratech Overdragon): as many more as you like.
-                            while (c != null && m.More && (c = await x.Pick(x.My.Deck.Where(d => !used.Contains(d) && m.Ok(d)), $"Send more {m.Label}? Pick none to stop", optional: true)) != null) used.Add(c);
+                            while (c != null && m.More && (c = await x.Pick(x.My.Deck.Where(d => !used.Contains(d) && m.Ok(d) && Leaves(i, d)), $"Send more {m.Label}? Pick none to stop", optional: true)) != null) used.Add(c);
                         }
                         x.Self.Vars["futuremats"] = used.Count;
                         foreach (var c in used) await x.D.ToGrave(c, x.Self);
@@ -311,7 +317,11 @@ public static partial class Scripts
                         var f = x.My.Extra.FirstOrDefault(c => c.Name == name && x.D.CanSpecialSummon(c, x.Me, SummonKind.Fusion, x.Self));
                         if (f == null) return;
                         f.Vars["matcount"] = x.Self.Var("futuremats");   // before the Summon: Overdragon's ATK is 800 x materials sent
-                        if (await x.D.SpecialSummon(f, x.Me, await x.D.ChoosePosition(x.Me, f), kind: SummonKind.Fusion, by: x.Self)) Tie(x, f);
+                        if (!await x.D.SpecialSummon(f, x.Me, await x.D.ChoosePosition(x.Me, f), kind: SummonKind.Fusion, by: x.Self)) return;
+                        // Official ruling: Chimeratech Overdragon Summoned this way sends this card to the GY on arrival, before
+                        // the link exists; this card left the field, so its target is destroyed (Overdragon survived, 2026-12-12).
+                        if (x.Self.OnField) Tie(x, f);
+                        else if (f.Loc == Loc.Monster) await x.D.Destroy(f, x.Self);
                     }
                 }
                 if (e.Is(EvKind.LeftField, x.Self) && TiedMonster(x) is { Loc: Loc.Monster } t) { x.D.Flags.Remove($"tie{x.Self.Uid}"); await x.D.Destroy(t, x.Self); }

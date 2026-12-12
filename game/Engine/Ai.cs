@@ -650,6 +650,11 @@ public sealed partial class Ai
     bool GenericSpellOk(Duel d, Card c)
     {
         var does = Does(d, c);
+        // Future Fusion: the original planner has no entry for it, so Classic never played it (review 2026-12-12). Only this
+        // kind (no cost, nothing to lose): OffSide already drops one with nothing it could make. Classic-only on purpose:
+        // PlusSpellOk asks this first, and Plus has its own rules for Fusion Spells (a wider "Fusion Summon" match here made
+        // Classic pay half its LP for Cybernetic Fusion Support and Plus skip its LP-cost hold).
+        if (does == null && FutureFusion(c) && Brain == Brain.Classic) return Me(d).FreeMonsterZones > 0;
         if (does == null) return false;
         var opp = Opp(d); var mine = Me(d);
         // Equip Spells outside the original list: boosts go on our face-up monster, weakeners on theirs (every brain).
@@ -1072,6 +1077,8 @@ public sealed partial class Ai
     /// targetsides run found Legendary Sword / Dark Energy / Salamandra on the player's monsters, Book of Moon, Nobleman
     /// of Crossout, Shrink and Ring of Destruction on the CPU's own). Boosts need a face-up monster of ours that fits
     /// the "A Warrior-Type / FIRE monster" line; harm needs one of theirs.
+    static bool FutureFusion(Card c) => c.Data.Desc.Contains("Fusion Materials listed on it from your Main Deck", StringComparison.OrdinalIgnoreCase);
+
     bool OffSide(Duel d, Card c)
     {
         if (c.Data.IsMonster) return false;
@@ -1079,6 +1086,12 @@ public sealed partial class Ai
         // the same Field Spell over our own face-up copy: it only sends the first one to the GY (user 2026-12-04, every brain)
         if (c.Data.Is("Field") && c.Loc != Loc.Field && Me(d).FieldZone is { FaceUp: true } fz && fz.Name == c.Name) return true;
         var t = c.Data.Desc.ToLowerInvariant();
+        // "send the Fusion Materials listed on it from your Main Deck" (Future Fusion) with no Fusion whose materials are all
+        // in the Deck: it shows nothing and sits in a zone all duel (review 2026-12-12: Plus/Seer played it with 0-1 Cyber Dragon).
+        // A Fusion that sends all our other cards away on its Fusion Summon doesn't count: it sends this card too and is
+        // destroyed with it (Chimeratech Overdragon, official ruling), taking our field along.
+        if (FutureFusion(c) && !Me(d).Extra.Any(f => f.Data.IsFusion && !f.Data.Desc.Contains("send all other cards you control", StringComparison.OrdinalIgnoreCase)
+                && d.Recipes(f).Any(r => d.Completable(r, 0, Me(d).Deck.ToList(), true)))) return true;
         var mine = Me(d).MonstersOnField.Where(m => m.FaceUp && BoostFits(d, c, m));
         if (c.Name is "Reinforcements" or "Castle Walls" or "Rush Recklessly" or "The Reliable Guardian"
             || Has(t,"equipped with this card increases", "equipped monster gains", "monster equipped with this card increases"))

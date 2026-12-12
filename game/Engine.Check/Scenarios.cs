@@ -1040,21 +1040,73 @@ static class Scenarios
             check(s.D.Pending!.Options.Any(o => o.Act == Act.Attack && o.Card?.Name == "Chimeratech Overdragon" && o.Target == null), $"no direct attack: {s.D.Pending}");
         });
 
-        T("Future Fusion Chimeratech: ATK from the materials sent, direct attack deals it", () =>
+        // Review 2026-12-12: Plus/Seer activated Future Fusion with no Fusion its Deck could send the materials for (dead in a
+        // zone all duel); Classic never activated it at all. Every brain: held with 0-1 Cyber Dragon, played with 3. With 1
+        // Cyber Dragon + Protos only Chimeratech Overdragon could be shown, which sends Future Fusion and the CPU's field
+        // away and is destroyed (official ruling): held too (second review).
+        foreach (var brain in new[] { "classic", "plus", "seer" })
+        foreach (ulong seed in new ulong[] { 1, 20 })
+        foreach (int cds in new[] { 0, 1, 3 })
+            T($"CPU {brain} s{seed} Future Fusion with {cds} Cyber Dragon in Deck", () =>
+            {
+                var cpu = new[] { "Future Fusion", Filler, Filler, Filler, Filler }.Concat(Enumerable.Repeat(Filler, 10)).Concat(Enumerable.Repeat("Cyber Dragon", cds)).Concat(new[] { "Proto-Cyber Dragon", "Proto-Cyber Dragon" }).ToArray();
+                var s = new Sc(new[] { Filler }, cpu, classic: false, extra1: new[] { "Cyber End Dragon", "Cyber Twin Dragon", "Chimeratech Overdragon" });
+                var ai = brain == "classic" ? new Ai(1, seed, Brain.Classic) : brain == "plus" ? new Ai(1, seed, Brain.Plus) : Ai.ForLevel(1, seed, 7);
+                var ff = s.D.P(1).Hand.First(c => c.Name == "Future Fusion");
+                s.EndTurn(); s.CpuPlays(ai);
+                if (brain == "seer") check(s.SeerBlind() == null, $"Seer sees the live board: {s.SeerBlind()}");
+                if (cds < 2) { check(ff.Loc == Loc.Hand, $"held with nothing to make (at {ff.Loc})"); return; }
+                check(ff.Loc == Loc.Spell, $"activated with 3 Cyber Dragons (at {ff.Loc})");
+                for (int t = 0; t < 2 && !s.D.Over; t++) { s.EndTurn(); s.CpuPlays(ai); }
+                check(s.D.P(1).MonstersOnField.Any(c => c.Data.IsFusion), $"a Fusion Summoned by its 2nd Standby: {string.Join(",", s.D.P(1).MonstersOnField.Select(c => c.Name))}");
+            });
+
+        // Official ruling (2026-12-12, user): Overdragon Summoned by Future Fusion sends Future Fusion to the GY on arrival, and
+        // Future Fusion leaving the field destroys it.
+        T("Future Fusion Chimeratech: Overdragon sends Future Fusion away and is destroyed", () =>
         {
             var s = new Sc(new[] { "Future Fusion", Filler, Filler, Filler, Filler, "Cyber Dragon", "Cyber Dragon", "Cyber Dragon", "Cyber Dragon" }, new[] { "Change of Heart" }, extra0: new[] { "Chimeratech Overdragon" });
             s.Do(Act.Activate, "Future Fusion").PassAll(); s.EndTurn(); s.EndTurn();
             for (int g = 0; g < 10 && s.D.Pending is { Kind: Ask.Pick } p && p.Options.Any(o => o.Card?.Name is "Chimeratech Overdragon" or "Cyber Dragon"); g++)
                 s.Pick(p.Options.First(o => o.Card != null).Card!.Name);
-            check(s.D.P(0).Grave.Count(c => c.Name == "Cyber Dragon") >= 2, $"2+ Cyber Dragons sent ({s.D.P(0).Grave.Count(c => c.Name == "Cyber Dragon")}) {s.D.Pending}");
+            int sent = s.D.P(0).Grave.Count(c => c.Name == "Cyber Dragon");
+            check(sent >= 2, $"2+ Cyber Dragons sent ({sent}) {s.D.Pending}");
             s.EndTurn(); s.EndTurn();
             s.AttackPos().PassAll();
-            var ch = s.Mon(0, "Chimeratech Overdragon");
-            check(ch != null && s.D.Atk(ch) == 800 * s.D.P(0).Grave.Count(c => c.Name == "Cyber Dragon"), $"ATK 800 x sent ({(ch == null ? -1 : s.D.Atk(ch))}) {s.D.Pending}");
-            s.EndTurn();
-            s.Do(Act.Activate, "Change of Heart").Pick("Chimeratech Overdragon").PassAll();
-            s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Chimeratech Overdragon", "direct").PassAll();
-            check(s.D.P(0).Lp == 8000 - s.D.Atk(ch!), $"direct damage (LP {s.D.P(0).Lp}, ATK {s.D.Atk(ch!)}, loc {ch!.Loc} ctl {ch.Controller}) {s.D.Pending}");
+            var ch = s.D.P(0).Extra.Concat(s.D.P(0).Grave).Concat(s.D.P(0).MonstersOnField).First(c => c.Name == "Chimeratech Overdragon");
+            var ff = s.D.P(0).Grave.Concat(s.D.P(0).FieldCards).First(c => c.Name == "Future Fusion");
+            check(ff.Loc == Loc.Grave, $"Future Fusion sent by Overdragon (at {ff.Loc})");
+            check(ch.Loc == Loc.Grave, $"Overdragon destroyed by Future Fusion leaving (at {ch.Loc}) {s.D.Pending}");
+        });
+        T("Future Fusion Chimeratech: your other cards go too, the opponent's stay", () =>
+        {
+            var s = new Sc(new[] { "Future Fusion", "Mystical Elf", "Mirror Force", Filler, Filler, Filler, Filler, Filler, Filler, "Cyber Dragon", "Cyber Dragon" }, new[] { "Battle Ox" }, extra0: new[] { "Chimeratech Overdragon" });
+            s.Do(Act.Activate, "Future Fusion").PassAll().Do(Act.Summon, "Mystical Elf").PassAll().Do(Act.SetSpell, "Mirror Force").EndTurn();
+            s.Do(Act.Summon, "Battle Ox").PassAll().EndTurn();
+            for (int g = 0; g < 10 && s.D.Pending is { Kind: Ask.Pick } p && p.Options.Any(o => o.Card?.Name is "Chimeratech Overdragon" or "Cyber Dragon"); g++)
+                s.Pick(p.Options.First(o => o.Card != null).Card!.Name);
+            s.EndTurn(); s.EndTurn();
+            s.AttackPos().PassAll();
+            check(s.D.P(0).FieldCards.Count() == 0, $"your field empty: {string.Join(",", s.D.P(0).FieldCards.Select(c => c.Name))}");
+            check(s.D.P(0).Grave.Any(c => c.Name == "Mirror Force") && s.D.P(0).Grave.Any(c => c.Name == "Mystical Elf"), "your Elf and Mirror Force in the GY");
+            check(s.Mon(1, "Battle Ox") != null, "the opponent's Battle Ox stays");
+        });
+        // Second review 2026-12-12: MST on Future Fusion in the window right after its Fusion lands. Before, the link was made
+        // after that window, so the Fusion stayed.
+        T("Future Fusion: destroyed right after its Fusion Summon, the Fusion goes too", () =>
+        {
+            var s = new Sc(new[] { "Future Fusion", Filler, Filler, Filler, Filler, Filler, Filler, Filler, Filler, "Cyber Dragon", "Cyber Dragon" }, new[] { "Mystical Space Typhoon" }, extra0: new[] { "Cyber Twin Dragon" });
+            s.Do(Act.Activate, "Future Fusion").PassAll().EndTurn();
+            s.Do(Act.SetSpell, "Mystical Space Typhoon").EndTurn();
+            for (int g = 0; g < 10 && s.D.Pending is { Kind: Ask.Pick } p && p.Options.Any(o => o.Card?.Name is "Cyber Twin Dragon" or "Cyber Dragon"); g++)
+                s.Pick(p.Options.First(o => o.Card != null).Card!.Name);
+            s.EndTurn(); s.EndTurn();
+            if (s.Has(Ask.Position)) s.AttackPos();
+            for (int g = 0; g < 10 && !(s.D.Pending is { Player: 1, Kind: Ask.Respond } r && r.Options.Any(o => o.Card?.Name == "Mystical Space Typhoon")); g++) s.Pass();
+            check(s.D.Pending is { Player: 1, Kind: Ask.Respond }, $"MST offered after the Summon: {s.D.Pending}");
+            s.Respond("Mystical Space Typhoon").Pick("Future Fusion").PassAll();
+            var twin = s.D.P(0).Grave.Concat(s.D.P(0).MonstersOnField).FirstOrDefault(c => c.Name == "Cyber Twin Dragon");
+            check(twin?.Loc == Loc.Grave, $"Cyber Twin Dragon destroyed with Future Fusion (at {twin?.Loc})");
         });
 
         T("Total Defense Shogun: Flip Summon goes to Defense; attacks from Defense with its ATK", () =>

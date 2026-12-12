@@ -126,6 +126,33 @@ static class LabTests
             s.D.Destroy(new[] { self }).GetAwaiter().GetResult();
             check(!self.OnField && m.Loc == Loc.Monster, $"returned monster stays when {card} leaves (at {m.Loc})");
         });
+        // 2026-12-12 (user: "Future Fusion seems broken"): the CPU showed Cyber End Dragon with 1 Cyber Dragon left in its Deck,
+        // sent that 1 and still got Cyber End Dragon. Only a Fusion whose listed materials are all in the Deck can be shown.
+        T("Future Fusion: shows only a Fusion its Deck can send every material for", check =>
+        {
+            var deck = new[] { "Future Fusion", Elf, Elf, Elf, Elf }.Concat(Enumerable.Repeat(Elf, 8)).Concat(new[] { "Cyber Dragon", "Cyber Dragon" }).ToArray();
+            var s = new Sc(deck, new[] { Elf }, classic: false, extra0: new[] { "Cyber End Dragon", "Cyber Twin Dragon" });
+            s.Do(Act.Activate, "Future Fusion").PassAll(); s.EndTurn(); s.EndTurn();
+            var names = s.D.Pending?.Options.Select(o => o.Card?.Name).ToList() ?? new();
+            check(!names.Contains("Cyber End Dragon"), $"Cyber End Dragon (3 materials, 2 in Deck) not offered: {s.D.Pending}");
+            check(names.Contains("Cyber Twin Dragon"), $"Cyber Twin Dragon offered: {s.D.Pending}");
+            if (!names.Contains("Cyber Twin Dragon")) return;
+            s.Pick("Cyber Twin Dragon");
+            for (int g = 0; g < 4 && s.D.Pending is { Kind: Ask.Pick } p && p.Options.Any(o => o.Card?.Name == "Cyber Dragon"); g++) s.Pick("Cyber Dragon");
+            check(s.D.P(0).Grave.Count(c => c.Name == "Cyber Dragon") == 2, $"both Cyber Dragons sent ({s.D.P(0).Grave.Count(c => c.Name == "Cyber Dragon")})");
+            s.EndTurn(); s.EndTurn();
+            for (int g = 0; g < 3 && s.D.Pending is { Kind: Ask.Pick or Ask.Position }; g++) s.D.Submit(new Command(0, new[] { 0 }));
+            check(s.Mon(0, "Cyber Twin Dragon") != null, $"Cyber Twin Dragon Summoned at the 2nd Standby: {s.D.Pending}");
+        });
+        T("Future Fusion: nothing to show when the Deck can't make any Fusion", check =>
+        {
+            var deck = new[] { "Future Fusion", Elf, Elf, Elf, Elf }.Concat(Enumerable.Repeat(Elf, 8)).Concat(new[] { "Cyber Dragon" }).ToArray();
+            var s = new Sc(deck, new[] { Elf }, classic: false, extra0: new[] { "Cyber End Dragon", "Cyber Twin Dragon" });
+            s.Do(Act.Activate, "Future Fusion").PassAll(); s.EndTurn(); s.EndTurn();
+            check(s.D.Pending?.Options.Any(o => o.Card?.Data.IsFusion == true) != true, $"no Fusion offered: {s.D.Pending}");
+            s.EndTurn(); s.EndTurn();
+            check(s.D.P(0).MonstersOnField.All(c => !c.Data.IsFusion), "no Fusion Summoned at the 2nd Standby");
+        });
         // Reviewer 2026-12-06: a Crystal Beast placed as a Continuous Spell is moved before its LeftField: the link must last until then
         foreach (var card in new[] { "Miniaturize", "Shattered Axe" })
         T($"{card}: its Crystal Beast target placed as a Spell still takes it away", check =>

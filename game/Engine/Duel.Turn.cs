@@ -713,7 +713,7 @@ public sealed partial class Duel
 
     /// Can needs[i..] be met from `avail`, each by a match or (once) a substitute? `needField`: with every Monster Zone
     /// full, at least one material must come from the field so the Fusion Monster has a zone to land in.
-    bool Completable(List<Mat> needs, int i, List<Card> avail, bool subUsed, bool needField = false)
+    public bool Completable(List<Mat> needs, int i, List<Card> avail, bool subUsed, bool needField = false)
     {
         if (i == needs.Count) return !needField;
         foreach (var m in avail)
