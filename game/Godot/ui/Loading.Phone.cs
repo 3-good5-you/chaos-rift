@@ -4,7 +4,8 @@ namespace PoC.Game.UI;
 
 /// Loading on a phone (PLAN_ANDROID_SCREENS §3.1): the same black, plus what a phone needs on its slower first start
 /// (shaders compile for several seconds): a thin gold line filling at the bottom (the shader queue + the menu load)
-/// and one touch tip at a time, fading every 3 s. Dev: `res://ui/Loading.tscn -- --phone --hold [--shot=p.png]` (stays up).
+/// and one touch tip at a time, fading every 3 s. PC: the line only, faded in after 0.4 s so a quick start stays plain
+/// black (a cold shader cache after a driver update made it seconds of black with no sign of life, 2026-12-12). Dev: `res://ui/Loading.tscn -- --phone --hold [--shot=p.png]` (stays up).
 public partial class Loading
 {
     static readonly string[] Tips =
@@ -16,21 +17,31 @@ public partial class Loading
     };
 
     ColorRect? bar;
-    Label tip = null!;
+    Label? tip;
     int total, tipAt;
     double tipT;
     readonly bool hold = OS.GetCmdlineUserArgs().Contains("--hold");
 
     void PhoneBuild()
     {
-        Session.Load();   // the save's language, for the tips (loaded once; the menu reuses it)
         var vp = GetViewportRect().Size;
         MenuBase.WarmShaders(0);   // makes the queue
         total = Math.Max(1, MenuBase.WarmLeft);
         float w = vp.X * 0.4f, x = (vp.X - w) / 2, y = vp.Y - 96;
-        AddChild(new ColorRect { Position = new Vector2(x, y), Size = new Vector2(w, 2), Color = new Color(1, 1, 1, 0.12f) });
+        var line = new Control();
+        AddChild(line);
+        line.AddChild(new ColorRect { Position = new Vector2(x, y), Size = new Vector2(w, 2), Color = new Color(1, 1, 1, 0.12f) });
         bar = new ColorRect { Position = new Vector2(x, y), Size = new Vector2(hold ? w * 0.62f : 0, 2), Color = new Color(0.86f, 0.7f, 0.36f) };
-        AddChild(bar);
+        line.AddChild(bar);
+        if (hold && OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shot=")) is { } shot)   // dev shot of the held screen
+            GetTree().CreateTimer(1.5).Timeout += async () => { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(shot[7..]); GetTree().Quit(); };
+        if (!TouchInput.Phone)
+        {
+            line.Modulate = new Color(1, 1, 1, hold ? 1 : 0);
+            CreateTween().TweenProperty(line, "modulate:a", 1f, 0.3).SetDelay(0.4);
+            return;
+        }
+        Session.Load();   // the save's language, for the tips (loaded once; the menu reuses it)
         tip = new Label { Position = new Vector2(0, y + 22), Size = new Vector2(vp.X, 30), HorizontalAlignment = HorizontalAlignment.Center };
         tip.AddThemeFontOverride("font", RiftMenu.Body);
         tip.AddThemeFontSizeOverride("font_size", 19);
@@ -38,12 +49,11 @@ public partial class Loading
         AddChild(tip);
         tipAt = hold ? 0 : (int)(Time.GetUnixTimeFromSystem() % Tips.Length);
         ShowTip();
-        if (hold && OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shot=")) is { } shot)   // dev shot of the held screen
-            GetTree().CreateTimer(1.5).Timeout += async () => { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(shot[7..]); GetTree().Quit(); };
     }
 
     void ShowTip()
     {
+        if (tip == null) return;
         tip.Text = Lang.Tr(Tips[tipAt % Tips.Length]);
         tip.Modulate = new Color(1, 1, 1, 0);
         CreateTween().TweenProperty(tip, "modulate:a", 1f, 0.4);

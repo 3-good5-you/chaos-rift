@@ -49,6 +49,7 @@ void fragment() {
 	readonly List<(Label L, float Y)> rows = new();
 	readonly ColorRect[] pips = new ColorRect[2];
 	TextureRect logoPic = null!, namePic = null!;
+	double newsAt;
 	Rect2 logoHome, nameHome;
 	ColorRect bgRect = null!;
 
@@ -59,7 +60,13 @@ void fragment() {
 	{
 		Demo.Ensure();
 		// Every visit, not only at start-up: a cloud folder can bring the other PC's save in late (SyncNews says what happened).
-		if (Session.Syncs) SaveSync.Check(Session.Current);
+		// The folder is read in the background (a share that is off took 21 s a call); its news waits for the intro.
+		if (Session.Syncs) SaveSync.Check(Session.Current, o => GetTree().CreateTimer(Math.Max(0.1, newsAt - Time.GetTicksMsec() / 1000.0)).Timeout += () =>
+		{
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;   // left the menu: the next visit checks again
+			if (o is { Theirs: not null, Both: false }) { SaveSync.Take(o); SaveSync.Took = true; Transition.Go(this, "res://ui/MainMenu.tscn"); }   // rebuilt with that profile; it says so
+			else { SaveSync.AtStart = o; SyncNews(); }
+		});
 		Session.LastReplay = null;   // SAVE REPLAY belongs to the screen right after the duel, not to a later LAN lobby
 		RenderingServer.SetDefaultClearColor(new Color(0.008f, 0.008f, 0.012f));
 		Session.ClearMode();   // back at the menu: no mode left over (a puzzle, a chaos duel ...)   // the intro's shake shows the clear colour at the edges
@@ -85,6 +92,7 @@ void fragment() {
 
 		bool intro = OS.GetCmdlineUserArgs().Contains("--intro") || !introPlayed && !Shooting && !OS.GetCmdlineUserArgs().Contains("--nointro");
 		introPlayed = true;
+		newsAt = Time.GetTicksMsec() / 1000.0 + (intro ? 5.0 : 0.5);
 		if (intro) Intro(); else RandomPair();
 		GetTree().CreateTimer(intro ? 4.6 : 0.6).Timeout += () => { if (Focus < 0) SetFocus(0); };
 		if (SaveSync.Took || SaveSync.AtStart != null) GetTree().CreateTimer(intro ? 5.0 : 0.5).Timeout += SyncNews;

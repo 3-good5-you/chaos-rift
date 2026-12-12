@@ -24,7 +24,7 @@ public partial class Loading : Control
         started = true;
         Updater.LoadPatch();   // the content pack (Android) and a small update's resources, before the menu loads anything
         ResourceLoader.LoadThreadedRequest(Menu);
-        if (TouchInput.Phone) PhoneBuild();
+        PhoneBuild();   // the gold line (PC too: a cold shader cache kept the PC black for a long while, 2026-12-12)
     }
 
     public override void _Process(double delta)
