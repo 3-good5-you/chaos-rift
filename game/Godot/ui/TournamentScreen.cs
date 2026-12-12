@@ -19,6 +19,7 @@ public partial class TournamentScreen : RiftMenu
         Stage();
         Session.Tour ??= new Tournament(new Rng((ulong)Session.Rng.Int(1 << 30)));
         tour = Session.Tour;
+        if (TouchInput.Phone) { PhoneBuild(); return; }   // TournamentScreen.Phone.cs
         Rift(0.67f, 0.61f);
         Back("MODES");
         Put(this, "TOURNAMENT", Title, 38, Ink, new Vector2(80, 58));
@@ -54,11 +55,14 @@ public partial class TournamentScreen : RiftMenu
     /// `rings` = round pictures with the name beside them instead of name plates.
     void Bracket(Rect2 area, bool rings)
     {
-        float top = area.Position.Y + 60, sp = (area.End.Y - top) / 8f, plateH = Math.Min(62, sp - 16);
-        float gap = 70, w0 = 230, w1 = 215, w2 = 200;
+        // phone: the same bracket in the light side's width, every text at least 15 (the Touch Kit floor)
+        bool ph = TouchInput.Phone;
+        float top = area.Position.Y + 60, sp = (area.End.Y - top) / 8f, plateH = Math.Min(ph ? 52 : 62, sp - 16);
+        int Fz(int pc) => ph ? Math.Max(15, pc) : pc;
+        float gap = ph ? 24 : 70, pw = (area.Size.X - 3 * gap - 90) / 3, w0 = ph ? pw : 230, w1 = ph ? pw : 215, w2 = ph ? pw : 200;
         float[] colX = { area.Position.X, area.Position.X + w0 + gap, area.Position.X + w0 + w1 + 2 * gap };
         float[] colW = { w0, w1, w2 };
-        float cupX = colX[2] + w2 + gap + 60;
+        float cupX = colX[2] + w2 + gap + (ph ? 45 : 60), cupR = ph ? 48 : 59;
         var ys = new List<float[]> { Enumerable.Range(0, 8).Select(i => top + (i + 0.5f) * sp).ToArray() };
         for (int r = 1; r < 4; r++) ys.Add(Enumerable.Range(0, 8 >> r).Select(m => (ys[r - 1][2 * m] + ys[r - 1][2 * m + 1]) / 2).ToArray());
 
@@ -69,7 +73,10 @@ public partial class TournamentScreen : RiftMenu
         {
             float cx = r == 3 ? cupX : colX[r] + colW[r] / 2;
             var col = r == now ? GoldDeep : r < now ? Graphite : Graphite * new Color(1, 1, 1, 0.45f);
-            Mid(this, (r < now ? "✓  " : "") + heads[r], Title, r == now ? 16 : 14, col, new Rect2(cx - 120, area.Position.Y, 240, 26));
+            // phone: one plain bold face for every head and name, so the narrow columns never mix two fonts
+            // (no tick on phone: a done round's head is already the dimmer ink, and QUARTERFINAL alone fills its column)
+            if (ph) Fit(this, heads[r], BodyBold, 15, 15, col, new Rect2(cx - (r == 3 ? 60 : colW[r] / 2 + gap / 2 - 2), area.Position.Y, r == 3 ? 120 : colW[r] + gap - 4, 26));
+            else Mid(this, (r < now ? "✓  " : "") + heads[r], Title, r == now ? 16 : 14, col, new Rect2(cx - 120, area.Position.Y, 240, 26));
             if (r == now) Pip(this, new Vector2(cx, area.Position.Y + 36), 8);
         }
 
@@ -84,7 +91,7 @@ public partial class TournamentScreen : RiftMenu
                 {
                     var who = k == 0 ? pa : pb;
                     var a = new Vector2(colX[r] + colW[r], ys[r][2 * m + k]);
-                    var b = new Vector2(r == 2 ? cupX - 58 : colX[r + 1], ys[r + 1][m]);
+                    var b = new Vector2(r == 2 ? cupX - cupR + 1 : colX[r + 1], ys[r + 1][m]);
                     float mx = a.X + gap / 2;
                     bool mine = who == Tournament.You && (win == Tournament.You || live);
                     bool lit = win != null && win == who;
@@ -102,7 +109,8 @@ public partial class TournamentScreen : RiftMenu
             if (key == null)
             {
                 Plate(this, rect, Box(new Color(1, 1, 1, 0.3f), Ink * new Color(1, 1, 1, 0.14f), 1.5f, 99));
-                Mid(this, "TO BE DECIDED", Thin, 11, Graphite * new Color(1, 1, 1, 0.45f), rect);
+                if (ph) Fit(this, "TO BE DECIDED", BodyBold, 15, 15, Graphite * new Color(1, 1, 1, 0.45f), rect.Grow(-10));
+                else Mid(this, "TO BE DECIDED", Thin, 11, Graphite * new Color(1, 1, 1, 0.45f), rect);
                 return;
             }
             bool you = key == Tournament.You, beaten = Lost(key) && r == Depth(key), next = tour.Foe?.Key == key && r == tour.Round;
@@ -116,13 +124,22 @@ public partial class TournamentScreen : RiftMenu
             float d = rings ? h + 6 : h - 8;
             Face(this, new Vector2(rect.Position.X + h / 2, y), d, key, you || next, beaten ? 0.45f : 1);
             float tagW = 0;
-            var nameBox = new Rect2(rect.Position.X + h + 6, y - 13, w - h - 14 - tagW, 26);
-            var name = Put(this, NameOf(key), Title, r == 0 ? 15 : 14, you ? GoldDeep : Ink * new Color(1, 1, 1, beaten ? 0.4f : 1), nameBox.Position + new Vector2(0, 2), nameBox.Size);
+            var nameBox = ph ? new Rect2(rect.Position.X + h + 2, y - 13, w - h - 10, 26) : new Rect2(rect.Position.X + h + 6, y - 13, w - h - 14 - tagW, 26);
+            var nameCol = you ? GoldDeep : Ink * new Color(1, 1, 1, beaten ? 0.4f : 1);
+            var name = ph ? Fit(this, NameOf(key), BodyBold, 16, 15, nameCol, nameBox) : Put(this, NameOf(key), Title, r == 0 ? 15 : 14, nameCol, nameBox.Position + new Vector2(0, 2), nameBox.Size);
             name.VerticalAlignment = VerticalAlignment.Center; name.ClipText = true;
-            if (beaten) Hair(this, new Vector2(nameBox.Position.X, y + 1), Math.Min(nameBox.Size.X, Title.GetStringSize(NameOf(key), HorizontalAlignment.Left, -1, Z(r == 0 ? 15 : 14)).X), Ink * new Color(1, 1, 1, 0.4f), 1.5f);
+            if (ph) name.HorizontalAlignment = HorizontalAlignment.Left;
+            if (beaten)
+            {
+                // measured as the label shapes it (joined Arabic letters are far narrower than the loose ones)
+                var tl = new TextLine();
+                tl.AddString(name.Text, name.GetThemeFont("font"), name.GetThemeFontSize("font_size"), Lang.Code);
+                bool ar = Lang.Code == "ar";
+                Hair(this, new Vector2(nameBox.Position.X, y + (ar ? 5 : 1)), Math.Min(nameBox.Size.X, tl.GetSize().X), Ink * new Color(1, 1, 1, 0.4f), 1.5f);
+            }
             // small tags hanging on the plate's top edge, clear of the name
-            if (you && r == Depth(key) && !tour.YouOut && tour.Champion == null) Tag(this, "YOU", new Vector2(rect.End.X - 34, rect.Position.Y - 1), GoldC, Ink, 10);
-            if (next) Tag(this, "NEXT", new Vector2(rect.End.X - 38, rect.Position.Y - 1), Ink, GoldLight, 10);
+            if (you && r == Depth(key) && !tour.YouOut && tour.Champion == null) Tag(this, "YOU", new Vector2(rect.End.X - 34, rect.Position.Y - 1), GoldC, Ink, Fz(10));
+            if (next) Tag(this, "NEXT", new Vector2(rect.End.X - 38, rect.Position.Y - 1), Ink, GoldLight, Fz(10));
         }
         for (int i = 0; i < 8; i++) Seat(0, i, tour.Seats[i]);
         for (int r = 1; r < 3; r++) for (int m = 0; m < (8 >> r); m++) Seat(r, m, tour.Winners[r - 1][m]);
@@ -130,7 +147,7 @@ public partial class TournamentScreen : RiftMenu
         // the cup, with the champion's face on it once decided
         var cc = new Vector2(cupX, ys[3][0]);
         if (tour.Champion is { } ch) { Face(this, cc, 110, ch, true); Mid(this, NameOf(ch), Title, 15, GoldDeep, new Rect2(cc + new Vector2(-110, 62), new Vector2(220, 24))); }
-        else Cup(this, cc, 118);
+        else Cup(this, cc, 2 * cupR);
         Mid(this, Lang.F("{0:N0} DP", Tournament.Ladder[0].Dp), Title, 15, GoldDeep, new Rect2(cc + new Vector2(-110, 90), new Vector2(220, 24)));
     }
 

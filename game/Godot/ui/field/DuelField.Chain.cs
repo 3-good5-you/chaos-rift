@@ -10,7 +10,10 @@ public partial class DuelField
 {
     static readonly string[] ChainSays = { "Asks at every chance to chain.", "Asks when it matters.", "Never asks." };
     static readonly Color ChainInk = new(0.03f, 0.032f, 0.045f, 0.95f), ChainCream = new(1f, 0.95f, 0.84f);
-    const float ChainDim = 0.5f, ChainTabW = 60, ChainTabH = 24, ChainGap = 4;
+    const float ChainDim = 0.5f, ChainGap = 4;
+    // phone (2026-12-11): finger-sized tabs; a tap opens, a tap picks, no hover (a tap fired hover + click at once)
+    static float ChainTabW => Phone ? 88 : 60;
+    static float ChainTabH => Phone ? 38 : 24;
 
     /// Should this response window ask you? ON: always; OFF: never; AUTO: only the ones worth it.
     bool AskThis(Prompt p) => Settings.Responses switch { 0 => true, 2 => false, _ => Worth(p) };
@@ -27,13 +30,16 @@ public partial class DuelField
         };
     }
 
+    Control? chainTabs;   // hidden once the duel is over: it showed over the Exodia finish (2026-12-10)
+
     void BuildChainTabs()
     {
         if (fxLab) return;
         var p = profile[0];
         float right = p.Size.X - 16;
-        var root = new Control { Position = new Vector2(p.Position.X, p.Position.Y - ChainTabH - 3), Size = new Vector2(p.Size.X, ChainTabH + 4), MouseFilter = MouseFilterEnum.Ignore };
+        var root = new Control { Position = new Vector2(p.Position.X, p.Position.Y - (ChainTabH + 3) * p.Scale.Y), Size = new Vector2(p.Size.X, ChainTabH + 4), Scale = p.Scale, MouseFilter = MouseFilterEnum.Ignore };   // phone: the profile is drawn smaller
         hud.AddChild(root);
+        chainTabs = root;
         root.Modulate = new Color(1, 1, 1, ChainDim);
         var say = Put(root, "", Ui, 13, ChainCream, new Vector2(16, 4 + (ChainTabH - 18) / 2), new Vector2(p.Size.X - 40 - ChainTabW - ChainGap, 18));
         say.ClipText = true; say.Modulate = new Color(1, 1, 1, 0);
@@ -41,6 +47,7 @@ public partial class DuelField
         var tabs = new Panel[3];
         var words = new Label[3];
         bool opened = false;
+        int openTick = 0;
         Tween? sayTw = null;
         float X(int i) => right - (3 - i) * ChainTabW - (2 - i) * ChainGap;
 
@@ -73,6 +80,10 @@ public partial class DuelField
         {
             if (opened == o) return;
             opened = o; Layout(true);
+            if (!Phone) return;
+            Fade(o ? 1 : ChainDim);
+            int me = ++openTick;   // phone: no mouse-leave, so an untouched open row closes by itself
+            if (o) GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(root) && me == openTick) Open(false); };
         }
         void Set(int m)
         {
@@ -80,7 +91,7 @@ public partial class DuelField
             Session.Save();
             Sfx("SE_DUEL_SELECT");
             Paint();
-            opened = false; Layout(true);
+            opened = false; openTick++; Layout(true);
             say.Text = Lang.Tr(ChainSays[m]);
             sayTw?.Kill();
             say.Modulate = Colors.White; root.Modulate = Colors.White;
@@ -95,12 +106,14 @@ public partial class DuelField
             int k = i;
             var tab = tabs[i] = new Panel { Size = new Vector2(ChainTabW, ChainTabH), MouseDefaultCursorShape = CursorShape.PointingHand };
             root.AddChild(tab);
-            words[i] = Put(tab, Settings.ResponseModes[i], Cond, 15, ChainCream, new Vector2(0, (ChainTabH - 21) / 2), new Vector2(ChainTabW, 21), HorizontalAlignment.Center);
+            words[i] = Put(tab, Settings.ResponseModes[i], Cond, Phone ? 19 : 15, ChainCream, new Vector2(0, (ChainTabH - 25) / 2), new Vector2(ChainTabW, 25), HorizontalAlignment.Center);
             tab.GuiInput += e =>
             {
                 if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                tab.AcceptEvent();   // the tap stays on the tab, not the card under it
                 if (!opened) Open(true); else Set(k);
             };
+            if (Phone) continue;
             tab.MouseEntered += () => { Fade(1); Open(true); };
             tab.MouseExited += () => GetTree().CreateTimer(0.5).Timeout += () =>
             {

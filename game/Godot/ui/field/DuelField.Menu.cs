@@ -11,7 +11,8 @@ public partial class DuelField
     bool surrendered, audioChanged;
     int menuAudio = 1;   // MUSIC / SOUND rows: 1 = sliders (picked); the UI Lab also shows 0 = none, 2 = ten-step bars
 
-    void BuildMenuButton() => hud.AddChild(Chips.Make("MENU", new Vector2(W - 196, 196), new Vector2(150, 46), ToggleDuelMenu, 20));
+    void BuildMenuButton() => hud.AddChild(Phone ? Chips.Make("MENU", new Vector2(14, 14), new Vector2(130, 60), ToggleDuelMenu, 22)   // phone (D1): top-left, out of the thumb's way
+        : Chips.Make("MENU", new Vector2(W - 196, 196), new Vector2(150, 46), ToggleDuelMenu, 20));
 
     void ToggleDuelMenu()
     {
@@ -22,7 +23,7 @@ public partial class DuelField
         var dim = new ColorRect { Size = duelMenu.Size, Color = new Color(0, 0, 0, 0.6f), MouseFilter = MouseFilterEnum.Stop };
         dim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) CloseDuelMenu(); };
         duelMenu.AddChild(dim);
-        float w = 460, h = menuAudio > 0 ? 476 : 380;
+        float w = 460, h = (menuAudio > 0 ? 476 : 380) + (Phone ? 76 : 0);
         var panel = Box(duelMenu, new Rect2(W / 2 - w / 2, H / 2 - h / 2, w, h), Glass(RivalPanels.Gold * new Color(1, 1, 1, 0.8f), 0.25f));
         panel.MouseFilter = MouseFilterEnum.Stop;
         Put(panel, "DUEL MENU", Impact, 44, RivalPanels.Gold, new Vector2(0, 22), new Vector2(w, 56), HorizontalAlignment.Center, 8);
@@ -44,12 +45,16 @@ public partial class DuelField
             Level(panel, ref y, w, "SOUND", Settings.Sound, v => { Settings.Sound = v; UiSound("cursor"); });
             y += 8;
         }
+        // phone (D8): one tap silences everything for this duel, the volumes stay as set
+        Panel? mute = null;
+        string MuteText() => AudioServer.IsBusMute(0) ? "SOUND ON" : "MUTE";
+        if (Phone) mute = Chip(MuteText(), () => { AudioServer.SetBusMute(0, !AudioServer.IsBusMute(0)); mute!.GetNode<Label>("Text").Text = MuteText(); });
         bool sure = false;
         Panel? quit = null;
         quit = Chip(Watch != null ? "LEAVE REPLAY" : "SURRENDER", () =>
         {
             if (Watch != null) { LeaveReplay(); return; }
-            if (!sure) { sure = true; quit!.GetNode<Label>("Text").Text = "CLICK AGAIN TO CONFIRM"; return; }
+            if (!sure) { sure = true; quit!.GetNode<Label>("Text").Text = Phone ? "TAP AGAIN TO CONFIRM" : "CLICK AGAIN TO CONFIRM"; return; }
             Surrender();
         });
         hud.AddChild(duelMenu);

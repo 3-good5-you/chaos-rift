@@ -19,6 +19,7 @@ public partial class DuelSetup : RiftMenu
         {
             if (a.StartsWith("--rival=")) Session.Selected = int.Parse(a[8..]);
             if (a == "--tour") Session.Tour = new Tournament(new Rng(7));
+            if (a == "--go") GetTree().CreateTimer(1.5).Timeout += Start;   // dev: press START DUEL (real-game flow tests)
         }
         Demo.Ensure();
         if (Session.Picks.Length == 0) Session.RollPicks();
@@ -28,6 +29,7 @@ public partial class DuelSetup : RiftMenu
         if (Session.Tour != null) Session.Match = true;   // a tournament round is a best-of-three match (playtest 2026-11-12)
         else if (Session.Mode != GameMode.Regular) Session.Match = false;
         if (Session.Run?.Current is { } g) Session.Selected = Array.FindIndex(Session.Roster, r => r.File == g.Rival);
+        if (TouchInput.Phone) { PhoneBuild(); return; }
 
         Rift(0.6f, 0.54f);
         Back(Session.Tour != null ? "TOURNAMENT" : Session.Run != null ? "GAUNTLET" : "RIVALS");
@@ -54,6 +56,7 @@ public partial class DuelSetup : RiftMenu
 
     void Modes()
     {
+        if (TouchInput.Phone) { PModes(); return; }
         foreach (var c in modes.GetChildren()) c.QueueFree();
         Put(modes, "1   DUEL TYPE", Title, 20, Graphite, new Vector2(110, 120));
         if (Session.Mode != GameMode.Regular && Session.Tour == null)
@@ -85,6 +88,8 @@ public partial class DuelSetup : RiftMenu
 
     void Decks()
     {
+        if (TouchInput.Phone) { PDecks(); return; }
+
         foreach (var c in decks.GetChildren()) c.QueueFree();
         Put(decks, "2   YOUR DECK", Title, 20, Graphite, new Vector2(110, 340));
         if (Session.ModeDeck is { } md)

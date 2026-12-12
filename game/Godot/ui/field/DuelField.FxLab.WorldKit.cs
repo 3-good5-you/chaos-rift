@@ -372,7 +372,7 @@ void fragment() {
         pm.ColorRamp = new GradientTexture1D { Gradient = fade };
         var draw = new StandardMaterial3D
         {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, DisableFog = true,
             VertexColorUseAsAlbedo = true, BillboardMode = streak > 0 ? BaseMaterial3D.BillboardModeEnum.Particles : BaseMaterial3D.BillboardModeEnum.Enabled,
             AlbedoTexture = W3Dot(), BillboardKeepScale = true,
         };
@@ -398,7 +398,7 @@ void fragment() {
     /// and ALPHA from `p` (world xz) and `od` (distance to the opening's edge, < 0 inside).
     void W3Layer(float y, string body, bool add = false, params (string, Variant)[] u)
     {
-        string code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never" + (add ? ", blend_add" : "") + ";\n" + W3Noise +
+        string code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never" + (add ? ", blend_add, fog_disabled" : "") + ";\n" + W3Noise +
             string.Concat(u.Select(x => x.Item2.VariantType == Variant.Type.Color ? $"uniform vec3 {x.Item1} : source_color;\n" : $"uniform float {x.Item1};\n")) +
             "uniform float rise = 0.0;\nuniform vec2 open_half = vec2(3.46, 2.26);\nuniform float open_r = 0.28;\nvarying vec3 wpos;\nvoid vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }\n" +
             "void fragment() {\n  vec2 p = wpos.xz; float od = w3box(p, open_half - open_r) - open_r;\n  if (od > 0.0) discard;\n" + body + "\n  ALPHA *= rise;\n}";
@@ -449,7 +449,7 @@ void fragment() {
     {
         var grp = W3Group(new Vector3(0, W3Floor, 0));
         var mat = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never;
 uniform vec3 col : source_color;
 uniform float strength = 0.25;
 void fragment() { float e = smoothstep(0.0, 0.35, UV.x) * smoothstep(1.0, 0.65, UV.x); ALBEDO = col * e * strength * (0.6 + 0.4 * UV.y) * (0.8 + 0.2 * sin(TIME * 0.7 + UV.x * 6.0)); }", ("col", c), ("strength", strength));

@@ -219,10 +219,10 @@ public sealed partial class Ai
     public Value? Board = Value.Trained;
 
     /// Board score from this AI's side, in LP-equivalent points.
-    double Eval(Duel d)
+    double Eval(Duel d, bool locks = false)
     {
         if (d.Over) return d.Winner == me ? 100000 : d.Winner < 0 ? 0 : -100000;
-        if (Board != null) return Board.Points(d, me) + (Legacy ? 0 : Plan(d, me) - Plan(d, 1 - me));
+        if (Board != null) return Board.Points(d, me, locks) + (Legacy ? 0 : Plan(d, me) - Plan(d, 1 - me));
         Player a = Me(d), b = Opp(d);
         double Side(Player pl)
         {

@@ -252,7 +252,7 @@ void vertex() {
 }";
 
     const string TwistLight = @"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec4 col : source_color; uniform sampler2D noise : repeat_enable, filter_linear_mipmap; uniform float alpha = 1.0;" + TwistVert + @"
 void fragment() {
   vec2 uv = vec2(UV.x * 3.0 + TIME * 1.1 * spin + hh * 1.4, hh * 0.9 - TIME * 0.55);

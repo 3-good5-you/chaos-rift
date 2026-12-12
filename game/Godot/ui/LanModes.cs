@@ -20,6 +20,7 @@ public partial class LanModes : RiftMenu
     protected override void Build()
     {
         Demo.Ensure();
+        if (TouchInput.Phone) { PhoneBuild(); return; }   // LanModes.Phone.cs
         Rift(0.5f, 0.44f);
         Back("MODES");
         Put(this, "LAN DUEL", Title, 40, Ink, new Vector2(80, 58));

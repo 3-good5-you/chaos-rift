@@ -10,13 +10,14 @@ static class Scenarios
     internal sealed class Sc
     {
         public readonly Duel D;
-        public Sc(string[] deck0, string[] deck1, bool classic = true, string[]? extra0 = null)
+        public Sc(string[] deck0, string[] deck1, bool classic = true, string[]? extra0 = null, string[]? extra1 = null)
         {
             var db = CardDb.Shared;
             var s = new DuelSetup { Seed = 11, Classic = classic, Shuffle = false };
             s.Main[0].AddRange(deck0.Concat(Enumerable.Repeat(Filler, 40 - deck0.Length)).Select(n => db.Named(n).Idx));
             s.Main[1].AddRange(deck1.Concat(Enumerable.Repeat(Filler, 40 - deck1.Length)).Select(n => db.Named(n).Idx));
             if (extra0 != null) s.Extra[0].AddRange(extra0.Select(n => db.Named(n).Idx));
+            if (extra1 != null) s.Extra[1].AddRange(extra1.Select(n => db.Named(n).Idx));
             D = new Duel(s);
         }
 
@@ -65,8 +66,10 @@ static class Scenarios
     public static void Run(Action<bool, string> check)
     {
         int ok = 0, total = 0;
+        var only = Environment.GetEnvironmentVariable("SC_ONLY");   // run just the scenarios whose name contains this
         void T(string name, Action a)
         {
+            if (only != null && !name.Contains(only, StringComparison.OrdinalIgnoreCase)) return;
             total++;
             try { a(); ok++; }
             catch (Exception e) { check(false, $"scenario '{name}': {e.InnerException?.Message ?? e.Message}"); }
@@ -551,6 +554,114 @@ static class Scenarios
             check(elf.Loc == Loc.Banished, $"{brain}: Gemini Elf {elf.Loc}");
             check(s.D.P(0).Lp < lp, $"{brain}: no direct attack ({s.D.P(0).Lp} LP)");
         });
+
+        // 2.5.1 playtest: the CPU Normal Summoned, then fused that monster with one from hand. Fusing the two hand monsters
+        // first leaves the Normal Summon for another body.
+        foreach (var brain in new[] { Brain.Plus, Brain.Seer })
+        foreach (ulong seed in new ulong[] { 1, 20 })
+        T($"CPU {brain} seed {seed}: Polymerization from hand before the Normal Summon", () =>
+        {
+            var s = new Sc(new[] { Filler, Filler, Filler, Filler, Filler, Filler },
+                new[] { "Polymerization", "Flame Manipulator", "Masaki the Legendary Swordsman", Filler, Filler, Filler }, classic: false, extra1: new[] { "Flame Swordsman" });
+            s.EndTurn();
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, seed, 7) : new Ai(1, seed, brain);
+            check(s.SeerBlind() == null, $"replay differs: {s.SeerBlind()}");
+            var log = new List<string>();
+            s.D.OnEvent += e => { if (e.Kind is EvKind.Activated or EvKind.Summoned && e.Player == 1) log.Add($"{e.Kind}:{e.Card?.Name}"); };
+            CpuTurnAll(s, ai);
+            var mons = s.D.P(1).MonstersOnField.Select(m => m.Name).ToList();
+            check(mons.Contains("Flame Swordsman"), $"{brain}/{seed}: no Fusion ({string.Join(",", mons)})");
+            check(mons.Count >= 2, $"{brain}/{seed}: Fusion ate the Normal Summon ({string.Join(",", mons)})");
+        });
+
+        // 2.5.1 playtest: Card Trooper's "+500 ATK until the end of this turn" fired after the Battle Phase. The judge scored
+        // the board right after the boost, before it wore off.
+        foreach (bool foe in new[] { false, true })
+        foreach (ulong seed in new ulong[] { 1, 20, 33 })
+        T($"CPU Seer seed {seed}{(foe ? " vs Neo" : "")}: Card Trooper is not activated in Main Phase 2", () =>
+        {
+            var s = new Sc(Enumerable.Repeat("Card Trooper", 1).Concat(Enumerable.Repeat("Mirror Force", 5)).ToArray(), new[] { "Neo the Magic Swordsman", Filler, Filler, Filler, Filler, Filler }, classic: false);
+            s.Do(Act.Summon, "Card Trooper").AttackPos().EndTurn();
+            if (foe) s.Do(Act.Summon, "Neo the Magic Swordsman").AttackPos();
+            s.EndTurn();
+            s.PassAll(); s.Do(Act.ToBattle).PassAll();
+            if (s.Has(Ask.Battle)) s.Do(Act.ToMain2);
+            s.PassAll();
+            check(s.D.Phase == Phase.Main2 && s.Has(Ask.Main), $"not at Main Phase 2 ({s.D.Phase} {s.D.Pending})");
+            check(s.D.Pending!.Options.Any(o => o.Act == Act.Activate && o.Card?.Name == "Card Trooper"), "Card Trooper not offered: the test missed its case");
+            check(s.SeerBlind() == null, $"replay differs: {s.SeerBlind()}");
+            var ai = Ai.ForLevel(0, seed, 7);
+            var used = new List<string>();
+            s.D.OnEvent += e => { if (e.Kind == EvKind.Activated && e.Card?.Name == "Card Trooper") used.Add($"{s.D.Phase}"); };
+            int turn = s.D.Turn;
+            for (int i = 0; i < 100 && !s.D.Over && s.D.Turn == turn && s.D.Pending is { } pp; i++)
+                if (pp.Player == 0) s.D.Submit(ai.Decide(s.D)); else s.Pass();
+            check(used.Count == 0, $"seed {seed}: Card Trooper activated in {string.Join(",", used)}");
+        });
+        // 2.5.2 review: Classic+ Normal Summoned an Ojama and fused Ojama King while holding Ojama Delta Hurricane!!.
+        foreach (ulong seed in new ulong[] { 1, 20 })
+        T($"CPU Plus seed {seed}: holds the Ojamas for Ojama Delta Hurricane!!", () =>
+        {
+            var s = new Sc(new[] { "Gemini Elf", Filler, Filler, Filler, Filler, Filler },
+                new[] { "Polymerization", "Ojama Yellow", "Ojama Green", "Ojama Black", "Ojama Delta Hurricane!!", Filler }, classic: false, extra1: new[] { "Ojama King" });
+            s.Do(Act.Summon, "Gemini Elf").AttackPos().EndTurn();
+            CpuTurnAll(s, new Ai(1, seed, Brain.Plus));
+            check(s.Mon(1, "Ojama King") == null, $"seed {seed}: fused Ojama King ({string.Join(",", s.D.P(1).MonstersOnField)})");
+        });
+
+        // 2.5.2 review: Classic+ paid half its LP for Cybernetic Fusion Support with no Fusion to make.
+        foreach (ulong seed in new ulong[] { 1, 20 })
+        T($"CPU Plus seed {seed}: no Cybernetic Fusion Support without a Fusion spell", () =>
+        {
+            var s = new Sc(new[] { Filler, Filler, Filler, Filler, Filler, Filler },
+                new[] { "Cybernetic Fusion Support", "Flame Manipulator", "Masaki the Legendary Swordsman", Filler, Filler, Filler }, classic: false, extra1: new[] { "Flame Swordsman" });
+            s.EndTurn();
+            CpuTurnAll(s, new Ai(1, seed, Brain.Plus));
+            check(s.D.P(1).Lp == 8000, $"seed {seed}: paid {8000 - s.D.P(1).Lp} LP");
+        });
+
+        // 2.5.2 review: the CPU set up Cyber Shadow Gardna in Defense Position, where it takes the attacker's DEF and loses;
+        // in Attack Position it takes the attacker's ATK and trades.
+        foreach (var brain in new[] { Brain.Plus, Brain.Seer })
+        foreach (ulong seed in new ulong[] { 1, 20 })
+        T($"CPU {brain} seed {seed}: Cyber Shadow Gardna in Attack Position", () =>
+        {
+            var s = new Sc(new[] { "Neo the Magic Swordsman", Filler, Filler, Filler, Filler, Filler },
+                new[] { "Cyber Shadow Gardna", Filler, Filler, Filler, Filler, Filler }, classic: false);
+            s.EndTurn();
+            s.D.Submit(new Command(1, new[] { s.D.Pending!.Options.FindIndex(o => o.Act == Act.SetSpell && o.Card?.Name == "Cyber Shadow Gardna") }));
+            s.EndTurn();
+            var ai = brain == Brain.Seer ? Ai.ForLevel(1, seed, 7) : new Ai(1, seed, brain);
+            var g = s.D.P(1).FieldCards.First(c => c.Name == "Cyber Shadow Gardna");
+            s.Do(Act.Summon, "Neo the Magic Swordsman");
+            for (int i = 0; i < 50 && s.D.Pending is { } pp && g.Loc != Loc.Monster && (pp.Player == 1 || pp.Kind == Ask.Respond); i++)
+                if (pp.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass();
+            if (g.Loc != Loc.Monster) { s.AttackPos(); for (int i = 0; i < 50 && s.D.Pending is { } pp && g.Loc != Loc.Monster && (pp.Player == 1 || pp.Kind == Ask.Respond); i++) if (pp.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass(); }
+            check(g.Loc == Loc.Monster, $"{brain}/{seed}: Gardna not activated (at {g.Loc}): the test missed its case");
+            check(g.Loc != Loc.Monster || !g.Defense, $"{brain}/{seed}: Gardna in Defense Position");
+        });
+
+        // 2.5.2 review: the ATK-boost guard also blocked Knight of Twin Swords' roll in Main Phase 2, where its "Special Summon
+        // 1 monster from your hand" still pays.
+        T("CPU Plus: Knight of Twin Swords rolls in Main Phase 2", () =>
+        {
+            var s = new Sc(new[] { "Knight of Twin Swords", Filler, Filler, Filler, Filler, Filler }, new[] { Filler, Filler, Filler, Filler, Filler, Filler }, classic: false);
+            s.Do(Act.Summon, "Knight of Twin Swords").AttackPos().PassAll();
+            s.EndTurn().EndTurn();
+            s.PassAll(); if (s.D.Pending!.Options.Any(o => o.Act == Act.ToBattle)) s.Do(Act.ToBattle).PassAll();
+            if (s.Has(Ask.Battle)) s.Do(Act.ToMain2);
+            s.PassAll();
+            check(s.D.Phase == Phase.Main2 && s.D.Pending!.Options.Any(o => o.Act == Act.Activate && o.Card?.Name == "Knight of Twin Swords"), $"roll not offered in Main 2 ({s.D.Phase}): the test missed its case");
+            var ai = new Ai(0, 1, Brain.Plus);
+            bool rolled = false;
+            s.D.OnEvent += e => { if (e.Kind == EvKind.Activated && e.Card?.Name == "Knight of Twin Swords" && s.D.Phase == Phase.Main2) rolled = true; };
+            int turn = s.D.Turn;
+            for (int i = 0; i < 100 && !s.D.Over && s.D.Turn == turn && s.D.Pending is { } pp; i++)
+                if (pp.Player == 0) s.D.Submit(ai.Decide(s.D)); else s.Pass();
+            check(rolled, "Knight of Twin Swords never rolled in Main Phase 2");
+        });
+
+        void CpuTurnAll(Sc s, Ai ai) { int t = s.D.Turn; for (int i = 0; i < 300 && !s.D.Over && s.D.Turn == t && (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)); i++) if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass(); }
 
         // 2026-12-06 review of the Crossout fix: boards where the "clear their last monster" rule must stay quiet.
         void CpuTurn(Sc s, Ai ai) { int t = s.D.Turn; for (int i = 0; i < 200 && s.D.Turn == t && (s.D.Pending is { Player: 1 } || s.Has(Ask.Respond)); i++) if (s.D.Pending!.Player == 1) s.D.Submit(ai.Decide(s.D)); else s.Pass(); }
@@ -1316,6 +1427,51 @@ static class Scenarios
             var g = s.D.P(1).MonstersOnField.FirstOrDefault();
             check(g != null && !g.Defense, $"Giant Soldier of Stone: {(g == null ? "not summoned" : g.Defense ? "Defense" : "Attack")}");
         });
+
+        // User 2026-12-11 (Yugi's EASY Exodia deck): it lost pieces to its own Morphing Jar ("discard all cards in your
+        // hands" matched no hand-wipe words), Card Trooper's mill and discard picks, then drew a dead plan into a deck-out.
+        foreach (bool game in new[] { false, true })
+            T($"CPU ({(game ? "game brain" : "Classic+")}): a live Exodia plan never Sets Morphing Jar", () =>
+            {
+                var s = new Sc(new[] { "Morphing Jar", "Left Arm of the Forbidden One", Filler, "Card Trooper", Filler, Filler, "Right Arm of the Forbidden One", "Left Leg of the Forbidden One", "Right Leg of the Forbidden One", "Exodia the Forbidden One" },
+                               new[] { "Gemini Elf" });
+                s.EndTurn();
+                s.Do(Act.Summon, "Gemini Elf").AttackPos().PassAll().EndTurn();
+                check(s.D.Pending is { Kind: Ask.Main, Player: 0 } && s.D.P(0).Hand.Any(c => c.Name == "Morphing Jar"), $"CPU's Main with the Jar in hand ({s.D.Pending})");
+                check(s.SeerBlind() == null, $"board replays ({s.SeerBlind()})");
+                var played = new List<string>();
+                for (ulong seed = 1; seed <= 3; seed++)
+                {
+                    var ai = game ? Ai.ForLevel(0, seed, 2) : new Ai(0, seed, Brain.Plus);
+                    var o = s.D.Pending!.Options[ai.Decide(s.D).Picks[0]];
+                    played.Add(o.ToString());
+                    check(!(o.Card?.Name == "Morphing Jar" && o.Act is Act.Summon or Act.Set) && !(o.Card?.Name == "Card Trooper" && o.Act == Act.Activate), $"seed {seed}: {o}");
+                }
+                check(played.Count == 3, string.Join(", ", played));
+            });
+
+        // User 2026-12-11 (Yugi, EASY): the CPU kept paying for Messenger of Peace turn after turn while its own Dark
+        // Magician could not attack through it. The upkeep is weighed through the opponent's next turn (who it blocks).
+        foreach (bool mineBig in new[] { true, false })
+            T($"CPU: Messenger of Peace upkeep {(mineBig ? "dropped when it blocks the CPU's own attacker" : "paid when it holds back their attacker")}", () =>
+            {
+                var s = new Sc(mineBig ? new[] { "Messenger of Peace", "Gemini Elf" } : new[] { "Messenger of Peace" }.Concat(Enumerable.Repeat("Mokey Mokey", 8)).ToArray(),   // nothing that walls a 1900
+                               mineBig ? new[] { "Celtic Guardian" } : new[] { "Gemini Elf" });
+                s.Do(Act.Activate, "Messenger of Peace").PassAll();
+                s.Do(Act.Summon, mineBig ? "Gemini Elf" : "Mokey Mokey").AttackPos();
+                s.PassAll().EndTurn();
+                s.Do(Act.Summon, mineBig ? "Celtic Guardian" : "Gemini Elf").AttackPos().PassAll().EndTurn();
+                for (int k = 0; k < 10 && !(s.D.Pending is { Kind: Ask.YesNo, Player: 0 }); k++) s.D.Submit(new Command(s.D.Pending!.Player, new[] { s.D.Pending.Options.Count - 1 }));
+                check(s.D.Pending is { Kind: Ask.YesNo } q && q.Text.Contains("Messenger"), $"upkeep asked ({s.D.Pending})");
+                check(s.SeerBlind() == null, $"board replays ({s.SeerBlind()})");
+                int yes = 0, n = 6;
+                for (ulong seed = 1; seed <= (ulong)n; seed++)
+                {
+                    var cmd = Ai.ForLevel(0, seed, 1).Decide(s.D);
+                    if (s.D.Pending!.Options[cmd.Picks[0]].Text == "Yes") yes++;
+                }
+                check(mineBig ? yes <= 1 : yes >= n - 1, $"pays in {yes}/{n} seeds");
+            });
 
         foreach (bool lethal in new[] { true, false })
             T($"CPU: Ra pays down to 100 LP {(lethal ? "for the kill" : "never without one")}", () =>

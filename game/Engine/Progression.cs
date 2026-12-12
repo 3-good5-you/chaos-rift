@@ -5,7 +5,8 @@ public sealed class RivalRecord
 {
     public bool LastWon;        // last_result_kind == 1
     public int Streak;          // length of the current win/lose streak, in duels (achievements read it)
-    public int Points;          // half-points toward the next level change: + on a winning run, - on a losing one
+    public int Points;          // half-points toward the next level (0 up): wins add, losses take away (below 0 = a level down)
+    public int Losses;          // results lost in a row: the 2nd costs double, the 3rd drops a level
     public int Level = 1;       // difficulty level (1..7): Progression.Progress moves it on winning / losing runs
     // The next duel's rolled deck + difficulty (2026-11-29): kept until you duel this rival, so the shown difficulty
     // doesn't change between screens or launches. Older saves: null (rolled on first look).
@@ -49,26 +50,28 @@ public sealed record OpponentPick(string Rival, string DeckKey, int Level)
     public string Tier => Level switch { <= 2 => "EASY", <= 4 => "NORMAL", 5 => "HARD", _ => "EXPERT" };
 }
 
-/// Automatic opponent choice. One rule for every rival (user 2026-12-04): a winning run means the rival is too easy,
-/// so it climbs a level; a losing run brings it down one. Nothing depends on your collection. The run is counted in
-/// half-points: a match won 2-0 = 2, won 2-1 = 1, a single duel won = 1 (losses the same, negative). Climbing gets
-/// harder as you go (user 2026-12-04), in perfect matches per tier: EASY->NORMAL 6, NORMAL->HARD 7, HARD->EXPERT 8,
-/// EXPERT->level 7 9 (single duels: twice as many). Going down: 3 perfect matches lost per level. The deck is the
+/// Automatic opponent choice. One rule for every rival (user 2026-12-04): winning means the rival is too easy, so it
+/// climbs a level; losing brings it down. Nothing depends on your collection. Results count in half-points: a match
+/// won 2-0 = 2, won 2-1 = 1, a single duel won = 1. Climbing gets harder as you go (user 2026-12-04), in perfect
+/// matches per tier: EASY->NORMAL 6, NORMAL->HARD 7, HARD->EXPERT 8, EXPERT->level 7 9 (single duels: twice as many).
+/// Losses: a loss takes its half-points away, the 2nd loss in a row takes double; going below 0 drops
+/// a level, at that level's full bar minus the rest; the 3rd loss in a row drops one level and starts it at 0. The deck is the
 /// rival's remake deck for that level (levels reflect card access and deck sophistication, the CPU brain is the same).
 public static class Progression
 {
-    /// Half-points in a row that move a rival up from each level (index = level): EASY and NORMAL span two levels, so
+    /// Half-points that move a rival up from each level (index = level): EASY and NORMAL span two levels, so
     /// their tier totals (12 / 14) are split over two steps.
     public static readonly int[] UpPoints = { 0, 6, 6, 7, 7, 16, 18 };
-    /// Half-points in a row that move a rival down one level.
-    public const int DownPoints = 6;
+    /// Results lost in a row that move a rival down one level.
+    public const int DropLosses = 3;
     /// Half-points of a result: a single duel 1, a match 2 when perfect (2-0 / 0-2), else 1.
     public static int Halves(bool match, bool perfect) => match && perfect ? 2 : 1;
 
-    public static OpponentPick Pick(string rival, Profile p, Rng rng)
+    /// `level`: play at this level instead of the rival's own (RANDOM RIVAL).
+    public static OpponentPick Pick(string rival, Profile p, Rng rng, int? level = null)
     {
         if (!HasLadder(rival)) throw new ArgumentException(rival);
-        var pick = new OpponentPick(rival, "", Math.Clamp(p.Of(rival).Level, 1, 7));
+        var pick = new OpponentPick(rival, "", Math.Clamp(level ?? p.Of(rival).Level, 1, 7));
         // Yugi's Exodia decks (v1.0), a third of the time at EASY (their measured strength vs the starter decks, 7-20%):
         // level 1 the Exodia Necross deck, level 2 the instant-win one.
         if (rival == "yugi" && pick.Level is 1 or 2 && rng.Int(3) == 0) return pick with { DeckKey = pick.Level == 1 ? "yugi/x_exodia_gy" : "yugi/x_exodia_insta" };
@@ -77,6 +80,14 @@ public static class Progression
         // The tier shown is the rival's own level; a missing deck level borrows the nearest deck (Mai, Alexis and
         // Odion have no level-5 deck: HARD plays their level-6 deck).
         return pick with { DeckKey = $"{rival}/x_lv{LadderLevel(rival, pick.Level)}" };
+    }
+
+    /// RANDOM RIVAL (2.6): the level a random duel plays at = the average of your current level with every ladder rival
+    /// in `rivals`, rounded up (user 2026-12-11: "the higher average"). Rivals never played count at level 1.
+    public static int RandomLevel(Profile p, IEnumerable<string> rivals)
+    {
+        var lv = rivals.Where(HasLadder).Select(r => p.Rivals.TryGetValue(r, out var rec) ? Math.Clamp(rec.Level, 1, 7) : 1).ToList();
+        return lv.Count == 0 ? 1 : (int)Math.Ceiling(lv.Average());
     }
 
     /// The rival's next opponent pick: the one rolled earlier (saved with the record) until a duel against them is
@@ -118,17 +129,23 @@ public static class Progression
     }
 
     /// Count a finished result (a single duel, or a whole match) toward the rival's level: `halves` from Halves.
-    /// A result the other way starts the run over.
+    /// A win adds, a loss takes away (double on the 2nd loss in a row), the 3rd loss in a row drops a level.
     public static void Progress(Profile p, string rival, bool won, int halves)
     {
         var r = p.Of(rival);
-        int d = won ? halves : -halves;
-        r.Points = Math.Sign(r.Points) == Math.Sign(d) ? r.Points + d : d;
         r.Level = Math.Clamp(r.Level, 1, 7);
+        r.Points = Math.Max(0, r.Points);   // older saves can hold a negative run
+        if (won) { r.Losses = 0; r.Points += halves; }
+        else if (++r.Losses >= DropLosses) { r.Losses = 0; r.Points = 0; r.Level = Math.Max(1, r.Level - 1); }
+        else
+        {
+            r.Points -= halves * r.Losses;   // 1st loss x1, 2nd in a row x2
+            // Below 0: back a level, at that level's full bar minus what's left to take away.
+            if (r.Points < 0) { if (r.Level > 1) { r.Level--; r.Points += UpPoints[r.Level]; } else r.Points = 0; }
+        }
         // A spare half-point carries into the next level (a perfect match is 2: NORMAL's 7 per level would waste one).
         if (r.Level < 7 && r.Points >= UpPoints[r.Level]) { r.Points -= UpPoints[r.Level]; r.Level++; }
-        else if (r.Points <= -DownPoints && r.Level > 1) { r.Points += DownPoints; r.Level--; }
-        r.Points = Math.Clamp(r.Points, -DownPoints, r.Level < 7 ? UpPoints[r.Level] : DownPoints);
+        r.Points = Math.Clamp(r.Points, 0, r.Level < 7 ? UpPoints[r.Level] : 0);
         r.Level = Math.Clamp(r.Level, 1, 7);
     }
 }

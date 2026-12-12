@@ -53,6 +53,43 @@ static class LabTests
         }
         string[] none = Array.Empty<string>();
 
+        // 2.5.1 playtest: MST chained to Call of the Haunted destroyed it, yet the monster came back and stayed.
+        T("Call Of The Haunted: destroyed in the chain, it summons nothing", check =>
+        {
+            var s = new Sc(new[] { "Mystical Space Typhoon", Elf, Elf, Elf, Elf, Elf }, new[] { "Call Of The Haunted", Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var neo = Gy(s, 1, Elf);
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Call Of The Haunted").EndTurn();
+            s.Do(Act.Summon, Elf); s.AttackPos();
+            Until(s, "Call Of The Haunted");
+            check(Offers(s, "Mystical Space Typhoon"), "MST not offered in response");
+            s.Respond("Mystical Space Typhoon");
+            while (s.D.Pending is { Kind: Ask.Pick } pp && pp.Player == 0) s.Pick("Call Of The Haunted");
+            s.PassAll();
+            while (s.D.Pending is { Kind: Ask.Pick } q && q.Player == 1) s.Pick(Elf);
+            check(neo.Loc == Loc.Grave, $"monster left the GY without Call of the Haunted (at {neo.Loc})");
+        });
+
+        // 2.5.1 playtest: Cyber Shadow Gardna took the attacker's ATK as DEF and DEF as ATK.
+        T("Cyber Shadow Gardna: copies the attacker's ATK as ATK and DEF as DEF", check =>
+        {
+            var s = new Sc(new[] { Neo, Elf, Elf, Elf, Elf, Elf }, new[] { "Cyber Shadow Gardna", Elf, Elf, Elf, Elf, Elf }, classic: false);
+            var neo = Put(s, 0, Neo);
+            s.EndTurn();
+            s.Do(Act.SetSpell, "Cyber Shadow Gardna").EndTurn();
+            var g = s.D.P(1).FieldCards.First(c => c.Name == "Cyber Shadow Gardna");
+            s.Do(Act.Set, Elf);
+            Until(s, "Cyber Shadow Gardna");
+            while (s.D.Pending is { Kind: Ask.Position } ps) s.D.Submit(new Command(ps.Player, new[] { 1 }));
+            s.PassAll();
+            check(g.Loc == Loc.Monster, $"Gardna not summoned (at {g.Loc})");
+            s.Do(Act.ToBattle, null);
+            string seen = "";
+            s.D.OnEvent += e => { if (e.Kind == EvKind.DamageCalc) seen = $"{s.D.Atk(g)}/{s.D.Def(g)}"; };
+            s.Do(Act.Attack, Neo, "Cyber Shadow Gardna").PassAll();
+            check(seen == "1700/1000", $"Gardna {seen} in damage calculation, want 1700/1000");
+        });
+
         // 2026-12-05 playtest: Holding Arms kept its link to a target that went to the GY; back on the field it was locked again.
         T("Holding Arms: the lock ends when its target leaves the field", check =>
         {

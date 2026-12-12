@@ -47,9 +47,11 @@ public partial class Results : RiftMenu
             // the special screens: a tournament down to its final, a gauntlet at its last rival, an unsolved challenge
             if (c == "champion") { var t = Session.Tour = new Tournament(new Rng(7)); for (int r = 0; r < 2; r++) { t.PlayOthers(); t.Record(true); } }
             if (c == "gauntlet") { Session.Mode = GameMode.Gauntlet; Session.Run = Gauntlet.Climb(Tournament.Roster, new Rng(3)); Session.Run.Index = Session.Run.Order.Length - 1; Session.LastLp = 3450; }
+            if (c is "pack" or "packmatch") { Session.Mode = GameMode.Pack; var (pm, px) = Db.Deck(DeckRules.Starters[1].Key); Session.ModeDeck = new Deck("Pack Deck", pm, px); }   // a won Pack Duel: CHOOSE YOUR PRIZE
             if (c == "puzzle") { Session.Mode = GameMode.Challenges; Session.Puzzle = Puzzles.All[6]; Session.Profile.Solved.Remove(Session.Puzzle.Id); }
-            Session.Match = c.StartsWith("match");
-            (Session.MatchWins, Session.MatchLosses) = c switch { "matchwin" => (1, 1), "matchloss" => (0, 1), _ => (0, 0) };
+            Session.Match = c.StartsWith("match") || c == "packmatch";
+            (Session.MatchWins, Session.MatchLosses) = c switch { "matchwin" or "packmatch" => (1, 1), "matchloss" => (0, 1), _ => (0, 0) };
+
             if (Session.Selected < 0) Session.Selected = 0;
             Session.FinishDuel(c is "loss" or "matchloss" ? 1 : c == "draw" ? -1 : 0, "LP reached 0");
         }
@@ -155,8 +157,10 @@ public partial class Results : RiftMenu
         if (Session.Tour is { Place: 0 } t) Podium(t);
         else if (Session.Run is { Cleared: true } run) Road(run);
         else if (Session.Puzzle is { } z && Won && Session.LastDp > 0) Tiles(z);
+        else if (TouchInput.Phone) { PSplit(); return; }
         else { Split(); SaveReplay(this, new Vector2(W * 0.14f, H - 145)); return; }   // above MAIN MENU: the corner spot sat on it (playtest 2026-11-09)
-        SaveReplay(this, new Vector2(150, H - 50));
+        if (TouchInput.Phone) PSaveReplay(new Rect2(W - M - 250, 24, 250, CH), false);
+        else SaveReplay(this, new Vector2(150, H - 50));
     }
 
     /// SAVE REPLAY (asked after each duel, 2026-11-09): writes Session.LastReplay to user://replays once.
@@ -225,7 +229,9 @@ public partial class Results : RiftMenu
         int si = Array.IndexOf(t.Winners[1], Tournament.You), qi = Array.IndexOf(t.Winners[0], Tournament.You);
         RivalPanels.Rival? second = si >= 0 && t.Winners[1][si ^ 1] is { } a ? RivalPanels.Of(Tournament.Get(a)) : rival;
         RivalPanels.Rival? third = qi >= 0 && t.Winners[0][qi ^ 1] is { } b ? RivalPanels.Of(Tournament.Get(b)) : null;
-        var head = T(this, "CHAMPION", Title, 90, new Vector2(0, 40), new Vector2(W, 110), HorizontalAlignment.Center);
+        bool ph = TouchInput.Phone;
+        float fs = ph ? 0.75f : 1f;   // phone: faces, cards and the beam a quarter smaller (720-tall canvas)
+        var head = T(this, "CHAMPION", Title, ph ? 72 : 90, new Vector2(0, ph ? 30 : 40), new Vector2(W, ph ? 90 : 110), HorizontalAlignment.Center);
         head.Mat().P("lit", 1f);
         head.PivotOffset = new Vector2(W / 2, 0);
         Appear(head, 1.6);
@@ -242,9 +248,9 @@ public partial class Results : RiftMenu
             block.AddThemeStyleboxOverride("panel", sb);
             AddChild(block);
             Put(block, place, Title, place == "1" ? 90 : 64, place == "1" ? GoldLight : Silver, new Vector2(0, 20), new Vector2(bw, 110), HorizontalAlignment.Center);
-            float d = place == "1" ? 240 : 170;
+            float d = (place == "1" ? 240 : 170) * fs;
             var f = Face(who, d); f.Position = new Vector2(x - d / 2, top - d - 16); AddChild(f);
-            var name = Put(this, who?.Name.ToUpperInvariant() ?? Settings.PlayerName.ToUpperInvariant(), Title, 24, place == "1" ? GoldLight : Mist, new Vector2(x - 200, top - d - 56), new Vector2(400, 32), HorizontalAlignment.Center);
+            var name = Put(this, who?.Name.ToUpperInvariant() ?? Settings.PlayerName.ToUpperInvariant(), Title, ph ? 20 : 24, place == "1" ? GoldLight : Mist, new Vector2(x - bw / 2, top - d - (ph ? 48 : 56)), new Vector2(bw, 32), HorizontalAlignment.Center);
             foreach (var c in new Control[] { block, f, name }) { Appear(c, at, new Vector2(0, 260)); podium.Add(c); }
         }
         Burst(1.2);
@@ -264,18 +270,19 @@ public partial class Results : RiftMenu
 
         // the prizes: the ace (the last card) in the middle on a beam, the rest either side; turned over in turn, the ace last
         double cue = t0 + 0.8;
-        float y = H * 0.42f, ch = 250, step = ch * 0.686f + 22;
+        float y = H * 0.42f, ch = ph ? 230 : 250, step = ch * 0.686f + 22;
         var rest = cards.Take(Math.Max(0, cards.Count - 1)).ToList();
         int left = (rest.Count + 1) / 2;
         for (int i = 0; i < rest.Count; i++)
         {
             int side = i < left ? -1 : 1, k = i < left ? left - 1 - i : i - left;
-            cue = Reveal(this, rest[i], new Vector2(W / 2 + side * (200 + step / 2 + k * step), y + 20), ch, t0 + 0.3 + i * 0.12, cue);
+            cue = Reveal(this, rest[i], new Vector2(W / 2 + side * (200 * fs + step / 2 + k * step), y + 20), ch, t0 + 0.3 + i * 0.12, cue);
         }
         if (cards.Count > 0)
         {
-            Appear(Shadow(this, new Vector2(W / 2 - 130, -100), new Vector2(260, H * 0.8f), 0.5f, new Color(1, 0.85f, 0.5f)), t0);
-            cue = Reveal(this, cards[^1], new Vector2(W / 2, y), 400, t0, cue + 0.2);
+            Appear(Shadow(this, new Vector2(W / 2 - 130 * fs, -100), new Vector2(260 * fs, H * 0.8f), 0.5f, new Color(1, 0.85f, 0.5f)), t0);
+            cue = Reveal(this, cards[^1], new Vector2(W / 2, y), ph ? 330 : 400, t0, cue + 0.2);
+
         }
 
         // the DP under the cards; achievements this win finished slide in as the usual pop-up once it's all open (PopupAt)
@@ -285,14 +292,18 @@ public partial class Results : RiftMenu
         Appear(dp, end);
         CreateTween().TweenMethod(Callable.From<int>(n => dp.Text = Lang.F("+{0:N0} DP", n)), 0, Session.LastDp, 1.0).SetDelay(end).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         done = end + 1.2;
-        Buttons(new Vector2(W * 0.5f - 170, H - 50), 340, at2: done);
+        if (ph) PButtons(new Rect2(W / 2 - 330, H - M - CH, 660, CH), false, done);
+        else Buttons(new Vector2(W * 0.5f - 170, H - 50), 340, at2: done);
     }
 
     /// One prize card: rises face down at `rise`, turns over at `cue` (a new one with the NEW reveal, NewMark);
     /// click it to see it large. Returns when the next card may turn.
     double Reveal(Control host, Reward rw, Vector2 at, float h, double rise, double cue)
     {
-        var card = Card(host, rw.Card, at + new Vector2(0, H), h, 0.3f, 0.9f);
+        // 2.5.1 report (laptop): each flip / preview decoded the HD scan on the main thread; start it now, off the main
+        // thread, so it is cached by the time the card turns over.
+        CardArt.LargeAsync(rw.Card, _ => { });
+        var card = Card(host, rw.Card, at + new Vector2(0, H), h, 0.3f, 0.9f, large: TouchInput.Phone);
         var face = card.GetChildren().OfType<TextureRect>().Last();
         face.Texture = Cosmetics.Back(P.Back, 512);
         var tw = CreateTween().SetParallel();
@@ -313,7 +324,8 @@ public partial class Results : RiftMenu
     void Road(Gauntlet run)
     {
         Rift(0.5f, 0.5f);
-        float y = H * 0.48f, x0 = W * 0.08f, x1 = W * 0.92f;
+        bool ph = TouchInput.Phone;
+        float y = H * (ph ? 0.42f : 0.48f), x0 = W * 0.08f, x1 = W * 0.92f, fd = ph ? 100 : 130, md = ph ? 116 : 150;
         var road = new DrawBox { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
         float k = 0;
         road.Paint = b =>
@@ -322,21 +334,23 @@ public partial class Results : RiftMenu
             b.DrawLine(new Vector2(x0, y), new Vector2(Mathf.Lerp(x0, x1, k), y), GoldLight, 7);
         };
         AddChild(road);
-        var me = Face(null, 150); me.Position = new Vector2(x0 - 75, y - 75); AddChild(me);
-        var lp = Put(this, "8000", Title, 40, GoldLight, new Vector2(x0 - 100, y + 90), new Vector2(200, 50), HorizontalAlignment.Center);
-        Put(this, "LP", Thin, 18, Mist, new Vector2(x0 - 100, y + 140), new Vector2(200, 24), HorizontalAlignment.Center);
+        var me = Face(null, md); me.Position = new Vector2(x0 - md / 2, y - md / 2); AddChild(me);
+        var lp = Put(this, "8000", Title, ph ? 32 : 40, GoldLight, new Vector2(x0 - 100, y + md / 2 + 14), new Vector2(200, 50), HorizontalAlignment.Center);
+        Put(this, "LP", Thin, 18, Mist, new Vector2(x0 - 100, y + md / 2 + (ph ? 56 : 64)), new Vector2(200, 24), HorizontalAlignment.Center);
         int n = run.Order.Length;
+        float slot = (x1 - x0) / n;   // phone: each name fits its own slot on the road
         for (int i = 0; i < n; i++)
         {
             var r = RivalPanels.Of(Tournament.Get(run.Order[i].Rival));
             float x = Mathf.Lerp(x0, x1, (i + 1f) / n) - (i == n - 1 ? 40 : 0);
-            var f = Face(r, 130); f.Position = new Vector2(x - 65, y - 65); f.Modulate = new Color(0.45f, 0.45f, 0.5f); AddChild(f);
-            T(this, r.Name.ToUpperInvariant(), Title, 16, new Vector2(x - 100, y + 80), new Vector2(200, 26), HorizontalAlignment.Center);
+            var f = Face(r, fd); f.Position = new Vector2(x - fd / 2, y - fd / 2); f.Modulate = new Color(0.45f, 0.45f, 0.5f); AddChild(f);
+            if (ph) T(this, r.Name.ToUpperInvariant(), Title, 15, new Vector2(x - slot / 2, y + fd / 2 + 14), new Vector2(slot, 26), HorizontalAlignment.Center);   // its slot on the road; T inks it by side
+            else T(this, r.Name.ToUpperInvariant(), Title, 16, new Vector2(x - 100, y + 80), new Vector2(200, 26), HorizontalAlignment.Center);
             int left = 8000 - (8000 - run.Lp) * (i + 1) / n;   // ponytail: only the final LP is kept; the steps between are drawn evenly
             GetTree().CreateTimer(0.85 + i * 0.55).Timeout += () =>
             {
                 CreateTween().TweenProperty(f, "modulate", Colors.White, 0.2);
-                var p = Pip(this, new Vector2(x, y - 90), 22);
+                var p = Pip(this, new Vector2(x, y - fd / 2 - 25), 22);
                 p.Scale = new Vector2(2, 2);
                 CreateTween().TweenProperty(p, "scale", Vector2.One, 0.25).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
                 lp.Text = left.ToString();
@@ -344,11 +358,19 @@ public partial class Results : RiftMenu
             };
         }
         CreateTween().TweenMethod(Callable.From<float>(v => { k = v; road.QueueRedraw(); }), 0f, 1f, 0.55 * n).SetDelay(0.4);
-        var head = T(this, "GAUNTLET CLEARED", Title, 76, new Vector2(0, H * 0.1f), new Vector2(W, 96), HorizontalAlignment.Center);
+        var head = T(this, "GAUNTLET CLEARED", Title, ph ? 56 : 76, new Vector2(0, H * (ph ? 0.06f : 0.1f)), new Vector2(W, ph ? 72 : 96), HorizontalAlignment.Center);
         head.Mat().P("lit", 1f);
         Appear(head, 0.5 + 0.55 * n);
         Burst(0.5 + 0.55 * n);
-        Appear(T(this, Lang.F("EIGHT RIVALS, ONE DECK  ·  +{0:N0} DP  ·  {1} CARDS", Session.LastDp, cards.Count), Thin, 24, new Vector2(0, H * 0.1f + 100), new Vector2(W, 32), HorizontalAlignment.Center), 0.7 + 0.55 * n);
+        Appear(T(this, Lang.F("EIGHT RIVALS, ONE DECK  ·  +{0:N0} DP  ·  {1} CARDS", Session.LastDp, cards.Count), Thin, ph ? 20 : 24, new Vector2(0, ph ? H * 0.06f + 78 : H * 0.1f + 100), new Vector2(W, 32), HorizontalAlignment.Center), 0.7 + 0.55 * n);
+        if (ph)
+        {
+            if (cards.Count > 0) Appear(PButton(this, new Rect2(W / 2 - 220, H - M - 2 * CH - 16, 440, CH), "SEE YOUR PRIZE", false, ShowPrize), 2.2);
+            if (OS.GetCmdlineUserArgs().Contains("--seeprize")) GetTree().CreateTimer(1.0).Timeout += ShowPrize;   // dev: the prize layer
+
+            PButtons(new Rect2(W / 2 - 330, H - M - CH, 660, CH), false);
+            return;
+        }
         PrizeButton(new Vector2(W / 2, H - 160));
         Buttons(new Vector2(W / 2 - 230, H - 70), 460);
     }
@@ -358,11 +380,14 @@ public partial class Results : RiftMenu
     void Tiles(Puzzles.Puzzle z)
     {
         Rift(0.5f, 0.5f);
-        var head = T(this, "CHALLENGE SOLVED", Title, 70, new Vector2(0, 60), new Vector2(W, 90), HorizontalAlignment.Center);
+        bool ph = TouchInput.Phone;
+        var head = T(this, "CHALLENGE SOLVED", Title, ph ? 52 : 70, new Vector2(0, ph ? 26 : 60), new Vector2(W, ph ? 70 : 90), HorizontalAlignment.Center);
         head.Mat().P("lit", 1f);
         Appear(head, 1.2);
-        int count = Puzzles.All.Length, cols = Math.Min(4, count), rows = (count + cols - 1) / cols;
-        float tw0 = 180, th = 250, gap = 34, x0 = W / 2 - (cols * tw0 + (cols - 1) * gap) / 2, y0 = H * 0.24f;
+        int count = Puzzles.All.Length, cols = Math.Min(ph ? 6 : 4, count), rows = (count + cols - 1) / cols;
+        // phone: rows of six, as tall as the room between the headline and the two lines + buttons under them
+        float gap = ph ? 20 : 34, th = ph ? Math.Min(250, (H - M - CH - 24 - 100 - 112 - (rows - 1) * gap) / rows) : 250, tw0 = ph ? th * 0.72f : 180;
+        float x0 = W / 2 - (cols * tw0 + (cols - 1) * gap) / 2, y0 = ph ? 112 : H * 0.24f;
         for (int i = 0; i < count; i++)
         {
             var pz = Puzzles.All[i];
@@ -373,8 +398,9 @@ public partial class Results : RiftMenu
             sb.SetBorderWidthAll(3); sb.SetCornerRadiusAll(12);
             tile.AddThemeStyleboxOverride("panel", sb);
             AddChild(tile);
-            var num = Put(tile, $"{i + 1:00}", Title, 70, solved && !now ? GoldLight : Mist with { A = 0.5f }, new Vector2(0, 70), new Vector2(tw0, 90), HorizontalAlignment.Center);
-            if (solved && !now) Pip(tile, new Vector2(tw0 / 2, 200), 14);
+            int nf = (int)(70 * th / 250);
+            var num = Put(tile, $"{i + 1:00}", Title, nf, solved && !now ? GoldLight : Mist with { A = 0.5f }, new Vector2(0, th * 0.28f), new Vector2(tw0, nf * 1.3f), HorizontalAlignment.Center);
+            if (solved && !now) Pip(tile, new Vector2(tw0 / 2, th * 0.8f), 14);
             if (!now) continue;
             var flip = CreateTween();
             flip.TweenInterval(0.6);
@@ -383,7 +409,7 @@ public partial class Results : RiftMenu
             {
                 sb.BgColor = GoldC; sb.BorderColor = GoldLight;
                 num.AddThemeColorOverride("font_color", Ink);
-                Pip(tile, new Vector2(tw0 / 2, 200), 18);
+                Pip(tile, new Vector2(tw0 / 2, th * 0.8f), 18);
                 Sfx("reborn");
             }));
             flip.TweenProperty(tile, "scale", new Vector2(1.12f, 1.12f), 0.15);
@@ -391,10 +417,11 @@ public partial class Results : RiftMenu
             Burst(0.9);
         }
         int idx = Array.IndexOf(Puzzles.All, z) + 1;
-        float below = y0 + rows * (th + gap) + 20;
-        Appear(T(this, $"{idx:00}  ·  {Lang.Tr(z.Name)}", Title, 34, new Vector2(0, below), new Vector2(W, 44), HorizontalAlignment.Center), 1.1);
-        Appear(T(this, Lang.F("FIRST SOLVE  ·  +{0} DP  ·  {1} OF {2}", Session.LastDp, P.Solved.Count, count), Thin, 24, new Vector2(0, below + 54), new Vector2(W, 32), HorizontalAlignment.Center, 0.8f), 1.3);
-        Buttons(new Vector2(W / 2 - 230, H - 70), 460);
+        float below = y0 + rows * (th + gap) + (ph ? 4 : 20);
+        Appear(T(this, $"{idx:00}  ·  {Lang.Tr(z.Name)}", Title, ph ? 28 : 34, new Vector2(0, below), new Vector2(W, 44), HorizontalAlignment.Center), 1.1);
+        Appear(T(this, Lang.F("FIRST SOLVE  ·  +{0} DP  ·  {1} OF {2}", Session.LastDp, P.Solved.Count, count), Thin, ph ? 20 : 24, new Vector2(0, below + (ph ? 44 : 54)), new Vector2(W, 32), HorizontalAlignment.Center, 0.8f), 1.3);
+        if (ph) PButtons(new Rect2(W / 2 - 330, H - M - CH, 660, CH), false);
+        else Buttons(new Vector2(W / 2 - 230, H - 70), 460);
     }
 
     // ---------------------------------------------------------------- shared pieces
@@ -436,42 +463,49 @@ public partial class Results : RiftMenu
         layer.SetMeta("dark", true);
         AddChild(layer);
         layer.AddChild(new ColorRect { Size = new Vector2(W, H), Color = new Color(0.02f, 0.02f, 0.03f, 0.9f), MouseFilter = MouseFilterEnum.Ignore });
-        Put(layer, "CHOOSE YOUR PRIZE", Title, 56, GoldLight, new Vector2(0, 90), new Vector2(W, 70), HorizontalAlignment.Center);
-        Put(layer, Lang.F("KEEP {0} OF {1}  ·  FROM YOUR DRAFTED DECK", prize, offer.Count), Thin, 22, Mist, new Vector2(0, 170), new Vector2(W, 30), HorizontalAlignment.Center);
+        bool ph = TouchInput.Phone;
+        Put(layer, "CHOOSE YOUR PRIZE", Title, ph ? 40 : 56, GoldLight, new Vector2(0, ph ? 30 : 90), new Vector2(W, 70), HorizontalAlignment.Center);
+        Put(layer, Lang.F("KEEP {0} OF {1}  ·  FROM YOUR DRAFTED DECK", prize, offer.Count), Thin, ph ? 18 : 22, Mist, new Vector2(0, ph ? 92 : 170), new Vector2(W, 30), HorizontalAlignment.Center);
         var picked = new List<CardData>();
         var row = new Control { MouseFilter = MouseFilterEnum.Ignore };
         layer.AddChild(row);
         void Draw()
         {
             foreach (var c in row.GetChildren()) c.QueueFree();
-            float h = offer.Count > 3 ? 300 : 380, w = h * 0.686f, gap = 30, x0 = W / 2 - (offer.Count * (w + gap) - gap) / 2;
+            float h = ph ? Math.Min(H - 160 - M - CH - 70, ((W - 2 * M + 30) / offer.Count - 30) / 0.686f) : offer.Count > 3 ? 300 : 380, w = h * 0.686f, gap = 30, x0 = W / 2 - (offer.Count * (w + gap) - gap) / 2;
             foreach (var c in offer)
             {
                 bool on = picked.Contains(c);
-                var at = new Vector2(x0 + w / 2, H * 0.52f - (on ? 22 : 0));
+                var at = new Vector2(x0 + w / 2, (ph ? 160 + h / 2 + 10 : H * 0.52f) - (on ? 22 : 0));   // phone: the lifted card's diamond clears the line above
                 x0 += w + gap;
-                var card = Card(row, c, at, h, 0, on ? 1.3f : 0.7f);
+                var card = Card(row, c, at, h, 0, on ? 1.3f : 0.7f, large: ph);
                 if (!on && picked.Count == prize) card.Modulate = new Color(1, 1, 1, 0.45f);
                 if (on) Pip(row, at - new Vector2(0, h / 2 + 18), 10);
                 if (Session.Profile.Count(c.Idx) == 0) Put(row, "NOT OWNED", Title, 16, GoldLight, at + new Vector2(-w / 2, h / 2 + 10), new Vector2(w, 24), HorizontalAlignment.Center);
-                Click(card, () =>
+                void Pick()
                 {
                     if (!picked.Remove(c)) { if (picked.Count >= prize) picked.RemoveAt(0); picked.Add(c); }
                     UiSound(false);
                     Draw();
-                });
+                }
+                if (ph) TapHold(card, Pick, () => Preview(c), this);   // phone: tap = pick, hold = read it
+                else Click(card, Pick);
             }
         }
+        if (OS.GetCmdlineUserArgs().Contains("--chooseprize")) picked.Add(offer[0]);   // dev: one already picked
         Draw();
-        Button(layer, "KEEP", new Vector2(W / 2, H - 90), () =>
+
+        void Keep()
         {
             if (picked.Count != Math.Min(prize, offer.Count)) { Flash(Lang.F("Keep {0} cards", prize)); return; }
             Grant(picked);
             layer.QueueFree();
             button.Visible = false;
             float ch = Math.Min(380, ((W * 0.56f + 34) / cards.Count - 34) / 0.686f);
-            Deal(this, cards.Count, new Vector2(W * 0.31f, H * 0.6f), ch, 34, 0);
-        }, 28);
+            if (ph) PDeal(0); else Deal(this, cards.Count, new Vector2(W * 0.31f, H * 0.6f), ch, 34, 0);
+        }
+        if (ph) PButton(layer, new Rect2(W / 2 - 180, H - M - CH, 360, CH), "KEEP", false, Keep, main: true);
+        else Button(layer, "KEEP", new Vector2(W / 2, H - 90), Keep, 28);
     }
 
     void Grant(IEnumerable<CardData> keep)
@@ -495,6 +529,15 @@ public partial class Results : RiftMenu
         layer.SetMeta("dark", true);
         AddChild(layer);
         layer.AddChild(new ColorRect { Size = new Vector2(W, H), Color = new Color(0.02f, 0.02f, 0.03f, 0.9f), MouseFilter = MouseFilterEnum.Ignore });
+        if (TouchInput.Phone)
+        {
+            Put(layer, "YOUR PRIZE", Title, 40, GoldLight, new Vector2(0, 30), new Vector2(W, 60), HorizontalAlignment.Center);
+            Put(layer, Lang.F("{0} CARDS  ·  TAP ONE TO SEE IT", cards.Count), Thin, 18, Mist, new Vector2(0, 92), new Vector2(W, 30), HorizontalAlignment.Center);
+            float top = 140, bottom = H - M - CH - 24, h = Math.Min(bottom - top, ((W - 2 * M + 24) / cards.Count - 24) / 0.686f);
+            Deal(layer, cards.Count, new Vector2(W / 2, (top + bottom) / 2), h, 24, 0.1);
+            PButton(layer, new Rect2(W / 2 - 180, H - M - CH, 360, CH), "CLOSE", false, () => layer.QueueFree());
+            return;
+        }
         Put(layer, "YOUR PRIZE", Title, 56, GoldLight, new Vector2(0, 90), new Vector2(W, 70), HorizontalAlignment.Center);
         Put(layer, Lang.F("{0} CARDS  ·  CLICK ONE TO SEE IT", cards.Count), Thin, 22, Mist, new Vector2(0, 170), new Vector2(W, 30), HorizontalAlignment.Center);
         Deal(layer, cards.Count, new Vector2(W / 2, H * 0.5f), cards.Count > 4 ? 330 : 400, 40, 0.1);
@@ -511,7 +554,8 @@ public partial class Results : RiftMenu
         {
             var at = new Vector2(centre.X - row / 2 + i * (w + gap) + w / 2, centre.Y);
             if (i < cards.Count) { cue = Reveal(host, cards[i], at, h, start + i * 0.12, cue); continue; }
-            var card = Card(host, CardDb.Shared.Get(0), at + new Vector2(0, H), h, 0.3f, 0.9f);
+            var card = Card(host, CardDb.Shared.ByIdx.Values.First(), at + new Vector2(0, H), h, 0.3f, 0.9f);   // any card: only its back shows (idx 0 is gone: a match's first win crashed here)
+
             card.GetChildren().OfType<TextureRect>().Last().Texture = Cosmetics.Back(P.Back, 512);
             card.Modulate = new Color(0.35f, 0.35f, 0.4f);
             var tw = CreateTween().SetParallel();
@@ -525,8 +569,9 @@ public partial class Results : RiftMenu
         var layer = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Stop, ZIndex = 30 };
         AddChild(layer);
         layer.AddChild(new ColorRect { Size = new Vector2(W, H), Color = new Color(0, 0, 0, 0.75f), MouseFilter = MouseFilterEnum.Ignore });
-        Card(layer, d, new Vector2(W / 2, H / 2), H * 0.82f, 0, 1.2f, true);
+        Card(layer, d, new Vector2(W / 2, H / 2), H * (TouchInput.Phone ? 0.9f : 0.82f), 0, 1.2f, true);
         layer.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) layer.QueueFree(); };
+
     }
 
     void Standing(RivalPanels.Rival r, string mood, float h, Vector2 foot, double delay)

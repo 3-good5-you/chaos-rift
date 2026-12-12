@@ -22,7 +22,7 @@ public partial class DuelField
 
     static StandardMaterial3D Additive(Texture2D tex, Color c, bool billboard = false) => new()
     {
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, DisableFog = true,
         AlbedoTexture = tex, AlbedoColor = c, CullMode = BaseMaterial3D.CullModeEnum.Disabled, DisableReceiveShadows = true,
         BillboardMode = billboard ? BaseMaterial3D.BillboardModeEnum.Enabled : BaseMaterial3D.BillboardModeEnum.Disabled,
     };
@@ -505,7 +505,7 @@ void fragment() {
     // ---------------------------------------------------------------- 11. attack declared: aim line
 
     const string AimShader = @"shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 uniform sampler2D tex : source_color, repeat_enable;
 uniform vec4 col : source_color;
 uniform float len = 1.0;
@@ -810,11 +810,12 @@ void fragment() { float d = length((UV - 0.5) * vec2(1.0, 0.8)); COLOR = vec4(co
 
     // ---------------------------------------------------------------- 35. activation cut-in: side portrait
 
-    /// The card's art slides in at the right edge below the phase button (nothing important sits there), small.
+    /// The card's art slides in at the right edge below the phase button (nothing important sits there), small;
+    /// kept on screen (the phone's short screen cut its bottom off, D8 2026-12-10).
     void Portrait(Card c)
     {
         float w = 170, h = w * 1.458f;
-        var p = new Panel { Size = new Vector2(w + 12, h + 12), Position = new Vector2(W + 20, H / 2 + 100), MouseFilter = MouseFilterEnum.Ignore };
+        var p = new Panel { Size = new Vector2(w + 12, h + 12), Position = new Vector2(W + 20, Math.Min(H / 2 + 100, H - h - 36)), MouseFilter = MouseFilterEnum.Ignore };
         p.AddThemeStyleboxOverride("panel", Pill(new Color(0.03f, 0.04f, 0.07f, 0.95f), RivalPanels.Gold, 12, 0, new Color(RivalPanels.Gold, 0.45f), 16, 2));
         p.AddChild(new TextureRect { Texture = CardArt.Large(c.Data), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, Size = new Vector2(w, h), Position = new Vector2(6, 6), MouseFilter = MouseFilterEnum.Ignore });
         hud.AddChild(p);

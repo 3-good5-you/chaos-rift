@@ -13,12 +13,13 @@ public partial class Replays : RiftMenu
     int sel;
 
     protected override string? MusicPath => Md("solo_gate");
-    protected override void OnBack() => Transition.Go(this, "res://ui/MainMenu.tscn");
+    protected override void OnBack() { if (CloseSheet != null) { CloseSheet(); return; } Transition.Go(this, "res://ui/MainMenu.tscn"); }
 
     protected override void Build()
     {
         Demo.Ensure();
         Session.Watch = null;
+        if (TouchInput.Phone) { all = Replay.List(Session.ReplayDir); PhoneBuild(); return; }   // Replays.Phone.cs
         Rift(0.56f, 0.5f);
         Back();
         HeadTabs(RecordTabs, 1, new Vector2(80, 54));

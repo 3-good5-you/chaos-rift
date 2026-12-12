@@ -24,7 +24,11 @@ namespace PoC.Game.UI;
 /// first prompt is up, `--chip=LABEL` presses the dialog button with that label when it appears.
 public partial class DuelField
 {
-    string? scenario, pointName, clickName, chipName;
+    string? scenario, pointName, clickName, chipName, dragName;
+    // --chip=A|B presses A, then B at the next dialog that has it
+    string? Chip => chipName?.Split('|')[0];
+    void ChipDone() => chipName = chipName!.Contains('|') ? chipName[(chipName.IndexOf('|') + 1)..] : null;
+    string[]? pickNames;
     Func<Opt, bool>? liveMove;   // a scenario's last move, made once the field is watching (Loop)
 
     static readonly string[] Filler = { "Mystical Elf", "Silver Fang", "Battle Ox", "Mystical Elf", "Silver Fang" };
@@ -50,6 +54,7 @@ public partial class DuelField
             case "reborn": you = new[] { "Mystical Elf", "Dark Hole", "Monster Reborn", "Battle Ox", "Feral Imp" }; them = new[] { "Gemini Elf", "Battle Ox" }; break;
             case "fiberjar2": you = new[] { "Fiber Jar", "Bottomless Trap Hole", "Silver Fang", "Soul Release", "Mystical Elf", "Feral Imp", "Battle Ox" }; them = new[] { "Gemini Elf", "Battle Ox", "Gemini Elf", "Mystical Elf", "Silver Fang" }; break;
             case "fiberjar": you = new[] { "Fiber Jar", "Silver Fang", "Dark Hole", "Mystical Elf", "Battle Ox", "Feral Imp" }; them = new[] { "Gemini Elf", "Battle Ox" }; break;
+            case "direct": you = new[] { "Battle Ox", "Mystical Elf", "Silver Fang", "Feral Imp", "Celtic Guardian" }; them = new[] { "Mystical Space Typhoon" }; break;   // D3: an empty rival field
             case "robbin" or "robbingy": you = new[] { "Robbin' Goblin", "Battle Ox", "Mystical Elf", "Silver Fang", "Feral Imp" }; them = scenario == "robbingy" ? new[] { "Mystical Space Typhoon" } : new[] { "Mystical Elf" }; break;   // 2026-12-04: Robbin' Goblin on the field vs in the GY
             case "servant": you = new[] { "Battle Ox", "Mystical Elf", "Silver Fang", "Feral Imp", "Celtic Guardian" }; them = new[] { "Gravekeeper's Servant" }; break;   // 2026-12-04: the milled card must fly Deck -> GY
             case "fusion": you = new[] { "Flame Manipulator", "Masaki the Legendary Swordsman", "Polymerization", "Mystical Elf", "Silver Fang" }; them = new[] { "Gemini Elf" }; break;
@@ -143,6 +148,10 @@ public partial class DuelField
                 Do(Is(Act.Summon, "Masaki the Legendary Swordsman"));
                 Do(Is(Act.Activate, "Polymerization"));          // stops at the Fusion prompts: they and the summon play live
                 break;
+            case "direct":   // Battle Phase, Battle Ox ready, nothing on Kaiba's field: the DIRECT ATTACK tile (Android D3)
+                Do(Is(Act.Summon, "Battle Ox")); Do(Is(Act.EndTurn)); Do(Is(Act.EndTurn)); Do(Is(Act.ToBattle));
+                while (D.Pending is { Kind: Ask.Respond } rd) D.Submit(new Command(rd.Player, new[] { rd.Options.Count - 1 }));   // Kaiba passes
+                break;
             case "robbin" or "robbingy":   // Battle Ox attacks directly: Kaiba discards 1 (robbin), nothing once Goblin is in the GY (robbingy)
                 Do(Is(Act.SetSpell, "Robbin' Goblin")); Do(Is(Act.Summon, "Battle Ox")); Do(Is(Act.EndTurn));
                 if (scenario == "robbingy") Do(Is(Act.Activate, "Mystical Space Typhoon"));
@@ -204,11 +213,36 @@ public partial class DuelField
     /// Test hooks, run when a prompt of yours appears.
     void TestHooks()
     {
-        if (chipName != null && sheetLabels.FindIndex(l => l.Contains(chipName, StringComparison.OrdinalIgnoreCase)) is int ci and >= 0)
+        // --drag=Card: picks that hand card up and holds it over your middle Monster Zone (D2 shots)
+        if (dragName != null && ask?.Kind == Ask.Main)
         {
-            chipName = null;
-            var press = sheetChips[ci];
-            After(1.2, press);
+            var name = dragName!; dragName = null;
+            After(1.0, () =>
+            {
+                bool drop = name.EndsWith('!');   // --drag=Card! also lets go there
+                if (drop) name = name[..^1];
+                if (views.Values.FirstOrDefault(v => v.Card.Name == name && v.S is { Loc: Loc.Hand, Side: 0 }) is not { } w) return;
+                hovered = w.Card.Uid;
+                if (TryBeginCardDrag()) GetViewport().WarpMouse(cam.UnprojectPosition(Grid3(new St(Loc.Monster, 2, 0, false, false, 0, 0, 0)) + new Vector3(0.3f, 0.35f, 0.25f)));
+                if (drop) After(0.8, () =>
+                {
+                    EndCardDrag(); GetViewport().WarpMouse(new Vector2(W / 2, 40));   // the finger lifts off
+                    // with --chip=LABEL: then presses that button of the dropped card's column
+                    if (chipName is { } cn && dropUid >= 0 && TouchItems(dropUid)?.FirstOrDefault(i => i.Text.Contains(Chip!, StringComparison.OrdinalIgnoreCase)) is { Do: { } press }) { ChipDone(); After(0.8, press); }
+                });
+            });
+        }
+        // --pick=A,B: taps those cards in a pick prompt (tributes...)
+        if (pickNames != null && ask?.Kind == Ask.Pick)
+        {
+            var names = pickNames; pickNames = null;
+            After(1.0, () => { foreach (var n in names) TogglePick(ask!.Options.FindIndex(o => o.Card?.Name == n)); });
+        }
+        if (chipName != null && sheetLabels.FindIndex(l => l.Contains(Chip!, StringComparison.OrdinalIgnoreCase)) is int ci and >= 0)
+        {
+            var want = Chip!; ChipDone();
+            // looked up again when pressed: a pick rebuilds its sheet (--pick taps first), so the first button is stale
+            After(1.4, () => { if (sheetLabels.FindIndex(l => l.Contains(want, StringComparison.OrdinalIgnoreCase)) is int k and >= 0) sheetChips[k](); });
         }
         if (pointName != null)
         {
@@ -216,18 +250,26 @@ public partial class DuelField
             After(0.6, () =>
             {
                 var v = name.StartsWith("deck:") ? PileTop(name[5] - '0', Loc.Deck)   // --point=deck:0 / deck:1
-                    : views.Values.FirstOrDefault(v => v.Card.Name == name && v.S.Loc is Loc.Hand or Loc.Monster or Loc.Spell or Loc.Field);
-                if (v != null) GetViewport().WarpMouse(cam.UnprojectPosition(v.Root.GlobalPosition));
+                    : views.Values.OrderBy(v => v.S.Side).FirstOrDefault(v => v.Card.Name == name && v.S.Loc is Loc.Hand or Loc.Monster or Loc.Spell or Loc.Field);   // yours first: the rival may hold one too
+                if (v == null) return;
+                var at = cam.UnprojectPosition(v.Root.GlobalPosition);
+                GetViewport().WarpMouse(at);
+                After(0.8, () => GetViewport().WarpMouse(at + Vector2.One));   // again: a warp before the window has focus is lost
             });
         }
         if (clickName != null)
         {
             var name = clickName; clickName = null;
+            if (name == "duelmenu") { After(3.0, ToggleDuelMenu); return; }   // --click=duelmenu / emotes: those panels (Android D7 shots)
+            if (name == "emotes") { After(3.0, EmWheelOpen); return; }
+            if (name == "portrait") { After(3.0, () => Portrait(D.P(0).Hand[0])); return; }   // the activation cut-in (D8 shots)
             if (name == "phasemenu") { After(1.0, () => { if (phasePrompt != null) OpenMenu(phasePrompt); }); return; }   // --click=phasemenu: the right-click phase arc
             After(1.0, () =>
             {
-                var v = views.Values.FirstOrDefault(v => v.Card.Name == name && v.S.Loc is Loc.Hand or Loc.Monster or Loc.Spell or Loc.Field or Loc.Grave);
+                var v = views.Values.OrderBy(v => v.S.Side).FirstOrDefault(v => v.Card.Name == name && v.S.Loc is Loc.Hand or Loc.Monster or Loc.Spell or Loc.Field or Loc.Grave);
                 if (v != null) { GetViewport().WarpMouse(cam.UnprojectPosition(v.Root.GlobalPosition)); CardLeft(v.Card.Uid); }
+                // --chip with --click: a button of what the click opened (the attack band's ✕ / DIRECT ATTACK)
+                if (chipName is { } cn && sheetLabels.FindIndex(l => l.Contains(Chip!, StringComparison.OrdinalIgnoreCase)) is int k and >= 0) { ChipDone(); After(1.0, sheetChips[k]); }
             });
         }
     }

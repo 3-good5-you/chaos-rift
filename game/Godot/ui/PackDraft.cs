@@ -26,8 +26,8 @@ public partial class PackDraft : RiftMenu
     {
         Demo.Ensure();
         if (!lan) Session.Mode = GameMode.Pack;
-        Rift(0.66f, 0.6f);
-        Back(lan ? "LAN DUEL" : "MODES");
+        if (TouchInput.Phone) Rift(0.6f, 0.55f);   // PackDraft.Phone.cs: back button drawn with each page
+        else { Rift(0.66f, 0.6f); Back(lan ? "LAN DUEL" : "MODES"); }
         if (lan) { d = Lan.Draft ??= Draft.Random(new Rng(Lan.DraftSeed)); Redraw(d.Round == 0); }
         else if (Session.Draft is { } kept) { d = kept; Redraw(false); }
         else NewDraft();
@@ -53,6 +53,7 @@ public partial class PackDraft : RiftMenu
 
     void Redraw(bool reveal)
     {
+        if (TouchInput.Phone) { PhoneRedraw(reveal); return; }
         if (layer != null) layer.QueueFree();
         layer = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(layer);

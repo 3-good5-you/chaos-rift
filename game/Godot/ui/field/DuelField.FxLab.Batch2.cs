@@ -165,7 +165,7 @@ public partial class DuelField
     // ---------------------------------------------------------------- 73 Mirror Force
 
     const string DomeCode = @"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec4 col : source_color; uniform float amt = 0.0; uniform vec3 hit = vec3(0.0, 0.5, -1.0); uniform float rip = 0.0; uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 varying vec3 lp;
 void vertex() { lp = VERTEX; }

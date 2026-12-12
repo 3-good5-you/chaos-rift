@@ -79,29 +79,32 @@ public sealed class Value
     }
 
     /// Win-chance logit for `me`.
-    public double Logit(Duel d, int me) => Features(d, me).Select((f, i) => f * W[i]).Sum();
+    public double Logit(Duel d, int me, bool locks = false) => Features(d, me, locks).Select((f, i) => f * W[i]).Sum();
 
     /// Logit in LP-equivalent points (the unit the CPU's margins use).
-    public double Points(Duel d, int me) => Logit(d, me) / Math.Max(W[1], 0.05) * 1000 + Held(d, me) - Held(d, 1 - me);
+    /// What one face-up Continuous card adds to Points, whatever it does.
+    public double ContPoints => W[Array.IndexOf(Names, "cont")] / Math.Max(W[1], 0.05) * 1000;
+
+    public double Points(Duel d, int me, bool locks = false) => Logit(d, me, locks) / Math.Max(W[1], 0.05) * 1000 + Held(d, me) - Held(d, 1 - me);
 
     double Held(Duel d, int s) => d.P(s).Hand.Concat(d.P(s).Spells.Where(c => c != null && !c.FaceUp)!).Sum(c => Hold(c!));
 
     /// Board features from `me`'s side: each is mine minus the opponent's (so the model is the same for both seats),
     /// plus whose turn it is.
-    public static double[] Features(Duel d, int me)
+    public static double[] Features(Duel d, int me, bool locks = false)
     {
-        double[] a = Side(d, me), b = Side(d, 1 - me);
+        double[] a = Side(d, me, locks), b = Side(d, 1 - me, locks);
         var f = new double[Names.Length];
         f[0] = d.TurnPlayer == me ? 1 : -1;
         for (int i = 1; i < f.Length; i++) f[i] = a[i - 1] - b[i - 1];
         return f;
     }
 
-    static double[] Side(Duel d, int s)
+    static double[] Side(Duel d, int s, bool locks)
     {
         Player p = d.P(s), o = d.P(1 - s);
         var mons = p.MonstersOnField.ToList();
-        var (dmg, kills) = Threat(d, p, o);
+        var (dmg, kills) = Threat(d, p, o, locks);
         return new double[]
         {
             Math.Min(p.Lp, 8000) / 1000.0,
@@ -122,11 +125,14 @@ public sealed class Value
     /// What `p`'s monsters could do in their next Battle Phase against `o`'s board, traps ignored: weakest first, each
     /// into the target it beats by most (an Attack Position target also takes the difference as damage), direct when
     /// the board is clear. This is where a low-ATK monster left in Attack Position shows up: as the opponent's damage.
-    static (int dmg, int kills) Threat(Duel d, Player p, Player o)
+    static (int dmg, int kills) Threat(Duel d, Player p, Player o, bool locks)
     {
         var targets = o.MonstersOnField.Select(c => (atk: d.Atk(c), guard: c.Defense ? d.Def(c) : d.Atk(c), def: c.Defense)).ToList();
         int dmg = 0, kills = 0;
-        foreach (int a in p.MonstersOnField.Select(d.Atk).OrderBy(x => x))
+        // `locks`: a monster a lock keeps from attacking (Messenger of Peace...) threatens nothing. Only for judging an upkeep
+        // (Ai.Judge.cs): the model was trained without it, so its weight for a face-up Continuous card already prices
+        // locks in general (made default, Spellbinding Circle outscored Mirror Force).
+        foreach (int a in p.MonstersOnField.Where(m => !locks || !d.Forbidden(Q.Attack, m)).Select(d.Atk).OrderBy(x => x))
         {
             if (targets.Count == 0) { dmg += a; continue; }
             var beaten = targets.Where(t => a > t.guard).OrderByDescending(t => a - t.guard).ToList();

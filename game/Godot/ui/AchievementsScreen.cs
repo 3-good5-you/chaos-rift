@@ -12,12 +12,13 @@ public partial class AchievementsScreen : RiftMenu
     Achievements.Def? focus;
 
     protected override string? MusicPath => Md("menu_02");
-    protected override void OnBack() => Transition.Go(this, "res://ui/MainMenu.tscn");
+    protected override void OnBack() { if (CloseSheet != null) { CloseSheet(); return; } Transition.Go(this, "res://ui/MainMenu.tscn"); }
     int Decks => Session.Decks.Count;
 
     protected override void Build()
     {
         Demo.Ensure();
+        if (TouchInput.Phone) { PhoneBuild(); return; }   // AchievementsScreen.Phone.cs
         Rift(0.6f, 0.55f);
         Back();
         HeadTabs(RecordTabs, 0, new Vector2(80, 54));
@@ -73,7 +74,7 @@ public partial class AchievementsScreen : RiftMenu
         Focus(focus ?? list[0]);
     }
 
-    string Progress(Achievements.Def a) => a.Goal == 1 ? Lang.Tr(Achievements.Done(a, P, Decks) ? "DONE" : "NOT YET") : $"{Achievements.Progress(a, P, Decks)} / {a.Goal}";
+    string Progress(Achievements.Def a) => a.Goal == 1 ? Lang.Tr(Achievements.Done(a, P, Decks) ? "DONE" : "NOT YET") : Ltr($"{Achievements.Progress(a, P, Decks)} / {a.Goal}");   // isolated: Arabic would flip it to "goal / have"
 
     /// A rounded progress bar (light side).
     void Bar(Control host, Vector2 at, float w, float frac, float h)

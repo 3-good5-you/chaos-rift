@@ -36,6 +36,25 @@ public partial class LanLobby : RiftMenu
     protected override void Build()
     {
         Demo.Ensure();
+        if (TouchInput.Phone) PChrome(); else PcChrome();   // LanLobby.Phone.cs
+
+        foreach (var a in OS.GetCmdlineUserArgs())
+        {
+            if (a == "--lanready") autoReady = true;
+            else if (a.StartsWith("--lanmode=")) Lan.Mode = (Lan.Kind)int.Parse(a[10..]);   // dev: open on a duel type
+            else if (a == "--lanbo3" && !Lan.On) Lan.Bo3 = true;                              // dev: best of three
+            else if (a == "--lan=host") CallDeferred(nameof(Host));
+            else if (a.StartsWith("--lan=join:")) { var to = a[11..]; Callable.From(() => Join(to)).CallDeferred(); }
+        }
+
+        if (Lan.On && OS.GetCmdlineUserArgs().Contains("--autoplay")) GD.Print($"lan: lobby at {Lan.Wins}-{Lan.Losses}");
+        if (Lan.On) Connected(fresh: false);
+        else ShowFind();
+        if (TouchInput.Phone) PDemo();
+    }
+
+    void PcChrome()
+    {
         Rift(0.6f, 0.54f);
         back = T(this, "‹  " + Lang.Tr("LAN DUEL"), Title, 18, new Vector2(62, 30), default, HorizontalAlignment.Left, 0.7f);
         Click(back, OnBack, h => back.Mat().P("lit", h ? 1f : 0f));
@@ -64,19 +83,6 @@ public partial class LanLobby : RiftMenu
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Note("Couldn't save the replay."); GD.PrintErr(e.Message); }
             }, 16);
         }
-
-        foreach (var a in OS.GetCmdlineUserArgs())
-        {
-            if (a == "--lanready") autoReady = true;
-            else if (a.StartsWith("--lanmode=")) Lan.Mode = (Lan.Kind)int.Parse(a[10..]);   // dev: open on a duel type
-            else if (a == "--lanbo3" && !Lan.On) Lan.Bo3 = true;                              // dev: best of three
-            else if (a == "--lan=host") CallDeferred(nameof(Host));
-            else if (a.StartsWith("--lan=join:")) { var to = a[11..]; Callable.From(() => Join(to)).CallDeferred(); }
-        }
-
-        if (Lan.On && OS.GetCmdlineUserArgs().Contains("--autoplay")) GD.Print($"lan: lobby at {Lan.Wins}-{Lan.Losses}");
-        if (Lan.On) Connected(fresh: false);
-        else ShowFind();
     }
 
     // ---------------------------------------------------------------- pieces
@@ -97,6 +103,7 @@ public partial class LanLobby : RiftMenu
     /// The duel type picked on the LAN DUEL list (the host's, once connected): its name and rule.
     void Kinds()
     {
+        if (TouchInput.Phone) { PKinds(); return; }
         foreach (var c in kinds.GetChildren()) c.QueueFree();
         // laid out like the rival setup (playtest 2026-12-04: "too much text"): heading, the SINGLE DUEL / MATCH pill, one
         // short line under it; the type's long description stays on the LAN DUEL list
@@ -123,18 +130,22 @@ public partial class LanLobby : RiftMenu
         mode = Mode.Find;
         ready = theyReady = heardMode = false;
         ClearRight();
-        Dark("DUELISTS ON YOUR NETWORK", Thin, 18, Mist, 150);
-        status = Dark("", Title, 26, Mist * new Color(1, 1, 1, 0.7f), 250);
-        right.AddChild(blips);
-        Dark("OR TYPE AN ADDRESS", Thin, 15, Mist, H - 330);
-        address = new LineEdit { PlaceholderText = "ADDRESS", Text = Settings.LastAddress, Position = new Vector2(Rx - 220, H - 296), Size = new Vector2(440, 54), Flat = true, Alignment = HorizontalAlignment.Center };
-        address.AddThemeFontOverride("font", Title); address.AddThemeFontSizeOverride("font_size", 26);
-        address.AddThemeColorOverride("font_color", Silver); address.AddThemeColorOverride("caret_color", Silver);
-        address.AddThemeColorOverride("font_placeholder_color", Mist * new Color(1, 1, 1, 0.45f));
-        address.TextSubmitted += t => Join(t);
-        right.AddChild(address);
-        Hair(right, new Vector2(Rx - 220, H - 240), 440, Silver * new Color(1, 1, 1, 0.3f));
-        Button(right, "JOIN", new Vector2(Rx, H - 180), () => Join(address.Text), 24);
+        if (TouchInput.Phone) PFind();
+        else
+        {
+            Dark("DUELISTS ON YOUR NETWORK", Thin, 18, Mist, 150);
+            status = Dark("", Title, 26, Mist * new Color(1, 1, 1, 0.7f), 250);
+            right.AddChild(blips);
+            Dark("OR TYPE AN ADDRESS", Thin, 15, Mist, H - 330);
+            address = new LineEdit { PlaceholderText = "ADDRESS", Text = Settings.LastAddress, Position = new Vector2(Rx - 220, H - 296), Size = new Vector2(440, 54), Flat = true, Alignment = HorizontalAlignment.Center };
+            address.AddThemeFontOverride("font", Title); address.AddThemeFontSizeOverride("font_size", 26);
+            address.AddThemeColorOverride("font_color", Silver); address.AddThemeColorOverride("caret_color", Silver);
+            address.AddThemeColorOverride("font_placeholder_color", Mist * new Color(1, 1, 1, 0.45f));
+            address.TextSubmitted += t => Join(t);
+            right.AddChild(address);
+            Hair(right, new Vector2(Rx - 220, H - 240), 440, Silver * new Color(1, 1, 1, 0.3f));
+            Button(right, "JOIN", new Vector2(Rx, H - 180), () => Join(address.Text), 24);
+        }
         SetGo("HOST DUEL");
         Listen();
         Kinds();
@@ -152,6 +163,7 @@ public partial class LanLobby : RiftMenu
     /// The duelists heard on the network: a name to click, the address under it.
     void DrawBlips()
     {
+        if (TouchInput.Phone) { PBlips(); return; }
         foreach (var c in blips.GetChildren()) c.QueueFree();
         int i = 0;
         foreach (var (addr, (name, kind, _)) in heard.OrderBy(h => h.Key).Take(5))
@@ -184,9 +196,13 @@ public partial class LanLobby : RiftMenu
         cts?.Cancel();
         cts = new CancellationTokenSource();
         ClearRight();
-        Dark("WAITING FOR A DUELIST", Title, 36, Silver, H * 0.34f);
-        Dark("They will see your name in their list, or can type", Body, 20, Mist, H * 0.34f + 76);
-        Dark(string.Join("   ·   ", LocalAddresses()), Title, 26, GoldLight, H * 0.34f + 116);
+        if (TouchInput.Phone) PHosting();
+        else
+        {
+            Dark("WAITING FOR A DUELIST", Title, 36, Silver, H * 0.34f);
+            Dark("They will see your name in their list, or can type", Body, 20, Mist, H * 0.34f + 76);
+            Dark(string.Join("   ·   ", LocalAddresses()), Title, 26, GoldLight, H * 0.34f + 116);
+        }
         SetGo("CANCEL");
         var token = cts.Token;
         _ = Beacon.Answer(Settings.PlayerName, (int)Lan.Mode, token);
@@ -272,6 +288,7 @@ public partial class LanLobby : RiftMenu
     {
         ClearRight();
         Decks();
+        if (TouchInput.Phone) { PThem(); return; }
         if (Lan.Them == null) { status = Dark("CONNECTING…", Title, 36, Mist, H * 0.4f); return; }
         Dark(Lan.TheirName, Title, 54, Silver, 70);
         status = Dark("", Title, 20, Mist, 146);
@@ -290,6 +307,7 @@ public partial class LanLobby : RiftMenu
     /// Your deck cases (as on the Duel screen) or, for a Pack duel, your drafted deck; locked once you are READY.
     void Decks()
     {
+        if (TouchInput.Phone) { PDecks(); return; }
         foreach (var c in decks.GetChildren()) c.QueueFree();
         youReady.Visible = ready;
         Put(decks, "2   YOUR DECK", Title, 20, Graphite, new Vector2(110, 340));
@@ -415,6 +433,7 @@ public partial class LanLobby : RiftMenu
     /// The one main button under your decks (HOST DUEL / CANCEL / READY / NOT READY) and the back link's word.
     void SetGo(string text)
     {
+        if (TouchInput.Phone) { PGo(text); return; }
         back.Text = "‹  " + Lang.Tr(mode == Mode.Vs ? "LEAVE" : "LAN DUEL");
         go?.QueueFree();
         go = Button(this, text, new Vector2((110 + DeckRight) / 2, H - 86), Go, 32);
@@ -434,6 +453,7 @@ public partial class LanLobby : RiftMenu
         clock += delta;
         if (Lan.On && mode == Mode.Vs) Pump();
         if (mode != Mode.Find) return;
+        if (TouchInput.Phone) PKeyboard();
         // Hosts that went quiet for 4 s leave the radar.
         foreach (var k in heard.Where(h => clock - h.Value.Seen > 4).Select(h => h.Key).ToList()) heard.Remove(k);
         var sig = string.Join(",", heard.Keys.OrderBy(k => k));

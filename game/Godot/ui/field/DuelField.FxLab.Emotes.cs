@@ -118,7 +118,7 @@ void fragment() { vec2 p = abs(UV - 0.5) - 0.5 + r; float d = length(max(p, 0.0)
     Panel EmChatButton(bool tmp = true)
     {
         var p = profile[0];
-        var b = (tmp ? TmpBox : (Func<Rect2, StyleBox, Panel>)((r, s) => Box(hud, r, s)))(new Rect2(p.Position + new Vector2(p.Size.X + 14, p.Size.Y - 60), new Vector2(60, 60)), EmBox(EmInk, RivalPanels.Gold * new Color(1, 1, 1, 0.7f), 30));
+        var b = (tmp ? TmpBox : (Func<Rect2, StyleBox, Panel>)((r, s) => Box(hud, r, s)))(new Rect2(p.Position + new Vector2(p.Size.X * p.Scale.X + 14, p.Size.Y * p.Scale.Y - 60), new Vector2(60, 60)), EmBox(EmInk, RivalPanels.Gold * new Color(1, 1, 1, 0.7f), 30));
         var g = new Panel { Position = new Vector2(16, 18), Size = new Vector2(28, 19), MouseFilter = MouseFilterEnum.Ignore };
         g.AddThemeStyleboxOverride("panel", EmBox(EmCream, EmCream, 7, 0, 0, 0));
         b.AddChild(g);

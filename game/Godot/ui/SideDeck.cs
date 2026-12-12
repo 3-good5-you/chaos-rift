@@ -28,14 +28,18 @@ public partial class SideDeck : RiftMenu
         DemoMatch();
         deck = Session.MatchDeck ??= (Session.ModeDeck ?? Session.Playing)!.Copy();
         start = deck.Copy();
-        Rift(0.668f, 0.653f);
-        Put(this, "SIDE DECK", Title, 40, Ink, new Vector2(60, 60));
-        Hair(this, new Vector2(62, 114), 160, GoldC);
-        preview = new Control { Position = new Vector2(60, 140), Size = new Vector2(PreviewW, 10), MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(preview);
-        Layout();
-        Render();
-        Show(Db.Get(deck.Side.Count > 0 ? deck.Side[0] : deck.Main[0]));
+        if (TouchInput.Phone) PhoneBuild();   // SideDeck.Phone.cs
+        else
+        {
+            Rift(0.668f, 0.653f);
+            Put(this, "SIDE DECK", Title, 40, Ink, new Vector2(60, 60));
+            Hair(this, new Vector2(62, 114), 160, GoldC);
+            preview = new Control { Position = new Vector2(60, 140), Size = new Vector2(PreviewW, 10), MouseFilter = MouseFilterEnum.Ignore };
+            AddChild(preview);
+            Layout();
+            Render();
+            Show(Db.Get(deck.Side.Count > 0 ? deck.Side[0] : deck.Main[0]));
+        }
 
         if (Lan.On && OS.GetCmdlineUserArgs().Contains("--lanready")) { GD.Print($"lan: side deck at {Lan.Wins}-{Lan.Losses}"); GetTree().CreateTimer(1.5).Timeout += Next; }   // dev: LAN autoplay runs on
         var st = Demo.Arg("state");
@@ -137,9 +141,19 @@ public partial class SideDeck : RiftMenu
         for (int i = 0; i < cards.Count; i++)
         {
             var d = cards[i];
-            var t = new CardTile(d, tile) { Owned = 1, ShowCount = false };
-            var pos = new Vector2(i % cols * (tile.X + gap), i / cols * (tile.Y + gap));
+            var sz = TileOf(side);
+            var t = new CardTile(d, sz) { Owned = 1, ShowCount = false };
+            var pos = new Vector2(i % cols * (sz.X + gap), i / cols * (sz.Y + gap));
             t.Position = pos; t.SetMeta("y", pos.Y);
+            if (TouchInput.Phone)
+            {
+                // no hover on a phone: tap picks / swaps, hold reads the card
+                TapHold(t, () => Pick(d, side), () => PSheet(d), this);
+                if (glow.Contains(d.Idx)) t.AddChild(Outline(t.Size, SideC, 2, 10));
+                host.AddChild(t);
+                tiles.Add((t, d, side));
+                continue;
+            }
             t.MouseEntered += () => { Show(d); t.CreateTween().TweenProperty(t, "scale", new Vector2(1.07f, 1.07f), 0.12); t.ZIndex = 2; };
             t.MouseExited += () => { t.CreateTween().TweenProperty(t, "scale", Vector2.One, 0.12); t.ZIndex = 0; };
             t.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Pick(d, side); };
@@ -152,7 +166,8 @@ public partial class SideDeck : RiftMenu
     void Ghost(Control host, int i)
     {
         const float gap = Gap;
-        var g = new Panel { Position = new Vector2(i % sideCols * (tile.X + gap), i / sideCols * (tile.Y + gap)), Size = tile, MouseFilter = MouseFilterEnum.Ignore };
+        var sz = TileOf(true);
+        var g = new Panel { Position = new Vector2(i % sideCols * (sz.X + gap), i / sideCols * (sz.Y + gap)), Size = sz, MouseFilter = MouseFilterEnum.Ignore };
         g.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
             BgColor = new Color(1, 1, 1, 0.025f), BorderColor = new Color(1, 1, 1, 0.07f), BorderWidthTop = 1, BorderWidthBottom = 1, BorderWidthLeft = 1, BorderWidthRight = 1,

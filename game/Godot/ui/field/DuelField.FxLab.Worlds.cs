@@ -584,7 +584,7 @@ public partial class DuelField
   ALPHA = 1.0;");
         var grp = W3Group(new Vector3(0, W3Floor, 0));
         var curtain = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never;
 void fragment() { float e = smoothstep(0.0, 0.2, UV.x) * smoothstep(1.0, 0.8, UV.x); float w = 0.6 + 0.4 * sin(UV.x * 30.0 + TIME * 3.0); ALBEDO = vec3(1.0, 0.8, 0.35) * e * w * (1.0 - UV.y * 0.2) * 0.45; }");
         for (int i = 0; i < 10; i++)
         {
@@ -683,7 +683,7 @@ void fragment() {
         if (mode == 1)
         {
             var beamMat = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never;
 void fragment() { ALBEDO = vec3(0.75, 0.85, 1.0) * 0.22 * (1.0 - UV.y) * smoothstep(0.0, 0.5, sin(UV.x * 3.1416)); }");
             foreach (var (x, z, ph) in new[] { (-1.8f, 0.8f, 0f), (1.2f, -0.6f, 1.5f), (0.2f, 1.2f, 3f) })
             {
@@ -754,7 +754,7 @@ void fragment() { ALBEDO = vec3(0.75, 0.85, 1.0) * 0.22 * (1.0 - UV.y) * smooths
             W3Prop(grp, new CylinderMesh { TopRadius = 0.07f, BottomRadius = 0.08f, Height = h, RadialSegments = 12 }, stone, c + new Vector3(x, h / 2, -0.8f));
         }
         var rainbow = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never;
 void fragment() { vec3 h = clamp(abs(fract(UV.y + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); ALBEDO = h * 0.35; }");
         W3Prop(grp, new TorusMesh { InnerRadius = 1.55f, OuterRadius = 1.75f, Rings = 48, RingSegments = 12 }, rainbow, c + new Vector3(0, -0.6f, -0.9f), new Vector3(80, 0, 0), null, false);
         W3Rocks(g, r, 40, Hx("#a89070"));

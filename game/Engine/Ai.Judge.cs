@@ -32,6 +32,15 @@ public sealed partial class Ai
             case Ask.Main: return JudgeMain(d, p);
             // Ra's LP payment pays off in the Battle Phase, past what a judged world plays out: the rule decides.
             case Ask.YesNo when IsRaPay(p): return Rule(d, p);
+            // An upkeep ("Pay 100 LP to keep Messenger of Peace?") is felt in the Battle Phases to come, past the next Main
+            // prompt a judged world stops at: those worlds play on through the opponent's next turn, so a lock that holds
+            // back the CPU's own attackers is weighed against the attacks it stops (user 2026-12-11: Yugi kept paying while
+            // his Dark Magician could not attack).
+            case Ask.YesNo when p.Text.Contains(" to keep "):
+                // The kept card is scored by what it did in those turns and the attacks it still stops, not by the flat
+                // worth the board value gives any face-up Continuous card (that outweighed a monster and 500 LP won by
+                // dropping it; Value.Threat sees the locks for this look only).
+                return Best(d, p, Rule(d, p), Enumerable.Range(0, p.Options.Count).Select(i => new[] { i }), d.Turn + (d.TurnPlayer == me ? 2 : 1), p.Source?.Uid ?? -1);
             case Ask.Battle or Ask.Respond or Ask.YesNo or Ask.Choose:
                 return Best(d, p, Rule(d, p), Enumerable.Range(0, p.Options.Count).Where(i => !Doubled(d, p.Options[i])).Select(i => new[] { i }));
             // Tributes are the cheapest monsters, in the rules' order: the worlds' noise once picked a Dark Magician over a
@@ -46,6 +55,10 @@ public sealed partial class Ai
                 bool Theirs(int[] s) => s.All(i => p.Options[i].Card is not { OnField: true } c || c.Controller != me);
                 var alts = PickSets(p, order, n);
                 if (pick.Length > 0 && Theirs(pick) && pick.Any(i => p.Options[i].Card is { OnField: true })) alts = alts.Where(Theirs);
+                // An Exodia piece the rules kept out of a discard stays out: one piece in hand scores little in the worlds'
+                // board value, so their noise threw it away (Graceful Charity, user 2026-12-11).
+                bool Spares(int[] s) => s.All(i => p.Options[i].Card is not { } c || !IsExodia(c) || c.Controller != me || c.OnField);
+                if (!Legacy && ExodiaLive(Me(d)) && Spares(pick)) alts = alts.Where(Spares);
                 return Best(d, p, pick, alts);
             default: return null;
         }
@@ -135,14 +148,14 @@ public sealed partial class Ai
     }
 
     /// Simulate the rule answer and the alternatives; the best average replaces the rule answer only by JudgeMargin.
-    int[] Best(Duel d, Prompt p, int[] rule, IEnumerable<int[]> alts)
+    int[] Best(Duel d, Prompt p, int[] rule, IEnumerable<int[]> alts, int horizon = 0, int upkeep = -1)
     {
         string SetKey(int[] s) => string.Join(";", s.Select(i => Key(d, p.Options[i])).Order());
         var cands = new List<int[]> { rule };
         var seen = new HashSet<string> { SetKey(rule) };
         foreach (var a in alts) if (seen.Add(SetKey(a))) cands.Add(a);
         if (cands.Count < 2) return rule;
-        var sc = Play(d, cands.Select(c => (int[]?)c).ToList());
+        var sc = Play(d, cands.Select(c => (int[]?)c).ToList(), horizon, upkeep);
         if (sc == null || double.IsNaN(sc[0])) return rule;
         int best = 0;
         for (int i = 1; i < cands.Count; i++) if (sc[i] > sc[best] + (best == 0 ? JudgeMargin : 0)) best = i;
@@ -155,13 +168,14 @@ public sealed partial class Ai
 
     /// Average Eval per candidate answer over re-dealt worlds (the same worlds for each: common random numbers).
     /// A null candidate leaves the board as it is. NaN = that answer broke the engine.
-    double[]? Play(Duel d, List<int[]?> cands)
+    double[]? Play(Duel d, List<int[]?> cands, int horizon = 0, int upkeep = -1)
     {
         var sum = new double[cands.Count];
         var bad = new bool[cands.Count];
         var clock = Stopwatch.StartNew();
         int worlds = 0;
-        for (int w = 0; w < JudgeWorlds && clock.ElapsedMilliseconds <= JudgeBudgetMs; w++)
+        int budget = horizon > 0 ? TimeBudgetMs : JudgeBudgetMs;   // a long look gets the Seer's time
+        for (int w = 0; w < JudgeWorlds && clock.ElapsedMilliseconds <= budget; w++)
         {
             ulong seed = rng.Next();
             var s = new double[cands.Count];
@@ -172,8 +186,8 @@ public sealed partial class Ai
                 {
                     var sim = d.Replay();
                     sim.Redeal(me, seed);
-                    if (cands[i] is { } c) { sim.Submit(new Command(me, c)); if (!Settle(sim, seed, clock)) { cut = true; return; } }
-                    s[i] = Eval(sim);
+                    if (cands[i] is { } c) { sim.Submit(new Command(me, c)); if (!Settle(sim, seed, clock, horizon, budget)) { cut = true; return; } }
+                    s[i] = Eval(sim, locks: upkeep >= 0) - (upkeep >= 0 && Board != null && sim.CardByUid(upkeep) is { OnField: true, FaceUp: true } ? Board.ContPoints : 0);
                 }
                 catch (Exception e) { bad[i] = true; Overruled?.Invoke($"simulation failed: {e.InnerException?.Message ?? e.Message}"); SimError?.Invoke(e); }
             });
@@ -184,17 +198,18 @@ public sealed partial class Ai
         return worlds == 0 ? null : sum.Select((v, i) => bad[i] ? double.NaN : v / worlds).ToArray();
     }
 
-    /// Play on (Classic+ both sides) until someone is back at an open Main/Battle prompt or the turn ends.
-    /// False = the budget ran out first.
-    bool Settle(Duel sim, ulong seed, Stopwatch clock)
+    /// Play on (Classic+ both sides) until someone is back at an open Main/Battle prompt or the turn ends; with a
+    /// horizon, on until that turn starts. False = the budget ran out first.
+    bool Settle(Duel sim, ulong seed, Stopwatch clock, int horizon = 0, int budget = 0)
     {
+        if (budget == 0) budget = JudgeBudgetMs;
         var ais = new Ai[2];
         ais[me] = new Ai(me, seed ^ 0x51, Brain.Plus).CopyTurn(this);
         ais[1 - me] = new Ai(1 - me, seed ^ 0xA7, Brain.Plus) { Legacy = Legacy };
         int t = sim.Turn;
-        for (int steps = 0; !sim.Over && sim.Turn == t && sim.Pending!.Kind is not (Ask.Main or Ask.Battle) && steps < 300; steps++)
+        for (int steps = 0; !sim.Over && (horizon > 0 ? sim.Turn < horizon && steps < 600 : sim.Turn == t && sim.Pending!.Kind is not (Ask.Main or Ask.Battle) && steps < 300); steps++)
         {
-            if ((steps & 15) == 15 && clock.ElapsedMilliseconds > JudgeBudgetMs) return false;
+            if ((steps & 15) == 15 && clock.ElapsedMilliseconds > budget) return false;
             sim.Submit(ais[sim.Pending.Player].Decide(sim));
         }
         return true;

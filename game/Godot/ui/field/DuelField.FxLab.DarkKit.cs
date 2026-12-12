@@ -80,7 +80,7 @@ void fragment() {
     /// A tongue of fire on a fixture at p (world-ground coords): a flickering billboard flame and its light.
     void DFire(Vector3 p, float size, Color col)
     {
-        var m = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
+        var m = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
 uniform vec3 col : source_color;
 uniform float seed = 0.0;
 void vertex() { MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]); }

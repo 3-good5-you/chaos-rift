@@ -1740,7 +1740,7 @@ void fragment() {
     /// A searchlight on a rooftop: a beam sweeping round the sky.
     void CBeam(Vector3 at, float phase)
     {
-        var beamMat = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
+        var beamMat = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
 uniform float len = 3.2;
 uniform vec3 col : source_color = vec3(0.82, 0.9, 1.0);
 varying vec3 lp;
@@ -1771,11 +1771,11 @@ void fragment() {
         drum.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.026f, BottomRadius = 0.034f, Height = 0.03f, RadialSegments = 12 }, MaterialOverride = iron, Position = new Vector3(0, -0.058f, 0) });   // the back cap
         drum.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.04f, Height = 0.004f, RadialSegments = 24 }, MaterialOverride = W3M(Hx("#e8f0ff"), 0.1f, 0, Hx("#dfe9ff"), 3.5f), Position = new Vector3(0, 0.047f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });   // the lens
         var glowM = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never;
 void fragment() { float d = length(UV - 0.5) * 2.0; ALBEDO = vec3(0.75, 0.84, 1.0) * pow(max(1.0 - d, 0.0), 2.5) * 0.9; }");
         drum.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(0.24f, 0.24f) }, MaterialOverride = glowM, Position = new Vector3(0, 0.06f, 0), RotationDegrees = new Vector3(-90, 0, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });   // a soft glow off the lens
         // the light spilling round the lens rim, seen from any side (a soft billboard, no hard disc)
-        drum.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(0.2f, 0.2f), Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled, AlbedoTexture = W3Dot(), AlbedoColor = new Color(0.7f, 0.8f, 1f, 0.7f) } }, Position = new Vector3(0, 0.07f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        drum.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(0.2f, 0.2f), Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, DisableFog = true, BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled, AlbedoTexture = W3Dot(), AlbedoColor = new Color(0.7f, 0.8f, 1f, 0.7f) } }, Position = new Vector3(0, 0.07f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         piv.Visible = false; After(1.8, () => { if (IsInstanceValid(piv)) piv.Visible = true; });
         // it swings to and fro over the city on its own side, toward the far side and a little outward (never across the cards)
         float yaw = Mathf.RadToDeg(MathF.Atan2(-at.X, 0)), sw = 40;
@@ -2472,7 +2472,7 @@ void fragment() {
         CLand(3, "#7d8d3e", 4, "#bca67e", ell, 4, "#ae9870");
         // the rainbow, upright and facing you over the right side
         var rainbow = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;
 varying vec3 lp;
 void vertex() { lp = VERTEX; }
 void fragment() {

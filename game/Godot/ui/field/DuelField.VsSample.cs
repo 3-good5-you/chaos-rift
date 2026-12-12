@@ -71,7 +71,7 @@ void fragment() { vec2 p = (UV - 0.5) * vec2(1.6, 1.0); COLOR = vec4(0.0, 0.0, 0
         {
             Mesh = new QuadMesh { Size = new Vector2(size * 2.4f, size * 2.4f) }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, cull_disabled;
 uniform vec4 col : source_color;
 void vertex() { MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]); }
 void fragment() {
@@ -87,7 +87,7 @@ void fragment() {
             Mesh = new CylinderMesh { TopRadius = 0.32f * size, BottomRadius = 0.5f * size, Height = at.Y + 8, RadialSegments = 48, CapTop = false, CapBottom = false },
             Position = new Vector3(at.X, (at.Y - 8) / 2, at.Z), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, cull_disabled;
 uniform vec4 col : source_color;
 void fragment() {
   float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
@@ -103,7 +103,7 @@ void fragment() {
             Mesh = new QuadMesh { Size = new Vector2(size * 2.2f, size * 2.2f) }, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(at.X, 0.03f, at.Z),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, cull_disabled;
 uniform vec4 col : source_color;
 void fragment() {
   vec2 p = UV - 0.5; float r = length(p) * 2.0, a = atan(p.y, p.x);

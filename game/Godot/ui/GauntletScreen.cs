@@ -19,8 +19,10 @@ public partial class GauntletScreen : RiftMenu
             Session.Mode = GameMode.Gauntlet;
             Session.Run = Gauntlet.Climb(Tournament.Roster, new Rng(3));
             if (int.TryParse(Demo.Arg("floor", "0"), out var f)) for (int i = 0; i < f; i++) Session.Run.Record(true, 8000 - 900 * (i + 1));
+            if (OS.GetCmdlineUserArgs().Contains("--lost")) Session.Run.Record(false, 0);
         }
         var run = Session.Run;
+        if (TouchInput.Phone) { PhoneBuild(run); return; }   // GauntletScreen.Phone.cs
         Rift(0.5f, 0.42f);
         Back("MODES");
         Put(this, "GAUNTLET", Title, 38, Ink, new Vector2(80, 58));

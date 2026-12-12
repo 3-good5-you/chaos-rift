@@ -19,6 +19,7 @@ public partial class ChallengeSelect : RiftMenu
     {
         Demo.Ensure();
         Session.Mode = GameMode.Challenges;
+        if (TouchInput.Phone) { PhoneBuild(); return; }   // ChallengeSelect.Phone.cs
         Rift(0.5f, 0.44f);
         Back("MODES");
         Put(this, "CHALLENGES", Title, 40, Ink, new Vector2(80, 58));

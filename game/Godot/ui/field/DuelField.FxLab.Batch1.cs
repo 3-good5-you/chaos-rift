@@ -284,7 +284,7 @@ void fragment() {
 }";
 
     const string ShaftCode = @"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;
 uniform float open = 0.0; uniform vec4 col : source_color; uniform vec4 col2 : source_color; uniform sampler2D noise : repeat_enable, filter_linear_mipmap; uniform float seed = 0.0; uniform vec2 aspect = vec2(1.0, 1.0);
 void fragment() {
   vec2 p = (UV * 2.0 - 1.0) * aspect; float r = length(p); float a = atan(p.y, p.x);

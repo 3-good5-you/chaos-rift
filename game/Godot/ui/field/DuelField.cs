@@ -225,6 +225,8 @@ public partial class DuelField : MenuBase
             else if (a.StartsWith("--point=")) pointName = a[8..];
             else if (a.StartsWith("--click=")) clickName = a[8..];
             else if (a.StartsWith("--chip=")) chipName = a[7..];
+            else if (a.StartsWith("--drag=")) dragName = a[7..];
+            else if (a.StartsWith("--pick=")) pickNames = a[7..].Split(',');
             else if (a.StartsWith("--gapdemo=")) GapDemo(a[10..]);   // DuelField.Marks.cs
             else if (a.StartsWith("--overlay=")) { var o = a[10..]; GetTree().CreateTimer(2.5).Timeout += () => Overlay(o); }
             else if (a.StartsWith("--aicheck=")) { AiCheck(int.Parse(a[10..])); return; }
@@ -256,6 +258,7 @@ public partial class DuelField : MenuBase
         if (Session.Rule != null) setup.StartingLp = Session.Rule.Lp;
         if (Session.Mode == GameMode.Chaos) setup.Chaos = true;
         if (Session.Run != null) { setup.Lp = new int[2]; setup.Lp[Me] = Session.Run.Lp; setup.Lp[1 - Me] = 8000; }
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(x => x.StartsWith("--foelp=")) is { } fl) { setup.Lp ??= new[] { 8000, 8000 }; setup.Lp[1 - Me] = int.Parse(fl[8..]); }   // dev: quick wins for flow tests
         if (scenario != null) setup = scenario == "vfxlab" ? LabSetup() : ScenarioSetup();
         if (Lan.On) setup = Lan.Setup(Lan.MyDeck!);
         if (Session.Puzzle is { } pz && scenario == null && !Lan.On && Watch == null) setup = Puzzles.Setup(pz);
@@ -281,11 +284,22 @@ public partial class DuelField : MenuBase
         // The 60 FPS limiter fights vsync on 120 Hz ProMotion Macs (frames land 1 or 3 refreshes apart = stutter);
         // their variable refresh paces frames itself.
         if (OS.GetName() != "macOS") Godot.Engine.MaxFps = 60;
+        // Phone: the CPU's look-ahead on every core but one starved the render thread and the little cores, and its
+        // garbage paused the whole game: the field froze while the CPU thought (Android test 2026-12-11). Half the cores
+        // (at most 3); the time budget is unchanged, so a move takes no longer, it just simulates a few worlds fewer.
+        if (Phone) Ai.Threads = Math.Clamp(System.Environment.ProcessorCount / 2 - 1, 1, 3);
+        // phone (D9): the frame rate and a fixed quality rung from Options (AUTO keeps the self step-down)
+        if (Phone) { Godot.Engine.MaxFps = Settings.FrameRate == 0 ? 30 : 60; perfLevel = Settings.Quality switch { 1 => 2, 2 => 1, 3 => 0, _ => perfLevel }; }
         BuildWorld();
         if (perfLevel > 0) PerfApply();
         if (matView) { MatView(); return; }
         if (vsView != null) { VsView(); return; }
         BuildHud();
+        if (Phone && (Settings.ShowFps || OS.GetCmdlineUserArgs().Contains("--fps")))   // --fps: the counter for shots
+        {
+            fpsLabel = Put(hud, "", Ui, 16, new Color(1, 1, 1, 0.75f), new Vector2(170, 26), new Vector2(520, 24), outline: 4);
+            fpsLabel.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        }
         if (Watch != null) WatchBar();
         BuildInput();
         BuildMenuButton();
@@ -320,6 +334,22 @@ public partial class DuelField : MenuBase
         steps.Add(now);
         Loop();
         if (preEnter is { } pe) { preEnter = null; _ = EnterField(pe); }   // the rift opens onto the field
+    }
+
+    // Phone camera (dev tune: --pfov= --phoff= --pvoff= --phand=); D1 2026-12-10: centred, the board edge to edge
+    // (the card info is a drawer now, so nothing needs the left side kept clear).
+    static float PhoneFov = 22, PhoneHOff = 0, PhoneVOff = 0.4f, HandYPhone = -1.42f, RivalHandYPhone = 1.45f;
+    /// The hands sit in camera space, tuned at a 26° phone view. Any other view scales their spread and size by the
+    /// same ratio, so they keep their share of the screen whatever the board's zoom; the view's offsets slide the
+    /// picture, not the camera, so the hands are moved back by them (all identity on a PC).
+    float HandR => Phone ? Mathf.Tan(Mathf.DegToRad(cam.Fov / 2)) / Mathf.Tan(Mathf.DegToRad(13)) : 1;
+    Basis HandScale => Basis.FromScale(Vector3.One * HandR);
+    Vector3 InHandFrame(Vector3 l) => Phone ? new Vector3(l.X * HandR + cam.HOffset, l.Y * HandR + cam.VOffset, l.Z) : l;
+    static DuelField()
+    {
+        static float F(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var a in OS.GetCmdlineUserArgs())
+            if (a.StartsWith("--pfov=")) PhoneFov = F(a[7..]); else if (a.StartsWith("--phoff=")) PhoneHOff = F(a[8..]); else if (a.StartsWith("--phand=")) HandYPhone = F(a[8..]); else if (a.StartsWith("--pvoff=")) PhoneVOff = F(a[8..]); else if (a.StartsWith("--prhand=")) RivalHandYPhone = F(a[9..]);
     }
 
     bool moveTrace;   // dev: `--frames`: every card move printed (which step moved what, from where to where)
@@ -397,7 +427,9 @@ public partial class DuelField : MenuBase
 
         // narrower than 16:10 (5:4, 4:3): widen the view so the table keeps the side room it has on 16:10 and stays clear of the HUD
         float fov = W / H < 1.6f ? Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(16.5f)) * 1.6f / (W / H))) : 33;
-        cam = new Camera3D { Fov = fov, Position = new Vector3(0, 11.07f, 6.67f), HOffset = -0.18f };
+        // Phone: PhoneFov is tuned on an S23 (1560x720); a less wide screen widens the view so the board keeps the same share of the width.
+        if (Phone) fov = Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(PhoneFov / 2)) * Math.Max(1, 1560f / 720 / (W / H))));
+        cam = new Camera3D { Fov = fov, Position = new Vector3(0, 11.07f, 6.67f), HOffset = Phone ? PhoneHOff : -0.18f, VOffset = Phone ? PhoneVOff : 0 };
         world.AddChild(cam);
         cam.LookAt(new Vector3(0, 0, 0.95f));
         camHome = cam.Position;
@@ -643,7 +675,9 @@ void fragment() {
             Loc.Spell => new Vector2(s.Index - 2, 1.62f),
             Loc.Field => new Vector2(-3, 0.62f),
             Loc.Grave => new Vector2(3, 0.62f),
-            Loc.Banished => new Vector2(3, (MatD / 2 + 0.75f) / PZ), // off the table, behind the deck
+            // off the table, behind the deck; phone: that is under your hand / off screen, so it sits on the rim right of
+            // the deck instead (the rival's left of theirs), where the board leaves room (2026-12-11)
+            Loc.Banished => Phone ? new Vector2(4.35f, 1.62f) : new Vector2(3, (MatD / 2 + 0.75f) / PZ),
             Loc.Deck => new Vector2(3, 1.62f),
             _ => new Vector2(-3, 1.62f), // Extra (Fusion Deck)
         };
@@ -676,8 +710,15 @@ void fragment() {
                 float step = s.Count <= 1 ? 0 : Math.Min(0.64f, 3.6f / (s.Count - 1));
                 float a = (i - mid) * -0.045f;
                 bool hot = v.Card.Uid == hovered;
-                var local = new Vector3((i - mid) * step, -1.8f + Math.Abs(i - mid) * -0.025f + (hot ? 0.32f : 0), -7f + (hot ? 0.4f : 0) + i * 0.002f);
-                return new Transform3D(cam.Basis * new Basis(Vector3.Right, Mathf.Pi / 2) * new Basis(Vector3.Up, a), cam.Transform * local);
+                var local = new Vector3((i - mid) * step, (Phone ? HandYPhone : -1.8f) + Math.Abs(i - mid) * -0.025f + (hot ? 0.32f : 0), -7f + (hot ? 0.4f : 0) + i * 0.002f);
+                return new Transform3D(cam.Basis * new Basis(Vector3.Right, Mathf.Pi / 2) * new Basis(Vector3.Up, a) * HandScale, cam.Transform * InHandFrame(local));
+            }
+            if (Phone)   // D1: the rival's hand is a thin fanned strip along the top edge of the screen, like yours at the bottom
+            {
+                float ps = s.Count <= 1 ? 0 : Math.Min(0.17f, 1.4f / (s.Count - 1));   // overlapped like a held fan
+                var pl = new Vector3((i - mid) * ps, RivalHandYPhone + Math.Abs(i - mid) * 0.012f, -7f + s.Index * 0.002f);
+                var pf = s.Up ? Basis.Identity : new Basis(Vector3.Forward, Mathf.Pi);
+                return new Transform3D(cam.Basis * new Basis(Vector3.Right, Mathf.Pi / 2) * new Basis(Vector3.Up, Mathf.Pi + (i - mid) * 0.035f) * pf * HandScale * Basis.FromScale(Vector3.One * 0.34f), cam.Transform * InHandFrame(pl));
             }
             float rs = s.Count <= 1 ? 0 : Math.Min(0.55f, 3.2f / (s.Count - 1));
             // Index stagger: with an even count the two middle cards had the same plane and z-fought (playtest 2026-12-05).
@@ -754,15 +795,29 @@ void fragment() {
     ulong perfLast, perfWin; int perfFrames, perfSlow;
     void PerfWatch()
     {
-        if (scenario != null) return;
+        if (fpsLabel != null) FpsShow();
+        if (scenario != null || (Phone && Settings.Quality != 0)) return;   // a quality picked on the phone stays put
         ulong now = Time.GetTicksMsec();
         if (perfLast == 0 || !GetWindow().HasFocus()) { perfLast = perfWin = now; perfFrames = perfSlow = 0; return; }
-        if (now - perfLast > 21) perfSlow++;
+        if (now - perfLast > (Godot.Engine.MaxFps == 30 ? 42u : 21u)) perfSlow++;   // a frame later than ~1.25x its slot (30 FPS phones too)
         perfFrames++; perfLast = now;
         if (now - perfWin < 3000) return;
         if (perfSlow * 2 > perfFrames && perfLevel < 2) { perfLevel++; PerfApply(); GD.Print($"[perf] slow frames {perfSlow}/{perfFrames}, quality step {perfLevel}"); }
         perfWin = now; perfFrames = perfSlow = 0;
     }
+    // Phone (D9): the FPS counter (Options > GRAPHICS), for measuring on the device: FPS, the quality rung, memory, and
+    // how long the duel took from the scene starting to your first prompt.
+    Label? fpsLabel;
+    ulong fpsAt, bornAt = Time.GetTicksMsec(), loadMs;
+    void FpsShow()
+    {
+        if (loadMs == 0 && ask != null) loadMs = Time.GetTicksMsec() - bornAt;
+        if (Time.GetTicksMsec() - fpsAt < 500) return;
+        fpsAt = Time.GetTicksMsec();
+        double mem = OS.GetStaticMemoryUsage() / 1048576.0, vmem = Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576.0;
+        fpsLabel!.Text = $"{Godot.Engine.GetFramesPerSecond():0} FPS  ·  Q{perfLevel}  ·  {mem:0} + {vmem:0} MB" + (loadMs > 0 ? $"  ·  load {loadMs / 1000.0:0.0}s" : "");
+    }
+
     void PerfApply()
     {
         var vp = GetViewport();
@@ -804,6 +859,9 @@ void fragment() {
     void Hover()
     {
         var m = GetViewport().GetMousePosition();
+        if (dragUid >= 0) { FollowDrag(); return; }   // a hand card is being dragged (DuelField.Drag.cs): it keeps the hover
+        if (OverTouchBar(m)) return;
+        if (Phone && drawerIn && detail.GetGlobalRect().HasPoint(m)) return;   // a finger on the open card info (scrolling it) keeps it
         int best = -1;
         float bestZ = -1;
         bool overSheet = sheet != null && sheet.GetGlobalRect().HasPoint(m);   // a card list (Monster Reborn...) over the field
@@ -821,13 +879,15 @@ void fragment() {
         if (best == hovered) return;
         int old = hovered;
         hovered = best;
+        barDismissed = -1;   // another card: its tiles may show again (DuelField.TouchBar.cs)
         foreach (var uid in new[] { old, best })
-            if (uid >= 0 && views[uid].S.Loc == Loc.Hand && views[uid].S.Side == 0) Move(views[uid], views[uid].S, 0, 0.16f, 0);
+            if (uid >= 0 && uid != dropUid && views[uid].S.Loc == Loc.Hand && views[uid].S.Side == 0) Move(views[uid], views[uid].S, 0, 0.16f, 0);
         ShowLinks(best);
+        if (best < 0 && !overSheet) Drawer(false);   // phone: a tap on nothing puts the card info away (a card list's cells open it)
         if (best >= 0 && acts.ContainsKey(best)) UiSound("cursor");
         // S.Up (the rules' state), not Front (the animation's): a face-down card whose view was left turned up by a
         // reveal or a cut-short flip showed its text on hover (playtest 2026-11-09).
-        if (best >= 0 && (views[best].S.Up || (views[best].S.Side == 0 && views[best].S.Loc is Loc.Monster or Loc.Spell or Loc.Field))) Focus(views[best].Card);
+        if (best >= 0 && (views[best].S.Up || (views[best].S.Side == 0 && views[best].S.Loc is Loc.Monster or Loc.Spell or Loc.Field))) { Focus(views[best].Card); Drawer(true); }
     }
 
     // ---------------------------------------------------------------- moving cards
@@ -880,6 +940,7 @@ void fragment() {
         var to = Target(v, s);
         var q0 = from.Basis.GetRotationQuaternion();
         var q1 = to.Basis.GetRotationQuaternion();
+        Vector3 k0 = from.Basis.Scale, k1 = to.Basis.Scale;   // phone: the rival's hand strip is drawn smaller
         bool flip = s.Up != v.Front;
         if (flip) lift = Math.Max(lift, 0.45f);
         v.Stat.Visible = false; v.Count.Visible = false;
@@ -892,7 +953,7 @@ void fragment() {
         v.Tw.TweenMethod(Callable.From<float>(t =>
         {
             float e = t < 0.5f ? 4 * t * t * t : 1 - Mathf.Pow(-2 * t + 2, 3) / 2;
-            v.Root.Transform = new Transform3D(new Basis(q0.Slerp(q1, e)), from.Origin.Lerp(to.Origin, e) + Vector3.Up * Mathf.Sin(Mathf.Pi * t) * lift);
+            v.Root.Transform = new Transform3D(new Basis(q0.Slerp(q1, e)) * Basis.FromScale(k0.Lerp(k1, e)), from.Origin.Lerp(to.Origin, e) + Vector3.Up * Mathf.Sin(Mathf.Pi * t) * lift);
             if (flip && t >= 0.5f && v.Front != s.Up) SetFace(v, s.Up);
         }), 0f, 1f, dur);
         v.Tw.TweenCallback(Callable.From(() => { SetFace(v, s.Up); UpdateStat(v, false); }));
@@ -1112,8 +1173,8 @@ void fragment() {
                 }
                 if (surrendered) throw new OperationCanceledException();
                 if (lanOver) return;
-                // dev (`--lansurrender`, LAN autoplay tests): give up on your first move from turn 2, for quick duels
-                if (lanSurrender && Lan.On && Mine(p.Player) && D.Turn >= 2) { Surrender(); throw new OperationCanceledException(); }
+                // dev (`--lansurrender`, autoplay tests, LAN or solo): give up on your first move from turn 2, for quick losses
+                if (lanSurrender && Mine(p.Player) && D.Turn >= 2) { Surrender(); throw new OperationCanceledException(); }
                 if (Lan.On && p.Player == Me) Lan.Link!.Send(new LanLink.Msg { T = "cmd", P = cmd.Player, Picks = cmd.Picks });
                 if (Lan.On && p.Player != Me)
                 {
@@ -1128,6 +1189,7 @@ void fragment() {
             int w = Side(D.Winner);
             if (selftest) GD.Print($"selftest: duel over, winner {w} ({D.EndReason}), turn {D.Turn}, {D.Log.Count} commands");
             if (Lan.On) lanOver = true;   // a hang-up after the last command no longer matters
+            if (chainTabs != null) chainTabs.Visible = false;   // response ON/AUTO/OFF means nothing now (it sat over the finishes)
             // LP down to 0: the loser's field shatters before the banner.
             if (w is 0 or 1 && D.P(D.Winner ^ 1).Lp <= 0) await FieldShatters(1 - w);
             if (D.EndReason == "Exodia") await ExodiaFinish(w);
@@ -1643,6 +1705,18 @@ void fragment() {
 
     /// A Master Duel sound (`SE_...`, `assets/audio/md/se/`) or an original PoC one (`assets/audio/se/<name>.wav`).
     void Sfx(string name) => PlayAudio(SfxPath(name));
+
+    /// Phone vibration rides on the duel's sounds (D8): a tick for a choice, a bump when a card lands, harder for an
+    /// attack or a destroyed card, long when you lose. 0 = none.
+    static int BuzzFor(string path)
+    {
+        var n = System.IO.Path.GetFileNameWithoutExtension(path);
+        return n.StartsWith("SE_DUEL_LOSE") ? 450
+            : n.Contains("BREAK") ? 70
+            : n.StartsWith("SE_ATTACK_") || n.StartsWith("SE_DIRECT_ATTACK") || n.Contains("DAMAGE") ? 55
+            : n.StartsWith("SE_LAND_") ? 30
+            : n is "SE_DUEL_SELECT" or "SE_DUEL_DECIDE" ? 12 : 0;
+    }
     static string SfxPath(string name) => name.StartsWith("SE_") ? $"res://assets/audio/md/se/{name}.wav" : name.StartsWith("G_") || name.StartsWith("C_") ? $"res://assets/audio/gen/{name}.wav" : $"res://assets/audio/se/{name}.wav";
     // On the field the menu clicks are the duel's own select / decide sounds.
     void UiSound(string name) => Sfx(name == "cursor" ? "SE_DUEL_SELECT" : "SE_DUEL_DECIDE");
@@ -1664,6 +1738,7 @@ void fragment() {
     void PlayAudio(string path, float pitch = 1, float vol = 1)
     {
         if (Shooting) return;
+        Settings.Buzz(BuzzFor(path), path.Contains("SE_DUEL_LOSE"));
         if (sfx.Count == 0)
             for (int i = 0; i < 12; i++) { var a = new AudioStreamPlayer { VolumeDb = -4, Bus = "Sound" }; AddChild(a); sfx.Add(a); }
         var p = sfx[sfxNext++ % sfx.Count];
@@ -1906,7 +1981,7 @@ void fragment() {
 
     /// Thin drifting haze between the dais and the depths, in each side's colour.
     const string HazeShader = @"shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, shadows_disabled;
 uniform vec4 glow : source_color;
 uniform vec4 glow2 : source_color;
 float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }  // sin-free: sin() hashes break into blocks on Intel GPUs
@@ -1988,7 +2063,7 @@ void fragment() {
 
     /// Zone frame: rounded outline with soft glow and brighter corners.
     const string FrameShader = @"shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 global uniform float table_dim;
 uniform vec4 col : source_color;
 uniform vec2 size;
@@ -2007,7 +2082,7 @@ void fragment() {
 
     /// Light sweep across a card face (activation shine); t runs -1 (off) .. 0..1 (sweep).
     const string ShineShader = @"shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, cull_back, shadows_disabled;
 uniform float t = -1.0;
 void fragment() {
   float d = UV.x * 0.8 + UV.y * 0.6 - (t * 2.0 - 0.3);
@@ -2019,7 +2094,7 @@ void fragment() {
 
     /// Pulsing glow around a monster that can attack.
     const string AuraShader = @"shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 uniform vec4 col : source_color;
 uniform vec2 size;
 uniform vec2 card;
@@ -2039,7 +2114,7 @@ void fragment() {
 
     /// Rune circle on the floor around the table, turning slowly.
     const string RuneShader = @"shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, shadows_disabled;
 uniform vec4 you : source_color;
 uniform vec4 them : source_color;
 void fragment() {
@@ -2055,7 +2130,7 @@ void fragment() {
 }";
 
     const string RingShader = @"shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 uniform vec4 col : source_color;
 uniform float fade = 1.0;
 void fragment() {

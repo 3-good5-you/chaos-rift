@@ -310,6 +310,7 @@ public partial class DuelField
     void AttackHint(int uid, int direct)
     {
         CloseSheet();
+        if (Phone) { AttackBand(uid, direct); return; }
         string text = Lang.F("{0}  ·  CHOOSE A TARGET  ·  RIGHT-CLICK TO CANCEL", views[uid].Card.Name.ToUpperInvariant());
         float tw = Cond.GetStringSize(Lang.Tr(text), HorizontalAlignment.Left, -1, 24).X + 80, cw = direct >= 0 ? 230 : 0, w = tw + cw;
         sheet = Box(hud, new Rect2(W / 2 - w / 2, H * 0.69f, w, 50), Pill(new Color(0.03f, 0.03f, 0.05f, 0.9f), RivalPanels.Gold, 25, 0, null, 0, 2));

@@ -163,6 +163,9 @@ public partial class DuelField
                 case InputEventMouseMotion: Hover(root.GetLocalMousePosition()); return;   // motion stays unhandled: card hover etc. keep working
                 case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }: Turn(1); break;
                 case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }: Turn(-1); break;
+                // touch: a swipe is no tap, and a tap on the hub (the page dots) turns the page (phone test 2026-12-10)
+                case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } when TouchInput.On && TouchInput.Dragging: break;
+                case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } when TouchInput.On && (root.GetLocalMousePosition() - c).Length() < hubR: Turn(1); break;
                 case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }:
                     Hover(root.GetLocalMousePosition());
                     var send = lit?.Sticker;

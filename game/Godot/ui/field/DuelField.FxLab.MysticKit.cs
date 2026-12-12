@@ -107,7 +107,7 @@ void fragment() {
 
     /// A big additive layer over the ground (seals, swirls of light): `body` writes ALBEDO from wp.
     void MGlow(float y, string body, params (string, Variant)[] u) =>
-        DSurface(y, "render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;", MGlsl + "void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }\n" + body, 0, u);
+        DSurface(y, "render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;", MGlsl + "void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }\n" + body, 0, u);
 
     // ---------------------------------------------------------------- Neo Space
 
@@ -184,7 +184,7 @@ void fragment() {
         NCommit(k, grp, "#555", "#555", rock: "#6e6c74", moss: "#5a5870");
         DLight(sp + new Vector3(0.4f, 1.6f, 0.3f), Hx("#b890ff"), 2.2f, 5f, true);
         // aurora: rainbow ribbons rippling over the moon's shoulders
-        var aur = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + MGlsl + @"
+        var aur = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + MGlsl + @"
 uniform float seed = 0.0;
 void vertex() { VERTEX.y += sin(UV.x * 18.0 + TIME * 0.9 + seed) * 0.08 * UV.y; VERTEX.x += sin(UV.x * 11.0 - TIME * 0.6 + seed) * 0.12 * UV.y; }
 void fragment() {
@@ -258,11 +258,11 @@ void fragment() {
   ALBEDO = c; ALPHA = smoothstep(0.28, 0.55, n) * smoothstep(0.0, 0.12, UV.y) * smoothstep(1.0, 0.8, UV.y + (w3n(vec2(UV.x * 14.0 - TIME * 0.3, 2.0)) - 0.5) * 0.25) * 0.92;
 }");
         DAdd(fun, XSheet((u, v) => FP(u, v, 1f), 40, 24), cloud, false);
-        DAdd(fun, XSheet((u, v) => FP(u, v, 0.45f), 24, 24), Shade("shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + "\nvoid fragment() { float n = w3fbm(vec2(UV.x * 6.0 + UV.y * 3.0 - TIME * 2.0, UV.y * 6.0)); ALBEDO = vec3(0.7, 0.55, 1.0) * smoothstep(0.45, 0.8, n) * smoothstep(0.0, 0.1, UV.y) * 0.8; }"), false);
+        DAdd(fun, XSheet((u, v) => FP(u, v, 0.45f), 24, 24), Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + "\nvoid fragment() { float n = w3fbm(vec2(UV.x * 6.0 + UV.y * 3.0 - TIME * 2.0, UV.y * 6.0)); ALBEDO = vec3(0.7, 0.55, 1.0) * smoothstep(0.45, 0.8, n) * smoothstep(0.0, 0.1, UV.y) * 0.8; }"), false);
         var spin = fun.CreateTween().SetLoops(); spin.TweenProperty(fun, "rotation:y", -Mathf.Tau, 6).From(0f);
         XBolt(grp, tw + new Vector3(0.8f, 2.4f, -0.3f), tw + new Vector3(0.05f, 0.02f, 0), r, 1.4f, Hx("#f4ecff"), violet);
         XBolt(grp, tw + new Vector3(0.45f, 1.9f, -0.2f), tw + new Vector3(-0.3f, 0.6f, 0.2f), r, 2.1f, Hx("#f4ecff"), violet);
-        DAdd(grp, new CylinderMesh { TopRadius = 0.85f, BottomRadius = 0.85f, Height = 0.01f, RadialSegments = 32 }, Shade("shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + "\nvarying vec3 lp; void vertex() { lp = VERTEX; }\nvoid fragment() { float rr = length(lp.xz) / 0.85; float a = atan(lp.z, lp.x); float sw = w3fbm(vec2(a * 2.0 + rr * 4.0 + TIME * 2.0, rr * 3.0)); ALBEDO = vec3(0.6, 0.35, 1.0) * smoothstep(1.0, 0.2, rr) * smoothstep(0.45, 0.8, sw) * 0.7; }"), false).Position = tw + Vector3.Up * 0.02f;
+        DAdd(grp, new CylinderMesh { TopRadius = 0.85f, BottomRadius = 0.85f, Height = 0.01f, RadialSegments = 32 }, Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + "\nvarying vec3 lp; void vertex() { lp = VERTEX; }\nvoid fragment() { float rr = length(lp.xz) / 0.85; float a = atan(lp.z, lp.x); float sw = w3fbm(vec2(a * 2.0 + rr * 4.0 + TIME * 2.0, rr * 3.0)); ALBEDO = vec3(0.6, 0.35, 1.0) * smoothstep(1.0, 0.2, rr) * smoothstep(0.45, 0.8, sw) * 0.7; }"), false).Position = tw + Vector3.Up * 0.02f;
         DLight(tw + Vector3.Up * 1.2f, violet, 2.4f, 4.5f, true);
         W3Particles(2, new Color(0.75f, 0.6f, 1f, 0.7f), 60, 2.5f, 1.2f, 0.035f, LG, LG + 1.0f, 0, null, new Vector2(tw.X, tw.Z), new Vector2(0.7f, 0.7f));
         W3Particles(0, new Color(0.8f, 0.6f, 1f, 0.6f), 50, 5f, 0.35f, 0.025f, LG, LG + 0.4f, 0, null, Vector2.Zero, new Vector2(6.5f, 4.8f));
@@ -460,7 +460,7 @@ void fragment() {
   ALBEDO = vec3(0.25, 1.0, 0.5) * ((ring1 + ring2 * 0.8 + glyph + star) * flick * 1.3 + halo * (0.7 + 0.3 * sin(TIME * 1.7)));
 }", ("rad", new Vector2(SX, SZ)));
         // the wall of light rising from the ring (low in front so it never crosses the cards)
-        var wall = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
+        var wall = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
 void fragment() {
   float streak = w3n(vec2(UV.x * 220.0, TIME * 0.5 - UV.y * 2.0)) * 0.6 + w3n(vec2(UV.x * 60.0, -TIME * 0.8 + UV.y * 3.0)) * 0.4;
   float fall = smoothstep(1.0, 0.0, UV.y) * smoothstep(0.0, 0.03, UV.y);
@@ -537,7 +537,7 @@ void fragment() {
         var star = new List<Transform3D> { new(Basis.FromScale(new Vector3(0.22f, 0.5f, 0.22f)), src + Vector3.Up * 1.66f) };
         for (int i = 0; i < 6; i++) { float a = i * Mathf.Tau / 6; star.Add(new Transform3D(new Basis(new Vector3(MathF.Sin(a), 0, -MathF.Cos(a)), 1.2f) * Basis.FromScale(new Vector3(0.1f, 0.32f, 0.1f)), src + Vector3.Up * 1.8f)); }
         W3Many(grp, MCrystalMesh(), Shade(MCrystalShader, ("tint", Hx("#fff8f0")), ("tint_amt", 0.85f), ("glow", 3.5f)), star, false);
-        DAdd(grp, new QuadMesh { Size = new Vector2(2.2f, 2.2f) }, Shade("shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
+        DAdd(grp, new QuadMesh { Size = new Vector2(2.2f, 2.2f) }, Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
 void vertex() { MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]); }
 void fragment() {
   vec2 q = UV * 2.0 - 1.0; float rr = length(q); float a = atan(q.y, q.x);

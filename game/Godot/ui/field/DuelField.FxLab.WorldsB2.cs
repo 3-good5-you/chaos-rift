@@ -416,7 +416,7 @@ void fragment() {
             W3Crystal(grp, new Vector3(MathF.Cos(a) * 0.35f, gy - 0.02f, -0.5f + MathF.Sin(a) * 0.25f), Hx("#2a1240"), Rf(r, 0.2f, 0.5f), Rf(r, 0.05f, 0.1f), new Vector3(MathF.Sin(a) * 30, 0, -MathF.Cos(a) * 30), 0.8f);
         }
         var aur = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never;
 uniform float ph = 0.0;
 void fragment() {
   float x = UV.x * 3.0 + ph;
@@ -695,7 +695,7 @@ void fragment() {
             W3Prop(grp, new CylinderMesh { TopRadius = 0.022f, BottomRadius = 0.026f, Height = 0.22f, RadialSegments = 8 }, white, c + new Vector3(MathF.Cos(a) * 0.25f, 0.17f, MathF.Sin(a) * 0.25f));
         }
         W3Prop(grp, new SphereMesh { Radius = 0.3f, Height = 0.3f, IsHemisphere = true, RadialSegments = 24, Rings = 6 }, gold, c + new Vector3(0, 0.28f, 0));
-        var dome = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, cull_back, depth_draw_never;\n" + @"
+        var dome = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_back, depth_draw_never;\n" + @"
 varying vec3 lp;
 void vertex() { lp = VERTEX; }
 void fragment() {

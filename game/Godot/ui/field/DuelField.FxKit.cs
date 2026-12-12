@@ -15,7 +15,7 @@ public partial class DuelField
     const string FxUniforms = "uniform float t = 0.0; uniform vec4 col : source_color = vec4(1.0); uniform vec4 col2 : source_color = vec4(1.0); uniform float seed = 0.0; uniform float amt = 1.0;\n" +
         "uniform sampler2D noise : repeat_enable, filter_linear_mipmap; uniform sampler2D tex : repeat_disable, filter_linear_mipmap;\n" +
         "float env(float a, float b) { return smoothstep(0.0, a, t) * (1.0 - smoothstep(1.0 - b, 1.0, t)); }\n";
-    const string FxAdd = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, depth_test_disabled;\n" + FxUniforms;
+    const string FxAdd = "shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled, depth_test_disabled;\n" + FxUniforms;
     const string FxMix = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, depth_test_disabled;\n" + FxUniforms;
 
     static readonly Basis Flat = new(Vector3.Right, -Mathf.Pi / 2);   // lying on the table, face up
@@ -326,7 +326,7 @@ void fragment() {
         for (int layer = 0; layer < 2; layer++)
         {
             var m = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;
 uniform float t = 0.0; uniform vec4 col : source_color; uniform float dir = 1.0; uniform sampler2D noise : repeat_enable, filter_linear_mipmap; uniform sampler2D tex : repeat_enable, filter_linear_mipmap;
 void vertex() { float h = UV.y; VERTEX.x += sin(TIME * 5.0 + VERTEX.y * 2.5) * 0.07 * (1.0 - h); VERTEX.z += cos(TIME * 4.3 + VERTEX.y * 2.1) * 0.07 * (1.0 - h); }
 void fragment() {
@@ -386,7 +386,7 @@ void fragment() {
                     var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
                     foreach (var v in tri) st.AddVertex(v - mid);
                     float shade = 0.55f + (float)rng.NextDouble() * 0.9f;
-                    var mat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                    var mat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, DisableFog = true,
                         AlbedoColor = new Color(col.R * shade, col.G * shade, col.B * shade, 0.85f), CullMode = BaseMaterial3D.CullModeEnum.Disabled };
                     var mi = new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
                     world.AddChild(mi);

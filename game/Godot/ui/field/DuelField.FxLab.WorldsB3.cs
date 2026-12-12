@@ -316,7 +316,7 @@ public partial class DuelField
         foreach (var s in new[] { -1, 1 }) W3Prop(grp, new BoxMesh { Size = new Vector3(0.12f, 0.3f, 0.12f) }, stone2, new Vector3(0.4f + s * 0.4f, 0.15f, -1.6f));
         for (int s = 0; s < 4; s++) W3Prop(grp, new BoxMesh { Size = new Vector3(1.2f - s * 0.2f, 0.05f, 0.5f - s * 0.08f) }, s % 2 == 0 ? stone : stone2, new Vector3(-0.4f, 0.32f + s * 0.05f, -0.3f));
         var rainbow = Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never;
 void fragment() { vec3 h = clamp(abs(fract(UV.y + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); ALBEDO = h * 0.4; }");
         W3Prop(grp, new TorusMesh { InnerRadius = 2.0f, OuterRadius = 2.2f, Rings = 64, RingSegments = 12 }, rainbow, new Vector3(0.6f, -0.9f, -1.5f), new Vector3(75, 0, 0), null, false);
         W3Particles(2, new Color(1f, 1f, 0.9f, 0.6f), 40, 6f, 0.06f, 0.025f, -0.8f, -0.3f);

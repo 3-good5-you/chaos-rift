@@ -32,7 +32,7 @@ public partial class DuelField
     void BuildPhase()
     {
         const float D = 150;
-        var c = new Vector2(W - 24 - D, H / 2 - D / 2);
+        var c = new Vector2(W - (Phone ? 20 : 24) - D, H / 2 - D / 2);
         phaseCircle = Box(hud, new Rect2(c, new Vector2(D, D)), Pill(new Color(0.03f, 0.03f, 0.045f, 0.92f), RivalPanels.Gold, (int)(D / 2), 0, null, 0, 3));
         phaseCircle.PivotOffset = new Vector2(D / 2, D / 2);
         phaseCircle.MouseFilter = MouseFilterEnum.Stop;
@@ -51,6 +51,9 @@ public partial class DuelField
         phaseTurn.Text = Lang.F("TURN {0}", turn);
         phaseTurn.AddThemeColorOverride("font_color", c);
         phaseName.Text = PhaseNames[now];
+        int ps = 32;   // "PRINCIPAL 1" / Arabic touched the circle's edge: measured as the label draws it
+        do phaseName.AddThemeFontSizeOverride("font_size", ps);
+        while (phaseName.GetMinimumSize().X > 124 && --ps > 18);
         phaseCircle.AddThemeStyleboxOverride("panel", Pill(new Color(0.03f, 0.03f, 0.045f, 0.92f), c, 75, 0, new Color(c, 0.4f), 18, 3));
         phaseCircle.Scale = new Vector2(1.12f, 1.12f);
         CreateTween().TweenProperty(phaseCircle, "scale", Vector2.One, 0.3).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
@@ -101,7 +104,8 @@ public partial class DuelField
     void PhaseInput(InputEvent e)
     {
         if (e is not InputEventMouseButton { Pressed: true } mb || phasePrompt == null) return;
-        if (mb.ButtonIndex == MouseButton.Left) PhaseLeft();
+        if (mb.ButtonIndex == MouseButton.Left && TouchInput.On) OpenMenu(phasePrompt);   // touch: a tap shows the phases to pick, no stray skips
+        else if (mb.ButtonIndex == MouseButton.Left) PhaseLeft();
         else if (mb.ButtonIndex == MouseButton.Right) OpenMenu(phasePrompt);
     }
 
@@ -134,10 +138,10 @@ public partial class DuelField
             var (idx, act) = opts[k];
             bool viaMain2 = act == Act.EndTurn && p.Options[idx].Act == Act.ToMain2;
             var col = act == Act.ToBattle ? FxEmber : act == Act.EndTurn ? EmSilver : RivalPanels.Gold;
-            var s = new Vector2(200, 50);
+            var s = Phone ? new Vector2(250, 84) : new Vector2(200, 50);   // phone: thumb-sized pills (84 = 48dp)
             var pill = new Panel { Size = s, PivotOffset = s / 2, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
             pill.AddThemeStyleboxOverride("panel", EmBox(new Color(0.03f, 0.032f, 0.045f, 0.94f), col, 25, 2, 0.5f, 12));
-            var l = Put(pill, PhaseActName(act), Cond, 21, Colors.White, new Vector2(16, 0), new Vector2(s.X - 16, s.Y), HorizontalAlignment.Center);
+            var l = Put(pill, PhaseActName(act), Cond, Phone ? 28 : 21, Colors.White, new Vector2(16, 0), new Vector2(s.X - 16, s.Y), HorizontalAlignment.Center);
             l.VerticalAlignment = VerticalAlignment.Center;
             pill.AddChild(new ColorRect { Position = new Vector2(18, s.Y / 2 - 4), Size = new Vector2(8, 8), Color = col, Rotation = Mathf.Pi / 4, PivotOffset = new Vector2(4, 4), MouseFilter = MouseFilterEnum.Ignore });
             pill.MouseEntered += () => pill.CreateTween().TweenProperty(pill, "scale", new Vector2(1.06f, 1.06f), 0.1);
@@ -152,7 +156,7 @@ public partial class DuelField
             menu.AddChild(pill);
             // > 180 degrees = above the circle's middle; the pill's right end sits on the arc, 148 px out (the circle is 75)
             float ang = Mathf.DegToRad(180 + ((n - 1) / 2f - k) * 31);
-            var home = cc + Vector2.FromAngle(ang) * 148 - new Vector2(s.X, s.Y / 2);
+            var home = cc + Vector2.FromAngle(ang) * (Phone ? 200 : 148) - new Vector2(s.X, s.Y / 2);
             pill.Position = cc - s / 2; pill.Modulate = new Color(1, 1, 1, 0);
             var tw = pill.CreateTween().SetParallel();
             tw.TweenProperty(pill, "position", home, 0.26).SetDelay(k * 0.045).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);

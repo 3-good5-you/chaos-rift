@@ -902,7 +902,7 @@ static class Program
         Check(legendGods is > 10 and < 60 && legendDays.All(day => Modes.Legend("kaiba", day) == Modes.Legend("kaiba", day)), $"Legend: a God deck on a rare day, the same all day ({legendGods}/366)");
         Check(levels.SetEquals(Enumerable.Range(1, 7)), $"difficulty levels 1..7 all reachable ({string.Join(",", levels.OrderBy(x => x))})");
         // User 2026-12-04: perfect matches in a row per tier step, harder as you climb: 6 / 7 / 8 / 9 (single duels
-        // twice as many); a 2-1 win counts half; 3 perfect losses take a level away.
+        // twice as many); a 2-1 win counts half.
         int Lv(Profile q, string r) => q.Of(r).Level;
         void Single(Profile q, string r, bool w) { Progression.Record(q, r, w); Progression.Progress(q, r, w, Progression.Halves(false, true)); }
         void MatchRes(Profile q, string r, bool w, bool perfect) => Progression.Progress(q, r, w, Progression.Halves(true, perfect));
@@ -922,11 +922,26 @@ static class Program
             Check(Lv(q3, r) == 5, $"{r}: a 2-1 win counts half (7 perfect + one 2-1 at HARD: level {Lv(q3, r)})");
             MatchRes(q3, r, true, false);
             Check(Lv(q3, r) == 6, $"{r}: ...and a second 2-1 completes it (level {Lv(q3, r)})");
-            for (int i = 0; i < 7; i++) MatchRes(q3, r, true, true);
-            MatchRes(q3, r, false, false); MatchRes(q3, r, true, true);
-            Check(Lv(q3, r) == 6, $"{r}: a loss starts the run over (level {Lv(q3, r)})");
-            MatchRes(q3, r, false, true); MatchRes(q3, r, false, true); MatchRes(q3, r, false, true);
-            Check(Lv(q3, r) == 5, $"{r}: 3 matches lost 0-2 -> one level down (level {Lv(q3, r)})");
+            // a loss takes its points away (+5, lose 1-2 -> 4), the 2nd loss in a row double, the 3rd
+            // in a row drops a level; a win in between starts the loss count again.
+            var rr = q3.Of(r); rr.Points = 5;
+            MatchRes(q3, r, false, false);
+            Check(rr is { Level: 6, Points: 4 }, $"{r}: +5 then a 1-2 loss -> 4 (L{rr.Level} {rr.Points})");
+            MatchRes(q3, r, false, false);
+            Check(rr is { Level: 6, Points: 2 }, $"{r}: a 2nd loss in a row costs double -> 2 (L{rr.Level} {rr.Points})");
+            MatchRes(q3, r, true, false); MatchRes(q3, r, false, false); MatchRes(q3, r, false, false);
+            Check(rr is { Level: 6, Points: 0 }, $"{r}: a win resets the loss count (L{rr.Level} {rr.Points})");
+            MatchRes(q3, r, false, true);
+            Check(rr is { Level: 5, Points: 0 }, $"{r}: 3 losses in a row -> one level down at 0 (L{rr.Level} {rr.Points})");
+            // below 0 = back a level, at that level's full bar minus the rest (level 3 on 1, lose 0-2 -> level 2 on 6-1).
+            var q5 = new Profile(); var r5 = q5.Of(r); r5.Level = 3; r5.Points = 1;
+            MatchRes(q5, r, false, true);
+            Check(r5 is { Level: 2, Points: 5 }, $"{r}: below 0 -> a level down at full bar minus the rest (L{r5.Level} {r5.Points})");
+            MatchRes(q5, r, false, true);
+            Check(r5 is { Level: 2, Points: 1 }, $"{r}: ...then the 2nd loss in a row takes double there (L{r5.Level} {r5.Points})");
+            Check(rr.Losses == 0, $"{r}: the loss count starts over after a drop ({rr.Losses})");
+            var q4 = new Profile(); for (int i = 0; i < 9; i++) Single(q4, r, false);
+            Check(q4.Of(r) is { Level: 1, Points: 0 }, $"{r}: level 1 is the floor ({q4.Of(r).Level} {q4.Of(r).Points})");
         }
         { var q = new Profile(); for (int i = 0; i < 7; i++) Single(q, "kaiba", true);
           Check(q.Of("kaiba") is { Streak: 7, LastWon: true, Level: 2 }, $"a level change keeps the duel streak (Beat Kaiba 7 in a row): streak {q.Of("kaiba").Streak}, level {q.Of("kaiba").Level}"); }

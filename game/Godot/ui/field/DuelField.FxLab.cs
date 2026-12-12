@@ -494,7 +494,8 @@ public partial class DuelField
         string[] mine = { "Celtic Guardian", "Mystical Elf", "Summoned Skull", "Trap Hole" }, theirs = { "Vorse Raider", "Battle Ox", "Feral Imp", "Dark Hole", "Curse of Dragon" };
         var fam = Families.Related(d).Take(24).ToList();   // its family waits in your Deck (Fusions in the Fusion Deck)
         var main = fam.Where(r => !r.IsFusion).Select(r => r.Name).ToList();   // two of them in your opening hand, the rest in the Deck
-        var you = Top((yourHand ? new[] { name } : new[] { "Mystical Elf" }).Concat(main.Take(2)).ToArray(), mine.Concat(yourField || yourGrave ? new[] { name } : Array.Empty<string>()).Concat(main.Skip(2)).ToArray());
+        int inHand = OS.GetCmdlineUserArgs().Contains("--trydeck") ? 0 : 2;   // dev: the whole family stays in the Deck (searchers)
+        var you = Top((yourHand ? new[] { name } : new[] { "Mystical Elf" }).Concat(main.Take(inHand)).ToArray(), mine.Concat(yourField || yourGrave ? new[] { name } : Array.Empty<string>()).Concat(main.Skip(inHand)).ToArray());
         var them = Top(theirHand ? new[] { name } : new[] { "Gemini Elf" }, theirs.Concat(theirField || theirSet ? new[] { name } : Array.Empty<string>()).ToArray());
         string where = yourHand ? "It is in your hand." : yourField ? "It is on your field." : yourGrave ? "It is in your Graveyard." : theirHand ? "It is in the rival's hand; watch its turn." : "It is on the rival's field; play your turn into it.";
         return new Stage(name, where, CardDb.Shared.Effects.TryGetValue(d.KonamiId, out var e) ? Cap(e.Does) : "", you, them, f =>

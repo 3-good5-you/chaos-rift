@@ -39,11 +39,13 @@ void fragment() {
 
 	static bool introPlayed;
 	/// The menu entries; `-- --modes` previews the menu with CHALLENGES added (game-mode samples, 2026-11-08).
-	static readonly string[] Menu = OS.GetCmdlineUserArgs().Contains("--modes")
+	static readonly string[] PcMenu = OS.GetCmdlineUserArgs().Contains("--modes")
 		? new[] { "Duel", "Tournament", "Challenges", "LAN Duel", "Deck Builder", "Card List", "Shop", "Options", "Quit" }
 		: new[] { "Duel", "Decks", "Collection", "Records", "Options", "Quit" };   // 2026-11-17: Tournament + LAN moved into DUEL, Card List | Shop and Achievements | Replays share an entry
+	/// Phone: no QUIT (the Back gesture asks instead, OnBack).
+	static string[] Menu => TouchInput.Phone ? PhoneMenu : PcMenu;
 	protected override int ItemCount => Menu.Length;
-	const int MenuSize = 30;
+	static int MenuSize => TouchInput.Phone ? 44 : 30;
 	readonly List<(Label L, float Y)> rows = new();
 	readonly ColorRect[] pips = new ColorRect[2];
 	TextureRect logoPic = null!, namePic = null!;
@@ -51,7 +53,7 @@ void fragment() {
 	ColorRect bgRect = null!;
 
 	protected override string? MusicPath => Md("menu_01");
-	protected override void OnBack() { }
+	protected override void OnBack() { if (TouchInput.Phone) AskQuit(); }
 
 	protected override void Build()
 	{
@@ -61,21 +63,25 @@ void fragment() {
 		Session.LastReplay = null;   // SAVE REPLAY belongs to the screen right after the duel, not to a later LAN lobby
 		RenderingServer.SetDefaultClearColor(new Color(0.008f, 0.008f, 0.012f));
 		Session.ClearMode();   // back at the menu: no mode left over (a puzzle, a chaos duel ...)   // the intro's shake shows the clear colour at the edges
-		Rift(0.58f, 0.44f);
-		bgRect = (ColorRect)GetChild(GetChildCount() - 1);
-		Logo();
-		float step = Menu.Length > 8 ? 0.062f : 0.068f, y0 = Menu.Length > 8 ? 0.36f : 0.39f;
-		for (int i = 0; i < Menu.Length; i++)
+		if (TouchInput.Phone) PhoneBuild();
+		else
 		{
-			float y = y0 + i * step;
-			float cx = Mathf.Lerp(Top, Bottom, y) * W;
-			var l = T(this, Menu[i].ToUpperInvariant(), Title, MenuSize, new Vector2(cx - 400, y * H - MenuSize * 0.75f), new Vector2(800, MenuSize * 1.5f), HorizontalAlignment.Center, 0.9f);
-			float tw = Title.GetStringSize(Lang.Tr(l.Text), HorizontalAlignment.Left, -1, MenuSize).X;
-			l.Position = new Vector2(cx - tw / 2 - 20, l.Position.Y); l.Size = new Vector2(tw + 40, l.Size.Y);   // hover area = the word
-			Hook(l, i);
-			rows.Add((l, y));
+			Rift(0.58f, 0.44f);
+			bgRect = (ColorRect)GetChild(GetChildCount() - 1);
+			Logo();
+			float step = Menu.Length > 8 ? 0.062f : 0.068f, y0 = Menu.Length > 8 ? 0.36f : 0.39f;
+			for (int i = 0; i < Menu.Length; i++)
+			{
+				float y = y0 + i * step;
+				float cx = Mathf.Lerp(Top, Bottom, y) * W;
+				var l = T(this, Menu[i].ToUpperInvariant(), Title, MenuSize, new Vector2(cx - 400, y * H - MenuSize * 0.75f), new Vector2(800, MenuSize * 1.5f), HorizontalAlignment.Center, 0.9f);
+				float tw = Title.GetStringSize(Lang.Tr(l.Text), HorizontalAlignment.Left, -1, MenuSize).X;
+				l.Position = new Vector2(cx - tw / 2 - 20, l.Position.Y); l.Size = new Vector2(tw + 40, l.Size.Y);   // hover area = the word
+				Hook(l, i);
+				rows.Add((l, y));
+			}
+			Profile();
 		}
-		Profile();
 
 		bool intro = OS.GetCmdlineUserArgs().Contains("--intro") || !introPlayed && !Shooting && !OS.GetCmdlineUserArgs().Contains("--nointro");
 		introPlayed = true;
@@ -83,7 +89,7 @@ void fragment() {
 		GetTree().CreateTimer(intro ? 4.6 : 0.6).Timeout += () => { if (Focus < 0) SetFocus(0); };
 		if (SaveSync.Took || SaveSync.AtStart != null) GetTree().CreateTimer(intro ? 5.0 : 0.5).Timeout += SyncNews;
 		Updater.Check(this, v => GetTree().CreateTimer(intro ? 5.2 : 0.7).Timeout += () => { if (starter == null && toast == null) { Ask(Lang.F("Chaos Rift {0} is out (you have {1}).", v, Updater.Current), ("UPDATE", () => Update(v)), ("LATER", CloseToast)); if (OS.GetCmdlineUserArgs().Contains("--doupdate")) Update(v); } });   // --doupdate (dev): press UPDATE
-		if (Session.NeedsStarter && (!Shooting || OS.GetCmdlineUserArgs().Contains("--starter"))) GetTree().CreateTimer(intro ? 5.0 : 1.0).Timeout += StarterPick;
+		if (OS.GetCmdlineUserArgs().Contains("--starter") || Session.NeedsStarter && !Shooting) GetTree().CreateTimer(intro ? 5.0 : 1.0).Timeout += StarterPick;
 	}
 
 	/// The shared-folder save on this menu visit (ui/SaveSync.cs): taken already (say so), can't be loaded, or both PCs
@@ -101,15 +107,15 @@ void fragment() {
 
 	// ---------------------------------------------------------------- pieces
 
-	void Logo()
+	void Logo(float cx = -1, float top = 30, float lw = 560)
 	{
 		logoPic = Pic(this, GD.Load<Texture2D>("res://assets/title/rift/R0_logo.png"), Vector2.Zero, Vector2.One);
 		namePic = Pic(this, GD.Load<Texture2D>("res://assets/title/rift/R0_name.png"), Vector2.Zero, Vector2.One);
-		float lw = 560, lh = lw * logoPic.Texture.GetHeight() / logoPic.Texture.GetWidth();
+		float lh = lw * logoPic.Texture.GetHeight() / logoPic.Texture.GetWidth();
 		float nw = lw * 0.8f, nh = nw * namePic.Texture.GetHeight() / namePic.Texture.GetWidth();
-		float cx = W - 360;
-		logoHome = new Rect2(cx - lw / 2, 30, lw, lh);
-		nameHome = new Rect2(cx - nw / 2, 30 + lh * 0.86f, nw, nh);
+		if (cx < 0) cx = W - 360;
+		logoHome = new Rect2(cx - lw / 2, top, lw, lh);
+		nameHome = new Rect2(cx - nw / 2, top + lh * 0.86f, nw, nh);
 		Place(logoPic, logoHome); Place(namePic, nameHome);
 	}
 	static void Place(Control c, Rect2 r) { c.Position = r.Position; c.Size = r.Size; }
@@ -127,14 +133,18 @@ void fragment() {
 	}
 
 	/// Two cards drawn at random from every card in the game, one on each side; they stay put while you browse.
+	/// Where RandomPair puts its cards (centre, height, tilt); the phone layouts set their own.
+	(Vector2 At, float H, float Tilt)[]? cardSpots;
+	// PackMask != 0: collectible cards, as in the Card List (skips internal entries such as idx 1107, which has no picture).
+	static List<CardData> Pool() => Db.ByIdx.Values.Where(c => c.PackMask != 0 && Db.Canon(c.Idx) == c.Idx && c.Name.Length > 0 && !c.Name.EndsWith("Token")).GroupBy(c => c.Name).Select(g => g.First()).ToList();
+
 	void RandomPair()
 	{
-		// PackMask != 0: collectible cards, as in the Card List (skips internal entries such as idx 1107, which has no picture).
-		var pool = Db.ByIdx.Values.Where(c => c.PackMask != 0 && Db.Canon(c.Idx) == c.Idx && c.Name.Length > 0 && !c.Name.EndsWith("Token")).GroupBy(c => c.Name).Select(g => g.First()).ToList();
+		var pool = Pool();
 		var rng = new Random(int.TryParse(Demo.Arg("seed"), out var sd) ? sd : System.Environment.TickCount);
-		foreach (var (d, at, tilt) in new[] { (pool[rng.Next(pool.Count)], new Vector2(W * 0.2f, H * 0.54f), -0.055f), (pool[rng.Next(pool.Count)], new Vector2(W * 0.8f, H * 0.6f), 0.055f) })
+		foreach (var (at, h, tilt) in cardSpots ?? new[] { (new Vector2(W * 0.2f, H * 0.54f), H * 0.56f, -0.055f), (new Vector2(W * 0.8f, H * 0.6f), H * 0.56f, 0.055f) })
 		{
-			var c = Card(this, d, at, H * 0.56f, tilt, 1f, large: true);
+			var c = Card(this, pool[rng.Next(pool.Count)], at, h, tilt, 1f, large: true);
 			MoveChild(c, bgRect.GetIndex() + 1);
 			c.Modulate = new Color(1, 1, 1, 0);
 			var tw = CreateTween().SetParallel();
@@ -255,7 +265,9 @@ void fragment() {
 		starter.AddChild(dim);
 		AddChild(starter);
 		CreateTween().TweenProperty(dim, "color:a", 0.94f, 0.3);
-		Put(starter, "CHOOSE YOUR STARTER DECK", Title, 46, Silver, new Vector2(0, H * 0.14f), new Vector2(W, 70), HorizontalAlignment.Center);
+		if (TouchInput.Phone) { PStarter(starter); return; }
+		Put(starter, "CHOOSE YOUR STARTER DECK"
+, Title, 46, Silver, new Vector2(0, H * 0.14f), new Vector2(W, 70), HorizontalAlignment.Center);
 		Hair(starter, new Vector2(W / 2 - 120, H * 0.14f + 74), 240, GoldC);
 		const float cw = 230, gap = 150;
 		int n = DeckRules.Starters.Length;

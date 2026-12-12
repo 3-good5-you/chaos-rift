@@ -182,7 +182,7 @@ public partial class DuelField
 
     /// Additive light quad material (beams, rays, curtains): bright at the top, or at the bottom with `up`.
     ShaderMaterial WGlowMat(Color c, float k = 0.4f, bool up = false) => Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never;
 uniform vec3 col : source_color;
 uniform float k = 0.4;
 uniform float up = 0.0;
@@ -230,7 +230,7 @@ void fragment() {
 
     /// A swirling disc on a quad (portals, vortices seen face on).
     ShaderMaterial WSwirlMat(Color a, Color b, float speed = 0.4f) => Shade(@"shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never;
 uniform vec3 ca : source_color;
 uniform vec3 cb : source_color;
 uniform float speed = 0.4;

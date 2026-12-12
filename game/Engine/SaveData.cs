@@ -16,6 +16,9 @@ public static partial class SaveData
         public string Name = "Player", BanList = "joey", Lang = "en";
         public int Picture, Speed;
         public int Responses = 1;     // response windows: 0 ON (always ask), 1 AUTO, 2 OFF (never ask); older saves: AUTO
+        public int Haptics = 1;       // phone vibration: 0 OFF, 1 LOW, 2 HIGH; older saves: LOW
+        public int Quality, FrameRate = 1;   // phone: 0 AUTO, 1 BATTERY, 2 BALANCED, 3 BEST; 0 = 30 FPS, 1 = 60
+        public bool ShowFps;                 // phone: the FPS counter in duels
         public float Music, Sound;
         public bool Fullscreen;
         public string? LastAddress;   // LAN: the host you joined last (prefilled; older saves: none)

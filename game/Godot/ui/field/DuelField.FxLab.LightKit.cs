@@ -832,7 +832,7 @@ void fragment() {
     /// gently pulsing.
     void LCurtain(Node3D grp, Vector3 p, float yaw, float phase)
     {
-        var m = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
+        var m = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
 uniform float phase = 0.0;
 void fragment() {
   float streak = w3n(vec2(UV.x * 14.0 + phase, TIME * 0.15)) * 0.7 + w3n(vec2(UV.x * 40.0, phase)) * 0.3;

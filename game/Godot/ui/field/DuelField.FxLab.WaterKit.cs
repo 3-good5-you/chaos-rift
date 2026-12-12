@@ -368,7 +368,7 @@ void fragment() {
     /// Shafts of light down through water, soft-edged, flickering with the surface.
     void NRay(Node3D grp, Vector3 p, float yaw, float tilt, float w, float h, float phase)
     {
-        var m = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
+        var m = Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + @"
 uniform float phase = 0.0;
 void fragment() {
   float side = exp(-pow((UV.x - 0.5) * 4.0, 2.0));

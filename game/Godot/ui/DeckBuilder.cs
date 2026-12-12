@@ -37,6 +37,7 @@ public partial class DeckBuilder : RiftMenu
     protected override void OnBack()
     {
         if (toast != null) { CloseToast(); return; }
+        if (CloseSheet != null) { CloseSheet(); return; }
         if (!Dirty || Temp != null) { Leave(); return; }
         Ask("Unsaved changes.", ("SAVE", () => { if (Save()) Leave(); }), ("DISCARD", Leave));
     }
@@ -46,10 +47,11 @@ public partial class DeckBuilder : RiftMenu
     protected override void Build()
     {
         Demo.Ensure();
-        Rift(0.668f, 0.653f);
         source = Temp != null ? new Deck(Temp.Name) : Editing ?? Session.Playing ?? Session.Decks.FirstOrDefault() ?? AddNew();
         if (Temp != null && Session.ModeDeck != null) { source = Session.ModeDeck; }   // rebuilding: start from the deck you made
         deck = source.Copy();
+        if (TouchInput.Phone) { PhoneBuild(); return; }
+        Rift(0.668f, 0.653f);
         Back(Temp != null ? "MODES" : "DECKS");
 
         dx = W * 0.68f; dw = W - dx - 40;   // the deck: a narrow column on the right
@@ -187,7 +189,7 @@ public partial class DeckBuilder : RiftMenu
         Session.Playing ??= source;
         Session.Save();
         Flash("SAVED");
-        dirtyLabel.Text = "";
+        if (!TouchInput.Phone) dirtyLabel.Text = "";
         return true;
     }
 
@@ -242,6 +244,7 @@ public partial class DeckBuilder : RiftMenu
 
     void Changed()
     {
+        if (TouchInput.Phone) { PChanged(); return; }
         browser.BuildGrid();
         if (dirtyLabel != null) dirtyLabel.Text = Dirty && Temp == null ? "UNSAVED CHANGES" : "";
         foreach (var c in zones.GetChildren()) c.QueueFree();

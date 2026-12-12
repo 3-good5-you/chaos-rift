@@ -74,7 +74,9 @@ public abstract partial class RiftMenu
     /// After every Rift screen is built: achievements finished since the last look slide in at the top, one by one.
     protected override void AfterBuild()
     {
+        if (Demo.Arg("overlay") is { Length: > 0 } o) GetTree().CreateTimer(1.0).Timeout += () => DevOverlay(o);   // dev: an overlay on any screen
         if (Shooting || Demo.On) return;
+
         var fresh = Achievements.TellNew(P, Session.Decks.Count);
         if (fresh.Count == 0) return;
         Session.Save();

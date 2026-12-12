@@ -29,11 +29,12 @@ public partial class DuelModes : RiftMenu
         Session.ClearMode();   // a tournament in progress is kept: TOURNAMENT reopens its bracket
         DeckBuilder.Temp = null;
         if (Session.Picks.Length != Session.Roster.Length) Session.RollPicks();
+        if (TouchInput.Phone) { PhoneBuild(); return; }   // DuelModes.Phone.cs
         Rift(0.5f, 0.44f);
         Back();
         Put(this, "DUEL", Title, 40, Ink, new Vector2(80, 58));
         Hair(this, new Vector2(82, 108), 100, GoldC);
-        float y = H * 0.2f;
+        float y = H * (TouchInput.Phone ? 0.15f : 0.2f);
         for (int i = 0; i < Items.Length; i++)
         {
             var m = Items[i];
@@ -42,7 +43,7 @@ public partial class DuelModes : RiftMenu
             Hook(l, i);
             l.MouseDefaultCursorShape = m.Ready ? CursorShape.PointingHand : CursorShape.Arrow;
             names.Add(l);
-            y += 92;
+            y += TouchInput.Phone ? 74 : 92;   // phone: nine rows fit (PhoneHeight)
         }
         float x = W * 0.58f, w = W - x - 80;
         title = Put(this, "", Title, 60, Silver, new Vector2(x, H * 0.28f), new Vector2(w, 80));
@@ -53,6 +54,14 @@ public partial class DuelModes : RiftMenu
         reward = Put(this, "", Title, 20, GoldLight, new Vector2(x, H * 0.28f + 290), new Vector2(w, 30));
         SetFocus(0);
     }
+
+    /// Today's rule for LIMITED, the floors line for GAUNTLET; nothing for the rest.
+    static string Extra(Modes.Info m) => m.Mode switch
+    {
+        GameMode.Limited => Lang.Tr("TODAY:  ") + Lang.Tr(Modes.Today(DateTime.Today).Name) + "\n" + Lang.Duel(Modes.Today(DateTime.Today).Text),
+        GameMode.Gauntlet => Lang.Tr("8 FLOORS  ·  EVERY FLOOR PAYS MORE"),
+        _ => "",
+    };
 
     protected override void OnFocus(int old, int now)
     {
@@ -68,12 +77,7 @@ public partial class DuelModes : RiftMenu
         var m = Items[now];
         title.Text = m.Name;
         line.Text = m.Line;
-        extra.Text = m.Mode switch
-        {
-            GameMode.Limited => Lang.Tr("TODAY:  ") + Lang.Tr(Modes.Today(DateTime.Today).Name) + "\n" + Lang.Duel(Modes.Today(DateTime.Today).Text),
-            GameMode.Gauntlet => Lang.Tr("8 FLOORS  ·  EVERY FLOOR PAYS MORE"),
-            _ => "",
-        };
+        extra.Text = Extra(m);
         extra.AddThemeFontOverride("font", m.Mode == GameMode.Limited ? Body : Title);
         extra.AddThemeFontSizeOverride("font_size", m.Mode == GameMode.Limited ? 22 : 20);
         reward.Text = m.Ready ? Lang.Tr(m.Reward).ToUpperInvariant() : "COMING NEXT";

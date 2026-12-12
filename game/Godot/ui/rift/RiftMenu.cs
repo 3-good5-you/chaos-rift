@@ -107,7 +107,8 @@ void fragment() {
     public static Font BodyRegular => bodyRegular ??= Sys(new[] { "Gill Sans MT", "Segoe UI" }, 400);
     /// The size small menu text is drawn at: up to 22 it grows 15%; headings stay. Put applies it, so anything that
     /// measures a label must measure at Z(size) too.
-    public static int Z(int size) => size <= 22 ? (int)MathF.Round(size * 1.15f) : size;
+    /// Phone: small text grows 35% (labels under ~16 units were unreadable at arm's length).
+    public static int Z(int size) => size <= 22 ? (int)MathF.Round(size * (TouchInput.Phone ? 1.35f : 1.15f)) : size;
 
     // ---------------------------------------------------------------- screen
 
@@ -123,7 +124,7 @@ void fragment() {
     /// The rift background; the crack runs from x = top*W (top edge) to bottom*W (bottom edge).
     protected void Rift(float top, float bottom)
     {
-        W = GetViewportRect().Size.X; H = GetViewportRect().Size.Y;
+        W = Canvas.X; H = Canvas.Y;   // the phone may lay this screen out taller than the viewport (MenuBase.PhoneHeight)
         Top = top; Bottom = bottom;
         var noise = new NoiseTexture2D { Width = 512, Height = 512, Seamless = true, Noise = new FastNoiseLite { Frequency = 0.01f } };
         var r = new ColorRect { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
@@ -239,8 +240,13 @@ void fragment() {
         host.AddChild(root);
         bool light = OnLight(centre);
         if (shadow > 0) Shadow(root, Vector2.Zero, new Vector2(w, h), (light ? 0.3f : 0.45f) * shadow, light ? new Color(0.12f, 0.12f, 0.15f) : new Color(0.35f, 0.36f, 0.45f), light ? new Vector2(h * 0.03f, h * 0.05f) : Vector2.Zero);
-        var pic = Pic(root, large || h > 300 ? CardArt.Large(d) : CardArt.Small(d), Vector2.Zero, new Vector2(w, h));
-        if (!large && h <= 300) CardArt.SmallAsync(d, t => { if (IsInstanceValid(pic)) pic.Texture = t; });
+        // The HD scan decodes off the main thread (2.5.1 report: a pause on every large preview); the small copy shows meanwhile.
+        bool big = large || h > 300;
+        var small = CardArt.Small(d);
+        var pic = Pic(root, small, Vector2.Zero, new Vector2(w, h));
+        // only while it still shows that picture: a caller that turned it face-down (prize / unlock reveals) keeps its back
+        void Swap(Texture2D t) { if (IsInstanceValid(pic) && pic.Texture == small) pic.Texture = t; }
+        if (big) CardArt.LargeAsync(d, Swap); else CardArt.SmallAsync(d, Swap);
         return root;
     }
 
@@ -252,8 +258,24 @@ void fragment() {
     protected static RichTextLabel CardText(Control host, CardData d, Vector2 pos, Vector2 box, int size, bool light, int min = 12)
     {
         string text = Lang.Desc(d);
-        while (size > min && BodyRegular.GetMultilineStringSize(text, HorizontalAlignment.Left, box.X, size).Y * 1.12f > box.Y) size--;
+        // Phone: shrink only a little (past 18 it was too small to read, 2026-12-11); a longer text scrolls under the
+        // finger instead, no bar shown
+        if (TouchInput.Phone) min = Math.Max(min, Math.Min(size, 18));
+        float Need(int fs) => BodyRegular.GetMultilineStringSize(text, HorizontalAlignment.Left, box.X, fs).Y * 1.12f;
+        while (size > min && Need(size) > box.Y) size--;
+        bool scroll = TouchInput.Phone && Need(size) > box.Y;
         var rt = new RichTextLabel { BbcodeEnabled = true, Text = LabText.Card(text, light), Position = pos, Size = box, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore };
+        if (scroll)
+        {
+            var sc = new ScrollContainer { Position = pos, Size = box, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever };
+            sc.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+            host.AddChild(sc);
+            host = sc;
+            rt.Position = Vector2.Zero;
+            rt.FitContent = true;
+            rt.CustomMinimumSize = new Vector2(box.X, 0);
+            rt.MouseFilter = MouseFilterEnum.Pass;   // the drag reaches the ScrollContainer
+        }
         rt.AddThemeFontOverride("normal_font", BodyRegular); rt.AddThemeFontOverride("bold_font", BodyBold);
         rt.AddThemeFontSizeOverride("normal_font_size", size); rt.AddThemeFontSizeOverride("bold_font_size", size);
         rt.AddThemeColorOverride("default_color", light ? Ink : Silver * new Color(1, 1, 1, 0.9f));
@@ -293,6 +315,9 @@ void fragment() {
             if (e is not InputEventMouseButton mb) return;
             if (mb.ButtonIndex == MouseButton.Right) { if (mb.Pressed) right?.Invoke(); return; }
             if (mb.ButtonIndex != MouseButton.Left) return;
+            // touch: a swipe sends its press where it starts; never a tap (a list cell rebuilt the page on it, so the list
+            // could not scroll: card backs, mats, frames, achievements, phone test 2026-12-10)
+            if (mb.Pressed && TouchInput.Dragging) return;
             if (!release) { if (mb.Pressed) click(); return; }
             // `release`: draggable things click when the button comes up without having moved (a drag is not a click)
             if (mb.Pressed) { down = mb.GlobalPosition; armed = true; }
@@ -391,6 +416,7 @@ void fragment() {
     /// A name box across the bottom (rename a deck, name a replay): Enter or OK keeps a non-empty name, Esc / CANCEL drops it.
     protected void NamePrompt(string title, string start, Action<string> done)
     {
+        if (TouchInput.Phone) { PNamePrompt(title, start, done); return; }
         var box = new Control { Size = new Vector2(W, 170), Position = new Vector2(0, H - 170), ZIndex = 40 };
         box.SetMeta("dark", true);
         AddChild(box);
@@ -492,6 +518,7 @@ void fragment() {
     protected void Ask(string text, params (string Label, Action Do)[] choices)
     {
         CloseToast();
+        if (TouchInput.Phone) { PAsk(text, choices); return; }
         toast = new Control { Size = new Vector2(W, 150), Position = new Vector2(0, H - 150), ZIndex = 40 };
         toast.SetMeta("dark", true);
         AddChild(toast);
@@ -516,7 +543,16 @@ void fragment() {
     /// Small fading word at the bottom ("SAVED").
     protected void Flash(string s)
     {
-        var l = Put(this, s, Title, 28, GoldLight, new Vector2(0, H - 90), new Vector2(W, 40), HorizontalAlignment.Center);
+        // phone: above the bottom row of touch buttons, on a dark pill so it reads on either side of the rift
+        var l = Put(this, s, Title, 28, GoldLight, new Vector2(0, TouchInput.Phone ? H - M - CH - 64 : H - 90), new Vector2(W, 40), HorizontalAlignment.Center);
+        if (TouchInput.Phone)
+        {
+            float pw = Title.GetStringSize(Lang.Tr(s), HorizontalAlignment.Left, -1, Z(28)).X + 60;
+            var pill = Plate(l, new Rect2(W / 2 - pw / 2, -6, pw, 52)
+, Box(new Color(0.03f, 0.03f, 0.04f, 0.9f), GoldC with { A = 0.5f }, 1.5f, 26));
+            pill.ShowBehindParent = true;
+        }
+
         l.ZIndex = 41;
         var tw = CreateTween(); tw.TweenInterval(0.8); tw.TweenProperty(l, "modulate:a", 0f, 0.5); tw.TweenCallback(Callable.From(l.QueueFree));
     }

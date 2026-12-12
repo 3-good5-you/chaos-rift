@@ -33,9 +33,24 @@ public abstract partial class MenuBase : Control
     bool shotDone;
     static bool wentTo;
 
+    /// Phone (TouchInput.Phone, Android 2026-12-06): how many canvas units tall this screen is laid out. 720 = the phone
+    /// canvas as it is (everything 1.5x a PC); a screen with more to show asks for more and is drawn that much smaller,
+    /// so nothing runs off the screen.
+    protected virtual float PhoneHeight => 720;
+    /// The size this screen lays out in: the viewport, or on a phone the taller canvas PhoneHeight asks for.
+    protected Vector2 Canvas;
+
     public override void _Ready()
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
+        Canvas = GetViewportRect().Size;
+        if (TouchInput.Phone && PhoneHeight > Canvas.Y + 1)
+        {
+            float s = Canvas.Y / PhoneHeight;
+            Canvas /= s;
+            SetAnchorsPreset(LayoutPreset.TopLeft);
+            Position = Vector2.Zero; Size = Canvas; Scale = Vector2.One * s;
+        }
         foreach (var a in OS.GetCmdlineUserArgs())
         {
             if (a.StartsWith("--shot=")) shotPath = a[7..];
@@ -276,7 +291,11 @@ public abstract partial class MenuBase : Control
         try { File.AppendAllText(ProjectSettings.GlobalizePath(WarmFile), code + WarmSep); } catch (IOException) { recorded.Remove(code); }
     }
 
+    /// Shaders still waiting to be warmed (the phone loading line).
+    public static int WarmLeft => warmQueue?.Count ?? 0;
+
     /// Compiles listed shaders for about `budgetMs` this frame; true once all are done.
+
     public static bool WarmShaders(double budgetMs)
     {
         // CRLF checkouts (the release tree) would hide every separator and warm nothing: one broken shader of all of them

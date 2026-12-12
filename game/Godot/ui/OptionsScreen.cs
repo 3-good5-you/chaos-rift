@@ -3,12 +3,11 @@ using PoC.Engine;
 
 namespace PoC.Game.UI;
 
-/// Options (Chaos Rift sample B, locked 2026-11-08): each setting straddles the rift, its name in the light, its
-/// choice in the dark. Your profile bottom left: click the name to rename, the picture or frame word to choose.
+/// Options: one tab layout on PC and phone (Android round-1 variant A, locked 2026-12-06; PC moved onto it for 2.6):
+/// a tab rail on the light side, the open tab's rows on the dark side (OptionsScreen.Phone.cs). PC tabs PROFILE, GAME,
+/// SOUND, SYSTEM (SCREEN, SAVE FILE with SYNC, UPDATES, RESET PROGRESS); phone tabs keep GRAPHICS and TOUCH.
 public partial class OptionsScreen : RiftMenu
 {
-    readonly List<(Label L, ColorRect A, ColorRect B, float Y)> rows = new();
-    readonly List<Action> refresh = new();
     Control? picker;
 
     protected override void OnBack()
@@ -17,128 +16,17 @@ public partial class OptionsScreen : RiftMenu
         Session.Save();
         Transition.Go(this, "res://ui/MainMenu.tscn");
     }
-    protected override int ItemCount => rows.Count;
 
     protected override void Build()
     {
-        Rift(0.53f, 0.47f);
-        Back();
-        Put(this, "OPTIONS", Title, 60, Ink, new Vector2(80, 70));
-        Hair(this, new Vector2(82, 146), 200, GoldC);
-        float y = 260;
-        Row(ref y, "LANGUAGE", Lang.All.Select(l => l.Name).ToArray(), () => Lang.Index, i => { Lang.Set(Lang.All[i].Code); Session.Save(); Transition.Go(this, "res://ui/Options.tscn"); });
-        Row(ref y, "DUEL SPEED", Settings.Speeds.Select(s => s.Name).ToArray(), () => Settings.Speed, i => Settings.Speed = i);
-        Row(ref y, "RESPONSES", Settings.ResponseModes, () => Settings.Responses, i => Settings.Responses = i);   // chain prompts: ON / AUTO / OFF (2026-11-21)
-        Slider(ref y, "MUSIC", () => Settings.Music, v => { Settings.Music = v; Settings.Apply(false); });
-        Slider(ref y, "SOUND", () => Settings.Sound, v => { Settings.Sound = v; Settings.Apply(false); });
-        Row(ref y, "SCREEN", new[] { "FULLSCREEN", "WINDOW" }, () => Settings.Fullscreen ? 0 : 1, i => { Settings.Fullscreen = i == 0; Settings.Apply(); });
-        Row(ref y, "SAVE FILE", new[] { "EXPORT", "IMPORT", "SYNC" }, () => -1, i => { if (i == 0) ExportSave(); else if (i == 1) ImportSave(); else SyncSave(); });
-        Updates(ref y);
-        Profile();
-        Button(this, "DONE", new Vector2(W - 240, H - 100), OnBack);
+        TabBuild();   // OptionsScreen.Phone.cs
         if (Demo.Arg("state") == "pictures") GetTree().CreateTimer(0.4).Timeout += Pictures;
-        if (Demo.Arg("state") is { } us && us.StartsWith("upd")) UpdShow(int.Parse(us[3..]), "2.2.0", us == "upd5" ? "42 / 140 MB" : "", us == "upd5" ? 0.3f : -1);   // dev: the UPDATES row's states
         if (Demo.Arg("state") == "frames") GetTree().CreateTimer(0.4).Timeout += Frames;
+        if (Demo.Arg("state") is { } us && us.StartsWith("upd")) UpdShow(int.Parse(us[3..]), "2.2.0", us == "upd5" ? "42 / 140 MB" : "", us == "upd5" ? 0.3f : -1);   // dev: the UPDATES row's states (with --phonetab=SYSTEM)
+        if (Demo.Arg("state") == "reset") GetTree().CreateTimer(0.4).Timeout += AskReset;
+        if (Demo.Arg("state") == "resethold") GetTree().CreateTimer(0.4).Timeout += HoldReset;
     }
 
-    /// The label in the light, right-aligned to the crack, with two diamonds that show on focus.
-    Label Label(float y, string s)
-    {
-        float cx = CrackX(y + 14);
-        var l = Put(this, s, Title, 30, Ink, new Vector2(cx - 760, y - 6), new Vector2(700, 44), HorizontalAlignment.Right);
-        var a = Pip(this, new Vector2(cx - 30, y + 15), 10); var b = Pip(this, new Vector2(cx + 30, y + 15), 10);
-        a.Visible = b.Visible = false;
-        int k = rows.Count;
-        rows.Add((l, a, b, y));
-        var hit = new Control { Position = new Vector2(cx - 760, y - 20), Size = new Vector2(1400, 70) };
-        AddChild(hit); MoveChild(hit, 1);
-        hit.MouseFilter = MouseFilterEnum.Pass;
-        hit.MouseEntered += () => SetFocus(k);
-        return l;
-    }
-
-    void Row(ref float y, string name, string[] opts, Func<int> get, Action<int> set)
-    {
-        Label(y, name);
-        float x = CrackX(y + 14) + 70;
-        var setters = new List<Action<bool>>();
-        for (int i = 0; i < opts.Length; i++)
-        {
-            int k = i;
-            var (w, s) = Word(this, opts[i], new Vector2(x, y - 2), 26, get() == i, () => { set(k); UiSound(true); foreach (var f in refresh) f(); });
-            setters.Add(s);
-            x += w + 46;
-        }
-        refresh.Add(() => { for (int i = 0; i < setters.Count; i++) setters[i](get() == i); });
-        y += 100;
-    }
-
-    void Slider(ref float y, string name, Func<float> get, Action<float> set)
-    {
-        Label(y, name);
-        float x = CrackX(y + 14) + 70, w = 460, ly = y + 16;
-        Hair(this, new Vector2(x, ly), w, Silver * new Color(1, 1, 1, 0.25f));
-        var fill = Hair(this, new Vector2(x, ly - 0.5f), w * get(), GoldC, 2.5f);
-        var knob = Pip(this, new Vector2(x + w * get(), ly + 0.5f), 16);
-        var val = Put(this, $"{(int)(get() * 100)}", Thin, 24, Silver, new Vector2(x + w + 24, ly - 16));
-        var hit = new Control { Position = new Vector2(x - 10, ly - 22), Size = new Vector2(w + 20, 44), MouseDefaultCursorShape = CursorShape.PointingHand };
-        AddChild(hit);
-        void At(float px)
-        {
-            float v = Mathf.Clamp((px - 10) / w, 0, 1);
-            set(v);
-            fill.Size = new Vector2(w * v, 2.5f); knob.Position = new Vector2(x + w * v - 8, ly + 0.5f - 8); val.Text = $"{(int)(v * 100)}";
-        }
-        hit.GuiInput += e =>
-        {
-            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } mb) At(mb.Position.X);
-            else if (e is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } mm) At(mm.Position.X);
-        };
-        y += 100;
-    }
-
-    protected override void OnFocus(int old, int now)
-    {
-        for (int i = 0; i < rows.Count; i++)
-        {
-            var (l, a, b, y) = rows[i];
-            bool on = i == now;
-            a.Visible = b.Visible = on;
-            l.AddThemeColorOverride("font_color", on ? GoldDeep : Ink);
-            if (on) bg.P("focus_y", (y + 14) / H);
-        }
-    }
-
-    // ---------------------------------------------------------------- profile
-
-    Control? profile;
-
-    void Profile()
-    {
-        profile?.QueueFree();
-        profile = new Control { Position = new Vector2(80, H - 200), Size = new Vector2(800, 130) };
-        AddChild(profile);
-        var pic = Cosmetics.Framed(Avatar, P.Frame, 110);
-        profile.AddChild(pic);
-        var hit = new Control { Size = new Vector2(110, 110), TooltipText = "Change picture" };
-        profile.AddChild(hit);
-        Click(hit, Pictures);
-        var name = new LineEdit { Text = Settings.PlayerName, Position = new Vector2(124, 8), Size = new Vector2(520, 56), Flat = true, MaxLength = Settings.NameMax, SelectAllOnFocus = true, PlaceholderText = "Your name", TooltipText = "Click to rename" };
-        name.AddThemeFontOverride("font", Title); name.AddThemeFontSizeOverride("font_size", 34);
-        name.AddThemeColorOverride("font_color", Ink); name.AddThemeColorOverride("caret_color", Ink);
-        name.AddThemeColorOverride("selection_color", GoldC with { A = 0.35f });
-        name.TextChanged += t => { if (t.Trim().Length > 0) Settings.PlayerName = t.Trim(); };
-        name.TextSubmitted += _ => name.ReleaseFocus();
-        name.FocusExited += () => { name.Text = Settings.PlayerName; Session.Save(); };
-        profile.AddChild(name);
-        float x = 132;
-        foreach (var (s, act) in new (string, Action)[] { ("RENAME", () => name.GrabFocus()), ("PICTURE", Pictures), ("FRAME", Frames) })
-        {
-            var l = Put(profile, s, Title, 17, Graphite, new Vector2(x, 72));
-            Click(l, act, h => l.AddThemeColorOverride("font_color", h ? GoldDeep : Graphite));
-            x += Title.GetStringSize(Lang.Tr(s), HorizontalAlignment.Left, -1, Z(17)).X + 34;
-        }
-    }
 
     /// A grid of round choices over a dark sheet; picking one applies it and closes.
     void Picker(string title, int n, float d, int cols, Func<int, Control> make, Func<int, bool> chosen, Action<int> pick, string? note = null)
@@ -150,26 +38,47 @@ public partial class OptionsScreen : RiftMenu
         shade.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) ClosePicker(); };
         shade.SetMeta("rmb", true); picker.AddChild(shade);
         AddChild(picker);
-        Put(picker, title, Title, 40, Silver, new Vector2(0, 110), new Vector2(W, 60), HorizontalAlignment.Center);
-        Hair(picker, new Vector2(W / 2 - 100, 172), 200, GoldC);
+        bool ph = TouchInput.Phone;
+        Put(picker, title, Title, ph ? 34 : 40, Silver, new Vector2(0, ph ? 26 : 110), new Vector2(W, 60), HorizontalAlignment.Center);
+        Hair(picker, new Vector2(W / 2 - 100, ph ? 80 : 172), 200, GoldC);
         const float gap = 26;
+        // phone: as many columns as fit, the grid swipes up and down between the title and BACK
+        if (ph) cols = Math.Max(1, (int)((W - 2 * M + gap) / (d + gap)));
         cols = Math.Min(cols, n);
+        Control grid = picker;
         float x0 = (W - (cols * d + (cols - 1) * gap)) / 2, y0 = 240;
+        if (ph)
+        {
+            float top = 104, bottom = H - M - CH - (note != null ? 52 : 16);
+            grid = TouchScroll(picker, new Rect2(0, top, W, bottom - top), out _);
+            grid.CustomMinimumSize = new Vector2(W, 14 + (n + cols - 1) / cols * (d + gap + 20));
+            y0 = 14;
+        }
         for (int k = 0; k < n; k++)
         {
             int i = k;
             var cell = make(i);
             cell.Position = new Vector2(x0 + k % cols * (d + gap), y0 + k / cols * (d + gap + 20));
             cell.PivotOffset = new Vector2(d, d) / 2;
-            picker.AddChild(cell);
-            if (chosen(i)) Pip(picker, cell.Position + new Vector2(d / 2, d + 12), 9);
-            Click(cell, () => { pick(i); Session.Save(); ClosePicker(); Profile(); }, h => Ink_.Only(this, cell).TweenProperty(cell, "scale", h ? new Vector2(1.08f, 1.08f) : Vector2.One, 0.12));
+            grid.AddChild(cell);
+            if (chosen(i)) Pip(grid, cell.Position + new Vector2(d / 2, d + 12), 9);
+            Click(cell, () => { pick(i); Session.Save(); ClosePicker(); TouchChanged?.Invoke(); }, h => Ink_.Only(this, cell).TweenProperty(cell, "scale", h ? new Vector2(1.08f, 1.08f) : Vector2.One, 0.12));
         }
-        if (note != null) Put(picker, note, Thin, 20, Mist, new Vector2(0, H - 150), new Vector2(W, 30), HorizontalAlignment.Center);
-        Button(picker, "BACK", new Vector2(W / 2, H - 90), ClosePicker, 22);
+        if (note != null) Put(picker, note, Thin, ph ? 18 : 20, Mist, new Vector2(0, ph ? H - M - CH - 44 : H - 150), new Vector2(W, 30), HorizontalAlignment.Center);
+        if (ph) PButton(picker, new Rect2(W / 2 - 160, H - M - CH, 320, CH), "BACK", false, ClosePicker);
+        else Button(picker, "BACK", new Vector2(W / 2, H - 90), ClosePicker, 22);
     }
 
     void ClosePicker() { picker?.QueueFree(); picker = null; }
+
+    protected override void DevOverlay(string o)
+    {
+        if (o == "picture") Pictures();
+        else if (o == "frame") Frames();
+        else if (o == "sheet") Sheet("REPLACE YOUR SAVE?", "Your current progress will be replaced by this save.", () => { });
+        else base.DevOverlay(o);
+    }
+
 
     // ---------------------------------------------------------------- save file (2026-11-18)
     // EXPORT writes your progress (signed + scrambled, Engine/SaveData.cs Pack) where you choose: carry it to
@@ -210,72 +119,59 @@ public partial class OptionsScreen : RiftMenu
             () => { Session.Use(s); Transition.Go(this, "res://ui/MainMenu.tscn"); });
     });
 
-    // ---------------------------------------------------------------- updates (2026-11-21, Menu Lab round 6 pick B)
+    // ---------------------------------------------------------------- updates (2026-11-21; in the SYSTEM tab for 2.6)
 
-    // The UPDATES row: the version and CHECK NOW; the answer shows in the row itself (checking, up to date, a new
-    // version with UPDATE or DOWNLOAD PAGE, the download with its bar). Replaces a button top right + a dark sheet.
-    float updY;
-    readonly List<Node> updParts = new();
+    // The UPDATES row: what the check says on the left, its button on the right (CHECK NOW, UPDATE or DOWNLOAD PAGE),
+    // the download bar under it.
+    Control? updHost;
 
-    void Updates(ref float y)
+    float Updates(Control host, Vector2 at, float w)
     {
-        Label(y, "UPDATES");
-        updY = y;
+        Put(host, "UPDATES", Title, 20, Mist, at + new Vector2(6, 0));
+        updHost = new Control { Position = at + new Vector2(0, 36), Size = new Vector2(w, CH + 36) };
+        host.AddChild(updHost);
         UpdShow(0);
-        y += 100;
+        return at.Y + 36 + CH + 36 + 18;
     }
 
     /// States: 0 ready, 1 checking, 2 up to date, 3 itch.io unreachable, 4 version `v` is out,
     /// 5 downloading / installing (`text` from the Updater; `p` 0..1, or -1 when the size is unknown), 6 failed.
     void UpdShow(int st, string v = "", string text = "", float p = -1)
     {
-        if (!IsInstanceValid(this)) return;
-        foreach (var n in updParts) if (IsInstanceValid(n)) n.QueueFree();
-        updParts.Clear();
-        float y = updY, x0 = CrackX(y + 14) + 70, x = x0;
-        static float Wd(string s, int size) => Title.GetStringSize(Lang.Tr(s), HorizontalAlignment.Left, -1, Z(size)).X;
-        void Say(string s, Color c) { updParts.Add(Put(this, s, Title, 26, c, new Vector2(x, y - 2))); x += Wd(s, 26) + 46; }
-        void Small(string s, Vector2 at) => updParts.Add(Put(this, s, Thin, 16, Mist, at));
-        void Act(string s, Action a)
-        {
-            float h = MathF.Round(Z(20) * 2.1f), w = Wd(s, 20) + h * 2;   // Button's own size, so it is placed (and styled) on the dark side
-            float by = y + 14;
-            if (x + w > W - 40) { x = x0; by = y + 14 + 62; }   // longer translations: the button goes under the text
-            updParts.Add(Button(this, s, new Vector2(x + w / 2, by), a, 20));
-            x += w + 30;
-        }
+        if (!IsInstanceValid(this) || updHost == null || !IsInstanceValid(updHost)) return;
+        foreach (var n in updHost.GetChildren()) n.QueueFree();
+        float w = updHost.Size.X, half = w / 2;
+        void Say(string s, Color c) => Put(updHost, s, Title, 24, c, new Vector2(6, CH / 2 - 26), new Vector2(half - 20, 36)).ClipText = true;
+        void Small(string s) => Put(updHost, s, Thin, 16, Mist, new Vector2(6, CH / 2 + 8));
+        void Act(string s, Action a) => PButton(updHost, new Rect2(half, 0, half, CH), s, false, a, main: s == "UPDATE");
         void Page() => OS.ShellOpen(Updater.Page);
+        var ver = Lang.F("VERSION {0}", Updater.Current);
         switch (st)
         {
-            case 0:
-                int before = GetChildCount();
-                x += Word(this, "CHECK NOW", new Vector2(x, y - 2), 26, false, CheckUpdates).W + 46;
-                for (int i = before; i < GetChildCount(); i++) updParts.Add(GetChild(i));
-                Small(Lang.F("VERSION {0}", Updater.Current), new Vector2(x, y + 6));
-                break;
-            case 1: Say("CHECKING", Mist); updParts.Add(Dots(new Vector2(x - 20, y + 16))); break;
-            case 2: Say("UP TO DATE", Silver); Small(Lang.F("VERSION {0}", Updater.Current), new Vector2(x, y + 6)); break;
+            case 0: Say(ver, Silver); Act("CHECK NOW", CheckUpdates); break;
+            case 1: Say("CHECKING", Mist); Dots(updHost, new Vector2(half + 30, CH / 2 - 4)); break;
+            case 2: Say("UP TO DATE", Silver); Small(ver); Act("CHECK NOW", CheckUpdates); break;
             case 3: Say("CAN'T REACH ITCH.IO", Mist); Act("DOWNLOAD PAGE", Page); break;
-            case 4: Say(Lang.F("{0} IS OUT", v), GoldLight); if (Updater.CanInstall) Act("UPDATE", () => InstallUpdate(v)); else Act("DOWNLOAD PAGE", Page); break;
+            case 4: Say(Lang.F("{0} IS OUT", v), GoldLight); Small(ver); if (Updater.CanInstall) Act("UPDATE", () => InstallUpdate(v)); else Act("DOWNLOAD PAGE", Page); break;
             case 5:
                 Say(p < 0 && text.Length > 0 && !text.Contains('/') ? "INSTALLING" : Lang.F("DOWNLOADING {0}", v), GoldLight);
                 if (p >= 0)
                 {
-                    updParts.Add(Hair(this, new Vector2(x0, y + 44), 460, Silver * new Color(1, 1, 1, 0.2f), 2));
-                    updParts.Add(Hair(this, new Vector2(x0, y + 44), 460 * p, GoldC, 2));
-                    Small(text, new Vector2(x0 + 480, y + 32));
+                    Hair(updHost, new Vector2(6, CH + 14), w - 12, Silver * new Color(1, 1, 1, 0.2f), 2);
+                    Hair(updHost, new Vector2(6, CH + 14), (w - 12) * p, GoldC, 2);
+                    Put(updHost, text, Thin, 16, Mist, new Vector2(half, CH / 2 - 10));
                 }
-                else if (text.Length > 0) Small(text, new Vector2(x0, y + 36));
+                else if (text.Length > 0) Small(text);
                 break;
             default: Say("COULDN'T UPDATE", Mist); Act("DOWNLOAD PAGE", Page); break;
         }
     }
 
     /// Three pips that pulse one after another (checking).
-    Control Dots(Vector2 at)
+    static void Dots(Control host, Vector2 at)
     {
         var root = new Control { Position = at, MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(root);
+        host.AddChild(root);
         for (int i = 0; i < 3; i++)
         {
             var d = Pip(root, new Vector2(i * 16, 0), 8);
@@ -286,7 +182,6 @@ public partial class OptionsScreen : RiftMenu
             tw.TweenProperty(d, "modulate:a", 1f, 0.3);
             tw.TweenInterval(0.3 - i * 0.15);
         }
-        return root;
     }
 
     void CheckUpdates()
@@ -348,21 +243,87 @@ public partial class OptionsScreen : RiftMenu
         }
     }
 
-    Label Sheet(string title, string text, Action? yes, string yesText = "REPLACE", string noText = "CANCEL", Action? no = null)
+    /// `hold`: the yes button must be held 3 s (RESET PROGRESS).
+    Label Sheet(string title, string text, Action? yes, string yesText = "REPLACE", string noText = "CANCEL", Action? no = null, Action? hold = null)
     {
         ClosePicker();
         picker = new Control { Size = new Vector2(W, H), ZIndex = 20 };
         picker.SetMeta("dark", true);
         picker.AddChild(new ColorRect { Size = picker.Size, Color = new Color(0.02f, 0.02f, 0.03f, 0.95f), MouseFilter = MouseFilterEnum.Stop });
         AddChild(picker);
-        Put(picker, title, Title, 40, Silver, new Vector2(0, H * 0.32f), new Vector2(W, 60), HorizontalAlignment.Center);
-        Hair(picker, new Vector2(W / 2 - 100, H * 0.32f + 62), 200, GoldC);
-        var t = Put(picker, text, Body, 24, Mist, new Vector2(W / 2 - 520, H * 0.32f + 100), new Vector2(1040, 140), HorizontalAlignment.Center);
+        bool ph = TouchInput.Phone;
+        float ty = H * (ph ? 0.2f : 0.32f);
+        Put(picker, title, Title, 40, Silver, new Vector2(0, ty), new Vector2(W, 60), HorizontalAlignment.Center);
+        Hair(picker, new Vector2(W / 2 - 100, ty + 62), 200, GoldC);
+        var t = Put(picker, text, Body, 24, Mist, new Vector2(W / 2 - 520, ty + 100), new Vector2(1040, 140), HorizontalAlignment.Center);
         t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        if (hold != null)
+        {
+            float by = ph ? H - M - CH : H * 0.72f - CH / 2;
+            PButton(picker, new Rect2(W / 2 - 330, by, 320, CH), noText, false, ClosePicker);
+            HoldButton(picker, new Rect2(W / 2 + 10, by, 320, CH), yesText, 3, () => { ClosePicker(); hold(); });
+            return t;
+        }
+        if (ph)
+        {
+            // phone: the choices as touch buttons at the foot, the main one gold
+            if (yes == null) { PButton(picker, new Rect2(W / 2 - 160, H - M - CH, 320, CH), "OK", false, ClosePicker, main: true); return t; }
+            PButton(picker, new Rect2(W / 2 - 330, H - M - CH, 320, CH), noText, false, () => { ClosePicker(); no?.Invoke(); });
+            PButton(picker, new Rect2(W / 2 + 10, H - M - CH, 320, CH), yesText, false, () => { ClosePicker(); yes(); }, main: true);
+            return t;
+        }
+
         if (yes == null) { Button(picker, "OK", new Vector2(W / 2, H * 0.72f), ClosePicker, 24); return t; }
         Button(picker, yesText, new Vector2(W / 2 - 160, H * 0.72f), () => { ClosePicker(); yes(); }, 24);
         Button(picker, noText, new Vector2(W / 2 + 160, H * 0.72f), () => { ClosePicker(); no?.Invoke(); }, 24);
         return t;
+    }
+
+    // ---------------------------------------------------------------- reset progress (2.6)
+    // Two steps so nobody resets by accident: what is lost (with EXPORT suggested), then a button held for 3 s.
+
+    void AskReset() => Sheet("RESET PROGRESS?",
+        Lang.Tr("You lose your DP, cards, decks, cosmetics, rival levels and achievements, and pick a new starter deck. Your settings and saved replays stay.") + "\n" +
+        (SaveSync.On ? Lang.Tr("Sync is turned off on this PC, so your other PCs keep their save.") + "\n" : "") +
+        Lang.Tr("Choose EXPORT first if you might want this save back."),
+        HoldReset, "CONTINUE");
+
+    void HoldReset() => Sheet("ARE YOU SURE?", Lang.Tr("Hold the button for 3 seconds to start over."), null, "HOLD TO RESET", hold: () =>
+    {
+        Session.Reset();
+        Transition.Go(this, "res://ui/MainMenu.tscn");
+    });
+
+    /// A pill that fills while pressed and fires after `secs`; letting go or sliding off empties it.
+    Control HoldButton(Control host, Rect2 r, string s, float secs, Action act)
+    {
+        var root = new Control { Position = r.Position, Size = r.Size, MouseDefaultCursorShape = CursorShape.PointingHand };
+        host.AddChild(root);
+        float p = 0;
+        Tween? tw = null;
+        var red = new Color(0.86f, 0.27f, 0.27f);
+        int rad = (int)(r.Size.Y / 2);
+        root.Draw += () =>
+        {
+            root.DrawStyleBox(Box(new Color(0, 0, 0, 0.45f), red with { A = 0.75f }, 1.5f, rad), new Rect2(Vector2.Zero, r.Size));
+            if (p > 0) root.DrawStyleBox(Box(red with { A = 0.85f }, default, 0, rad), new Rect2(0, 0, Math.Max(r.Size.Y, r.Size.X * p), r.Size.Y));
+        };
+        var l = Put(root, s, Title, 20, Silver, new Vector2(0, Z(20) * 0.12f), r.Size, HorizontalAlignment.Center);
+        l.VerticalAlignment = VerticalAlignment.Center;
+        void Stop() { tw?.Kill(); tw = null; p = 0; root.QueueRedraw(); }
+        root.GuiInput += e =>
+        {
+            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } mb) return;
+            if (!mb.Pressed) { Stop(); return; }
+            if (tw != null) return;
+            UiSound(false);
+            tw = root.CreateTween();
+            tw.TweenMethod(Callable.From<float>(v => { p = v; root.QueueRedraw(); }), 0f, 1f, secs);
+            tw.TweenCallback(Callable.From(() => { tw = null; UiSound(true); act(); }));
+        };
+        root.MouseExited += Stop;
+        if (Demo.Arg("state") == "resethold") { p = 0.55f; root.QueueRedraw(); }   // dev shot: half held
+        return root;
     }
 
     void Pictures()

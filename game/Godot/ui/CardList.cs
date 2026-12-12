@@ -19,15 +19,20 @@ public partial class CardList : RiftMenu
     Label dp = null!;
     List<CardData> cards = new();
 
-    protected override void OnBack() => Transition.Go(this, "res://ui/MainMenu.tscn");
+    protected override void OnBack()
+    {
+        if (CloseSheet != null) { CloseSheet(); return; }
+        Transition.Go(this, "res://ui/MainMenu.tscn");
+    }
 
     protected override void Build()
     {
         Demo.Ensure();
-        Rift(0.62f, 0.56f);
         // the shop sells every collectable card (Shop.ForSale) plus what you own
         cards = Db.ByIdx.Values.Where(d => (d.PackMask != 0 || P.Seen.Contains(d.Idx) || P.Count(d.Idx) > 0) && Db.Canon(d.Idx) == d.Idx && d.Name.Length > 0 && !d.Name.EndsWith("Token"))
             .OrderBy(d => d.Kind).ThenBy(d => d.IsFusion).ThenBy(d => d.Name).ToList();
+        if (TouchInput.Phone) { PhoneBuild(); return; }
+        Rift(0.62f, 0.56f);
         Back();
         bar = new Control { MouseFilter = MouseFilterEnum.Ignore };
         AddChild(bar);

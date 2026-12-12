@@ -62,8 +62,8 @@ public sealed partial class Ai
             if (p.Options[open[0]] is { Act: Act.ToBattle } or { Act: Act.Attack, Target: null }) return new Command(me, open);
             tried.Clear(); tried.UnionWith(keep);
         }
-        if (Brain == Brain.Seer && Search(d, p) is int best && !SummonsExodia(p, best)) return new Command(me, new[] { SetFlips(p, best) });
-        if (JudgeWorlds > 0 && Judge(d, p) is int[] judged && !(judged.Length == 1 && SummonsExodia(p, judged[0]))) return new Command(me, judged);
+        if (Brain == Brain.Seer && Search(d, p) is int best && !SummonsExodia(p, best) && !ThrowsPieces(d, p, best)) return new Command(me, new[] { SetFlips(p, best) });
+        if (JudgeWorlds > 0 && Judge(d, p) is int[] judged && !(judged.Length == 1 && (SummonsExodia(p, judged[0]) || ThrowsPieces(d, p, judged[0])))) return new Command(me, judged);
         return new Command(me, Rule(d, p));
     }
 
@@ -154,6 +154,23 @@ public sealed partial class Ai
         && !p.Hand.Concat(p.Deck).Any(c => c.Name is "Exodia Necross" or "Contract with Exodia");
     /// The look-ahead brains see a 1000 ATK body; the pieces win in hand, so their Summons are vetoed (the rule brain decides).
     static bool SummonsExodia(Prompt p, int i) => p.Kind == Ask.Main && i >= 0 && i < p.Options.Count && p.Options[i] is { Act: Act.Summon or Act.Set, Card: { } c } && IsExodia(c);
+
+    /// The Exodia plan is live: a card that throws the whole hand away (Morphing Jar's flip, Card Destruction) while a
+    /// piece is in it, or mills the deck the missing pieces are in (Card Trooper), loses the plan for good. User 2026-12-11
+    /// (Yugi's EASY Exodia deck): pieces went to the GY this way, then the CPU drew a dead plan until its deck ran out.
+    /// Every brain; the look-ahead's worlds rarely reach the flip, and its board value can't see a piece in the GY.
+    /// `later`: a FLIP monster Set now wipes the hand whenever it is flipped (an attack on it), pieces drawn by then or not.
+    bool WipesPieces(Duel d, Card c, bool later = false) => !Legacy && (later || Me(d).Hand.Any(IsExodia)) && ExodiaLive(Me(d))
+        && Has(c.Data.Desc.ToLowerInvariant(), "discard their entire hand", "discard your entire hand", "discards their entire hand", "discard all cards in", "send all cards in their hand", "shuffle their hand", "entire hand into");
+    bool MillsPieces(Duel d, Card c) => !Legacy && ExodiaLive(Me(d)) && Has(c.Data.Desc.ToLowerInvariant(), "top of your deck to the gy", "top of your deck to the graveyard");   // random mills, not a picked card (Foolish Burial)
+    /// A Main Phase answer that plays such a card: the monster Summoned / Set / Flipped, or the card's effect used.
+    bool ThrowsPieces(Duel d, Prompt p, int i) => p.Kind == Ask.Main && i >= 0 && i < p.Options.Count && p.Options[i] switch
+    {
+        { Act: Act.Summon or Act.Set, Card: { } c } => WipesPieces(d, c, later: true),
+        { Act: Act.FlipSummon, Card: { } c } => WipesPieces(d, c),
+        { Act: Act.Activate, Card: { } c } => WipesPieces(d, c) || MillsPieces(d, c),
+        _ => false,
+    };
 
     /// A FLIP monster Normal Summoned face-up throws its effect away: Set it instead (every brain).
     static int SetFlips(Prompt p, int i)
@@ -249,6 +266,17 @@ public sealed partial class Ai
                 && Fills(c) && PlusSpellOk(d, c) && !OffSide(d, c));
             if (i >= 0) return Take(p, i, "a" + p.Options[i].Card!.Uid);
         }
+        // Polymerization with a Fusion its hand alone can make goes before the summon (2.5.1 playtest: the CPU Normal Summoned, then fused that
+        // monster with one from hand; fusing two hand monsters first keeps the Normal Summon for another body). Its
+        // materials then come from the hand first (PickOrder).
+        if (Brain != Brain.Classic && !Legacy && !Done("s"))
+        {
+            var hand = Me(d).Hand.Where(h => h.Data.IsMonster).ToList();
+            i = Find(p, o => o.Act == Act.Activate && o.Card is { Loc: Loc.Hand } c && c.Data.IsSpell && !Done("a" + c.Uid)
+                && c.Name == "Polymerization" && !HoldsDelta(d) && !OffSide(d, c)
+                && hand.Count >= 2 && d.FusionOptions(me, pool: hand, by: c).Any());
+            if (i >= 0) return Take(p, i, "a" + p.Options[i].Card!.Uid);
+        }
         // Removal that empties their field goes before the summon, so the summon is picked for the open field (user
         // 2026-12-06: the CPU set a monster first, then 1 vs 1 held Nobleman of Crossout all duel; every brain).
         i = Find(p, o => o.Act == Act.Activate && o.Card is { Loc: Loc.Hand } c && !c.Data.IsMonster && !c.Data.IsTrap && !Done("a" + c.Uid)
@@ -312,7 +340,7 @@ public sealed partial class Ai
         var current = Me(d).MonstersOnField.Where(c => c.FaceUp && !c.Defense).Select(d.Atk).ToList();
         int baseScore = Score(d, current);
         // A summon / set the Judge vetoed for this card only (Ai.Judge.cs); the other position may still be fine.
-        bool V(int k) => tried.Contains($"v{p.Options[k].Act}{p.Options[k].Card!.Uid}");
+        bool V(int k) => tried.Contains($"v{p.Options[k].Act}{p.Options[k].Card!.Uid}") || WipesPieces(d, p.Options[k].Card!, later: true);
         int P(int k, bool def) { int i = Pos(p, k, def); if (!V(i)) return i; int j = Pos(p, k, !def); return V(j) ? -1 : j; }
         // Tribute summons: score the board with the new monster replacing its tributes; keep the best.
         int best = -1, bestScore = int.MinValue;
@@ -341,7 +369,7 @@ public sealed partial class Ai
         // Flip monsters (set) when the opponent has monsters.
         if (opp.Count > 0)
         {
-            int i = Find(p, o => o.Act == Act.Set && IsFlip(o.Card!) && !tried.Contains($"v{o.Act}{o.Card!.Uid}"));
+            int i = Find(p, o => o.Act == Act.Set && IsFlip(o.Card!) && !tried.Contains($"v{o.Act}{o.Card!.Uid}") && !WipesPieces(d, o.Card, later: true));
             if (i >= 0) return i;
         }
         // Highest relevant stat that at least matches the opponent's best, else any level 1-4.
@@ -457,7 +485,8 @@ public sealed partial class Ai
             }
         foreach (var name in lists!.Spells)
         {
-            int i = Find(p, o => o.Act == Act.Activate && o.Card!.Name == name && !o.Card.Data.IsMonster && !Done("a" + o.Card.Uid) && !OffSide(d, o.Card));
+            int i = Find(p, o => o.Act == Act.Activate && o.Card!.Name == name && !o.Card.Data.IsMonster && !Done("a" + o.Card.Uid) && !OffSide(d, o.Card)
+                && (Brain == Brain.Classic || Legacy || !PlusHolds(d, o.Card)));
             if (i >= 0 && !SkipRoll(d)) return Take(p, i, "a" + p.Options[i].Card!.Uid);
         }
         // ponytail: the original spell planner (0x576740) is not decoded; other spells use their effect text.
@@ -484,8 +513,8 @@ public sealed partial class Ai
         Player mine = Me(d), opp = Opp(d);
         // Exodia plan: never throw the pieces in hand away (Card Destruction, Morphing Jar's kind), dig deeper.
         bool exodia = !Legacy && ExodiaLive(mine);
-        if (exodia && mine.Hand.Any(IsExodia) && Has(txt, "discard their entire hand", "discard your entire hand", "discards their entire hand", "send all cards in their hand", "shuffle their hand", "entire hand into"))
-            return false;
+        if (WipesPieces(d, c) || MillsPieces(d, c)) return false;
+        if (PlusHolds(d, c)) return false;
         if (GenericSpellOk(d, c)) return true;
         if (c.Name == "Double Summon") return Done("s") && mine.Hand.Any(h => h != c && h.Data.IsMonster && h.Data.Level <= 4 && !IsExodia(h)) && mine.FreeMonsterZones > 0;
         if (txt.Contains("pay ") && mine.Lp <= 2000) return false;
@@ -498,7 +527,6 @@ public sealed partial class Ai
         if (c.Name == "Soul Exchange") return SoulExchangeOk(d);
         // Old cards the scan found never played (2026-11-16).
         if (c.Name == "Shield & Sword") return SwapWins(d);
-        if (c.Name == "Polymerization" && HoldsDelta(d)) return false;   // the Ojamas are for Ojama Delta Hurricane!!, not Ojama King
         if (c.Name == "Mesmeric Control") return opp.MonstersOnField.Any(m => m.Defense);   // their walls stay walls next turn
         // Wipes of their side (Ojama Delta Hurricane!!, Harpie Lady Phoenix Formation: only offered once the pieces are out).
         if (Has(txt, "destroy all cards on your opponent's side", "destroy all cards your opponent controls")) return opp.FieldCards.Any();
@@ -536,12 +564,25 @@ public sealed partial class Ai
 
     /// A monster's own effect (Main Phase, on the field, in hand or in the GY), judged from its text: the costs it asks
     /// for against what it does. Unknown kinds of effect are left alone.
+    /// Classic+ spells kept in hand whichever list put them forward (2.5.2 review: the named spell list skipped these).
+    bool PlusHolds(Duel d, Card c)
+    {
+        if (c.Name == "Polymerization" && HoldsDelta(d)) return true;   // the Ojamas are for Ojama Delta Hurricane!!, not Ojama King
+        // Cybernetic Fusion Support only helps a Machine Fusion Summon this turn: a Fusion spell in hand and a Machine Fusion
+        // Monster in the Extra Deck, or it is half the LP for nothing.
+        if (c.Name == "Cybernetic Fusion Support")
+            return !Me(d).Hand.Any(h => h != c && h.Data.IsSpell && (h.Name == "Polymerization" || h.Data.Desc.Contains("Fusion Summon", StringComparison.OrdinalIgnoreCase)) && h.Name != c.Name)
+                || !Me(d).Extra.Any(e => e.Data.IsFusion && e.Data.Race == "Machine");
+        return false;
+    }
+
     bool MonsterFxOk(Duel d, Card c)
     {
         var t = c.Data.Desc.ToLowerInvariant();
         Player mine = Me(d), opp = Opp(d);
         int spare = mine.Hand.Count(h => h != c && !IsExodia(h));
         bool lethal = Has(t, "inflict 1000", "inflict 1,000") ? opp.Lp <= 1000 : Has(t, "inflict 500") && opp.Lp <= 500;
+        if (WipesPieces(d, c) || MillsPieces(d, c)) return false;   // an Exodia plan's pieces
         // Costs first.
         if (Has(t, "discard 1 card", "discard 1 other card", "send 1 card from your hand") && spare == 0) return false;
         if (t.Contains("pay ") && mine.Lp <= 2000) return false;
@@ -554,6 +595,12 @@ public sealed partial class Ai
         if (t.Contains("cannot declare an attack the turn") && d.Phase == Phase.Main1 && d.Turn > 1 && c.OnField && d.CanAttack(c)
             && opp.MonstersOnField.Any(m => d.Atk(c) > Guard(d, m))) return false;   // it has a fight to win first
         // Then what it does.
+        // Card Trooper before the draw rule: its "draw 1 card" is the on-destroyed part; the boost is only worth it with a
+        // Battle Phase still to come (2.5.1 playtest: fired in Main Phase 2).
+        // Same for any on-field "gains ATK ... until the end of this turn" (Guardian Eatos, Raviel read as "special summon"),
+        // but not one that also does something lasting: Honest back to the hand, Knight of Twin Swords' summon from hand.
+        if (c.OnField && t.Contains("gains") && t.Contains("atk") && t.Contains("until the end of this turn") && !t.Contains("return this") && !t.Contains("special summon 1 monster from your hand") && !(d.Phase == Phase.Main1 && d.Turn > 1 && d.CanAttack(c))) return false;
+        if (t.Contains("gains 500 atk for each")) return c.OnField && d.Phase == Phase.Main1 && d.Turn > 1 && d.CanAttack(c) && mine.Deck.Count > 10;   // Card Trooper
         if (Has(t, "draw 1 card", "draw 2 cards", "excavate", "look at 1 face-down")) return true;   // Library, Diamond Dude, Patroid
         if (t.Contains("to your hand") && !t.Contains("return all")) return true;                     // searches (Destroyersaurus)
         if (t.Contains("damage to your opponent")) return true;                                       // burn (Dunker, Tyranno)
@@ -563,7 +610,6 @@ public sealed partial class Ai
         if (Has(t, "equip that target to this card", "take control")) return opp.MonstersOnField.Any();
         if (t.Contains("take on the atk and def")) return opp.MonstersOnField.Any(m => m.FaceUp && d.Atk(m) > d.Atk(c));   // Relinquished: their best, face-up
         if (t.Contains("equip this card to that target")) return c.OnField && !KeepForContact(d, c);  // Union monsters (Y-Dragon Head), not while a contact fusion needs them
-        if (t.Contains("gains 500 atk for each")) return c.OnField && d.Phase == Phase.Main1 && d.Turn > 1 && d.CanAttack(c) && mine.Deck.Count > 10;   // Card Trooper
         if (t.Contains("change this card to face-down")) return d.Phase == Phase.Main2 && opp.MonstersOnField.Count() >= 2;   // Guardian Sphinx: flips next turn
         if (t.Contains("special summon")) return mine.FreeMonsterZones > 0;
         return false;
@@ -627,7 +673,7 @@ public sealed partial class Ai
     {
         var now = Me(d).MonstersOnField.Where(c => c.FaceUp && !c.Defense).Select(d.Atk).ToList();
         var extra = p.Options.Where(o => o.Card != null && !Done("p" + o.Card.Uid) &&
-            (o.Act == Act.FlipSummon || (o.Act == Act.ChangePos && o.Card.FaceUp && o.Card.Defense))).ToList();
+            (o.Act == Act.FlipSummon && !WipesPieces(d, o.Card) || (o.Act == Act.ChangePos && o.Card.FaceUp && o.Card.Defense))).ToList();
         if (extra.Count == 0 || Score(d, now) / 10 >= Opp(d).Lp) return -1;
         var all = now.Concat(extra.Select(o => o.Card!.FaceUp ? d.Atk(o.Card) : o.Card.Data.Atk)).ToList();
         if (Score(d, all) / 10 < Opp(d).Lp) return -1;
@@ -646,7 +692,7 @@ public sealed partial class Ai
                 bool def = WantsDefense(d, d.Atk(c), d.Def(c));
                 if (def != c.Defense) return Take(p, i, "p" + c.Uid);
             }
-            if (o.Act == Act.FlipSummon && !WantsDefense(d, c.Data.Atk, c.Data.Def)) return Take(p, i, "p" + c.Uid);
+            if (o.Act == Act.FlipSummon && !WantsDefense(d, c.Data.Atk, c.Data.Def) && !WipesPieces(d, c)) return Take(p, i, "p" + c.Uid);
         }
         return -1;
     }
@@ -1067,6 +1113,9 @@ public sealed partial class Ai
     {
         var c = p.Source ?? p.Options[0].Card;
         bool def = c != null && WantsDefense(d, c.Data.Atk, c.Data.Def);
+        // "The ATK/DEF of this card become the ATK/DEF of the attacking monster" (Cyber Shadow Gardna): in Attack Position it
+        // meets the attacker's ATK and trades; in Defense it gets the attacker's DEF and is destroyed (2.5.2 review).
+        if (c != null && c.Data.Desc.Contains("become the ATK/DEF of the attacking monster", StringComparison.OrdinalIgnoreCase)) def = false;
         int i = Find(p, o => o.Arg == (def ? 1 : 0));
         return i >= 0 ? i : 0;
     }
@@ -1116,6 +1165,9 @@ public sealed partial class Ai
             return hv >= 0 ? 5000 - hv * 100 : c.FaceUp ? 1000 : 1500;
         }
         bool Preferred(Card c) => hostile ? c.Controller != me : c.Controller == me || !c.OnField;
+        // Fusion Materials: a borrowed monster first (it goes back anyway), then the hand; our own field monster is a body
+        // we keep (2.5.1 playtest).
+        bool fusionMat = cost && text.Contains("fusion material");
         // Hostile picks: the attacking monster first (Spellbinding Circle on attack); a monster another copy of this card
         // already locks last.
         // A lock on a Defense Position monster stops nothing (playtest 2026-11-09: Spellbinding Circle on a wall).
@@ -1124,7 +1176,8 @@ public sealed partial class Ai
         int Aim(Card c) => !hostile ? (!cost && p.Source != null && c.OnField && !BoostFits(d, p.Source, c) ? -1 : !cost && c.Controller == me && c.OnField && (c == d.AttackTarget || c == d.Attacker) ? 1 : 0) :circle && c.OnField && c.Defense ? -2 : c.Controller != me && c.OnField && Doomed(d, c) ? -1 : c == d.Attacker && c.Controller != me ? 1
             : c == d.AttackTarget && c.Controller != me && d.Attacker?.Controller == me ? 1   // the monster we attack (Snake Fang, Shrink)
             : p.Source != null && d.FieldCards.Any(f => f != p.Source && f.Name == p.Source.Name && f.Var("target") == c.Uid + 1) ? -1 : 0;
-        var order = Enumerable.Range(0, p.Options.Count).OrderByDescending(i => Preferred(p.Options[i].Card!)).ThenByDescending(i => Aim(p.Options[i].Card!));
+        var order = Enumerable.Range(0, p.Options.Count).OrderByDescending(i => Preferred(p.Options[i].Card!)).ThenByDescending(i => Aim(p.Options[i].Card!))
+            .ThenBy(i => !fusionMat || p.Options[i].Card is not { OnField: true } fm ? 0 : fm.Owner != me ? -1 : 1);
         order = cost ? order.ThenBy(i => Value(p.Options[i].Card!)) : order.ThenByDescending(i => Value(p.Options[i].Card!));
         // "Up to N" hostile effects (Penguin Soldier, Kycoo...) take every opponent card they may, and none of ours
         // unless the pick is mandatory.

@@ -360,6 +360,9 @@ public static partial class Scripts
         {
             var s = Spell(name, async x =>
             {
+                // 2.5.1 playtest: MST chained to Call of the Haunted destroyed it, but the monster still came back and stayed
+                // with nothing tying it. A Burial gone before it resolves summons nothing (it would have to leave with it).
+                if (!x.Self.OnField) return;
                 var t = await x.Pick(x.My.Grave.Where(c => Revivable(x, c)), "Special Summon which monster?");
                 if (t == null || !await x.D.SpecialSummon(t, x.Me, false, by: x.Self)) return;
                 x.Self.Vars["stay"] = 1;

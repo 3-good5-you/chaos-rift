@@ -69,6 +69,7 @@ public partial class DuelField
         answer = new TaskCompletionSource<Command>();
         var done = answer;
         acts.Clear(); actSel.Clear(); pileActs.Clear(); pileLook.Clear(); picked.Clear(); attacker = -1;
+        touchPick = -1;   // touch: a new decision starts unpicked (a card tapped in Main Phase attacked on its first tap in Battle, 2026-12-10)
         HealBoard();
         if (handLine != null && !LinePickable(p)) ReturnHand();   // a revealed hand goes back unless this picks from it
         ShowAims();
@@ -194,6 +195,27 @@ public partial class DuelField
         foreach (var uid in linked) hints[uid] = Hint.Linked;
         foreach (var uid in aimed) hints[uid] = Hint.Aimed;   // a chain link targets it (DuelField.Aim.cs)
         foreach (var v in views.Values) Aura(v);
+        PickBadges();
+    }
+
+    readonly List<Control> pickBadges = new();
+
+    /// Phone (D2): each card picked on the field wears a gold numbered badge (1, 2...): the gold ring alone was hard to
+    /// tell from your side's gold glow.
+    void PickBadges()
+    {
+        foreach (var b in pickBadges) b.QueueFree();
+        pickBadges.Clear();
+        if (!Phone || ask is not { Kind: Ask.Pick } p) return;
+        for (int k = 0; k < picked.Count; k++)
+        {
+            var v = views[p.Options[picked[k]].Card!.Uid];
+            if (v.S.Loc is not (Loc.Monster or Loc.Spell or Loc.Field)) continue;
+            var at = cam.UnprojectPosition(v.Root.GlobalPosition + (v.S.Def ? new Vector3(CH / 2, 0, -CW / 2) : new Vector3(CW / 2, 0, -CH / 2)));   // its top-right corner as seen
+            var n = Box(hud, new Rect2(at - new Vector2(24, 20), new Vector2(44, 44)), Pill(RivalPanels.Gold, Colors.White, 22, 0, new Color(0, 0, 0, 0.5f), 8, 2));
+            Put(n, (k + 1).ToString(), Impact, 28, Colors.Black, new Vector2(0, 2), new Vector2(44, 40), HorizontalAlignment.Center);
+            pickBadges.Add(n);
+        }
     }
 
     void Aura(View v)
@@ -205,7 +227,7 @@ public partial class DuelField
         var c = h switch
         {
             Hint.Target => new Color(1f, 0.35f, 0.25f),
-            Hint.Picked => new Color(1f, 1f, 1f),
+            Hint.Picked => Phone ? RivalPanels.Gold : new Color(1f, 1f, 1f),   // phone (D2): gold rings
             Hint.Linked => new Color(0.4f, 0.9f, 1f),
             Hint.Aimed => AimRed,
             _ => v.S.Side == 0 ? Pm.You : Pm.Them,
@@ -215,6 +237,15 @@ public partial class DuelField
 
     void UpdateActionChip()
     {
+        if (TouchInput.On)
+        {
+            // no card tiles while the duel menu or the emote wheel is up (they drew over the wheel, D7)
+            if (dragUid >= 0 || duelMenu != null || emWheelInput != null) { TouchBar(-1, null); actionChip.Visible = deckChip.Visible = false; return; }
+            if (dropUid >= 0) { TouchBar(dropUid, ask?.Kind == Ask.Main ? TouchItems(dropUid) : null); actionChip.Visible = deckChip.Visible = false; if (touchBar == null) EndDrop(false); return; }
+            bool can = ask != null && attacker < 0 && sheet == null && hovered >= 0 && dragUid < 0 && ask.Kind is Ask.Main or Ask.Battle;
+            TouchBar(can ? hovered : -1, can ? TouchItems(hovered) : null);
+            if (touchBar != null) { actionChip.Visible = deckChip.Visible = false; return; }
+        }
         bool show = ask != null && attacker < 0 && sheet == null && hovered >= 0 && ask.Kind is Ask.Main or Ask.Battle;
         string text = "", sub = "";
         if (show)
@@ -268,7 +299,8 @@ public partial class DuelField
     {
         if (emWheelInput != null) { emWheelInput(e); return; }   // the emote wheel is open (DuelField.Emotes.cs)
         if (lab || duelMenu != null || e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) return;
-        if (attacker >= 0) CancelAttack();
+        if (dropUid >= 0) EndDrop(false);
+        else if (attacker >= 0) CancelAttack();
         else if (sheet != null && sheetClosable) CloseLook();   // a Graveyard looked at in a chain prompt closes first: no PASS
         else if (ask is { Kind: Ask.Respond or Ask.YesNo } p && !(hovered >= 0 && acts.TryGetValue(hovered, out var l) && l.Count > 1)
             && p.Options.FindIndex(o => o.Act == Act.Pass || p.Kind == Ask.YesNo && o.Arg == 0) is >= 0 and var no) Answer(no);
@@ -276,11 +308,18 @@ public partial class DuelField
         GetViewport().SetInputAsHandled();
     }
 
+    int touchPick = -1;   // touch: the card the last tap picked (see below)
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (lab) { LabKey(e); return; }
+        if (e is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } && dragUid >= 0) { EndCardDrag(); return; }
         if (e is InputEventMouseButton { Pressed: true } mb)
         {
+            // Touch: a drag's press is not a tap. On a hand card you can play it picks the card up (DuelField.Drag.cs);
+            // anywhere else it does nothing (a slide across the table used to click whatever it started on).
+            if (TouchInput.Dragging && mb.ButtonIndex == MouseButton.Left) { if (dropUid < 0) TryBeginCardDrag(); return; }
+            if (dropUid >= 0) { EndDrop(false); return; }   // a tap off the dropped card's column: it goes home
             // Double-click your own Deck: ask to surrender (QOL, 2026-11-09).
             if (mb.ButtonIndex == MouseButton.Left && mb.DoubleClick && Watch == null && hovered >= 0 && views[hovered].S is { Side: 0, Loc: Loc.Deck } && sheet == null && !surrendered)
             {
@@ -288,11 +327,22 @@ public partial class DuelField
                 sheetClosable = true;
                 return;
             }
+            // Touch (TouchInput.cs): the first tap on a card you can act with only picks it (lifts it, shows its text and
+            // the action buttons, DuelField.TouchBar.cs); a second tap does the first action. Targets, piles to look
+            // through and empty table answer the first tap as before.
+            if (TouchInput.On && mb.ButtonIndex == MouseButton.Left && hovered != touchPick)
+            {
+                touchPick = hovered;
+                if (hovered >= 0 && attacker < 0 && ask?.Kind is Ask.Main or Ask.Battle && TouchItems(hovered) != null) return;
+            }
+            // a click on empty table puts the card info away (PC: fades; phone: the drawer). The phone drawer only closed
+            // when the hover changed, so after a Graveyard list (hover already -1) it stayed until another card (2026-12-11).
+            if (mb.ButtonIndex == MouseButton.Left && hovered < 0) DetailAway();
             if (mb.ButtonIndex == MouseButton.Left) CardLeft(hovered);
             else if (mb.ButtonIndex == MouseButton.Right) CardRight(hovered);
             return;
         }
-        if (e.IsActionPressed("ui_cancel")) { if (attacker >= 0) CancelAttack(); else if (sheet != null && sheetClosable) CloseLook(); else ToggleDuelMenu(); return; }
+        if (e.IsActionPressed("ui_cancel")) { if (dropUid >= 0) EndDrop(false); else if (touchBar != null && hovered >= 0) DismissBar(hovered); else if (attacker >= 0) CancelAttack(); else if (sheet != null && sheetClosable) CloseLook(); else ToggleDuelMenu(); return; }
         if (Watch != null && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space }) { TogglePause(); return; }
         // Space: on to the next phase (Battle, Main 2, end turn), when nothing else is waiting on you.
         if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space } && ask is { Kind: Ask.Main or Ask.Battle } && sheet == null && attacker < 0 && duelMenu == null)
@@ -374,21 +424,29 @@ public partial class DuelField
         // Candidates you can see on the field are clicked there; anything else is listed in the sheet.
         bool hidden = p.Options.Any(o => o.Card != null && views[o.Card.Uid].S.Loc is not (Loc.Monster or Loc.Spell or Loc.Field) && !(views[o.Card.Uid].S.Loc == Loc.Hand && views[o.Card.Uid].S.Side == 0));
         var cards = hidden ? p.Options.Select(o => o.Card!).ToList() : null;
-        string count = p.Min == p.Max ? Lang.F("CHOOSE {0}", p.Max) : Lang.F("CHOOSE {0}–{1}", p.Min, p.Max);
+        string count = Phone ? $"\u2066{picked.Count} / {p.Max}\u2069"   // isolated left-to-right: Arabic flipped it to "1 / 0"
+              // phone (D2): a running count beside the gold CONFIRM
+            : p.Min == p.Max ? Lang.F("CHOOSE {0}", p.Max) : Lang.F("CHOOSE {0}–{1}", p.Min, p.Max);
         bool ok = picked.Count >= p.Min && picked.Count <= p.Max;
         var chips = new List<(string, System.Action, bool)>();
-        if (p.Max > 1 || p.Min == 0) chips.Add((picked.Count == 0 && p.Min == 0 ? "SKIP" : "CONFIRM", () => { if (picked.Count >= p.Min && picked.Count <= p.Max) Answer(picked.ToArray()); }, ok));
+        if (p.Max > 1 || p.Min == 0 || Phone) chips.Add((picked.Count == 0 && p.Min == 0 ? "SKIP" : "CONFIRM", () => { if (picked.Count >= p.Min && picked.Count <= p.Max) Answer(picked.ToArray()); }, ok));
         if (p.CancelOk) chips.Add(("CANCEL", () => Answer(), true));
-        ShowSheet($"{Lang.Duel(p.Text).ToUpperInvariant()}  ·  {count}", cards, chips, onCard: i => TogglePick(i), top: !hidden);
+        // phone: field targets get a slim bar at the bottom, over your hand (unless a target is in it): at the top it
+        // covered the rival's rows you pick from (Man-Eater Bug, phone test 2026-12-10)
+        bool low = Phone && !hidden && !p.Options.Any(o => o.Card != null && views[o.Card.Uid].S.Loc == Loc.Hand);
+        ShowSheet($"{Lang.Duel(p.Text).ToUpperInvariant()}  ·  {count}", cards, chips, onCard: i => TogglePick(i), top: !hidden, low: low);
     }
 
     void TogglePick(int i)
     {
         if (ask is not { Kind: Ask.Pick } p || i < 0) return;
+        if (picked.Contains(i) && Phone && p.Max == 1 && p.Min == 1) { Answer(i); return; }
         if (picked.Contains(i)) picked.Remove(i);
         else
         {
-            if (p.Max == 1 && p.Min == 1) { Answer(i); return; }
+            // Phone (D2): one tap only marks it (gold); a second tap on it, or CONFIRM, takes it: no stray-tap tributes.
+            if (p.Max == 1 && p.Min == 1 && !Phone) { Answer(i); return; }
+            if (p.Max == 1 && Phone) picked.Clear();
             if (picked.Count >= p.Max) return;
             picked.Add(i);
         }
@@ -430,20 +488,22 @@ public partial class DuelField
     /// the field stays clickable underneath.
     bool sheetClosable;   // a look-only sheet (pile view, surrender ask): Esc closes it
 
-    void ShowSheet(string title, List<Card>? cards, List<(string label, System.Action act, bool enabled)> chips, System.Action<int>? onCard = null, bool top = false)
+    void ShowSheet(string title, List<Card>? cards, List<(string label, System.Action act, bool enabled)> chips, System.Action<int>? onCard = null, bool top = false, bool low = false)
     {
         CloseSheet();
         sheetClosable = false;
+        if (low && cards == null) { SlimBar(title, chips); return; }
         const float cw = 100, chh = 146, gap = 12;
         int cols = cards == null ? 0 : Math.Min(8, cards.Count);
         int rows = cards == null ? 0 : (cards.Count + 7) / 8;
         int chipCols = Math.Min(3, Math.Max(1, chips.Count));
         int chipRows = (chips.Count + chipCols - 1) / chipCols;
+        float chipH = Phone ? TBarH : 44, chipStep = chipH + 12;   // phone: thumb-sized buttons (84 = 48dp)
         // Wide enough for the title (effect prompts can be long: "UFO Turtle: Special Summon a FIRE monster..."), within reason.
         float titleW = Cond.GetStringSize(Lang.Tr(title), HorizontalAlignment.Left, -1, 26).X + 48;
         float w = Math.Min(W * 0.85f, Math.Max(Math.Max(640, titleW), cols * (cw + gap) + 48));
         float gridH = Math.Min(rows, 2.6f) * (chh + gap);
-        float h = 66 + (cards != null ? gridH + 10 : 0) + chipRows * 56 + 14;
+        float h = 66 + (cards != null ? gridH + 10 : 0) + chipRows * chipStep + 14;
         var at = top ? new Vector2(W / 2 - w / 2, 24) : new Vector2(W / 2 - w / 2, H * 0.46f - h / 2);
         sheet = Box(hud, new Rect2(at, new Vector2(w, h)), Glass(RivalPanels.Gold * new Color(1, 1, 1, 0.8f), 0.25f));
         sheet.MouseFilter = MouseFilterEnum.Stop;
@@ -470,7 +530,8 @@ public partial class DuelField
                 bool known = v.Front || v.S.Side == 0;
                 int opt = ask?.Options.FindIndex(o => o.Card == c) ?? -1;
                 bool sel = ask?.Kind == Ask.Pick && picked.Contains(opt);
-                var cell = new Panel { CustomMinimumSize = new Vector2(cw, chh), MouseFilter = MouseFilterEnum.Stop };
+                // touch: Pass, so a swipe over the cards scrolls the list (ScrollContainer) instead of stopping at a card
+                var cell = new Panel { CustomMinimumSize = new Vector2(cw, chh), MouseFilter = TouchInput.On ? MouseFilterEnum.Pass : MouseFilterEnum.Stop };
                 // whose GY it comes from (2026-12-03 playtest, PoC style): a blue edge for yours, red for the opponent's
                 Color? owner = ownerTags && c.Loc is Loc.Grave or Loc.Banished ? (Side(c.Owner) == 0 ? new Color(0.3f, 0.6f, 1f) : new Color(1f, 0.3f, 0.3f)) : null;
                 cell.AddThemeStyleboxOverride("panel", Pill(new Color(0, 0, 0, 0.4f), owner ?? (sel ? Colors.White : new Color(1, 1, 1, 0.15f)), 6, 0, sel ? new Color(1, 1, 1, 0.6f) : null, sel ? 12 : 0, owner != null ? 2 : sel ? 3 : 1));
@@ -482,8 +543,9 @@ public partial class DuelField
                     Put(n, (picked.IndexOf(opt) + 1).ToString(), Impact, 22, Colors.Black, new Vector2(0, 2), new Vector2(32, 28), HorizontalAlignment.Center);
                 }
                 System.Action click = () => onCard?.Invoke(ask?.Kind == Ask.Pick ? opt : k);
-                cell.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) click(); };
-                cell.MouseEntered += () => { if (known) Focus(c); };
+                // touch picks on the finger's lift, and not after a swipe (a drag sends its press at the start)
+                cell.GuiInput += e => { if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb && mb.Pressed != TouchInput.On && !(TouchInput.On && TouchInput.Dragging)) click(); };
+                cell.MouseEntered += () => { if (known) { Focus(c); Drawer(true); } };   // phone: the drawer too (a GY card showed nothing)
                 grid.AddChild(cell);
                 sheetCards.Add(click);
             }
@@ -494,8 +556,36 @@ public partial class DuelField
         {
             var (label, act, enabled) = chips[i];
             System.Action press = () => { if (enabled) act(); };
-            var chip = Chips.Make(label, new Vector2(24 + i % chipCols * (cwid + 12), y + i / chipCols * 56), new Vector2(cwid, 44), press, 19);
+            var chip = Chips.Make(label, new Vector2(24 + i % chipCols * (cwid + 12), y + i / chipCols * chipStep), new Vector2(cwid, chipH), press, Phone ? 26 : 19);
             if (!enabled) chip.Modulate = new Color(1, 1, 1, 0.35f);
+            else if (Phone && i == 0 && label is "CONFIRM") Chips.SetLit(chip, true);   // the main answer in gold (Touch Kit)
+            sheet.AddChild(chip);
+            sheetChips.Add(press);
+            sheetLabels.Add(label);
+        }
+        sheet.Modulate = new Color(1, 1, 1, 0);
+        CreateTween().TweenProperty(sheet, "modulate:a", 1f, 0.15);
+    }
+
+    /// Phone field picks: one row along the bottom edge, the question on the left and its buttons on the right.
+    void SlimBar(string title, List<(string label, System.Action act, bool enabled)> chips)
+    {
+        const float h = 76, bw = 190, gap = 10;
+        const float x0 = 400;   // right of your LP panel and the chat button
+        float w = Math.Min(W - x0 - 20, 980), btns = chips.Count * (bw + gap);
+        sheet = Box(hud, new Rect2(x0 + (W - x0 - 20 - w) / 2, H - h - 8, w, h), Glass(RivalPanels.Gold * new Color(1, 1, 1, 0.8f), 0.25f));
+        sheet.MouseFilter = MouseFilterEnum.Stop;
+        var tl = Put(sheet, title, Cond, 24, Colors.White, new Vector2(20, 6), new Vector2(w - btns - 30, h - 12));
+        tl.VerticalAlignment = VerticalAlignment.Center;
+        FitWrap(tl, new Vector2(w - btns - 30, h - 12), 24, 15);
+        sheetChips.Clear(); sheetCards.Clear(); sheetLabels.Clear();
+        for (int i = 0; i < chips.Count; i++)
+        {
+            var (label, act, enabled) = chips[i];
+            System.Action press = () => { if (enabled) act(); };
+            var chip = Chips.Make(label, new Vector2(w - btns + i * (bw + gap), 8), new Vector2(bw, h - 16), press, 24);
+            if (!enabled) chip.Modulate = new Color(1, 1, 1, 0.35f);
+            else if (i == 0 && label is "CONFIRM") Chips.SetLit(chip, true);
             sheet.AddChild(chip);
             sheetChips.Add(press);
             sheetLabels.Add(label);

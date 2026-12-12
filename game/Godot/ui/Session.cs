@@ -88,9 +88,13 @@ public static class Session
             LastDp = Shop.Earn(Pick.Level, winner == 0) + (winner == 0 ? Mode switch { GameMode.Limited => 150, GameMode.Chaos => 200, _ => 0 } : 0);
         else
         {
+            var rec = Profile.Of(Roster[Selected].File);
+            string was = $"L{rec.Level} pts {rec.Points} streak {rec.Streak}";
             Progression.Record(Profile, Roster[Selected].File, winner == 0);
             if (!Match) Progression.Progress(Profile, Roster[Selected].File, winner == 0, Progression.Halves(false, true));
             LastDp = Shop.Earn(Picks.Length > Selected ? Picks[Selected].Level : 1, winner == 0);
+            if (OS.GetCmdlineUserArgs().Contains("--autoplay"))   // dev: real-game flow tests read the ladder step here
+                GD.Print($"ladder: {Roster[Selected].File} random={RandomOn} pick L{Pick.Level} winner {winner} ({reason}, lp {LastLp}) match={Match} | {was} -> L{rec.Level} pts {rec.Points} streak {rec.Streak} | dp +{LastDp}");
         }
         Profile.Dp += LastDp;
         if (winner == 0 && Puzzle == null) Count(reason);
@@ -123,6 +127,18 @@ public static class Session
     public static bool NeedsStarter => Profile.Owned.Count == 0;
     public static bool YouFirst;         // coin flip result -> DuelSetup.FirstPlayer
     public static bool RpsCall;          // the next duel opens with rock-paper-scissors for who goes first (DuelField.CallFirst)
+
+    /// RANDOM RIVAL (2.6): one of `pool` (roster indexes) at your average rival level (Progression.RandomLevel) for this
+    /// duel only; RandomOn makes the next rival screen roll the real picks back.
+    public static bool RandomOn;
+    public static int RandomLevel => Progression.RandomLevel(Profile, Roster.Select(r => r.File));
+    public static int ChooseRandom(IReadOnlyList<int> pool)
+    {
+        int i = pool[Rng.Int(pool.Count)];
+        var file = Roster[i].File;
+        if (Mode != GameMode.Legend && Progression.HasLadder(file)) { Picks[i] = Progression.Pick(file, Profile, Rng, RandomLevel); RandomOn = true; }
+        return i;
+    }
 
     /// Roll each rival's opponent deck (auto difficulty), as the original did when a duel was set up.
     public static void RollPicks()
@@ -204,6 +220,16 @@ public static class Session
         Settings.Saved = s.Options;
         if (UnlockAll) Unlock();
         Save();
+    }
+
+    /// Options RESET PROGRESS (2.6): a new player with the same settings; the main menu then asks for a starter deck.
+    /// The old save stays beside it as save.before-reset.json. Sync goes off first, so the fresh start doesn't reach the
+    /// shared folder and the other PCs.
+    public static void Reset()
+    {
+        if (!NoSave && File.Exists(SavePath)) File.Copy(SavePath, Path.ChangeExtension(SavePath, ".before-reset.json"), true);
+        if (Syncs && SaveSync.On) SaveSync.Off();
+        Use(new SaveData.State { Options = Settings.Saved });
     }
 
     public static Color TierColor(int level) => level switch

@@ -16,20 +16,22 @@ public partial class DeckSelect : RiftMenu
     protected override void OnBack()
     {
         if (toast != null) { CloseToast(); return; }
+        if (CloseSheet != null) { CloseSheet(); return; }
         Transition.Go(this, "res://ui/MainMenu.tscn");
     }
 
     protected override void Build()
     {
         Demo.Ensure();
+        Session.Decks.RemoveAll(d => d != Session.Playing && d.Main.Count + d.Extra.Count + d.Side.Count == 0);   // left by an old bug (NEW DECK saved before any card)
+        sel = remembered != null && Session.Decks.Contains(remembered) ? remembered : Session.Playing ?? Session.Decks.FirstOrDefault();
+        if (TouchInput.Phone) { PhoneBuild(); return; }
         Rift(0.56f, 0.5f);
         Back();
         Heading("YOUR DECKS", new Vector2(80, 60), 46);
         list = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
         detail = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(list); AddChild(detail);
-        Session.Decks.RemoveAll(d => d != Session.Playing && d.Main.Count + d.Extra.Count + d.Side.Count == 0);   // left by an old bug (NEW DECK saved before any card)
-        sel = remembered != null && Session.Decks.Contains(remembered) ? remembered : Session.Playing ?? Session.Decks.FirstOrDefault();
         var imp = Put(this, "IMPORT DECK FILE", Title, 18, GoldDeep, new Vector2(110, H - 96));
         Click(imp, Import, h => imp.AddThemeColorOverride("font_color", h ? Ink : GoldDeep));
         Put(this, ".ydc (the original game)  ·  .ydk (YGOPro / EDOPro)", Body, 16, Graphite, new Vector2(110, H - 62));
@@ -38,6 +40,7 @@ public partial class DeckSelect : RiftMenu
 
     void Refresh()
     {
+        if (TouchInput.Phone) { PhoneBuild(); return; }
         foreach (var c in list.GetChildren()) c.QueueFree();
         var decks = Session.Decks;
         const float cw = 150, gx = 100, gy = 110;

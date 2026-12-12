@@ -97,7 +97,7 @@ public partial class DeckUnlock : RiftMenu
             var card = Card(this, cards[i], new Vector2(W / 2, H * 0.47f), h, 0, 1f, ace);
             card.ZIndex = ace ? 2 : 1;
             var face = card.GetChildren().OfType<TextureRect>().Last();
-            var real = face.Texture;
+            var real = CardArt.Large(cards[i]);
             face.Texture = Cosmetics.Back(P.Back, 512);
             card.Scale = new Vector2(0.5f, 0.5f);
             double d = 0.1 + Math.Abs(i - (n - 1) / 2f) * 0.07;
