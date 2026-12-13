@@ -1063,7 +1063,7 @@
   "{0} LOSSES IN A ROW": "{0} هزائم متتالية",
   "{0} SAVED": "{0} محفوظة",
   "{0} WINS IN A ROW": "{0} انتصارات متتالية",
-  "The first start downloads the card art and sounds (about 1 GB). Wi-Fi is best.": "يُنزّل التشغيل الأول صور البطاقات والأصوات (نحو 1 غيغابايت). يُفضَّل استخدام Wi-Fi.",
+  "The first start downloads the card art and sounds (about 630 MB). Wi-Fi is best.": "يُنزّل التشغيل الأول صور البطاقات والأصوات (نحو 630 ميغابايت). يُفضَّل استخدام Wi-Fi.",
   "Downloading the game data...": "جارٍ تنزيل بيانات اللعبة...",
   "The download stopped. Check the connection and try again.": "توقّف التنزيل. تحقّق من الاتصال وحاول مجددًا.",
   "DOWNLOAD": "تنزيل",

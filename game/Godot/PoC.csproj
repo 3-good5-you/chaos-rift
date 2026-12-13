@@ -8,6 +8,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>PoC.Game</RootNamespace>
   </PropertyGroup>
+  <!-- Android: the .NET runtime pack ships static .a libraries beside the .so ones; Godot packs both into the APK, but
+       Android only ever loads .so (2.6.3 APK: 60 of its 110 MB were .a). -->
+  <Target Name="DropStaticLibs" AfterTargets="ResolveRuntimePackAssets;ComputeResolvedFilesToPublishList" Condition=" '$(GodotTargetPlatform)' == 'android' ">
+    <ItemGroup>
+      <RuntimePackAsset Remove="@(RuntimePackAsset)" Condition=" '%(Extension)' == '.a' " />
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition=" '%(Extension)' == '.a' " />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition=" '%(Extension)' == '.a' " />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.csproj" />
   </ItemGroup>

@@ -100,16 +100,19 @@ public partial class OptionsScreen : RiftMenu
         d.PopupCentered();
     }
 
+    /// Android's picker answers content://...primary%3ADocuments%2FChaosRift.crsave: show it as Documents/ChaosRift.crsave.
+    static string Shown(string p) => p.StartsWith("content://") ? Uri.UnescapeDataString(p).Split(':').Last() : p;
+
     void ExportSave() => FileWindow(true, p =>
     {
-        try { Session.Export(p); Sheet("SAVE EXPORTED", Lang.F("Saved to {0}. Copy it to your other PC and choose IMPORT there.", p), null); }
+        try { Session.Export(p); Sheet("SAVE EXPORTED", Lang.F("Saved to {0}. Copy it to your other PC and choose IMPORT there.", Shown(p)), null); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Sheet("COULDN'T EXPORT", e.Message, null); }
     });
 
     void ImportSave() => FileWindow(false, p =>
     {
         SaveData.State s;
-        try { s = SaveData.Import(p); }
+        try { s = SaveData.ImportText(Session.ReadPicked(p)); }
         catch (SaveData.Changed) { Sheet("CAN'T IMPORT", "This save was changed outside the game, so it can't be loaded.", null); return; }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
         { Sheet("CAN'T IMPORT", "That file isn't a Chaos Rift save, or it's from a newer version of the game.", null); return; }

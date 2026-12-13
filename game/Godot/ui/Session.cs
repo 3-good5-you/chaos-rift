@@ -206,7 +206,19 @@ public static class Session
     }
 
     /// Options EXPORT SAVE: your progress as a signed, scrambled file (the same format as the save) at `path`.
-    public static void Export(string path) => File.WriteAllText(path, SaveData.Pack(SaveData.ToJson(Current)));
+    /// Godot's FileAccess, not File: Android's file picker hands back a content:// address (2.6.3: "Could not find a part of the path").
+    public static void Export(string path)
+    {
+        using var f = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write) ?? throw new IOException(Godot.FileAccess.GetOpenError().ToString());
+        if (!f.StoreString(SaveData.Pack(SaveData.ToJson(Current)))) throw new IOException(f.GetError().ToString());
+    }
+
+    /// A picked save file's text (any path, or Android's content:// address); refuses anything too big for a save.
+    public static string ReadPicked(string path)
+    {
+        using var f = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read) ?? throw new IOException(Godot.FileAccess.GetOpenError().ToString());
+        return f.GetLength() <= 8 << 20 ? f.GetAsText() : throw new InvalidDataException("too big for a save");
+    }
 
     /// Options IMPORT SAVE, once the player confirmed: the imported progress replaces yours (yours stays as
     /// save.json.bak until the next save).

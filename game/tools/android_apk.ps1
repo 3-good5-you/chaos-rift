@@ -2,7 +2,9 @@
 #   ChaosRift-<v>.apk                 code + small files (the "Android" preset leaves the art and audio out)
 #   apk.pck                           the same files as a plain pack: the base a later patch is made against
 #   ChaosRift-Android-Content.pck     with -Content: the art and audio ("Android Content" preset), downloaded by the
-#                                     game on its first start from GitHub release android-content-<n> (Updater.ContentVersion)
+#                                     game on its first start from GitHub release android-content-<n> (Updater.ContentVersion);
+#                                     made smaller by pck_shrink.py (WebP cards, 96 kbps music)
+#   ChaosRift-Android-Content-full.pck  the same as exported: the base later patches are made against (never uploaded)
 #   ChaosRift-<v>-Patch-Android.zip   with -Base <earlier release folder>: patch.pck (what changed since that base,
 #                                     art and code alike) + patch.json; the game unpacks it into its storage
 #   .\game\tools\android_apk.ps1 -Content
@@ -50,12 +52,19 @@ if (-not $NoApk) {
     Export --export-release "Android" (Join-Path $Out "ChaosRift-$Version.apk")
     Export --export-pack "Android" (Join-Path $Out "apk.pck")
 }
-if ($Content) { Export --export-pack "Android Content" (Join-Path $Out "ChaosRift-Android-Content.pck") }
+if ($Content) {
+    $full = Join-Path $Out "ChaosRift-Android-Content-full.pck"
+    Export --export-pack "Android Content" $full
+    python (Join-Path $PSScriptRoot "pck_shrink.py") $full (Join-Path $Out "ChaosRift-Android-Content.pck")
+    if ($LASTEXITCODE) { throw "pck_shrink failed" }
+}
 
 if ($Base) {
     $Base = Resolve-Path $Base
     $bv = (Split-Path $Base -Leaf) -replace '-test$', ''   # the folder is named after the base's version
-    $cpck = Get-ChildItem $Base, (Join-Path $Base "..\*") -Filter "ChaosRift-Android-Content.pck" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    # the pack as exported (-full: the shipped one is re-encoded, so every card would look changed against it)
+    $cpck = foreach ($n in "ChaosRift-Android-Content-full.pck", "ChaosRift-Android-Content.pck") { Get-ChildItem $Base, (Join-Path $Base "..\*") -Filter $n -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    $cpck = @($cpck)[0]
     if (-not $cpck) { throw "no ChaosRift-Android-Content.pck in or beside $Base" }
     $stage = Join-Path $Out "patch"
     Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
@@ -67,6 +76,11 @@ if ($Base) {
     # the content preset also packs the code and project files (Godot adds them): no real art change = no art patch
     $art = Join-Path $stage "patch-content.pck"
     if ((Test-Path $art) -and -not (python (Join-Path $PSScriptRoot "pck_list.py") $art | Where-Object { $_ -notmatch "\.godot/mono/|project\.binary|uid_cache\.bin|global_script_class_cache\.cfg" })) { Remove-Item $art }
+    if (Test-Path $art) {   # a changed card as .webp too, or the shipped .webp would still win (CardArt.Scan)
+        python (Join-Path $PSScriptRoot "pck_shrink.py") $art "$art.tmp"
+        if ($LASTEXITCODE) { throw "pck_shrink failed" }
+        Move-Item "$art.tmp" $art -Force
+    }
     $parts = @(Get-ChildItem $stage -Filter "*.pck" | ForEach-Object FullName)
     foreach ($f in $parts) {
         $gone = @(python (Join-Path $PSScriptRoot "pck_list.py") $f | Where-Object { $_ -match "^0 " }).Count

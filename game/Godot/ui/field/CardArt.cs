@@ -19,7 +19,10 @@ public static class CardArt
 
     public static Texture2D Back => back ??= GD.Load<Texture2D>("res://assets/title/card_back.bmp");
 
-    static string Hd(CardData d) => $"{Cards}/hd/{d.Idx}.jpg";
+    static string Hd(CardData d) => Scan("hd", d.Idx);
+
+    /// The Android content pack (pck_shrink.py) carries the scans as .webp; PC builds and older packs as .jpg.
+    static string Scan(string dir, int idx) => Exists($"{Cards}/{dir}/{idx}.webp") ? $"{Cards}/{dir}/{idx}.webp" : $"{Cards}/{dir}/{idx}.jpg";
 
     public static Texture2D Small(CardData d) => SmallPath(d) is { } p ? Load(p) ?? Back : Back;
 
@@ -70,7 +73,7 @@ public static class CardArt
     public static Texture2D Large(CardData d) => Load(Hd(d)) ?? Small(d);
 
     /// The 400px copy (decoding 1000 full scans for a grid would be slow and heavy); the full scan if there is none.
-    static string SmallOf(CardData d) => Exists($"{Cards}/small/{d.Idx}.jpg") ? $"{Cards}/small/{d.Idx}.jpg" : Hd(d);
+    static string SmallOf(CardData d) => Scan("small", d.Idx) is var s && Exists(s) ? s : Hd(d);
 
     static readonly Dictionary<int, Texture2D> pictures = new();
 

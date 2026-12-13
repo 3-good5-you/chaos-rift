@@ -56,8 +56,11 @@ public static class Updater
 
     /// Android content pack: bump ContentVersion (and android_apk.ps1 -Content) when an APK needs a new one; the
     /// GitHub release "android-content-<n>" holds it (never marked latest, so the PC patch check never sees it).
-    public const int ContentVersion = 2;
-    static string ContentFile => Path.Combine(OS.GetUserDataDir(), $"content-{ContentVersion}.pck");
+    /// 3 (2.6.4) = pack 2 made smaller (pck_shrink.py: WebP cards, 96 kbps music, 973 -> 660 MB), same files: a phone
+    /// that already has content-2.pck keeps it and downloads nothing.
+    public const int ContentVersion = 3;
+    static string Pack(int v) => Path.Combine(OS.GetUserDataDir(), $"content-{v}.pck");
+    static string ContentFile => !File.Exists(Pack(ContentVersion)) && File.Exists(Pack(2)) ? Pack(2) : Pack(ContentVersion);
     const string ContentUrl = "https://github.com/3-good5-you/chaos-rift/releases/download/android-content-{0}/ChaosRift-Android-Content.pck";
     /// The content pack is in place (always, off Android). Mounted by LoadPatch.
     public static bool HasContent => !Android || File.Exists(ContentFile);

@@ -188,8 +188,11 @@ public static partial class SaveData
     public static State Import(string path)
     {
         var text = new FileInfo(path).Length <= 8 << 20 ? File.ReadAllText(path) : throw new InvalidDataException("too big for a save");
-        return FromJson(Unpack(text, plain: false));
+        return ImportText(text);
     }
+
+    /// Import, from a file's text (Android's file picker gives a content:// address that only Godot can read).
+    public static State ImportText(string text) => FromJson(Unpack(text, plain: false));
 
     // ---------------------------------------------------------------- signed + scrambled file
     // "CHAOSRIFT-SAVE-1:<base64 of the gzipped JSON, XOR-masked>.<HMAC-SHA256 of those bytes>". The key lives in

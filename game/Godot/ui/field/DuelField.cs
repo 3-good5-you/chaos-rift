@@ -845,6 +845,7 @@ void fragment() {
         EmReceive();
         Hover();
         UpdateActionChip();
+        UpdateDeckCounts();
         float t = (float)Time.GetTicksMsec() / 1000f;
         for (int i = 0; i < crystals.Count; i++)
         {

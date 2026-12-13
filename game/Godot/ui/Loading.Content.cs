@@ -3,7 +3,7 @@ using Godot;
 namespace PoC.Game.UI;
 
 /// Android first start (2026-12-11): the APK carries the code only, so the art and audio (the content pack, about
-/// 1 GB) download once into the game's storage before anything else loads (Updater.GetContent). Asks first (mobile
+/// 630 MB) download once into the game's storage before anything else loads (Updater.GetContent). Asks first (mobile
 /// data); on a failure says why and offers TRY AGAIN. Then the normal loading screen.
 public partial class Loading
 {
@@ -28,7 +28,7 @@ public partial class Loading
         cGo.AddThemeFontSizeOverride("font_size", 26);
         cGo.Pressed += ContentGet;
         AddChild(cGo);
-        ContentSay(Lang.Tr("The first start downloads the card art and sounds (about 1 GB). Wi-Fi is best."), "DOWNLOAD");
+        ContentSay(Lang.Tr("The first start downloads the card art and sounds (about 630 MB). Wi-Fi is best."), "DOWNLOAD");
     }
 
     void ContentSay(string text, string? button)

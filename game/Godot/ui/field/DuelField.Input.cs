@@ -59,6 +59,30 @@ public partial class DuelField
         deckChip = Box(hud, new Rect2(0, 0, 56, 36), Glass(RivalPanels.Gold * new Color(1, 1, 1, 0.9f), 0.3f));
         deckChip.Visible = false;
         deckText = Put(deckChip, "", Impact, 24, RivalPanels.Gold, new Vector2(0, 2), new Vector2(56, 32), HorizontalAlignment.Center, 3);
+        if (TouchInput.On)
+            for (int side = 0; side < 2; side++)
+            {
+                var chip = Box(hud, new Rect2(0, 0, 56, 36), Glass(RivalPanels.Gold * new Color(1, 1, 1, 0.9f), 0.3f));
+                chip.Visible = false;
+                deckCounts[side] = (chip, Put(chip, "", Impact, 24, RivalPanels.Gold, new Vector2(0, 2), new Vector2(56, 32), HorizontalAlignment.Center, 3));
+            }
+    }
+
+    // Touch has no hover, so the hover badge never showed (player report 2.6.3): both decks show their cards left all the time.
+    readonly (Panel chip, Label text)[] deckCounts = new (Panel, Label)[2];
+    void UpdateDeckCounts()
+    {
+        if (!TouchInput.On) return;
+        for (int side = 0; side < 2; side++)
+        {
+            var (chip, text) = deckCounts[side];
+            var top = sheet == null && duelMenu == null ? PileTop(side, Loc.Deck) : null;
+            chip.Visible = top != null && top.Root.Visible;
+            if (top == null || !chip.Visible) continue;
+            text.Text = top.S.Count.ToString();
+            var d = cam.UnprojectPosition(top.Root.GlobalPosition);   // on the pile itself
+            chip.Position = new Vector2(Mathf.Clamp(d.X - 28, 10, W - 66), Mathf.Clamp(d.Y - 18, 10, H - 46));
+        }
     }
 
     // ---------------------------------------------------------------- one prompt
@@ -270,7 +294,7 @@ public partial class DuelField
             else show = false;
         }
         // Either deck, any time: a small badge with the cards left in it.
-        bool deck = !show && sheet == null && hovered >= 0 && views[hovered].S.Loc == Loc.Deck;
+        bool deck = !TouchInput.On && !show && sheet == null && hovered >= 0 && views[hovered].S.Loc == Loc.Deck;
         deckChip.Visible = deck;
         if (deck)
         {
