@@ -62,6 +62,9 @@ public static class Updater
     static string Pack(int v) => Path.Combine(OS.GetUserDataDir(), $"content-{v}.pck");
     static string ContentFile => !File.Exists(Pack(ContentVersion)) && File.Exists(Pack(2)) ? Pack(2) : Pack(ContentVersion);
     const string ContentUrl = "https://github.com/3-good5-you/chaos-rift/releases/download/android-content-{0}/ChaosRift-Android-Content.pck";
+    /// The same pack on itch's "android-content" channel (2.6.5), pushed with butler (same channel and upload id when
+    /// ContentVersion goes up). itch serves the pack itself, or its own zip of it while a fresh build is processing.
+    const long ContentUpload = 21395359;
     /// The content pack is in place (always, off Android). Mounted by LoadPatch.
     public static bool HasContent => !Android || File.Exists(ContentFile);
 
@@ -70,25 +73,69 @@ public static class Updater
     /// Resumable (2026-12-12, players: slow, stalls, starts over after a failure): the pack comes in 16 MB pieces
     /// (Range requests) appended to the .part, which is kept on a failure, so TRY AGAIN or the next start goes on from
     /// where it stopped. A piece that fails or stalls (Get) is asked again 5 times (2-32 s apart) before the player
-    /// sees TRY AGAIN. Every piece asks github.com again, so its hour-long signed file link never runs out.
+    /// sees TRY AGAIN. Every piece asks for the link again, so a signed file link never runs out.
+    /// Two hosts (2.6.5): itch and GitHub, each into its own .part (itch's may be a zip, unpacked at the end). A new download times a 4 MB piece from each and takes itch unless GitHub is clearly faster; a resumed one stays on the host
+    /// it started with. A host that fails 6 times in a row (or whose zip won't unpack) hands over to the other.
     public static void GetContent(Node host, Action<long, long> progress, Action<string?> done)
     {
-        string part = ContentFile + ".part", piece = part + ".piece";
-        var url = Test ? TestServer + "ChaosRift-Android-Content.pck" : string.Format(ContentUrl, ContentVersion);
+        string[] parts = { ContentFile + ".zip.part", ContentFile + ".part" };   // 0 itch, 1 GitHub
+        string piece = ContentFile + ".piece";
+        string github = Test ? TestServer + "ChaosRift-Android-Content.pck" : string.Format(ContentUrl, ContentVersion);
+        var dead = new[] { Test, false };   // a test build has its own host only
         long total = -1;
-        int fails = 0;
+        int src = -1, fails = 0;
+        void Link(int from, Action<string?> got)
+        {
+            if (from == 1) { got(github); return; }
+            Itch(host, $"{Page}/file/{ContentUpload}?source=game_download", true, (result, code, body) =>
+            {
+                var json = result == (long)HttpRequest.Result.Success && code == 200 ? Json.ParseString(System.Text.Encoding.UTF8.GetString(body)) : default;
+                got(json.VariantType == Variant.Type.Dictionary && json.AsGodotDictionary().TryGetValue("url", out var u) ? u.AsString() : null);
+            });
+        }
+        // One Range request from `from` into the piece file: done(why or null, HTTP code, total size or -1).
+        void Piece(int from, long at, long len, Action<long, long>? shown, Action<string?, long, long> got) => Link(from, url =>
+        {
+            if (!GodotObject.IsInstanceValid(host)) return;
+            if (url == null) { got("itch: no link", 0, -1); return; }
+            Get(host, url, piece, new[] { $"Range: bytes={at}-{at + len - 1}" }, (n, _) => shown?.Invoke(at + n, total), (why, code, headers) =>
+            {
+                // Content-Range "bytes <from>-<to>/<size>" (206), or "bytes */<size>" (416: nothing left past `at`)
+                var range = headers.FirstOrDefault(h => h.StartsWith("Content-Range:", StringComparison.OrdinalIgnoreCase));
+                long size = range != null && long.TryParse(range[(range.LastIndexOf('/') + 1)..].Trim(), out var sz) ? sz : -1;
+                got(why == null && code == 206 && range?.Contains($" {at}-") != true ? "download: wrong range" : why, code, size);
+            });
+        });
+        void Pick()
+        {
+            src = File.Exists(parts[0]) && !dead[0] ? 0 : File.Exists(parts[1]) || dead[0] ? 1 : -1;
+            if (src >= 0) { Next(); return; }
+            // a new download: 4 MB from each host, timed; the faster one takes the whole pack
+            var speed = new double[2];
+            void Probe(int from)
+            {
+                if (from > 1) { src = speed[1] > speed[0] * 1.25 ? 1 : 0;   // itch first, unless GitHub is clearly faster
+                    GD.Print($"content: itch {speed[0]:0} KB/s, GitHub {speed[1]:0} KB/s"); Next(); return; }
+                ulong t0 = Time.GetTicksMsec();
+                Piece(from, 0, 4 << 20, null, (why, code, _) =>
+                {
+                    if (!GodotObject.IsInstanceValid(host)) return;
+                    speed[from] = why == null && code == 206 ? new FileInfo(piece).Length / (double)Math.Max(1, Time.GetTicksMsec() - t0) : 0;
+                    Probe(from + 1);
+                });
+            }
+            Probe(0);
+        }
         void Next()
         {
             if (!GodotObject.IsInstanceValid(host)) return;
+            string part = parts[src];
             long have = File.Exists(part) ? new FileInfo(part).Length : 0;
             if (total > 0 && have == total) { Finish(); return; }
-            Get(host, url, piece, new[] { $"Range: bytes={have}-{have + (16 << 20) - 1}" }, (n, _) => progress(have + n, total), (why, code, headers) =>
+            Piece(src, have, 16 << 20, progress, (why, code, size) =>
             {
                 if (!GodotObject.IsInstanceValid(host)) return;
-                // Content-Range "bytes <from>-<to>/<size>" (206), or "bytes */<size>" (416: nothing left past `have`)
-                var range = headers.FirstOrDefault(h => h.StartsWith("Content-Range:", StringComparison.OrdinalIgnoreCase));
-                long size = range != null && long.TryParse(range[(range.LastIndexOf('/') + 1)..].Trim(), out var s) ? s : -1;
-                if (why == null && code == 206 && size > 0 && range!.Contains($" {have}-"))
+                if (why == null && code == 206 && size > 0)
                 {
                     total = size;
                     using (var to = new FileStream(part, FileMode.Append)) using (var from = File.OpenRead(piece)) from.CopyTo(to);
@@ -103,23 +150,67 @@ public static class Updater
                     Next();
                     return;
                 }
-                if (why == null && code == 416) { if (size == have) { Finish(); return; } File.Delete(part); }   // the .part is not this pack: start over
-                try { File.Delete(piece); } catch { }
-                why ??= $"download: {code}";
-                if (++fails > 5) { fails = 0; done(why); return; }
-                GD.PrintErr($"content: {why}, again in {1 << fails} s");
-                host.GetTree().CreateTimer(1 << fails).Timeout += Next;
+                if (why == null && code == 416) { if (size == have) { total = size; Finish(); return; } File.Delete(part); }   // the .part is not this file: start over
+                Failed(why ?? $"download: {code}");
             });
+        }
+        void Failed(string why)
+        {
+            try { File.Delete(piece); } catch { }
+            GD.PrintErr($"content: {(src == 0 ? "itch" : "GitHub")}: {why}");
+            if (++fails > 5)
+            {
+                fails = 0;
+                if (dead[1 - src]) { done(why); return; }
+                dead[src] = true; src = 1 - src; total = -1;   // the other host, from its own .part
+                Next();
+                return;
+            }
+            host.GetTree().CreateTimer(1 << fails).Timeout += Next;
         }
         void Finish()
         {
             try { File.Delete(piece); } catch { }
-            File.Move(part, ContentFile, true);
+            // GitHub's, or itch's once its mirror has the build: the pack itself ("GDPC"). A fresh itch build comes as
+            // itch's own zip for a while (seen 2026-12-13): the pack out of it, off the main thread (seconds on a phone).
+            bool pck;
+            using (var f = File.OpenRead(parts[src])) { var magic = new byte[4]; pck = f.Read(magic, 0, 4) == 4 && System.Text.Encoding.ASCII.GetString(magic) == "GDPC"; }
+            if (pck) { File.Move(parts[src], ContentFile, true); Done(); return; }
+            progress(total, total);
+            string zip = parts[0], tmp = ContentFile + ".unzip";
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                string? bad = null;
+                try
+                {
+                    using (var z = System.IO.Compression.ZipFile.OpenRead(zip))
+                    {
+                        var e = z.Entries.FirstOrDefault(x => x.Name.EndsWith(".pck")) ?? throw new InvalidDataException("no .pck in the zip");
+                        System.IO.Compression.ZipFileExtensions.ExtractToFile(e, tmp, true);
+                        if (new FileInfo(tmp).Length != e.Length) throw new InvalidDataException("short unzip");
+                    }
+                    File.Move(tmp, ContentFile, true);
+                }
+                catch (Exception x) { bad = x.Message; try { File.Delete(tmp); } catch { } }
+                Callable.From(() =>
+                {
+                    if (!GodotObject.IsInstanceValid(host)) return;
+                    if (bad == null) { Done(); return; }
+                    GD.PrintErr($"content: itch zip: {bad}, taking GitHub's");
+                    try { File.Delete(zip); } catch { }
+                    if (dead[1]) { done("unzip: " + bad); return; }
+                    dead[0] = true; src = 1; total = -1; fails = 0;
+                    Next();
+                }).CallDeferred();
+            });
+        }
+        void Done()
+        {
             foreach (var old in Directory.GetFiles(OS.GetUserDataDir(), "content-*"))
-                if (old != ContentFile) try { File.Delete(old); } catch { }   // older packs and their .part files
+                if (old != ContentFile) try { File.Delete(old); } catch { }   // older packs and their .part / .zip.part files
             done(null);
         }
-        Next();
+        Pick();
     }
 
     /// The version of the main .pck (project.godot application/config/version at export).

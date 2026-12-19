@@ -138,10 +138,13 @@ public partial class DuelField
     {
         if (v == null) return;
         var tw = CreateTween();
+        // The quad is hidden while idle (at t = -1 its shader adds nothing): shown for the sweep, hidden when the last
+        // sweep running on this card ends.
+        v.Shining++; v.ShineQuad.Visible = true;
         tw.TweenInterval(0.15);
         tw.TweenMethod(Callable.From<float>(t => v.ShineMat.SetShaderParameter("t", t)), 0f, 1f, 0.55);
         tw.TweenMethod(Callable.From<float>(t => v.ShineMat.SetShaderParameter("t", t)), 0f, 1f, 0.45);
-        tw.TweenCallback(Callable.From(() => v.ShineMat.SetShaderParameter("t", -1f)));
+        tw.TweenCallback(Callable.From(() => { v.ShineMat.SetShaderParameter("t", -1f); if (--v.Shining <= 0 && IsInstanceValid(v.ShineQuad)) { v.Shining = 0; v.ShineQuad.Visible = false; } }));
     }
 
     /// A triggered effect that asks for a choice (search, target...) shows its source like an activation.

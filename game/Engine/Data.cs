@@ -66,6 +66,10 @@ public sealed class CardDb
     public readonly Dictionary<string, List<CardData>> ByName = new(StringComparer.OrdinalIgnoreCase);
     public readonly Dictionary<int, EffectInfo> Effects = new();
     public readonly List<Fusion> Fusions = new();
+    /// Duel.Recipes: the Fusions rows that make a result, in table order, per (Konami id, name) — the only card inputs of
+    /// Duel.MatchesKonami. The table and ByKonami are filled in the constructor and never change, so each answer is computed
+    /// once instead of scanning the whole table on every call (PLAN_AI_SEER_PERF.md T-Recipes).
+    internal readonly System.Collections.Concurrent.ConcurrentDictionary<(int konami, string name), Fusion[]> FusionsMaking = new();
     public readonly List<Ritual> Rituals = new();
     public readonly Dictionary<string, Dictionary<int, int>> Limits = new(); // game -> konami -> max
     public readonly Dictionary<int, Dictionary<string, int>> AttributeBoosts = new();
@@ -288,6 +292,21 @@ public sealed class CardDb
     {
         using var d = Res("remastered_decks.json");
         return d.RootElement.EnumerateObject().Select(p => p.Name).Where(n => !n.StartsWith('_')).ToList();
+    }
+
+    /// RIVAL DECKS mode (2026-12-19): a rival's deck you can play, with its player-facing name and cover card
+    /// (rival_deck_names.json; per rival, weakest first).
+    public sealed record RivalDeck(string Key, string Rival, string Name, int Cover);
+    List<RivalDeck>? rivalDecks;
+    public IReadOnlyList<RivalDeck> RivalDecks
+    {
+        get
+        {
+            if (rivalDecks != null) return rivalDecks;
+            using var d = Res("rival_deck_names.json");
+            return rivalDecks = d.RootElement.EnumerateObject().Select(p => new RivalDeck(p.Name, p.Name.Split('/')[0],
+                p.Value.GetProperty("name").GetString()!, Named(p.Value.GetProperty("cover").GetString()!).Idx)).ToList();
+        }
     }
 
     /// The original CPU decks (decks.json).

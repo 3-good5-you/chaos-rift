@@ -23,6 +23,8 @@ public partial class TouchInput : Node
     public static bool Dragging { get; private set; }
     /// When a finger last went down or up (seconds): vibration only answers your own touches (Settings.Buzz).
     public static double LastTouch { get; private set; } = -9;
+    /// The pointer moves only with a finger (a phone or tablet): hover is picked on touches, not every frame.
+    public static bool FingerOnly { get; private set; }
     /// A finger is on the screen now (a hold is timed against it: RiftMenu.TapHold).
     public static bool Down { get; private set; }
     /// Set by a hold that fired: the finger's lift is then no tap.
@@ -33,6 +35,9 @@ public partial class TouchInput : Node
         var args = OS.GetCmdlineUserArgs();
         Phone = OS.HasFeature("android") || OS.HasFeature("ios") || args.Contains("--phone");
         On = Phone || args.Contains("--touch");
+        // A real touch screen: the pointer only moves with a finger. `--touchonly` (dev): the PC preview acts the same
+        // (the mouse is then a parked finger that never moves), to check what a phone sees.
+        FingerOnly = On && (OS.HasFeature("mobile") || args.Contains("--touchonly"));
         if (Phone)
         {
             GetTree().Root.ContentScaleSize = new Vector2I(1280, 720);
@@ -81,6 +86,8 @@ public partial class TouchInput : Node
 
     public override void _Notification(int what)
     {
+        // Android may kill a backgrounded app without warning: write the save on the way out (2026-12-17 audit)
+        if (what == NotificationApplicationPaused) { Session.SaveLoaded(); return; }
         if (what != NotificationWMGoBackRequest || !On) return;
         Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = true });
         Input.ParseInputEvent(new InputEventAction { Action = "ui_cancel", Pressed = false });

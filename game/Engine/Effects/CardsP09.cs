@@ -60,7 +60,7 @@ public static partial class Scripts
             s.Note = "You take no battle damage from attacks involving the summoned monster.";
         }
         S("Dimensional Fissure").Allow = (x, q, c) => q == Q.BanishAny && c != null && c.Data.IsMonster;
-        Spell("Dimensional Prison", async x => { if (x.T0 is { } a && a.Valid()) await x.D.Banish(a, x.Self); }, AttackOnMe, async x => x.T.Add(x.Ev!.Card!));
+        Spell("Dimensional Prison", async x => { if (x.T0 is { } a && a.Valid()) await x.D.Banish(a, x.Self); }, AttackOnMeTargetable, async x => x.T.Add(x.Ev!.Card!));
         S("Disc Fighter").On = async (x, e) =>
         {
             if (e.Kind == EvKind.DamageCalc && e.Card == x.Self && e.Other is { } t && t.Valid() && t.Defense && x.Def(t) >= 2000)
@@ -209,10 +209,10 @@ public static partial class Scripts
         {
             var d = x.D; int me = x.Me;
             foreach (var t in x.T.Where(t => t.Valid() && t.FaceUp).ToList())
-                if (await d.TakeControl(t, me))
+                if (await d.Borrow(t, me, x.Self))
                 {
                     int end = d.TurnPlayer == me ? d.Turn : d.Turn + 1;
-                    d.Later(end, Phase.End, async () => { if (t.Valid() && t.Controller == me) await d.TakeControl(t, t.Owner); });
+                    d.Later(end, Phase.End, async () => { if (t.Valid()) await d.GiveBack(t, x.Self); });
                 }
         }, x => x.D.Tributable(x.Me).Count() >= 2 && x.Targetable(x.OppMonsters().FaceUp()).Count() >= 2,
         async x =>
@@ -324,7 +324,7 @@ public static partial class Scripts
             if (x.T0 is not { } a || !a.Valid()) return;
             x.D.AttackNegated = true;
             await x.D.Gain(x.Me, x.Atk(a), x.Self);
-        }, AttackOnMe, async x => x.T.Add(x.Ev!.Card!));
+        }, AttackOnMeTargetable, async x => x.T.Add(x.Ev!.Card!));
         Spell("Dramatic Rescue", async x =>
         {
             var l = x.Ev!.Link!;

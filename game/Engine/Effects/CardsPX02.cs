@@ -6,8 +6,8 @@ public static partial class Scripts
     /// Take control of `t` until the End Phase of this turn (Change of Heart's way).
     internal static async Flow BorrowUntilEnd(Ctx x, Card t)
     {
-        if (await x.D.TakeControl(t, x.Me))
-            x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid() && t.Controller == x.Me) await x.D.TakeControl(t, t.Owner); });
+        if (await x.D.Borrow(t, x.Me, x.Self))
+            x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid()) await x.D.GiveBack(t, x.Self); });
     }
 
     /// FLIP: take control of 1 monster of an Attribute while this card stays face-up (Eria / Hiita / Aussa / Wynn).
@@ -17,14 +17,14 @@ public static partial class Scripts
         {
             var l = x.OppMonsters().Where(m => (!faceUpOnly || m.FaceUp) && x.IsAttr(m, attr));
             var t = await x.Pick(faceUpOnly ? x.Targetable(l) : l, $"Take control of which {attr} monster?");
-            if (t != null && await x.D.TakeControl(t, x.Me)) Tie(x, t);
+            if (t != null && await x.D.Borrow(t, x.Me, x.Self)) Tie(x, t);
         });
         var flip = s.On!;
         s.On = async (x, e) =>
         {
             await flip(x, e);
-            if (TiedMonster(x) is { Loc: Loc.Monster } t && t.Controller == x.Me && !(x.Self.Loc == Loc.Monster && x.Self.FaceUp))
-            { x.D.Flags.Remove($"tie{x.Self.Uid}"); await x.D.TakeControl(t, t.Owner); }
+            if (TiedMonster(x) is { Loc: Loc.Monster } t && !(x.Self.Loc == Loc.Monster && x.Self.FaceUp))
+            { x.D.Flags.Remove($"tie{x.Self.Uid}"); await x.D.GiveBack(t, x.Self); }
         };
     }
 

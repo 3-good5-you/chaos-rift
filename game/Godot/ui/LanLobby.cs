@@ -19,7 +19,8 @@ public partial class LanLobby : RiftMenu
     readonly Dictionary<string, (string Name, int Mode, double Seen)> heard = new();
     string? drawn;
     double clock;
-    bool ready, theyReady, starting, autoReady, heardMode;
+    bool ready, starting, autoReady, heardMode;
+    static bool theyReady { get => Lan.TheyReady; set => Lan.TheyReady = value; }   // outlives a trip to the draft / deck choice screen
     int deckPage = -1;
     List<Deck> playable = new();
 
@@ -42,6 +43,7 @@ public partial class LanLobby : RiftMenu
         {
             if (a == "--lanready") autoReady = true;
             else if (a.StartsWith("--lanmode=")) Lan.Mode = (Lan.Kind)int.Parse(a[10..]);   // dev: open on a duel type
+            else if (a.StartsWith("--landeck=") && Db.RivalDecks.FirstOrDefault(d => d.Key == a[10..]) is { } rd) Lan.RivalDeck ??= RivalDecks.Borrow(rd);   // dev: RIVAL DECKS, your deck
             else if (a == "--lanbo3" && !Lan.On) Lan.Bo3 = true;                              // dev: best of three
             else if (a == "--lan=host") CallDeferred(nameof(Host));
             else if (a.StartsWith("--lan=join:")) { var to = a[11..]; Callable.From(() => Join(to)).CallDeferred(); }
@@ -157,7 +159,9 @@ public partial class LanLobby : RiftMenu
     {
         cts?.Cancel();
         cts = new CancellationTokenSource();
-        _ = Beacon.Find((name, addr, m) => Callable.From(() => { heard[addr] = (name, m, clock); }).CallDeferred(), cts.Token);
+        // the last host you joined is also asked directly: over Tailscale (no broadcast) they then show up in the list too
+        _ = Beacon.Find((name, addr, m) => Callable.From(() => { heard[addr] = (name, m, clock); }).CallDeferred(), cts.Token,
+            string.IsNullOrWhiteSpace(Settings.LastAddress) ? null : new[] { Settings.LastAddress });
     }
 
     /// The duelists heard on the network: a name to click, the address under it.
@@ -204,6 +208,7 @@ public partial class LanLobby : RiftMenu
             Dark(string.Join("   ·   ", LocalAddresses()), Title, 26, GoldLight, H * 0.34f + 116);
         }
         SetGo("CANCEL");
+        Decks();
         var token = cts.Token;
         _ = Beacon.Answer(Settings.PlayerName, (int)Lan.Mode, token);
         try { Lan.Link = await LanLink.Host(token); }
@@ -245,14 +250,11 @@ public partial class LanLobby : RiftMenu
         ShowFind();
     }
 
+    /// The addresses a friend can type: Tailscale's first and named (2026-12-17: the 100.x address was missing on phones).
     static IEnumerable<string> LocalAddresses()
     {
-        try
-        {
-            var l = Dns.GetHostAddresses(Dns.GetHostName()).Where(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a)).Select(a => a.ToString()).ToList();
-            return l.Count > 0 ? l : new[] { "127.0.0.1" };
-        }
-        catch (SocketException) { return new[] { "127.0.0.1" }; }
+        var l = Beacon.Local().Select(a => Beacon.IsTailscale(a) ? $"{a} (Tailscale)" : a.ToString()).ToList();
+        return l.Count > 0 ? l : new[] { "127.0.0.1" };
     }
 
     // ---------------------------------------------------------------- connected
@@ -262,7 +264,8 @@ public partial class LanLobby : RiftMenu
         mode = Mode.Vs;
         cts?.Cancel();
         heard.Clear();
-        ready = theyReady = starting = false;
+        ready = starting = false;
+        if (fresh) theyReady = false;   // else: they may have pressed READY while you chose a deck (a duel's start clears it)
         Lan.Link!.TheySurrendered = false;
         if (fresh)
         {
@@ -326,6 +329,20 @@ public partial class LanLobby : RiftMenu
                     () => Transition.Go(this, "res://ui/PackDraft.tscn"), 20);
             return;
         }
+        if (Lan.Mode == Lan.Kind.RivalDecks)
+        {
+            var rd = Lan.MyDeck;
+            if (rd != null)
+            {
+                const float mw = 150; float mh = mw * 1.458f;
+                Card(decks, Db.Get(rd.CoverCard()), new Vector2(130 + mw / 2, 420 + mh / 2), mh, -0.02f, 1.2f);
+                Fit(decks, rd.Name.ToUpperInvariant(), Title, 26, 18, GoldDeep, new Rect2(320, 436, DeckRight - 320, 40)).HorizontalAlignment = HorizontalAlignment.Left;
+                Put(decks, Lang.F("{0} CARDS   ·   FOR THIS DUEL ONLY", rd.Main.Count), Thin, 16, Graphite, new Vector2(322, 484));
+            }
+            else Put(decks, "Choose which rival's deck you play with.", Body, 22, Graphite, new Vector2(112, 400));
+            if (CanChoose) { var b = Button(decks, rd == null ? "CHOOSE YOUR DECK" : "CHANGE DECK", Vector2.Zero, ChooseRivalDeck, 20); b.Position = rd == null ? new Vector2(112, 460) : new Vector2(320, 540); }
+            return;
+        }
         if (Lan.Mode == Lan.Kind.Duplicate)
         {
             // Mid-match: the deck dealt for it (revealed at the first coin toss); else nothing to pick.
@@ -355,9 +372,14 @@ public partial class LanLobby : RiftMenu
             ready ? null : d => { Session.Playing = d; Session.MatchDeck = null; Decks(); });
     }
 
+    /// RIVAL DECKS: the deck can be chosen before or after you connect, not while hosting / joining (leaving the lobby
+    /// would stop that) or once you are READY.
+    bool CanChoose => mode is Mode.Find or Mode.Vs && !ready && !Lan.MidMatch;
+    void ChooseRivalDeck() { RivalDecks.ForLan = true; Transition.Go(this, "res://ui/RivalDecks.tscn"); }
+
     void SetReady(bool on)
     {
-        if (on && (Lan.Them == null || !heardMode || !Lan.HaveDeck)) { if (on && Lan.Mode == Lan.Kind.Pack && Lan.PackDeck == null) Flash("Draft your deck first"); return; }
+        if (on && (Lan.Them == null || !heardMode || !Lan.HaveDeck)) { if (on && Lan.Mode == Lan.Kind.Pack && Lan.PackDeck == null) Flash("Draft your deck first"); else if (on && Lan.Mode == Lan.Kind.RivalDecks && !Lan.HaveDeck) Flash("Choose your deck first"); return; }
         ready = on;
         SetGo(on ? "NOT READY" : "READY");
         Kinds(); Decks();

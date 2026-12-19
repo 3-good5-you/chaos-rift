@@ -250,11 +250,11 @@ public static partial class Scripts
         }
         Spell("Mind Control", async x =>
         {
-            if (x.T0 is not { Loc: Loc.Monster } t || t.Controller != x.Opp || !await x.D.TakeControl(t, x.Me)) return;
+            if (x.T0 is not { Loc: Loc.Monster } t || t.Controller != x.Opp || !await x.D.Borrow(t, x.Me, x.Self)) return;
             var d = x.D; int me = x.Me; int turn = d.Turn;
             t.Vars["noattack"] = turn;
             d.Linger(turn, (q, c, p) => q == Q.Tribute && c == t);
-            d.Later(turn, Phase.End, async () => { if (t.Loc == Loc.Monster && t.Controller == me) await d.TakeControl(t, t.Owner); });
+            d.Later(turn, Phase.End, async () => { if (t.Loc == Loc.Monster) await d.GiveBack(t, x.Self); });
         }, x => x.D.FreeMonsterZones(x.Me) > 0 && x.Targetable(x.OppMonsters()).Any(), async x => await x.Target(x.OppMonsters(), "Take control of which monster?"));
         {
             var s = S("Mind on Air");

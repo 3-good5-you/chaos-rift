@@ -377,7 +377,9 @@ public sealed partial class Duel
         return c.Data.Is("Equip") || c.Data.Is("Field") || c.Data.Is("Continuous");
     }
 
-    public Ritual? Ritual(Card c) => c.Data.IsSpell ? Db.Rituals.FirstOrDefault(r => r.Spell == c.Data.KonamiId || Db.ByKonami.TryGetValue(r.Spell, out var l) && l.Any(d => d.Name == c.Name)) : null;
+    public Ritual? Ritual(Card c) => !c.Data.IsSpell ? null : RitualOf.GetOrAdd(c.Data, d => Db.Rituals.FirstOrDefault(r => r.Spell == d.KonamiId || Db.ByKonami.TryGetValue(r.Spell, out var l) && l.Any(x => x.Name == d.Name)));
+    /// A Spell's Ritual (or none): the same for the whole run, so looked up once per card (asked in every response window).
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<CardData, Ritual?> RitualOf = new();
 
     /// An extra effect (Script.Fx[fx - 1]): an effect activation, never a card activation.
     bool CanActivateFx(Card c, int p, int fx)
@@ -404,7 +406,10 @@ public sealed partial class Duel
         if (fx > 0) return CanActivateFx(c, p, fx);
         if (c.Var("noactturn") == Turn || c.Var("noactuntil") >= Turn) return false;   // "cannot be activated this turn" (Ancient Gear Drill, Fairy of the Spring)
         var s = Eff(c);
-        if (!HasActivation(c, s) && (s == null || !HasActivation(c, s))) return false;
+        // A Spell/Trap in the GY with no GY effect: nothing to activate. Checked first: every response window asks this of
+        // every card in the GY, and HasActivation's Ritual lookup grew with it (2026-12-17: long duels got slower and slower).
+        if (s == null && c.Loc == Loc.Grave && !c.Data.IsMonster) return false;
+        if (!HasActivation(c, s)) return false;
         if (c.Controller != p) return false;
         bool chainOpen = Chain.Count > 0;
         bool window = Window != null || chainOpen;
@@ -514,10 +519,11 @@ public sealed partial class Duel
             if (top.S.NoResponse || top.Card.Vars.GetValueOrDefault("noresp") == Turn) break;   // "cannot be activated in response to this card's activation" (always, or set by its Cost this turn)
             var prev = Window;
             Window = new Ev { Kind = EvKind.Activated, Link = top, Card = top.Card, Player = top.Player };
-            var opts = ResponseOptions(who);
+            var opts = WindowOptions(who);
             Opt pick = new(Act.Pass);
             if (opts.Count > 0)
             {
+                Asked();
                 opts.Add(new Opt(Act.Pass));
                 pick = await Choose(who, Ask.Respond, opts, $"{top.Card.Name} activated. Chain another card?");
             }
@@ -700,7 +706,7 @@ public sealed partial class Duel
     {
         if (S(res)?.MatRecipes is { } gen) { foreach (var r in gen(this, res)) yield return r; yield break; }   // Pair Cycroid
         if (S(res)?.Materials is { } own) { yield return own; yield break; }
-        foreach (var f in Db.Fusions.Where(f => MatchesKonami(res, f.Result)))
+        foreach (var f in Db.FusionsMaking.GetOrAdd((res.Data.KonamiId, res.Name), static (_, a) => a.d.Db.Fusions.Where(f => a.d.MatchesKonami(a.res, f.Result)).ToArray(), (d: this, res)))
         {
             // Blue-Eyes Ultimate Dragon is listed as BEWD + BEWD; the exe checks for a third copy in code.
             var ids = f.A == f.B && res.Name == "Blue-Eyes Ultimate Dragon" ? new[] { f.A, f.A, f.A } : new[] { f.A, f.B };

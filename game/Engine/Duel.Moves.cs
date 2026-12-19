@@ -465,6 +465,33 @@ public sealed partial class Duel
         return true;
     }
 
+    int borrows;   // order of the temporary takes in force (the latest one wins)
+
+    /// Take control of `c` for as long as `src`'s effect lasts; end it with GiveBack(c, src). Each take in force is kept
+    /// on the monster ("ctl:<src uid>" = order*2 + taker; "ctlbase" = controller+1 before the first one) and goes with
+    /// it when it leaves the field (ResetFieldState clears Vars).
+    public async Flow<bool> Borrow(Card c, int taker, Card src)
+    {
+        int from = c.Controller;
+        if (!await TakeControl(c, taker)) return false;
+        if (!c.Vars.Keys.Any(k => k.StartsWith("ctl:"))) c.Vars["ctlbase"] = from + 1;
+        c.Vars[$"ctl:{src.Uid}"] = ++borrows * 2 + taker;
+        return true;
+    }
+
+    /// End `src`'s take on `c`: control goes to the latest other take still in force, else to whoever controlled it
+    /// before the first take, not to its owner (2026-12-17 player report: you revive their monster, they Change of Heart
+    /// it, it must come back to you; review: Snatch Steal + Change of Heart overlapping, Enemy Controller taking it back).
+    /// Nothing if that take is gone (the monster left the field in between: a new card, Monster Reborn's control stays).
+    public async Flow GiveBack(Card c, Card src)
+    {
+        if (c.Loc != Loc.Monster || !c.Vars.Remove($"ctl:{src.Uid}")) return;
+        var rest = c.Vars.Where(k => k.Key.StartsWith("ctl:")).ToList();
+        int to = rest.Count > 0 ? rest.MaxBy(k => k.Value).Value & 1 : c.Var("ctlbase") - 1;
+        if (rest.Count == 0) c.Vars.Remove("ctlbase");
+        if (to is 0 or 1 && c.Controller != to) await TakeControl(c, to);
+    }
+
     public async Flow Equip(Card equip, Card target)
     {
         if (!target.OnField || target.Loc != Loc.Monster) { await MoveTo(equip, Loc.Grave); return; }

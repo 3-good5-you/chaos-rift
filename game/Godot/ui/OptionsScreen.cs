@@ -91,7 +91,7 @@ public partial class OptionsScreen : RiftMenu
         {
             FileMode = save ? FileDialog.FileModeEnum.SaveFile : FileDialog.FileModeEnum.OpenFile,
             Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true, Filters = new[] { "*.crsave ; " + Lang.Tr("Chaos Rift save") },
-            CurrentFile = save ? $"ChaosRift-{string.Concat(Settings.PlayerName.Where(c => !Path.GetInvalidFileNameChars().Contains(c)))}-{DateTime.Now:yyyy-MM-dd}.crsave" : "",
+            CurrentFile = save ? SaveName() : "",
             CurrentDir = OS.GetSystemDir(OS.SystemDir.Documents),
         };
         d.FileSelected += p => { d.QueueFree(); picked(p); };
@@ -103,11 +103,29 @@ public partial class OptionsScreen : RiftMenu
     /// Android's picker answers content://...primary%3ADocuments%2FChaosRift.crsave: show it as Documents/ChaosRift.crsave.
     static string Shown(string p) => p.StartsWith("content://") ? Uri.UnescapeDataString(p).Split(':').Last() : p;
 
-    void ExportSave() => FileWindow(true, p =>
+    static string SaveName() => $"ChaosRift-{string.Concat(Settings.PlayerName.Where(c => !Path.GetInvalidFileNameChars().Contains(c)))}-{DateTime.Now:yyyy-MM-dd-HHmm}.crsave";
+
+    void ExportSave()
     {
-        try { Session.Export(p); Sheet("SAVE EXPORTED", Lang.F("Saved to {0}. Copy it to your other PC and choose IMPORT there.", Shown(p)), null); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Sheet("COULDN'T EXPORT", e.Message, null); }
-    });
+        // Android: straight into Download, no picker. Writing to the picker's content:// address said EXPORTED but left
+        // no file on players' phones (2.6.4 report). An app may add its own files to Download without any permission.
+        if (OS.HasFeature("android"))
+        {
+            var p = Path.Combine(OS.GetSystemDir(OS.SystemDir.Downloads), SaveName());
+            try
+            {
+                Session.Export(p);
+                Sheet("SAVE EXPORTED", Lang.F("Saved to {0}. Copy it to your other PC and choose IMPORT there.", "Download/" + Path.GetFileName(p)), null);
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.PushWarning($"Export to Download failed: {e.Message}"); }
+        }
+        FileWindow(true, p =>
+        {
+            try { Session.Export(p); Sheet("SAVE EXPORTED", Lang.F("Saved to {0}. Copy it to your other PC and choose IMPORT there.", Shown(p)), null); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Sheet("COULDN'T EXPORT", e.Message, null); }
+        });
+    }
 
     void ImportSave() => FileWindow(false, p =>
     {

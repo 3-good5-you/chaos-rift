@@ -756,7 +756,7 @@ void fragment() {
         NBeast(grp, new Vector3(-4.15f, 0, -3.4f), 0.4f, 0.8f, 2, r);
         NBeast(grp, new Vector3(-3.9f, 0, 1.6f), 2.3f, 0.75f, 2, r);
         XBirds(grp, new Vector3(-2.9f, 3.0f, -3.4f), 2, 1.1f, Hx("#4a3624"), r, 1.5f, false, 2);
-        XBirds(grp, new Vector3(4.9f, 2.4f, 1.2f), 1, 0.8f, Hx("#4a3624"), r, 1.4f, false, 2);
+        XBirds(grp, new Vector3(3.1f, 2.2f, -0.4f), 1, 1.8f, Hx("#4a3624"), r, 1.4f, false, 2);   // a wide loop, not turning on the spot
         W3Particles(2, new Color(1f, 1f, 1f, 0.6f), 160, 5f, 1.4f, 0.025f, LG, LG + 2.5f, 0, new Vector3(1, -0.2f, 0.2f), Vector2.Zero, new Vector2(7f, 5f));
         w3Fx[^1].VisibilityAabb = new Aabb(new Vector3(-10, -5, -8), new Vector3(20, 10, 16));
         CLand(27, "#7e7a72", 27, "#8a857c", ell, 14, "#7a7670", false, 0.5f, Hx("#5a6438"));
@@ -1055,7 +1055,7 @@ void fragment() {
         NCommit(k, grp, "#5a7a3a", "#4a6a30", "#2a4a34", rock: "#b4ac9a", moss: "#7a8a4a", grassRoot: "#4a5a24", grassTip: "#c8d070", wind: 2.4f);
         // clouds streaming past, the hawks, the wind
         NClouds(grp, Rim, r, "#ffffff", "#8a98b8", 900, -3.0f, -1.0f, 70, true);
-        XBirds(grp, new Vector3(-3.2f, 3.2f, -0.6f), 1, 0.85f, Hx("#6a4a2c"), r, 2.3f, false, 3);
+        XBirds(grp, new Vector3(-3.0f, 2.4f, -0.2f), 1, 1.9f, Hx("#6a4a2c"), r, 2.3f, false, 3);   // a wide loop over the far side, not turning on the spot
         XBirds(grp, new Vector3(2.5f, 2.8f, -3.3f), 2, 1.2f, Hx("#5a4028"), r, 1.3f, false, 3);
         W3Particles(2, new Color(1f, 1f, 1f, 0.35f), 90, 1.6f, 4.5f, 0.02f, LG + 0.1f, LG + 2.4f, 4f, new Vector3(1, 0.05f, 0.15f), Vector2.Zero, new Vector2(7f, 5f));   // wind streaks
         w3Fx[^1].VisibilityAabb = new Aabb(new Vector3(-10, -5, -8), new Vector3(20, 10, 16));

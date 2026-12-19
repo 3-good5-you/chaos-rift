@@ -507,7 +507,7 @@ public static partial class Scripts
             var s = S("Gingerbread House");
             s.On = async (x, e) =>
             {
-                if (e.Kind != EvKind.Standby || e.Player != x.Opp || !x.Self.OnField || !x.Self.FaceUp || !Hopt(x) || !x.OppMonsters().Any() || !await x.Ask("Gingerbread House: their monsters gain 600 ATK, then destroy those with 2500+?")) return;
+                if (e.Kind != EvKind.Standby || e.Player != x.Opp || !x.Self.OnField || !x.Self.FaceUp || !Hopt(x) || !x.OppMonsters().Any(m => m.FaceUp) || !await x.Ask("Gingerbread House: their monsters gain 600 ATK, then destroy those with 2500+?")) return;
                 UseHopt(x);
                 foreach (var m in x.OppMonsters().FaceUp()) { m.Vars["modatk"] = m.Var("modatk") + 600; }
                 x.D.Seq++;

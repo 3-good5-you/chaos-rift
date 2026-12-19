@@ -165,8 +165,30 @@ public static class Beacon
         }
     }
 
+    /// Tailscale (and other overlay VPNs) give each device a 100.64.0.0/10 address on a point-to-point adapter: no
+    /// broadcast reaches the other player there, so only a direct ask (an address you joined before) finds them.
+    public static bool IsTailscale(IPAddress a) => a.AddressFamily == AddressFamily.InterNetwork && a.GetAddressBytes() is [100, var b, _, _] && b is >= 64 and < 128;
+
+    /// This device's IPv4 addresses (Tailscale first: on a phone its VPN address is the one a friend elsewhere types).
+    public static List<IPAddress> Local()
+    {
+        var l = new List<IPAddress>();
+        try
+        {
+            foreach (var n in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                if (n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up || IsTailscaleName(n.Name))
+                    l.AddRange(n.GetIPProperties().UnicastAddresses.Select(a => a.Address).Where(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a)));
+        }
+        catch (Exception e) when (e is System.Net.NetworkInformation.NetworkInformationException or PlatformNotSupportedException or SocketException) { }
+        if (l.Count == 0) try { l.AddRange(Dns.GetHostAddresses(Dns.GetHostName()).Where(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a))); } catch (SocketException) { }
+        return l.Distinct().OrderBy(a => IsTailscale(a) ? 0 : 1).ToList();
+        // Android reports its VPN adapter (tun0) as state Unknown, not Up
+        static bool IsTailscaleName(string n) => n.StartsWith("tun", StringComparison.OrdinalIgnoreCase) || n.Contains("tailscale", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// Joiner side: ask every second and call `found(name, address, mode)` for every answer (repeats included).
-    public static async Task Find(Action<string, string, int> found, CancellationToken ct)
+    /// `direct`: addresses ("ip" or "ip:port") asked one to one as well, for networks without broadcast (Tailscale).
+    public static async Task Find(Action<string, string, int> found, CancellationToken ct, IEnumerable<string>? direct = null)
     {
         try
         {
@@ -176,6 +198,9 @@ public static class Beacon
             var ask = Encoding.UTF8.GetBytes(Ask);
             // 255.255.255.255 only leaves the default adapter; each adapter's own broadcast reaches virtual LANs too
             var to = Broadcasts().Distinct().Select(a => new IPEndPoint(a, LanLink.BeaconPort)).ToList();
+            foreach (var d in direct ?? Enumerable.Empty<string>())
+                if (IPAddress.TryParse(d.Split(':')[0].Trim(), out var ip) && ip.AddressFamily == AddressFamily.InterNetwork && !to.Any(t => t.Address.Equals(ip)))
+                    to.Add(new IPEndPoint(ip, LanLink.BeaconPort));
             _ = Task.Run(async () =>
             {
                 try

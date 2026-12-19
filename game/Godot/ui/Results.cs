@@ -100,10 +100,12 @@ public partial class Results : RiftMenu
         }
         else if (Session.Run is { } run)
         {
-            run.Record(Won, Session.LastLp);
+            if (!Session.RunRecorded) run.Record(Won, Session.LastLp);   // recorded already when the duel ended (GauntletResult)
+            Session.RunRecorded = false;
             if (run.Cleared) Achievements.Bump(p, "gauntlet");
             if (run.Over)
             {
+                p.Gauntlet = null;   // done: the next GAUNTLET starts a new run
                 // the run pays once, when it ends: the prize of the highest floor beaten (Gauntlet.Floors)
                 var (dp, n) = run.Prize;
                 prize = n; p.Dp += dp; Session.LastDp += dp;
@@ -432,6 +434,7 @@ public partial class Results : RiftMenu
         : Session.Puzzle != null ? new[] { ("CHALLENGES", "res://ui/ChallengeSelect.tscn"), ("TRY AGAIN", "res://ui/field/DuelField.tscn") }
         : Session.Run is { Over: false } ? new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), ("NEXT FLOOR", "res://ui/Gauntlet.tscn") }
         : Session.Draft != null ? new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), ("MODES", "res://ui/DuelModes.tscn"), ("REMATCH", "res://ui/PackDraft.tscn") }
+        : Session.Mode == GameMode.RivalDecks ? new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), ("MODES", "res://ui/DuelModes.tscn"), ("CONTINUE", "res://ui/RivalDecks.tscn") }
         : Session.Mode != GameMode.Regular ? new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), ("MODES", "res://ui/DuelModes.tscn") }
         : new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), ("CONTINUE", "res://ui/RivalSelect.tscn") };
 

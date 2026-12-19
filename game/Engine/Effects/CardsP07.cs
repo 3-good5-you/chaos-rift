@@ -262,7 +262,7 @@ public static partial class Scripts
             var l = x.My.Deck.Concat(x.My.Grave).Where(c => c.Data.IsMonster && c.Data.Attribute == "DARK" && c.Data.Race == "Spellcaster").ToList();
             if (l.Count > 0 && await x.Ask("Special Summon a DARK Spellcaster from your Deck or GY?")) { await SummonPick(x, l, "Special Summon which?"); x.D.Shuffle(x.Me); }
         }, x => x.Ev is { Kind: EvKind.Summoned } e && e.Player == x.Opp && e.Summoned(SummonKind.Normal, SummonKind.Tribute, SummonKind.Special, SummonKind.Fusion, SummonKind.Ritual)
-            && e.Card!.Valid() && x.Targetable(x.MyMonsters().FaceUp().Where(m => x.IsRace(m, "Spellcaster"))).Any(),
+            && e.Card!.Valid() && EvTargetable(x) && x.Targetable(x.MyMonsters().FaceUp().Where(m => x.IsRace(m, "Spellcaster"))).Any(),
         async x => { x.T.Add(x.Ev!.Card!); await x.Target(x.MyMonsters().FaceUp().Where(m => x.IsRace(m, "Spellcaster")), "Target 1 Spellcaster you control"); });
         S("Dark Sanctuary").On = async (x, e) =>
         {

@@ -13,10 +13,12 @@ public partial class DuelField
     Action<InputEvent>? emWheelInput;               // set while the wheel is open; _Input hands it every event
     readonly Control?[] emShown = new Control?[2];  // each side's face on screen (a new one replaces it)
 
+    Control? emButton;   // the chat button: one of the controls the phone hand fits beside (FitHand)
+
     void BuildEmoteButton()
     {
         if (fxLab || lab) return;
-        var b = EmChatButton(tmp: false);
+        var b = emButton = EmChatButton(tmp: false);
         b.MouseFilter = MouseFilterEnum.Stop;
         b.MouseDefaultCursorShape = CursorShape.PointingHand;
         b.Modulate = new Color(1, 1, 1, 0.75f);

@@ -361,8 +361,8 @@ public static partial class Scripts
         {
             if (x.T0 is not { } t || !t.Valid() || !t.FaceUp) return;
             if (x.N == 0) { await x.D.ChangePosition(t, !t.Defense); return; }
-            if (await x.D.TakeControl(t, x.Me))
-                x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid() && t.Controller == x.Me) await x.D.TakeControl(t, t.Owner); });
+            if (await x.D.Borrow(t, x.Me, x.Self))
+                x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid()) await x.D.GiveBack(t, x.Self); });
         }, x => x.Targetable(x.OppMonsters().FaceUp()).Any(),
         async x =>
         {

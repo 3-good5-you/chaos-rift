@@ -47,10 +47,36 @@ public sealed partial class Ai
 
     // ---------------------------------------------------------------- entry
 
+    /// The look-ahead's time, shared by its stages (Seer search, combo lines, Judge) instead of each having its own, and
+    /// a cap per turn: past it the rest of the turn is played by the rules (2026-12-17: late in a long duel the stages'
+    /// budgets added up per decision and the decisions per turn, and a phone waited tens of seconds).
+    public int DecisionBudgetMs = 2500, TurnBudgetMs = 6000;
+    System.Diagnostics.Stopwatch decisionClock = new();
+    long turnThinkMs;
+    System.Diagnostics.Stopwatch Clock() => decisionClock;
+
+    /// Diagnostics (AiProbe.cs): null = off. ProbeRoot marks the AI whose decisions are rows (not rollout AIs).
+    public static AiProbe? Probe;
+    public bool ProbeRoot;
+
     public Command Decide(Duel d)
     {
         var p = d.Pending ?? throw new InvalidOperationException("No prompt");
-        if (d.Turn != turn) { turn = d.Turn; tried.Clear(); gains.Clear(); }
+        var probe = ProbeRoot ? Probe : null;
+        var snap = probe?.Begin() ?? default;
+        try
+        {
+            if (d.Turn != turn) { turn = d.Turn; tried.Clear(); gains.Clear(); turnThinkMs = 0; }
+            if (turnThinkMs >= TurnBudgetMs && (Brain == Brain.Seer || JudgeWorlds > 0)) return new Command(me, Rule(d, p));
+            decisionClock.Restart();
+            try { return DecideCore(d, p); }
+            finally { turnThinkMs += decisionClock.ElapsedMilliseconds; }
+        }
+        finally { probe?.End(snap, d, p); }
+    }
+
+    Command DecideCore(Duel d, Prompt p)
+    {
         // An open field is attacked (every brain; playtest 2026-11-09: the look-ahead talked itself out of free direct
         // attacks and the duel stalled). Once the rules have nothing left to play before battle, they decide.
         if ((Brain == Brain.Seer || JudgeWorlds > 0) && !Opp(d).MonstersOnField.Any() && (p.Kind == Ask.Battle || p.Kind == Ask.Main && d.Phase == Phase.Main1))
@@ -76,7 +102,7 @@ public sealed partial class Ai
             Ask.Battle => Battle(d, p),
             Ask.Respond => Respond(d, p),
             Ask.Position => Position(d, p),
-            Ask.YesNo => IsRaPay(p) && !RaPays(d, Others(d, p.Source!)) || IsSphereSide(p) ? 1 : 0,
+            Ask.YesNo => IsRaPay(p) && !RaPays(d, Others(d, p.Source!)) || IsSphereSide(p) || !KeepPays(d, p) ? 1 : 0,
             Ask.Pick => -1,
             _ => 0,
         };
@@ -111,7 +137,7 @@ public sealed partial class Ai
         if (o is { Act: Act.ChangePos, Card: { FaceUp: true } c })
         {
             if (c.Defense && WantsDefense(d, d.Atk(c), d.Def(c))) return rule;
-            if (!c.Defense && d.Phase == Phase.Main1 && d.Turn > 1 && d.CanAttack(c) && Opp(d).MonstersOnField.Any(t => d.Atk(c) > Guard(d, t))) return rule;
+            if (!c.Defense && d.Phase == Phase.Main1 && d.Turn > 1 && d.CanAttack(c) && Opp(d).MonstersOnField.Any(t => Beats(d, d.Atk(c), t))) return rule;
         }
         return pick;
     }
@@ -200,6 +226,83 @@ public sealed partial class Ai
         return c.Defense ? d.Def(c) : d.Atk(c);
     }
 
+    /// `atk` gets that monster off the field in battle: more than its guard, and not a face-up Defense Position monster that
+    /// battle can't destroy (user 2026-12-19: every attacker hit Marshmallon each turn, for nothing).
+    bool Beats(Duel d, int atk, Card t) => atk > Guard(d, t) && !Walled(d, t);
+
+    /// An attack (by `a`; null = anyone without piercing) into this monster changes nothing: it is face-up in Defense
+    /// Position and battle can't destroy it. A Set one isn't known yet; in Attack Position it still takes the damage.
+    bool Walled(Duel d, Card t, Card? a = null) => !OldBattle && t is { FaceUp: true, Defense: true } && (a == null || !d.Pierces(a)) && d.BattleProof(a, t)
+        && !(a != null ? Removes(d, a, t) : Me(d).MonstersOnField.Any(m => m.FaceUp && !m.Defense && d.CanAttack(m) && Removes(d, m, t)));
+
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> removal = new();
+    /// The sentence by which a monster gets rid of what it battles with its own effect, not the battle (Drillroid, Neo-Spacian
+    /// Grand Mole, D.D. Warrior Lady), lower case; "" = none.
+    static string Removal(Card a) => removal.GetOrAdd(a.Name, _ => System.Text.RegularExpressions.Regex.Split(a.Data.Desc.ToLowerInvariant(), @"(?<=\.)\s")
+        .FirstOrDefault(s => System.Text.RegularExpressions.Regex.IsMatch(s, @"\b(battles|battled|attacks|attacked)\b") && System.Text.RegularExpressions.Regex.IsMatch(s, @"\b(destroy|return|banish)\b")
+            && System.Text.RegularExpressions.Regex.IsMatch(s, @"(that|the|opponent's) (opponent's )?monster") && !s.Contains("destroyed by battle")) ?? "");
+
+    /// `a` gets the face-up `t` off the field by that effect, its conditions on `t` met: a Type ("a Fiend or Zombie-Type"), a
+    /// Level ("Level 3 or lower"), a DEF ("DEF 2000 or more"). An effect the card only has beside others (The Six Samurai -
+    /// Zanji: "You must control...") is not counted on.
+    static bool Removes(Duel d, Card a, Card t)
+    {
+        if (Removal(a) is not { Length: > 0 } s || s.Contains("face-down") || Has(a.Data.Desc.ToLowerInvariant(), "control another", "must control") || d.Negated(a)) return false;
+        int Num(string pattern) => System.Text.RegularExpressions.Regex.Match(s, pattern) is { Success: true } m ? int.Parse(m.Groups[1].Value) : -1;
+        return (t.Defense || !s.Contains("defense position")) && (!s.Contains("-type") || s.Contains(d.Race(t).ToLowerInvariant()))
+            && (Num(@"level (\d+) or lower") is var lv && (lv < 0 || d.Level(t) <= lv)) && d.Def(t) >= Num(@"def (\d+) or more")
+            && !Immune(d, t, a, s.Contains("destroy"));
+    }
+
+    /// ...and before damage is dealt, so the battle itself costs nothing (Drillroid; not D.D. Warrior Lady).
+    static bool RemovesFirst(Duel d, Card a, Card t) => Removes(d, a, t) && !Has(Removal(a), "after damage", "end of the damage step");
+
+    /// What attacking a Set monster could cost: the DEF of a common wall, not SetGuess. The duel isn't staked on it,
+    /// unless the attacks in sight win it this turn.
+    const int SetWall = 2000;
+    bool StakesDuel(Duel d, Card a, Card t) => !OldBattle && !t.FaceUp && SetWall - d.Atk(a) >= Me(d).Lp && !d.Allowed(Q.NoBattleDamageToController, a)
+        && Score(d, Me(d).MonstersOnField.Where(m => m.FaceUp && !m.Defense && d.CanAttack(m)).Select(d.Atk).ToList()) / 10 < Opp(d).Lp;
+
+    /// An attack the rules' ATK comparison likes and the Damage Step doesn't: a face-up Mirror Wall halves the attacker, or the
+    /// damage comes back (Amazoness Swords Woman) and it is all the LP we have (2026-12-19 review).
+    bool Backfires(Duel d, Card a, Card t)
+    {
+        if (OldBattle) return false;
+        if (!t.FaceUp) return StakesDuel(d, a, t);
+        if (RemovesFirst(d, a, t)) return false;
+        var (atk, guard) = d.BattleNumbers(a, t);
+        return atk <= guard && !Removes(d, a, t) || d.BattleLoss(a, t) >= Me(d).Lp;
+    }
+
+    /// "Pay 700 LP to keep Imperial Order?", the rules' answer (user 2026-12-19: the CPU kept paying for cards that did
+    /// nothing for it). An attack lock is kept while it holds back more of their ATK than of ours, or the attack that
+    /// would end the duel. Anything else only while the LP are there: a quarter of them at most, and never down to
+    /// where their best monster finishes it. The Judge plays both answers out and may still say otherwise.
+    bool KeepPays(Duel d, Prompt p)
+    {
+        if (OldBattle || Legacy || !p.Text.Contains(" to keep ") || System.Text.RegularExpressions.Regex.Match(p.Text, @"^Pay (\d+) LP") is not { Success: true } m) return true;
+        int pay = int.Parse(m.Groups[1].Value), lp = Me(d).Lp;
+        if (p.Source is { } c && Has(c.Data.Desc.ToLowerInvariant(), "cannot attack", "cannot declare an attack"))
+        {
+            int Held(Player pl) => pl.MonstersOnField.Where(x => x.FaceUp && d.Forbidden(Q.Attack, x)).Sum(d.Atk);
+            int theirs = Held(Opp(d)), ours = Held(Me(d));
+            if (theirs >= lp || ExodiaLive(Me(d))) return true;
+            return theirs == ours ? pay * 10 <= lp : theirs > ours;
+        }
+        // facing the attack that ends the duel, the card that blunts it (Mirror Wall, Fairy Box) or stands in its way (The
+        // Duke of Demise) is worth whatever is left
+        if (p.Source is { } g && lp > pay && Opp(d).MonstersOnField.Where(x => x.FaceUp && !x.Defense).Sum(d.Atk) >= lp
+            && (g.Data.IsMonster ? g.Controller == me : Has(g.Data.Desc.ToLowerInvariant(), "attack") && Has(g.Data.Desc.ToLowerInvariant(), "half", "becomes 0", "decrease", "negate"))) return true;
+        return pay * 4 <= lp && lp - pay > OppBestAtk(d);
+    }
+
+    bool HoldsOnlyOurs(Duel d, Prompt p)
+    {
+        if (!p.Text.Contains(" to keep ") || p.Source is not { } c || !Has(c.Data.Desc.ToLowerInvariant(), "cannot attack", "cannot declare an attack") || ExodiaLive(Me(d))) return false;
+        bool Holds(Player pl) => pl.MonstersOnField.Any(x => x.FaceUp && d.Atk(x) > 0 && d.Forbidden(Q.Attack, x));
+        return Holds(Me(d)) && !Holds(Opp(d));
+    }
+
     const int SetGuess = 1200;   // Classic+: a Set monster's DEF, unseen (1000-1400 played alike in leagues; 1800 lost)
     int OppBestAtk(Duel d) => Opp(d).MonstersOnField.Where(c => c.FaceUp).Select(d.Atk).DefaultIfEmpty(0).Max();
     int MyBest(Duel d) => Me(d).MonstersOnField.Where(c => c.FaceUp).Select(c => Math.Max(d.Atk(c), d.Def(c))).DefaultIfEmpty(0).Max();
@@ -209,15 +312,16 @@ public sealed partial class Ai
     /// plus 1 per destroyed monster (tie-break).
     int Score(Duel d, IEnumerable<int> attackers)
     {
-        var targets = Opp(d).MonstersOnField.Select(c => (atk: c.FaceUp ? d.Atk(c) : 0, guard: Guard(d, c), def: !c.FaceUp || c.Defense)).ToList();
+        var targets = Opp(d).MonstersOnField.Select(c => (atk: c.FaceUp ? d.Atk(c) : 0, guard: Guard(d, c), def: !c.FaceUp || c.Defense, proof: c.Defense ? Walled(d, c) : !OldBattle && c.FaceUp && d.BattleProof(null, c))).ToList();
         int dmg = 0, kills = 0;
         foreach (var a in attackers.OrderBy(x => x))
         {
             if (targets.Count == 0) { dmg += a; continue; }
-            var beaten = targets.Where(t => a > t.guard).OrderByDescending(t => a - t.guard).ThenByDescending(t => t.guard).ToList();
+            var beaten = targets.Where(t => a > t.guard && !(t.proof && t.def)).OrderByDescending(t => a - t.guard).ThenByDescending(t => t.guard).ToList();
             if (beaten.Count == 0) continue;
             var best = beaten[0];
             if (!best.def) dmg += a - best.atk;
+            if (best.proof) continue;   // it takes the damage and stays
             targets.Remove(best);
             kills++;
         }
@@ -234,7 +338,7 @@ public sealed partial class Ai
         // summoned in Defense left the player's weaker monsters alive to tribute up): it beats one of theirs now and
         // nothing of theirs beats it.
         if (!Legacy && Brain != Brain.Classic && d.Phase == Phase.Main1 && d.Turn > 1 && atk >= 1000 && oppBest < atk
-            && Opp(d).MonstersOnField.Any(m => atk > Guard(d, m))) return false;
+            && Opp(d).MonstersOnField.Any(m => Beats(d, atk, m))) return false;
         // A wall (or a weak FLIP monster) left in Attack only feeds the opponent's next attack (every brain).
         if (def > atk && atk < 1500) return true;
         if (!Opp(d).MonstersOnField.Any()) return false;
@@ -314,7 +418,7 @@ public sealed partial class Ai
         {
             int toBattle = Find(p, o => o.Act == Act.ToBattle);
             var attackers = Me(d).MonstersOnField.Where(c => c.FaceUp && !c.Defense).Select(d.Atk).ToList();
-            if (toBattle >= 0 && attackers.Count > 0 && Score(d, attackers) > 0) return toBattle;
+            if (toBattle >= 0 && attackers.Count > 0 && (Score(d, attackers) > 0 || PiercesWall(d))) return toBattle;
         }
         // Stage 6: set traps (and quick-play spells) before ending the turn.
         i = Find(p, o => o.Act == Act.SetSpell && (o.Card!.Data.IsTrap || o.Card.Data.Is("Quick-Play")) && !Done("t" + o.Card.Uid));
@@ -356,7 +460,7 @@ public sealed partial class Ai
             int atk = SummonAtk(d, o.Card, rest);
             if (IsGod(o.Card) && GodWorth(d, o.Card, atk)) return k;
             var keep = rest.Append(atk).ToList();
-            int sc = Score(d, keep) + opp.Count(m => atk > Guard(d, m));
+            int sc = Score(d, keep) + opp.Count(m => Beats(d, atk, m));
             if (sc > bestScore) { bestScore = sc; best = k; }
         }
         if (best >= 0 && bestScore >= baseScore) return best;
@@ -418,7 +522,7 @@ public sealed partial class Ai
         int pay = Me(d).Lp - 100;
         if (pay <= 0) return false;
         if (d.Phase == Phase.Main1 && d.Turn > 1 && Score(d, others.Append(pay)) / 10 >= opp.Lp) return true;
-        return pay >= opp.Lp && opp.Hand.Count <= 1 && !opp.SpellsOnField.Any() && opp.MonstersOnField.All(m => Guard(d, m) < pay);
+        return pay >= opp.Lp && opp.Hand.Count <= 1 && !opp.SpellsOnField.Any() && opp.MonstersOnField.All(m => Beats(d, pay, m));
     }
 
     /// A God is worth its 3 Tributes: Obelisk always; Slifer with a hand to fuel it; Ra when it pays for the kill or
@@ -593,7 +697,7 @@ public sealed partial class Ai
             if (fodder > 1000 && !lethal) return false;   // Super Conductor Tyranno: tokens and small monsters only
         }
         if (t.Contains("cannot declare an attack the turn") && d.Phase == Phase.Main1 && d.Turn > 1 && c.OnField && d.CanAttack(c)
-            && opp.MonstersOnField.Any(m => d.Atk(c) > Guard(d, m))) return false;   // it has a fight to win first
+            && opp.MonstersOnField.Any(m => Beats(d, d.Atk(c), m))) return false;   // it has a fight to win first
         // Then what it does.
         // Card Trooper before the draw rule: its "draw 1 card" is the on-destroyed part; the boost is only worth it with a
         // Battle Phase still to come (2.5.1 playtest: fired in Main Phase 2).
@@ -644,7 +748,7 @@ public sealed partial class Ai
             ready.AddRange(mine.Hand.Where(h => h.Data.IsMonster && h.Data.Level <= 4 && h.Data.Atk > 0 && !IsExodia(h) && !WantsDefense(d, h.Data.Atk, h.Data.Def)).Select(h => h.Data.Atk));
         if (ready.Count == 0) return false;
         var them = opp.MonstersOnField.First();
-        return !them.FaceUp || ready.Max() <= Guard(d, them);   // a face-up one we beat in battle needs no Spell
+        return !them.FaceUp || !Beats(d, ready.Max(), them);   // a face-up one we beat in battle needs no Spell
     }
 
     bool GenericSpellOk(Duel d, Card c)
@@ -704,6 +808,10 @@ public sealed partial class Ai
 
     // ---------------------------------------------------------------- Battle Phase
 
+    /// A piercing attacker gets its damage through a wall battle can't destroy.
+    bool PiercesWall(Duel d) => !OldBattle && Me(d).MonstersOnField.Any(a => a.FaceUp && !a.Defense && d.CanAttack(a) && d.Pierces(a)
+        && Opp(d).MonstersOnField.Any(t => t is { FaceUp: true, Defense: true } && d.Atk(a) > d.Def(t) && d.BattleProof(a, t)));
+
     int Battle(Duel d, Prompt p)
     {
         // Attack executor: weakest attacker first; direct if possible, else the target it beats by the most.
@@ -712,20 +820,23 @@ public sealed partial class Ai
         {
             int direct = Find(p, o => o.Act == Act.Attack && o.Card == a && o.Target == null);
             if (direct >= 0) return direct;
-            int atk = d.Atk(a), best = -1, margin = 0, guard = -1;
+            int atk = d.Atk(a); var good = new List<(int i, int margin, int guard)>();
             for (int i = 0; i < p.Options.Count; i++)
             {
                 var o = p.Options[i];
                 if (o.Act != Act.Attack || o.Card != a || o.Target == null) continue;
                 int g = Guard(d, o.Target);
-                if (atk <= g) continue;
-                if (atk - g > margin || (atk - g == margin && g > guard)) { best = i; margin = atk - g; guard = g; }
+                if (atk > g && !Walled(d, o.Target, a)) good.Add((i, atk - g, g));
             }
-            if (best >= 0) return best;
+            foreach (var (i, _, _) in good.OrderByDescending(x => x.margin).ThenByDescending(x => x.guard))
+                if (!Backfires(d, a, p.Options[i].Target!)) return i;
         }
         // No way out of the Battle Phase while a monster must attack (Berserk Gorilla, Staunch Defender): attack with it.
         int end = Find(p, o => o.Act == Act.ToMain2);
-        return end >= 0 ? end : Find(p, o => o.Act == Act.Attack);
+        if (end >= 0) return end;
+        var must = Enumerable.Range(0, p.Options.Count).Where(i => p.Options[i].Act == Act.Attack).ToList();   // into whatever costs least
+        if (!OldBattle && must.Where(i => p.Options[i].Card!.Var("mustattack") == d.Turn).ToList() is { Count: > 0 } owing) must = owing;   // the one that has to, not a bystander
+        return must.Count == 0 ? -1 : OldBattle ? must[0] : must.MinBy(i => p.Options[i].Target is { } t ? Math.Max(0, Guard(d, t) - d.Atk(p.Options[i].Card!)) : -1);
     }
 
     // ---------------------------------------------------------------- responses

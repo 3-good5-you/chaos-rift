@@ -143,7 +143,7 @@ public static partial class Scripts
                 x.Self.FaceUp = true; x.Self.Vars["jack"] = 1;
                 await x.D.Equip(x.Self, t);
                 x.D.Flags[$"jack{x.Self.Uid}"] = t.Uid + 1;
-                await x.D.TakeControl(t, x.Me);
+                await x.D.Borrow(t, x.Me, x.Self);
             });
             var flip = s.On!;
             s.On = async (x, e) =>
@@ -154,7 +154,7 @@ public static partial class Scripts
                 {
                     x.D.Flags.Remove($"jack{x.Self.Uid}");
                     var m = x.D.CardByUid(u - 1);
-                    if (m.Valid() && m.Controller != m.Owner) await x.D.TakeControl(m, m.Owner);
+                    if (m.Valid()) await x.D.GiveBack(m, x.Self);
                 }
             };
         }

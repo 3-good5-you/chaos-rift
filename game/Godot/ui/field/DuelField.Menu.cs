@@ -128,6 +128,7 @@ public partial class DuelField
     {
         if (surrendered) return;
         surrendered = true;
+        if (Watch == null && !Lan.On) Session.GauntletResult(false, 0);   // a surrender is a loss, saved now
         KeepReplay(1, "Surrender");   // before a LAN hang-up below forgets who the opponent was
         (surrenderLan, surrenderThem) = (Lan.On, ThemName);   // hanging up below clears both
         CloseDuelMenu();

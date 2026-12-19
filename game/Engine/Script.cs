@@ -121,7 +121,11 @@ public sealed class Ctx
     public Card Self = null!;
     public Link? Link;
     public Ev? Ev;                     // event being responded to / triggering this
-    public List<Card> T = new();       // targets chosen at activation
+    /// Targets chosen at activation. Made on first use: most contexts are built for one continuous-effect query and never
+    /// touch it (~89 million per look-ahead workload, 32 bytes each: PLAN_AI_SEER_PERF.md T-CtxTargets). Still one list per
+    /// Ctx, the same one every time it is read.
+    public List<Card> T => t ??= new();
+    List<Card>? t;
     public int N;                      // a value chosen at activation (attribute, type, die...)
     public int Me => Self.Controller;
     public int Opp => 1 - Self.Controller;

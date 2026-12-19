@@ -158,8 +158,11 @@ public static partial class Scripts
             static async Flow Ordeal(Ctx x, Ev e)
             {
                 if (e.Kind != EvKind.AttackDeclared || e.Player != x.Opp || x.My.Hand.Count == 0 || e.Card is not { Loc: Loc.Monster } a) return;
-                var c = x.My.Hand[x.D.Rng.Int(x.My.Hand.Count)];
                 int call = await x.D.ChooseText(x.Opp, "Ordeal of a Traveler: call the type of the random card", new[] { "Monster", "Spell", "Trap" }, x.Self);
+                if (x.My.Hand.Count == 0) return;
+                // The random card is drawn after the call (same odds): drawn before it, the CPU's look-ahead worlds kept the
+                // real card while re-dealing the hand and so always knew the right call (2026-12-17 player report).
+                var c = x.My.Hand[x.D.Rng.Int(x.My.Hand.Count)];
                 x.D.Reveal(x.Opp, c);
                 int real = c.Data.IsMonster ? 0 : c.Data.IsSpell ? 1 : 2;
                 if (call != real) await x.D.ToHand(a, x.Self);
@@ -347,11 +350,11 @@ public static partial class Scripts
                 {
                     UseHopt(x);
                     var t = await x.Pick(x.Targetable(x.OppMonsters().Where(m => x.D.Level(m) <= 6)), "Take control of which monster?");
-                    if (t != null && await x.D.TakeControl(t, x.Me))
+                    if (t != null && await x.D.Borrow(t, x.Me, x.Self))
                     {
                         var d = x.D; int me = x.Me, turn = d.Turn;
                         d.Linger(turn, (q, c, p) => c == t && t.Controller == me && q is Q.Negate or Q.Attack);
-                        d.Later(turn, Phase.End, async () => { if (t.Loc == Loc.Monster && t.Controller == me) await d.TakeControl(t, t.Owner); });
+                        d.Later(turn, Phase.End, async () => { if (t.Loc == Loc.Monster) await d.GiveBack(t, x.Self); });
                     }
                 }
                 if (e.Kind == EvKind.AfterDamage && e.Card == x.Self && x.Self.Loc == Loc.Monster) await x.D.Destroy(x.Self, x.Self);

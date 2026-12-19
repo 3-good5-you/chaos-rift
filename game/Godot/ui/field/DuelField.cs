@@ -46,6 +46,8 @@ public partial class DuelField : MenuBase
         public StandardMaterial3D Face = null!, BackMat = null!;
         public MeshInstance3D Aura = null!;
         public ShaderMaterial ShineMat = null!;
+        public MeshInstance3D ShineQuad = null!;   // shown only while a sweep plays (Shine): idle it drew nothing, every frame
+        public int Shining;
         public Node3D Stat = null!;               // ATK / DEF pair: the current position's number lit, the other muted
         public Label3D StatAtk = null!, StatDef = null!, Badge = null!, Count = null!;
         public Tween? Tw;
@@ -186,7 +188,7 @@ public partial class DuelField : MenuBase
         if (Session.Selected < 0) Session.Selected = 1;
         Rival = Session.Rival;
         // Who goes first is called by rock-paper-scissors before the table is dealt (CallFirst); Build then runs again.
-        if (Session.RpsCall && Watch == null) { Session.RpsCall = false; _ = CallFirst(); return; }
+        if (Session.RpsCall && Watch == null) { Session.RpsCall = false; autoplay |= OS.GetCmdlineUserArgs().Contains("--autoplay"); _ = CallFirst(); return; }   // dev: the args are read further down, after the call (it waited for a click)
 
         ulong seed = (ulong)Session.Rng.Int(1 << 30);
         int turn = 0;
@@ -267,6 +269,9 @@ public partial class DuelField : MenuBase
         if (Session.Puzzle is { } pz2 && scenario == null && !Lan.On && Watch == null) Puzzles.Prepare(D, pz2);
         bot = new Rng(seed * 31 + 7);
         cpu = Ai.ForLevel(1 - Me, seed * 17 + 3, Session.Pick.Level);
+        // Diagnostics only (game/PLAN_AI_SEER_PERF.md T0.1): --ai-probe, or a file user://ai_probe_on (phones), writes
+        // the CPU's per-decision timings to user://ai_probe.csv. Off in normal play.
+        if (OS.GetCmdlineUserArgs().Contains("--ai-probe") || Godot.FileAccess.FileExists("user://ai_probe_on")) { Ai.Probe ??= new(); cpu.ProbeRoot = true; }
         if (!Lan.On) { cpu.Board = Session.Profile.Brain; Ai.Used = cpu.Board.Used; }   // the CPU learns from your duels
         if (scenario != null && scenario != "vfxlab") ScenarioPlay();
         while (!D.Over && D.Turn < turn) D.Submit(D.Pending!.Player != Me ? cpu.Decide(D) : Bot(D.Pending!));
@@ -447,17 +452,15 @@ public partial class DuelField : MenuBase
         var mat = Shade(MatShader, ("stone", Pm.Stone), ("col_you", Pm.You), ("col_them", Pm.Them), ("size", new Vector2(MatW, MatD)), ("full", Pm.Full ? 1f : 0f));
         if (Pm.ArtYou != null) { mat.SetShaderParameter("art_you", Tex($"res://assets/art/art-{Pm.ArtYou}.jpg")); mat.SetShaderParameter("has_you", 1f); }
         if (Pm.ArtThem != null) { mat.SetShaderParameter("art_them", Tex($"res://assets/art/art-{Pm.ArtThem}.jpg")); mat.SetShaderParameter("has_them", 1f); }
-        if (Pm.Tex != null && Cosmetics.ResImage($"res://assets/mats/{Pm.Tex}.jpg") is { } mi)
+        MatsInUse(Pm.Tex, Pm.TexThem);
+        if (Pm.Tex != null && MatTexture(Pm.Tex) is { } tex)
         {
-            mi.GenerateMipmaps();
-            var tex = ImageTexture.CreateFromImage(mi);
             mat.SetShaderParameter("mat_tex", tex); mat.SetShaderParameter("mat_them", tex); mat.SetShaderParameter("has_mat", 1f); mat.SetShaderParameter("has_mat_them", 1f);
         }
         // The rival's half shows their own mat (mats are 180-degree symmetric, so their half reads upright for them).
-        if (Pm.TexThem != null && Cosmetics.ResImage($"res://assets/mats/{Pm.TexThem}.jpg") is { } mt)
+        if (Pm.TexThem != null && MatTexture(Pm.TexThem) is { } tt)
         {
-            mt.GenerateMipmaps();
-            mat.SetShaderParameter("mat_them", ImageTexture.CreateFromImage(mt)); mat.SetShaderParameter("has_mat_them", 1f);
+            mat.SetShaderParameter("mat_them", tt); mat.SetShaderParameter("has_mat_them", 1f);
         }
         world.AddChild(new MeshInstance3D { Mesh = Slab(MatW, MatD, 0.08f, MatCorner), Position = new Vector3(0, -0.04f, 0), MaterialOverride = mat });
 
@@ -552,6 +555,27 @@ public partial class DuelField : MenuBase
 
     /// Broken rock drifting around the table on one side (side 1 = yours, toward the camera), lit at the rim in that
     /// world's colour, so the space round the table is not an empty gradient. Fixed seed: the same in every duel.
+    // Playmat textures: 2048x1374 + mipmaps, uncompressed = ~14 MB each. Each duel used to decode both mats again (a
+    // read-back, CPU mipmaps, an upload) and the old copies stayed in video memory until a gen-2 .NET GC finalized their
+    // wrappers. Now a mat is built once, a later duel with the same mats reuses it, and a mat no longer shown is let go
+    // at once (a previous scene's material may still hold it: then it lives exactly as long as that material).
+    static readonly Dictionary<string, Texture2D> matTex = new();
+
+    static void MatsInUse(params string?[] keys)
+    {
+        foreach (var k in matTex.Keys.Where(k => !keys.Contains(k)).ToList()) { matTex[k].Dispose(); matTex.Remove(k); }
+    }
+
+    static Texture2D? MatTexture(string key)
+    {
+        if (matTex.TryGetValue(key, out var t)) return t;
+        if (Cosmetics.ResImage($"res://assets/mats/{key}.jpg") is not { } img) return null;
+        img.GenerateMipmaps();
+        t = ImageTexture.CreateFromImage(img);
+        img.Dispose();   // the pixels are in the texture: the CPU copy goes now
+        return matTex[key] = t;
+    }
+
     void Shards((int Kind, Color Deep, Color Glow) w, int side)
     {
         var rng = new RandomNumberGenerator { Seed = side > 0 ? 71u : 72u };
@@ -697,6 +721,36 @@ void fragment() {
 
     static string ZoneLabel(Loc l) => l switch { Loc.Field => "FIELD", Loc.Grave => "GRAVE", Loc.Deck => "DECK", Loc.Extra => "FUSION", Loc.Banished => "BANISH", _ => "" };
 
+    /// Your hand on a touch screen, centred and clear of the HUD at the bottom (2026-12-17 Galaxy Tab S8 report: on a
+    /// 16:10 or 4:3 screen the hand, sized by the screen's height, ran under your LP chip, the AUTO tab and the chat
+    /// button). The width it may use is measured from those three controls where they really are:
+    /// the cards close up first (never under MinShow of a card showing), and only then get smaller. A phone with room
+    /// keeps the hand as it was.
+    void FitHand(int n, ref float step, ref float size)
+    {
+        float k = H / 2 / (7f * Mathf.Tan(Mathf.DegToRad(13)));   // canvas px per hand unit at the hand's depth (HandR folds out)
+        float card = CW * 1.1f;                                     // a card's width in hand units, with its fan tilt
+        float top = H * 0.72f, half = W / 2;                        // the hand's strip; the room either side of the centre
+        // Only the HUD's own controls in that strip: effects drawn there for a moment (the damage number beside your LP
+        // chip, glints) were measured too, and a hand laid out right then stayed a dot until it moved again (S23, 2.6.5 test).
+        foreach (var c in new[] { profile[0], chainTabs, emButton })
+        {
+            if (c == null || !c.Visible || c.Modulate.A < 0.05f) continue;
+            var r = c.GetGlobalTransform() * new Rect2(Vector2.Zero, c.Size);   // on screen, with its scale (the phone LP chip)
+            // above the strip, a full-width layer, or something drawn across the centre on purpose (action tiles, banners)
+            if (r.End.Y < top || r.Size.X < 4 || r.Size.X > W * 0.6f || (r.Position.X < W / 2 && r.End.X > W / 2)) continue;
+            float room = r.GetCenter().X < W / 2 ? W / 2 - r.End.X : r.Position.X - W / 2;
+            half = Math.Min(half, room - 12);
+        }
+        if (n < 1 || half <= 0) return;
+        float need = ((n - 1) * step + card) * k / 2;
+        if (need <= half) return;
+        const float MinShow = 0.42f;   // a covered card still shows this much of its width (its name and art corner)
+        if (n > 1) step = Math.Max(CW * MinShow, (2 * half / k - card) / (n - 1));
+        need = ((n - 1) * step + card) * k / 2;
+        if (need > half) { size = half / need; step *= size; }
+    }
+
     /// Where a card in state s rests (world transform). Hands are laid out in camera space.
     Transform3D Target(View v, St s)
     {
@@ -707,11 +761,12 @@ void fragment() {
             float mid = (s.Count - 1) / 2f;
             if (s.Side == 0)
             {
-                float step = s.Count <= 1 ? 0 : Math.Min(0.64f, 3.6f / (s.Count - 1));
+                float step = s.Count <= 1 ? 0 : Math.Min(0.64f, 3.6f / (s.Count - 1)), size = 1;
+                if (Phone) FitHand(s.Count, ref step, ref size);
                 float a = (i - mid) * -0.045f;
                 bool hot = v.Card.Uid == hovered;
                 var local = new Vector3((i - mid) * step, (Phone ? HandYPhone : -1.8f) + Math.Abs(i - mid) * -0.025f + (hot ? 0.32f : 0), -7f + (hot ? 0.4f : 0) + i * 0.002f);
-                return new Transform3D(cam.Basis * new Basis(Vector3.Right, Mathf.Pi / 2) * new Basis(Vector3.Up, a) * HandScale, cam.Transform * InHandFrame(local));
+                return new Transform3D(cam.Basis * new Basis(Vector3.Right, Mathf.Pi / 2) * new Basis(Vector3.Up, a) * HandScale * Basis.FromScale(Vector3.One * size), cam.Transform * InHandFrame(local));
             }
             if (Phone)   // D1: the rival's hand is a thin fanned strip along the top edge of the screen, like yours at the bottom
             {
@@ -754,7 +809,7 @@ void fragment() {
             MaterialOverride = v.BackMat = new StandardMaterial3D { AlbedoTexture = backs[Side(v.Card.Owner)], Roughness = 0.5f, DisableFog = true, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic },
         });
         v.ShineMat = Shade(ShineShader, ("t", -1f));
-        v.Root.AddChild(new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0052f, 0), MaterialOverride = v.ShineMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        v.Root.AddChild(v.ShineQuad = new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0052f, 0), MaterialOverride = v.ShineMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false });
         var auraSize = new Vector2(CW + 0.4f, CH + 0.4f);
         v.Aura = new MeshInstance3D
         {
@@ -784,7 +839,9 @@ void fragment() {
 
     // Never under 50%: a Retina Mac is already at ~49% (the 1100 px cap), and the perf rung's 0.7 on top took it to ~34%,
     // which FSR blew up into a blurry screen (Mac LAN player, 2026-11-28).
-    float Scale3D => Math.Max(0.5f, Math.Min(0.77f, 1100f / Math.Max(1, GetWindow().Size.Y)) * (perfLevel >= 2 ? 0.7f : 1f));
+    // Phone: no 70% rung. Your hand is 3D cards in front of the camera, so the cut blurred the hand, the field and the
+    // piles while the 2D card info stayed sharp (S23 2.6.5 test: hazy after a hot hour, rung 2); the smaller shadow map stays.
+    float Scale3D => Math.Max(0.5f, Math.Min(0.77f, 1100f / Math.Max(1, GetWindow().Size.Y)) * (perfLevel >= 2 && !Phone ? 0.7f : 1f));
 
     // Old GPUs: when most frames in a 3 s window miss ~48 FPS, drop one rung and keep it for the rest of the session.
     // Every rung keeps every element of the look (shadows, glow, lamps, particles all stay): 1: MSAA 4x -> FXAA,
@@ -829,6 +886,7 @@ void fragment() {
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (thinking) Ai.Probe?.Frame(delta * 1000);
         if (cam == null || matView) return;
         if (vsView != null) { VsAnimate(); return; }
         PerfWatch();
@@ -845,7 +903,6 @@ void fragment() {
         EmReceive();
         Hover();
         UpdateActionChip();
-        UpdateDeckCounts();
         float t = (float)Time.GetTicksMsec() / 1000f;
         for (int i = 0; i < crystals.Count; i++)
         {
@@ -857,10 +914,18 @@ void fragment() {
     static readonly Vector3[] CardCorners = { new(-CW / 2, 0, -CH / 2), new(CW / 2, 0, -CH / 2), new(CW / 2, 0, CH / 2), new(-CW / 2, 0, CH / 2) };
     readonly Vector2[] hoverPoly = new Vector2[4];
 
+    double hoverTouch = TouchInput.LastTouch;   // the touch the hover was last picked for (the START DUEL tap doesn't count)
+
     void Hover()
     {
         var m = GetViewport().GetMousePosition();
         if (dragUid >= 0) { FollowDrag(); return; }   // a hand card is being dragged (DuelField.Drag.cs): it keeps the hover
+        // Touch: the pointer stays where the last finger lifted. Picking from it every frame selected whatever card slid under
+        // that spot (cards dealt under the START DUEL tap, draws, summons, the hand closing up) and the card info swapped by
+        // itself (2026-12-17 Android reports: a card selected at duel start, the info flickering between monsters).
+        // Pick again only for a new touch, or while a finger is down.
+        if (TouchInput.FingerOnly && !TouchInput.Down && TouchInput.LastTouch == hoverTouch) return;
+        hoverTouch = TouchInput.LastTouch;
         if (OverTouchBar(m)) return;
         if (Phone && drawerIn && detail.GetGlobalRect().HasPoint(m)) return;   // a finger on the open card info (scrolling it) keeps it
         int best = -1;
@@ -1164,6 +1229,7 @@ void fragment() {
                     thinking = true;
                     try { cmd = p.Player != Me ? (Lan.On ? await Remote() : await Task.Run(() => cpu.Decide(D))) : Bot(p); }
                     finally { thinking = false; }
+                    if (Ai.Probe != null && cpu.ProbeRoot) Ai.Probe.AppendCsv(ProjectSettings.GlobalizePath("user://ai_probe.csv"));
                     // demo bot (`--autoplay`, recordings): your real window opens, then the bot's answer goes in
                     if (p.Player == Me && p.Kind is Ask.Respond or Ask.YesNo or Ask.Choose or Ask.Pick)
                     {
@@ -1188,6 +1254,7 @@ void fragment() {
                 steps.Add(Snap(null));
             }
             int w = Side(D.Winner);
+            if (Watch == null && !Lan.On) Session.GauntletResult(w == 0, D.P(Me).Lp);
             if (selftest) GD.Print($"selftest: duel over, winner {w} ({D.EndReason}), turn {D.Turn}, {D.Log.Count} commands");
             if (Lan.On) lanOver = true;   // a hang-up after the last command no longer matters
             if (chainTabs != null) chainTabs.Visible = false;   // response ON/AUTO/OFF means nothing now (it sat over the finishes)
@@ -1565,7 +1632,7 @@ void fragment() {
                         DirectHit(side);
                         if (s.HitLp < 0) return;
                         int hit = 1 - side;
-                        LpHit(hit, shownLp[hit], s.HitLp);
+                        LpHit(hit, shownLp[hit], s.HitLp, direct: true);
                         shownLp[hit] = lpAhead[hit] = s.HitLp;
                         if (hit == 0) Vignette(FxRed, 0.8);
                         if (s.HitLp <= 2000) Escalate(2);

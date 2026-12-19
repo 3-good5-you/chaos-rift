@@ -234,9 +234,9 @@ public static partial class Scripts
         Spell("Magic-Arm Shield", async x =>
         {
             var t = await x.Pick(x.Targetable(x.OppMonsters().FaceUp().Where(m => m != x.D.Attacker)), "Take control of which monster?");
-            if (t == null || !await x.D.TakeControl(t, x.Me)) return;
+            if (t == null || !await x.D.Borrow(t, x.Me, x.Self)) return;
             x.D.AttackTarget = t;
-            x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid() && t.Controller != t.Owner) await x.D.TakeControl(t, t.Owner); });
+            x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid()) await x.D.GiveBack(t, x.Self); });
         }, x => AttackOnMe(x) && x.OppMonsters().FaceUp().Any(m => m != x.D.Attacker) && x.D.FreeMonsterZones(x.Me) > 0);
         S("Ultimate Offering").Marker = true; // Duel.CanNormalSummon / NormalSummon
         Spell("Soul Release", async x =>
@@ -616,10 +616,10 @@ public static partial class Scripts
         Weakener(Flip("Electromagnetic Bagworm", async x =>
         {
             var t = await x.Pick(x.Targetable(x.OppMonsters().Where(m => m.FaceUp && x.IsRace(m, "Machine"))), "Take control of which Machine?");
-            if (t == null || !await x.D.TakeControl(t, x.Me)) return;
+            if (t == null || !await x.D.Borrow(t, x.Me, x.Self)) return;
             int me = x.Me;
             int next = x.D.TurnPlayer == me ? x.D.Turn + 2 : x.D.Turn + 1;
-            x.D.Later(next, Phase.End, async () => { if (t.Valid() && t.Controller != t.Owner) await x.D.TakeControl(t, t.Owner); });
+            x.D.Later(next, Phase.End, async () => { if (t.Valid()) await x.D.GiveBack(t, x.Self); });
         }));
         Weakener(Flip("Rigras Leever", async x =>
         {

@@ -93,8 +93,8 @@ public static partial class Scripts
             var t = x.T0;
             if (t == null || !t.Valid() || t.Controller != x.Opp) return;
             if (x.Classic && await GardnaBlocks(x, t)) return;
-            if (await x.D.TakeControl(t, x.Me))
-                x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid() && t.Controller == x.Me) await x.D.TakeControl(t, t.Owner); });
+            if (await x.D.Borrow(t, x.Me, x.Self))
+                x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid()) await x.D.GiveBack(t, x.Self); });
         }, x => x.Targetable(x.OppMonsters()).Any() && x.D.FreeMonsterZones(x.Me) > 0,
         async x => await x.Target(x.OppMonsters(), "Take control of which monster?"));
 

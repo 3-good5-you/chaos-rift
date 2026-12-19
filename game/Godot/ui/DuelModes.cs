@@ -43,7 +43,7 @@ public partial class DuelModes : RiftMenu
             Hook(l, i);
             l.MouseDefaultCursorShape = m.Ready ? CursorShape.PointingHand : CursorShape.Arrow;
             names.Add(l);
-            y += TouchInput.Phone ? 74 : 92;   // phone: nine rows fit (PhoneHeight)
+            y += Math.Min(92, H * 0.78f / Items.Length);
         }
         float x = W * 0.58f, w = W - x - 80;
         title = Put(this, "", Title, 60, Silver, new Vector2(x, H * 0.28f), new Vector2(w, 80));
@@ -59,7 +59,10 @@ public partial class DuelModes : RiftMenu
     static string Extra(Modes.Info m) => m.Mode switch
     {
         GameMode.Limited => Lang.Tr("TODAY:  ") + Lang.Tr(Modes.Today(DateTime.Today).Name) + "\n" + Lang.Duel(Modes.Today(DateTime.Today).Text),
-        GameMode.Gauntlet => Lang.Tr("8 FLOORS  ·  EVERY FLOOR PAYS MORE"),
+        // a run you left waits: say so, with where you stand (2.6.5)
+        GameMode.Gauntlet => Session.Profile.Gauntlet is { Over: false } g
+            ? Lang.Tr("CONTINUE") + "  ·  " + Lang.F("Floor {0} of {1}   ·   your LP {2:N0}", g.Index + 1, g.Order.Length, g.Lp)
+            : Lang.Tr("8 FLOORS  ·  EVERY FLOOR PAYS MORE"),
         _ => "",
     };
 
@@ -101,8 +104,12 @@ public partial class DuelModes : RiftMenu
             case GameMode.Legend:
             case GameMode.Chaos:
                 Transition.Go(this, "res://ui/RivalSelect.tscn"); break;
+            case GameMode.RivalDecks:
+                Transition.Go(this, "res://ui/RivalDecks.tscn"); break;
             case GameMode.Gauntlet:
-                Session.Run = Gauntlet.Climb(Tournament.Roster, Session.Rng);
+                // A run you left (quit, crash) carries on from its floor and LP; a new one is saved from the start (2.6.5).
+                Session.Run = Session.Profile.Gauntlet is { Over: false } left ? left : Session.Profile.Gauntlet = Gauntlet.Climb(Tournament.Roster, Session.Rng);
+                Session.Save();
                 Session.Match = false;
                 Transition.Go(this, "res://ui/Gauntlet.tscn"); break;
             case GameMode.Limited:

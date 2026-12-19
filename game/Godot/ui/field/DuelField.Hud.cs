@@ -220,7 +220,8 @@ void fragment() { float r = length((UV - 0.5) * vec2(1.6, 1.0)); COLOR = vec4(co
         detailDesc.Text = DetailText(c);
         // Monster stats take three lines; spells/traps move the rule and text up. The panel fits its content.
         float y = TextY;
-        float statsEnd = d.IsMonster ? y + 132 : y + 74;
+        // a Trap that is a monster now (Metal Reflect Slime) shows monster stats: room for them too (2026-12-17 report: its text sat on ATK/DEF)
+        float statsEnd = (c.AsMonster ?? d).IsMonster ? y + 132 : y + 74;
         if (Phone) statsEnd = Math.Max(statsEnd, ArtBottom);   // the picture is beside the text
         float ruleY = statsEnd + BorrowRows(c, statsEnd - 2);
         detailRule.Position = new Vector2(20, ruleY);
@@ -325,9 +326,9 @@ void fragment() { vec3 c = mix(col.rgb * 0.7, col.rgb * 1.25, UV.x) + vec3(0.25)
         if (!anim) lpTrail[side].Size = new Vector2(w, 12);
     }
 
-    void LpHit(int side, int from, int to)
+    void LpHit(int side, int from, int to, bool direct = false)
     {
-        Cue(to > from ? "lp_up" : side == 0 ? "lp_down_you" : "lp_down_them");
+        Cue(to > from ? "lp_up" : side == 0 ? (direct ? "lp_down_you_direct" : "lp_down_you") : "lp_down_them");
         float w = BarW * Math.Clamp(to / 8000f, 0f, 1f);
         var tw = CreateTween();
         tw.TweenMethod(Callable.From<int>(x => lpText[side].Text = x.ToString()), from, to, 0.7).SetDelay(0.1);

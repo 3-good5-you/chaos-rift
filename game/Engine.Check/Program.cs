@@ -15,6 +15,8 @@ static class Program
     static int Main(string[] args)
     {
         Ai.Threads = int.Parse(Environment.GetEnvironmentVariable("AI_THREADS") ?? "1");   // checks and leagues play many duels at once
+        if (Environment.GetEnvironmentVariable("AI_PROBE") == "1") Ai.Probe = new();   // PLAN_AI_SEER_PERF.md T0.1
+        if (args.Length >= 2 && args[0] == "seergolden") return Golden.Run(args);
         if (Environment.GetEnvironmentVariable("JUDGE_LOG") == "1") Ai.Overruled = m => { lock (Console.Out) Console.WriteLine("  " + m); };
         if (args.Length == 2 && args[0] == "one")
         {
@@ -32,6 +34,7 @@ static class Program
         if (args.Length >= 1 && args[0] == "scenarios") { RemasteredChecks(); OpeningDrawCheck(); ScHelpers.SelfCheck(Check); Scenarios.Run(Check); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
         if (args.Length >= 1 && args[0] == "godduels") return GodDuels.Run(args.Length > 1 ? int.Parse(args[1]) : 50, args.Contains("seer"));
         if (args.Length >= 1 && args[0] == "puzzles") { PuzzleChecks(); return 0; }
+        if (args.Length >= 1 && args[0] == "ctxtargets") { CtxTargetChecks(); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
         if (args.Length >= 1 && args[0] == "menus") { MenuChecks(); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
         if (args.Length >= 1 && args[0] == "draft") { DraftChecks(args.Length > 1 ? int.Parse(args[1]) : 300); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
         if (args.Length >= 2 && args[0] == "cpucheck") return GroupTest.Cpu(args[1], args.Length > 2 ? int.Parse(args[2]) : 2);
@@ -77,6 +80,8 @@ static class Program
         if (args.Length >= 1 && args[0] == "rivals") { League.Rivals(args.Length > 1 ? int.Parse(args[1]) : 200, args.Length > 2 ? args[2] : "Plus"); return 0; }
         if (args.Length >= 1 && args[0] == "ladder") { League.Ladder(args.Length > 1 ? int.Parse(args[1]) : 300); return 0; }
         if (args.Length >= 1 && args[0] == "sidetest") { League.SideTest(args.Length > 1 ? int.Parse(args[1]) : 600); return 0; }
+        if (args.Length >= 1 && args[0] == "battleab") { League.BattleAb(args.Length > 1 ? int.Parse(args[1]) : 400, args.Contains("seer"), args.Skip(2).FirstOrDefault(x => x != "seer") ?? ""); return 0; }
+        if (args.Length >= 1 && args[0] == "battlehabits") { League.BattleHabits(args.Length > 1 ? int.Parse(args[1]) : 40, args.Length > 2 ? int.Parse(args[2]) : 0, args.Length > 3 ? args[3] : "", args.Length > 4 ? args[4] : ""); return 0; }
         if (args.Length >= 1 && args[0] == "passive") { League.Passive(args.Length > 1 ? int.Parse(args[1]) : 40, args.Length > 2 ? args[2] : null); return 0; }
         if (args.Length >= 1 && args[0] == "idle") { League.Idle(args.Length > 1 ? int.Parse(args[1]) : 400, args.Length > 2 ? args[2] : "Plus"); return 0; }
         if (args.Length >= 1 && args[0] == "seerbench") { League.SeerBench(); return 0; }
@@ -118,6 +123,7 @@ static class Program
         RemasteredChecks();
         TournamentChecks();
         DiceChecks();
+        CtxTargetChecks();
         OpeningDrawCheck();
         Scenarios.Run(Check);
         {
@@ -152,6 +158,39 @@ static class Program
         cs.Main[1].AddRange(Enumerable.Repeat(db0.Named("Crush Card").Idx, 3).Concat(Enumerable.Repeat(db0.Named("Mystical Elf").Idx, 37)));
         var cd = new Duel(cs);
         Check(cd.P(0).Hand.Count == 5 && cd.P(0).Grave.Count == 0, $"Crush Card in the opening hand leaves the opening draw alone (hand {cd.P(0).Hand.Count}, GY {cd.P(0).Grave.Count})");
+    }
+
+    /// Ctx.T, the targets chosen at activation, is made on first use (PLAN_AI_SEER_PERF.md T-CtxTargets: ~89 million Ctx per
+    /// look-ahead workload, almost none read it). Pins the lazy list: none at creation, one list on first read, the same list
+    /// after, edits visible through T and T0, the collection initializer the AI uses, and a real targeting card end to end.
+    static void CtxTargetChecks()
+    {
+        var lazy = typeof(Ctx).GetField("t", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        bool Unmade(Ctx x) => lazy != null && lazy.GetValue(x) == null;
+        var d = new Duel(Bots.RandomSetup(new Rng(5), chaos: false));
+        var card = d.P(0).Deck[0];
+        var x = new Ctx { D = d, Self = card };
+        Check(Unmade(x), "Ctx.T: a new Ctx holds no target list until T is read");
+        Check(Unmade(d.X(card)), "Ctx.T: Duel.X builds its Ctx without a target list");
+        var t1 = x.T;
+        Check(t1 != null && t1.Count == 0 && !Unmade(x), "Ctx.T: the first read makes an empty list");
+        Check(ReferenceEquals(t1, x.T) && ReferenceEquals(x.T, x.T), "Ctx.T: every later read returns the same list");
+        Check(x.T0 == null, "Ctx.T: T0 is null while no target is chosen");
+        x.T.Add(card);
+        Check(x.T.Count == 1 && x.T[0] == card && x.T0 == card && ReferenceEquals(t1, x.T), "Ctx.T: a target added through T stays visible through T and T0");
+        var y = d.X(card);
+        Check(y.T.Count == 0 && !ReferenceEquals(y.T, x.T), "Ctx.T: each Ctx has its own list");
+        var init = new Ctx { T = { card } };   // Ai.cs: new Ctx { T = { m } }
+        Check(init.T.Count == 1 && init.T0 == card, "Ctx.T: the collection initializer fills the list");
+        // A real targeting card keeps its target in its chain link's Ctx from activation to resolution.
+        var s = new Scenarios.Sc(new[] { "Change of Heart" }, new[] { "Neo the Magic Swordsman" });
+        s.EndTurn();
+        s.Do(Act.Summon).PassAll().EndTurn();
+        var seen = new List<string>();   // the link's targets each time an event names Change of Heart's chain link
+        s.D.OnEvent += e => { if (e.Link is { Card.Name: "Change of Heart" } l) seen.Add(string.Join(",", l.X.T.Select(c => c.Name))); };
+        s.Do(Act.Activate, "Change of Heart").Pick("Neo the Magic Swordsman").PassAll();
+        Check(seen.Count > 0 && seen.All(v => v == "Neo the Magic Swordsman"), $"Ctx.T: Change of Heart's chain link holds its chosen target ({string.Join(" | ", seen)})");
+        Check(s.Mon(0, "Neo the Magic Swordsman") != null, "Ctx.T: Change of Heart resolves on the target in its Ctx");
     }
 
     /// Die rolls: 1-6, every face shows up, and each roll raises a Die event carrying the result and source.
@@ -201,6 +240,16 @@ static class Program
         old["Profile"]!.AsObject().Remove("Told");
         var o2 = SaveData.FromJson(old.ToJsonString()).Profile;
         Check(o2.Told.Contains("first_blood") && o2.Told.Contains("duelist") == false, "achievement: an old save tells done ones quietly");
+        // Gauntlet run saved mid-climb (2.6.5): same floors, floor and LP come back; a finished run isn't saved.
+        var gs = new SaveData.State(); var run = gs.Profile.Gauntlet = Gauntlet.Climb(Tournament.Roster, new Rng(7)); run.Record(true, 5100); run.Record(true, 2300);
+        var gb = SaveData.FromJson(SaveData.ToJson(gs)).Profile.Gauntlet;
+        Check(gb is { Index: 2, Lp: 2300 } && gb.Order.SequenceEqual(run.Order), "gauntlet: an unfinished run survives the save");
+        Check(SaveData.FromJson(SaveData.ToJson(s)).Profile.Gauntlet == null, "gauntlet: no run, none loaded");
+        run.Record(false, 0);
+        Check(SaveData.FromJson(SaveData.ToJson(gs)).Profile.Gauntlet == null, "gauntlet: a lost run isn't saved");
+        var bad = System.Text.Json.Nodes.JsonNode.Parse(SaveData.ToJson(new SaveData.State { Profile = { Gauntlet = Gauntlet.Climb(Tournament.Roster, new Rng(7)) } }))!;
+        bad["Profile"]!["Gauntlet"]!["Decks"]![0] = "nobody/x_lv9";
+        Check(SaveData.FromJson(bad.ToJsonString()).Profile.Gauntlet == null, "gauntlet: a run with an unknown deck is dropped");
     }
 
     /// The hand-built EXPERT decks: 40 cards, legal under the 2004 list, every Fusion has its materials, effects scripted.
@@ -240,6 +289,17 @@ static class Program
             var d1 = new Duel(c1); var d2 = new Duel(c2); var b1 = new Rng(5); var b2 = new Rng(5);
             for (int k = 0; k < 400 && !d1.Over; k++) { d1.Submit(Bots.Decide(d1, b1)); d2.Submit(Bots.Decide(d2, b2)); }
             Check(d1.StateHash() == d2.StateHash(), "chaos duels are deterministic (LAN-safe)"); }
+          { // RIVAL DECKS: every rival deck has a name of its own, a cover that is in it, and a legal size
+            var rd = CardDb.Shared.RivalDecks;
+            var keys = CardDb.Shared.RemasteredDeckNames().Where(k => k.Contains("/x_") && !k.StartsWith("god/") && !k.EndsWith("/x_starter")).ToHashSet();
+            Check(rd.Select(d => d.Key).ToHashSet().SetEquals(keys) && rd.Count == keys.Count, $"RIVAL DECKS lists every rival deck ({rd.Count} of {keys.Count})");
+            Check(rd.Select(d => d.Name).Distinct().Count() == rd.Count, "RIVAL DECKS: no two decks share a name");
+            foreach (var d in rd)
+            {
+                var (rm, rx) = CardDb.Shared.Deck(d.Key);
+                Check(rm.Count is >= DeckRules.MinMain and <= DeckRules.MaxMain && rm.Concat(rx).Contains(d.Cover), $"RIVAL DECKS {d.Key}: {rm.Count} cards, cover in the deck");
+            }
+            Check(Tournament.Roster.All(t => rd.Any(d => d.Rival == t.Key)), "RIVAL DECKS: every duelist has decks"); }
           PuzzleChecks();
           Check(Modes.LimitedRules.All(r => r.Lp > 0) && Modes.Today(new DateTime(2026, 11, 8)) != null, "limited rule of the day"); }
         { var t1 = new Tournament(new Rng(7)); t1.PlayOthers(); t1.Record(false); Check(t1.Place == 3, "out in the quarterfinal = place 3");
@@ -600,9 +660,9 @@ static class Program
         SaveData.Write(path, s);
         Check(SaveData.Read(path, out broken) is { } back && !broken && SaveData.ToJson(back) == json && !File.Exists(path + ".tmp"), "save: write + read file");
         File.WriteAllText(path, json[..(json.Length / 2)]);
-        Check(SaveData.Read(path, out broken) == null && broken && File.Exists(path + ".bad"), "save: broken file kept as .bad, starts fresh");
+        Check(SaveData.Read(path, out broken) == null && broken && Bad() == 1, "save: broken file kept as .bad-<time>, starts fresh");
         File.WriteAllText(path, json.Replace("\"Version\": 1", "\"Version\": 9"));
-        Check(SaveData.Read(path, out broken) == null && broken, "save: unknown version rejected");
+        Check(SaveData.Read(path, out broken) == null && broken && Bad() == 2, "save: unknown version rejected (kept too, the first .bad not overwritten)");
 
         // Signed + scrambled (2026-11-18): unreadable on disk, a hand edit is refused, the last good save takes over.
         foreach (var f in Directory.GetFiles(dir)) File.Delete(f);
@@ -621,7 +681,18 @@ static class Program
         Check(refused, "save: a readable (hand-made) file can't be imported");
         SaveData.Write(path, s);
         File.WriteAllText(path, flipped);
-        Check(SaveData.Read(path, out broken) is { } bak && broken && SaveData.ToJson(bak) == json && File.Exists(path + ".bad"), "save: an edited save falls back to the last good one (.bak)");
+        Check(SaveData.Read(path, out broken) is { } bak && broken && SaveData.ToJson(bak) == json && Bad() > 0, "save: an edited save falls back to the last good one (.bak)");
+        // 2026-12-17 audit: a damaged save.json must not be rotated over the good .bak by the next save.
+        foreach (var f in Directory.GetFiles(dir)) File.Delete(f);
+        SaveData.Write(path, s); SaveData.Write(path, s);
+        File.WriteAllText(path, packed[..(packed.Length / 2)]);   // torn by something outside the game
+        SaveData.Write(path, s);
+        Check(SaveData.Read(path + ".bak", out broken) is { } keptBak && !broken && SaveData.ToJson(keptBak) == json, "save: a damaged save.json doesn't overwrite the good .bak");
+        // a save another program holds (antivirus, sync tool): nothing loaded, the caller is told not to write over it
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            Check(SaveData.Read(path, out broken, out bool locked) == null && locked && !broken && Bad() == 0, "save: a locked save is reported locked, not broken");
+        Check(SaveData.Read(path, out broken, out bool unlocked) is { } again && !broken && !unlocked && SaveData.ToJson(again) == json, "save: once free it loads");
+        int Bad() => Directory.GetFiles(dir, "save.json.bad-*").Length;
         string WriteTo(string name, string text) { var p = Path.Combine(dir, name); File.WriteAllText(p, text); return p; }
     }
 

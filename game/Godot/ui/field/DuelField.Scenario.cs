@@ -6,6 +6,9 @@ namespace PoC.Game.UI;
 /// Fixed duels that stop at one moment, for screenshots and manual checks (`--scenario=NAME`):
 /// respondgy — the same after Kaiba's Dark Hole: both Graveyards hold cards (look at them from the chain prompt).
 /// respond — Kaiba summons Gemini Elf into your set Trap Hole: the chain prompt.
+/// bighand — 8 cards in your hand (three Pot of Greed): the hand layout at its widest.
+/// slime   — Metal Reflect Slime summoned as a monster (add --point=Metal Reflect Slime): its card panel.
+/// veil / veilcpu — your MST on Kaiba's White Veil (add --pick=White Veil) / his MST on yours: the leave-field 3000 LP.
 /// aim     — two set Mirror Force + Dust Tornado; Kaiba's MST targets the second Mirror Force: the TARGET marker.
 /// search  — Sangan is destroyed in battle: its deck search.
 /// boost   — Feral Imp with Sword of Dark Destruction (ATK up, DEF down), Celtic Guardian with Axe of
@@ -41,6 +44,10 @@ public partial class DuelField
         {
             case "respondgy": you = new[] { "Mystical Elf", "Trap Hole", "Silver Fang", "Battle Ox", "Celtic Guardian" }; them = new[] { "Dark Hole", "Gemini Elf" }; break;   // 2026-12-04: both GYs open from the chain prompt
             case "respond": you = new[] { "Trap Hole", "Mystical Elf", "Silver Fang", "Battle Ox", "Celtic Guardian" }; them = new[] { "Gemini Elf" }; break;
+            case "bighand": you = new[] { "Pot of Greed", "Pot of Greed", "Pot of Greed", "Mystical Elf", "Silver Fang", "Battle Ox", "Feral Imp", "Celtic Guardian", "Gemini Elf", "Dark Magician", "Kuriboh" }; them = new[] { "Mystical Elf" }; break;   // 2026-12-17: an 8-card hand (tablet layout)
+            case "slime": you = new[] { "Metal Reflect Slime", "Mystical Elf", "Silver Fang", "Feral Imp", "Battle Ox" }; them = new[] { "Mystical Elf" }; break;   // 2026-12-17: the Trap as a monster in the card panel (--point=Metal Reflect Slime)
+            case "veil": you = new[] { "Mystical Space Typhoon", "Mystical Elf", "Silver Fang", "Feral Imp", "Mystical Elf" }; them = new[] { "Celtic Guardian", "White Veil" }; break;   // 2026-12-17: your MST on Kaiba's White Veil (--pick=White Veil)
+            case "veilcpu": you = new[] { "Gemini Elf", "White Veil", "Mystical Elf", "Silver Fang", "Feral Imp" }; them = new[] { "Mystical Space Typhoon" }; break;   // 2026-12-17: Kaiba's MST on your White Veil
             case "aim": you = new[] { "Mirror Force", "Mirror Force", "Dust Tornado", "Mystical Elf", "Silver Fang" }; them = new[] { "Mystical Space Typhoon" }; break;
             case "barrel": you = new[] { "Mystical Elf", "Silver Fang", "Barrel Dragon", "Battle Ox", "Celtic Guardian" }; them = new[] { "Gemini Elf" }; break;
             case "timewizard": you = new[] { "Time Wizard", "Mystical Elf", "Silver Fang", "Battle Ox", "Celtic Guardian" }; them = new[] { "Gemini Elf" }; break;
@@ -110,6 +117,26 @@ public partial class DuelField
             case "respond":
                 Do(Is(Act.SetSpell, "Trap Hole")); Do(Is(Act.EndTurn));
                 Do(Is(Act.Summon, "Gemini Elf"));               // stops at your chain prompt
+                break;
+            case "bighand":   // Pot of Greed three times on turn 1: 8 cards in your hand
+                for (int k = 0; k < 3; k++) { Do(Is(Act.Activate, "Pot of Greed")); while (D.Pending is { Kind: Ask.Respond } br) D.Submit(new Command(br.Player, new[] { br.Options.Count - 1 })); }
+                break;
+            case "slime":   // Metal Reflect Slime summoned as a monster: its panel shows ATK/DEF and its text apart
+                Do(Is(Act.SetSpell, "Metal Reflect Slime")); Do(Is(Act.EndTurn)); Do(Is(Act.EndTurn));
+                Do(Is(Act.Activate, "Metal Reflect Slime"));
+                while (D.Pending is { Kind: Ask.Pick or Ask.Respond or Ask.Position } sr) D.Submit(new Command(sr.Player, sr.Kind == Ask.Respond ? new[] { sr.Options.Count - 1 } : new[] { 0 }));
+                break;
+            case "veil":   // your MST on Kaiba's White Veil plays live (3000 LP when it leaves)
+                Do(Is(Act.EndTurn));
+                Do(Is(Act.Summon, "Celtic Guardian")); Do(Is(Act.Activate, "White Veil"));
+                while (D.Pending is { Kind: Ask.Pick or Ask.Respond or Ask.Position } vr) D.Submit(new Command(vr.Player, vr.Kind == Ask.Respond ? new[] { vr.Options.Count - 1 } : new[] { 0 }));
+                Do(Is(Act.EndTurn));
+                liveMove = Is(Act.Activate, "Mystical Space Typhoon");
+                break;
+            case "veilcpu":   // Kaiba's turn plays live (he should MST your White Veil)
+                Do(Is(Act.Summon, "Gemini Elf")); Do(Is(Act.Activate, "White Veil"));
+                while (D.Pending is { Kind: Ask.Pick or Ask.Respond or Ask.Position } vc) D.Submit(new Command(vc.Player, vc.Kind == Ask.Respond ? new[] { vc.Options.Count - 1 } : new[] { 0 }));
+                liveMove = Is(Act.EndTurn);
                 break;
             case "aim":
                 Do(Is(Act.SetSpell, "Mirror Force")); Do(Is(Act.SetSpell, "Mirror Force")); Do(Is(Act.SetSpell, "Dust Tornado")); Do(Is(Act.EndTurn));

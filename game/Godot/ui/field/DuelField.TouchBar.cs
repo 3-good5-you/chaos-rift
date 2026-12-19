@@ -6,7 +6,7 @@ namespace PoC.Game.UI;
 /// Touch (Android, 2026-12-06; D2 2026-12-10 round 3): a tapped card shows one picture tile per thing it can do, the card
 /// drawn as the action leaves it: face-up upright = summon, face-down sideways = set, face-up in a gold glow with a spark
 /// = an effect (numbered when there are several), plus a ✕ tile to change your mind. A small caption under each says it
-/// in words. The default (first) tile is gold-edged; tapping the card again does it. A pile with actions gets ACTIONS +
+/// in words. The default (first) tile is gold-edged; only a tile plays (no second tap on the card, 2.6.4). A pile with actions gets ACTIONS +
 /// VIEW ALL tiles. The row sits above a hand card, beside a card on the table, never over the card info drawer.
 public partial class DuelField
 {
@@ -50,7 +50,7 @@ public partial class DuelField
     void DismissBar(int uid)
     {
         if (dropUid == uid) { EndDrop(false); return; }
-        barDismissed = uid; touchPick = -1;
+        barDismissed = uid;
         Sfx("SE_DUEL_CANCEL");
     }
 

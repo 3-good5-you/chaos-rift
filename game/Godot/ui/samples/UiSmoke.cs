@@ -67,6 +67,14 @@ public partial class UiSmoke : Node
 
     async Task Run()
     {
+        if (OS.GetCmdlineUserArgs().Contains("--lanpick")) { await LanPick(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--rivaldecks")) { await Go("res://ui/MainMenu.tscn"); await RivalDecksRun(); return; }   // only that mode
+        if (!OS.GetCmdlineUserArgs().Contains("--duels")) await Collection();   // `--duels`: the DUEL part only
+        await Duels();
+    }
+
+    async Task Collection()
+    {
         Profile P = Session.Profile;
         // ---- Your Decks
         await Go("res://ui/DeckSelect.tscn");
@@ -161,11 +169,26 @@ public partial class UiSmoke : Node
         Check(Settings.Speed == (sp + 1) % Settings.Speeds.Length, "speed word sets the duel speed");
         await Tap(Settings.Speeds[sp].Name);
         await Tap("FRAME"); await Shot("5_options_frames");
+    }
+
+    async Task Duels()
+    {
         // ---- Duel modes
         if (!Session.Decks.Any(d => DeckRules.IsLegal(d, Session.Profile))) { Session.Decks.Add(DeckRules.GrantStarter(Session.Profile, 0)); Session.Save(); }   // sandbox only
         await Go("res://ui/DuelModes.tscn");
+        // A run left mid-climb comes back after a restart (2.6.5): same floors, floor 2, its LP.
+        Session.Profile.Gauntlet = null;
         await Tap("GAUNTLET"); await Wait(1.2);
-        Check(Scene is GauntletScreen && Session.Run is { Order.Length: 8 }, "GAUNTLET opens the eight floors");
+        var left = Session.Run!;
+        left.Record(true, 4100); Session.Save();
+        Session.Run = null; Session.Load();
+        await Go("res://ui/DuelModes.tscn");
+        await Tap("GAUNTLET"); await Wait(1.2);
+        Check(Session.Run is { Index: 1, Lp: 4100 } r2 && r2.Order.SequenceEqual(left.Order) && Labels().Any(l => l.Text.Contains("4,100") || l.Text.Contains("4100")), "GAUNTLET carries on a run left after a restart");
+        Session.Profile.Gauntlet = null; Session.Save();
+        await Go("res://ui/DuelModes.tscn");
+        await Tap("GAUNTLET"); await Wait(1.2);
+        Check(Scene is GauntletScreen && Session.Run is { Order.Length: 8, Index: 0 }, "GAUNTLET opens the eight floors");
         await Shot("7a_gauntlet");
         await Tap("DUEL"); await Wait(1.2);
         Check(Scene is DuelSetup && Session.Run != null && Labels().Any(l => l.Text == "GAUNTLET"), "floor 1 DUEL opens setup");
@@ -173,8 +196,11 @@ public partial class UiSmoke : Node
         Check(Scene is DuelField, "gauntlet START goes to the field (rock-paper-scissors)");
         await Go("res://ui/DuelModes.tscn");
         Check(Session.Run == null, "back at the modes, the run is cleared");
+        await RivalDecksRun();
+        await Go("res://ui/DuelModes.tscn");
         await Tap("LEGEND"); await Wait(1.2);
         await Tap("KAIBA"); await Wait(1.2);
+        if (Scene is RivalSelect) { await Tap("NEXT"); await Wait(1.2); }   // since 2.6 the first tap only picks the rival
         Check(Scene is DuelSetup && Session.Pick.Level == 7 && Session.Pick.DeckKey == "kaiba/x_lv7", "LEGEND: Kaiba at level 7 with his strongest deck");
         await Go("res://ui/DuelModes.tscn");
         await Tap("PACK DUEL"); await Wait(1.5);
@@ -236,5 +262,69 @@ public partial class UiSmoke : Node
         await Wait(5);
         await Shot("6_menu");
         Check(Scene is MainMenu, "back at the main menu");
+    }
+
+    /// RIVAL DECKS (2026-12-19): deck, rival, match, the field with both decks; the wins pay as a regular match.
+    async Task RivalDecksRun()
+    {
+        var P = Session.Profile;
+        int saved = Session.Decks.Count;
+        await Go("res://ui/DuelModes.tscn");
+        await Tap("RIVAL DECKS"); await Wait(1.2);
+        Check(Scene is RivalDecks && Session.Mode == GameMode.RivalDecks, "RIVAL DECKS opens its screen");
+        await Tap("KAIBA"); await Tap("FLUTE OF SUMMONING");
+        await Shot("12_rivaldecks_1");
+        await Tap("NEXT");
+        await Tap("WEEVIL");
+        // a switch's tap area is a sibling laid over its word
+        var word = Labels().Last(l => l.Text == "MATCH" && l.IsVisibleInTree());
+        Click(Clickables().Last(c => c.GetParent() == word.GetParent() && c.Position.X == word.Position.X)); await Wait(0.3);
+        await Shot("13_rivaldecks_2");
+        int lv = Session.RandomLevel;
+        Check(Labels().Any(l => l.Text.EndsWith($"LEVEL {lv}")), $"step 2 shows your average rival level ({lv})");
+        await Tap("START DUEL"); await Wait(2.5);
+        var (km, _) = CardDb.Shared.Deck("kaiba/x_lv7");
+        Check(Scene is DuelField && Session.ModeDeck is { Name: "Flute of Summoning" } md && md.Main.Order().SequenceEqual(DeckRules.ForCpu(km).Order()), "you play the chosen deck");
+        Check(Session.Rival.File == "weevil" && Session.Pick.Rival == "weevil" && Session.Pick.Level == lv && Session.Match && Session.MatchDeck != null, $"Weevil plays at your average level, in a match ({Session.Pick})");
+        string Owned() => string.Join(",", P.Owned.Where(o => o.Value > 0).OrderBy(o => o.Key).Select(o => $"{o.Key}x{o.Value}"));
+        string Ladder() => string.Join(",", P.Rivals.OrderBy(o => o.Key).Select(o => $"{o.Key}:{o.Value.Level}/{o.Value.Points}/{o.Value.Streak}"));
+        var (had, ladder) = (Owned(), Ladder()); int dp = P.Dp, cards = P.Owned.Values.Sum(), wins = P.Stats.GetValueOrDefault("wins");
+        Session.FinishDuel(0, "LP reached 0"); Session.FinishDuel(0, "LP reached 0");
+        await Go("res://ui/Results.tscn"); await Wait(2);
+        Check(P.Dp == dp + 2 * Shop.Earn(lv, true), $"two wins pay DP ({dp} -> {P.Dp})");
+        int prize = Rewards.For(lv, true).Item1, won = P.Owned.Values.Sum() - cards;
+        Check(won == prize && Owned() != had, $"the match pays cards as a regular one ({won} of {prize})");
+        Check(P.Stats.GetValueOrDefault("wins") == wins + 2, "wins count for achievements");
+        Check(Ladder() == ladder, "the rivals' own levels don't move");
+        Check(Session.Decks.Count == saved, "the borrowed deck isn't saved");
+        await Shot("14_rivaldecks_results");
+        await Tap("CONTINUE"); await Wait(1.5);
+        Check(Scene is RivalDecks && Session.ModeDeck == null && Labels().Any(l => l.Text == "KAIBA"), "CONTINUE comes back with your picks");
+    }
+
+    /// LAN RIVAL DECKS as the guest, through the real lobby (`--lanpick`, beside a second game run with `--demo --lan=host
+    /// --lanready --lanmode=5 --landeck=yugi/x_lv3`): the host is READY before this side chooses its deck.
+    async Task LanPick()
+    {
+        await Go("res://ui/LanModes.tscn");
+        await Tap("RIVAL DECKS"); await Wait(1.5);
+        Check(Scene is LanLobby && Lan.Mode == Lan.Kind.RivalDecks, "LAN: RIVAL DECKS opens the lobby");
+        var box = Scene.FindChildren("*", "LineEdit", true, false).OfType<LineEdit>().First();
+        box.Text = "127.0.0.1";
+        await Tap("JOIN");
+        for (int i = 0; i < 40 && !Lan.TheyReady; i++) await Wait(0.25);
+        Check(Lan.On && Lan.TheyReady, "joined; the host is READY first");
+        Lan.RivalDeck = null;
+        await Shot("20_lan_lobby");
+        await Tap("CHOOSE YOUR DECK"); await Wait(1.5);
+        Check(Scene is RivalDecks, "CHOOSE YOUR DECK opens the decks");
+        await Tap("MAI"); await Tap("HARPIE SISTERS"); await Tap("USE THIS DECK"); await Wait(1.5);
+        Check(Scene is LanLobby && Lan.MyDeck is { Name: "Harpie Sisters", Main.Count: 40 }, "back in the lobby with the deck");
+        Check(Lan.On && Lan.TheyReady, "the host is still READY");
+        await Shot("21_lan_picked");
+        await Tap("READY"); await Wait(4);
+        var (hm, _) = CardDb.Shared.Deck("yugi/x_lv3");
+        Check(Scene is DuelField && Lan.TheirMain.Order().SequenceEqual(DeckRules.ForCpu(hm).Order()), $"both READY: the duel starts against the host's rival deck (now {Scene?.Name})");
+        await Shot("22_lan_field");
     }
 }

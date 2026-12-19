@@ -26,7 +26,7 @@ public partial class SideDeck : RiftMenu
     protected override void Build()
     {
         DemoMatch();
-        deck = Session.MatchDeck ??= (Session.ModeDeck ?? Session.Playing)!.Copy();
+        deck = Session.MatchDeck ??= (Lan.On ? Lan.MyDeck : Session.ModeDeck ?? Session.Playing)!.Copy();
         start = deck.Copy();
         if (TouchInput.Phone) PhoneBuild();   // SideDeck.Phone.cs
         else

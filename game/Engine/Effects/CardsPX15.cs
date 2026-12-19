@@ -494,12 +494,12 @@ public static partial class Scripts
         {
             var s = GeminiCard("Alien Hypno");
             s.Can = x => GeminiOn(x) && x.D.Phase is Phase.Main1 or Phase.Main2 && x.D.FreeMonsterZones(x.Me) > 0 && WithA(x.OppMonsters()).Any();
-            s.Run = async x => { if (await x.Pick(WithA(x.OppMonsters()), "Take control of which monster?") is { } t && await x.D.TakeControl(t, x.Me)) { int i = 0; while (x.D.Flags.ContainsKey($"hyp{x.Self.Uid}:{i}")) i++; x.D.Flags[$"hyp{x.Self.Uid}:{i}"] = t.Uid + 1; } };
+            s.Run = async x => { if (await x.Pick(WithA(x.OppMonsters()), "Take control of which monster?") is { } t && await x.D.Borrow(t, x.Me, x.Self)) { int i = 0; while (x.D.Flags.ContainsKey($"hyp{x.Self.Uid}:{i}")) i++; x.D.Flags[$"hyp{x.Self.Uid}:{i}"] = t.Uid + 1; } };
             s.On = async (x, e) =>
             {
                 var held = new List<Card>();
                 for (int i = 0; x.D.Flags.TryGetValue($"hyp{x.Self.Uid}:{i}", out var u); i++) held.Add(x.D.CardByUid(u - 1));
-                if (e.Is(EvKind.LeftField, x.Self)) { foreach (var m in held.Where(m => m.Loc == Loc.Monster && m.Controller != m.Owner)) await x.D.TakeControl(m, m.Owner); for (int i = 0; i < held.Count; i++) x.D.Flags.Remove($"hyp{x.Self.Uid}:{i}"); return; }
+                if (e.Is(EvKind.LeftField, x.Self)) { foreach (var m in held.Where(m => m.Loc == Loc.Monster)) await x.D.GiveBack(m, x.Self); for (int i = 0; i < held.Count; i++) x.D.Flags.Remove($"hyp{x.Self.Uid}:{i}"); return; }
                 if (e.Kind == EvKind.EndPhase && e.Player == x.Me && GeminiOn(x))
                     foreach (var m in held.Where(m => m.Loc == Loc.Monster && m.Controller == x.Me)) { AddCounter(x, m, -1, "a"); if (m.Counters("a") == 0) await x.D.Destroy(m, x.Self); }
             };
@@ -573,13 +573,13 @@ public static partial class Scripts
         {
             if (e.Kind != EvKind.AttackDeclared || e.Card != x.Self || !x.OppMonsters().Any(m => m.FaceUp && !m.Defense) || x.D.FreeMonsterZones(x.Me) == 0) return;
             if (await x.Pick(x.OppMonsters().Where(m => m.FaceUp && !m.Defense), "Mutant Mindmaster: take control of which monster to attack with? (optional)", optional: true) is not { } t) return;
-            if (!await x.D.TakeControl(t, x.Me)) return;
+            if (!await x.D.Borrow(t, x.Me, x.Self)) return;
             var target = x.D.AttackTarget;
             x.D.AttackNegated = true;
             int turn = x.D.Turn; var d = x.D;
             d.Linger(turn, (q, c, p) => q == Q.DirectAttack && c == t);
             if (target != null && target.Valid()) { t.Vars["mmtarget"] = target.Uid + 1; }
-            d.Watch(turn, async ev => { if (ev.Kind == EvKind.BattleEnd && t.Valid() && t.Controller != t.Owner) await d.TakeControl(t, t.Owner); });
+            d.Watch(turn, async ev => { if (ev.Kind == EvKind.BattleEnd && t.Valid()) await d.GiveBack(t, x.Self); });
         };
         S("Mutant Mindmaster").Note = "Its attack is replaced: it stops, and the stolen monster can attack in its place this Battle Phase (not directly); it goes back at the end of the Battle Phase.";
     }

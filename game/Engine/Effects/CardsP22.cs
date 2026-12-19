@@ -109,9 +109,9 @@ public static partial class Scripts
             var s = Flip("Shadow Tamer", async x =>
             {
                 var t = await x.Pick(x.Targetable(x.OppMonsters().FaceUp().Where(m => x.IsRace(m, "Fiend"))), "Take control of which Fiend?");
-                if (t == null || !await x.D.TakeControl(t, x.Me)) return;
+                if (t == null || !await x.D.Borrow(t, x.Me, x.Self)) return;
                 var d = x.D; int me = x.Me;
-                d.Later(d.Turn, Phase.End, async () => { if (t.Loc == Loc.Monster && t.Controller == me) await d.TakeControl(t, t.Owner); });
+                d.Later(d.Turn, Phase.End, async () => { if (t.Loc == Loc.Monster) await d.GiveBack(t, x.Self); });
             });
             s.AlsoIn = new[] { "Archfiend" };
         }

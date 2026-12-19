@@ -48,6 +48,12 @@ public sealed class Card
         EquippedTo = null; TempAtk = TempDef = 0; Vars.Clear(); FaceUp = false; Defense = false; SummonedBy = ""; AsMonster = null; TempName = null;
     }
     public override string ToString() => $"{Data.Name}#{Uid}";
+
+    /// The key of this card's "negated" flag in Duel.Flags: the same text as $"neg{c.Uid}" everywhere else, built once
+    /// because Duel.Negated looks it up on every call (~145 million times in a look-ahead workload: PLAN_AI_SEER_PERF.md
+    /// T-NegKey). Uid never changes, so the key can't go stale.
+    internal string NegKey => negKey ??= $"neg{Uid}";
+    string? negKey;
 }
 
 public sealed class Player
@@ -68,6 +74,7 @@ public sealed class Player
 
     public IEnumerable<Card> MonstersOnField => Monsters.Where(c => c != null)!;
     public IEnumerable<Card> SpellsOnField => Spells.Where(c => c != null).Concat(FieldZone != null ? new[] { FieldZone } : Array.Empty<Card>())!;
+    // Order also written out in Duel.SourceWalk, Duel.NegatedCore and Duel.AddReactors: change them together.
     public IEnumerable<Card> FieldCards => MonstersOnField.Concat(SpellsOnField);
     public int FreeMonsterZones => Monsters.Count(c => c == null);
     public int FreeSpellZones => Spells.Count(c => c == null);

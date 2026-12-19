@@ -21,13 +21,14 @@ public static class Lan
 
     /// The duel type, picked by the host (2026-11-19): one duel, best of three, Chaos, today's Limited rule, or a
     /// Pack draft (both draft from the same two rival decks, each against the AI, then duel with what they drafted).
-    public enum Kind { Duel, Chaos, Limited, Pack, Duplicate }
+    public enum Kind { Duel, Chaos, Limited, Pack, Duplicate, RivalDecks }   // sent by number: add at the end
 
     /// The LAN mode list (LanModes screen, 2026-11-19): name, rule line, a card for the dark side.
     /// SINGLE DUEL and MATCH merged into DUEL (2026-11-30): best of three is a lobby toggle for every type.
     public static readonly (Kind Kind, string Name, string Line, string Art)[] Kinds =
     {
         (Kind.Duel, "DUEL", "A duel with your own decks. The host can make it best of three in the lobby.", "Dark Magician"),
+        (Kind.RivalDecks, "RIVAL DECKS", "You both choose a rival's deck and play with it. You don't need to own its cards.", "Blue-Eyes Ultimate Dragon"),
         (Kind.Chaos, "CHAOS DUEL", "Every third turn the rift sets a new rule for both players.", "Chaos Emperor Dragon - Envoy of the End"),
         (Kind.Limited, "LIMITED DUEL", "Today's rule decides what your deck may hold.", "Kuriboh"),
         (Kind.Pack, "PACK DUEL", "You both draft a deck from the same two rival decks, then duel with it.", "Card of Sanctity"),
@@ -38,6 +39,8 @@ public static class Lan
     public static int RuleIndex;             // Limited: the host's rule of the day
     public static ulong DraftSeed;           // Pack: the same packs on both PCs
     public static Deck? PackDeck;            // Pack: what you drafted
+    public static Deck? RivalDeck;           // Rival Decks: the one you chose (kept for the next duel)
+    public static bool TheyReady;            // their deck is here; kept while you are on the draft / deck choice screen
     public static Draft? Draft;              // Pack: the draft in progress (kept while you look at the lobby)
     public static int Wins, Losses;          // Match / Duplicate score
     public static string DupKey = "";        // Duplicate: the deck the host dealt for this match
@@ -47,7 +50,7 @@ public static class Lan
     /// Between the duels of a match (a new match starts at 0 – 0).
     public static bool MidMatch => BestOf3 && Wins + Losses > 0 && !MatchOver;
     /// Where a finished LAN duel goes: mid-match with your own deck, the Side Deck screen (as a solo match); else the lobby.
-    public static string AfterDuel => MidMatch && Mode is Kind.Duel or Kind.Chaos or Kind.Limited ? "res://ui/SideDeck.tscn" : "res://ui/LanLobby.tscn";
+    public static string AfterDuel => MidMatch && Mode is Kind.Duel or Kind.Chaos or Kind.Limited or Kind.RivalDecks ? "res://ui/SideDeck.tscn" : "res://ui/LanLobby.tscn";
 
     /// Rivals with a 7-level ladder of decks.
     public static PoC.Game.UI.RivalPanels.Rival[] Rivals => Session.Roster.Where(r => CardDb.Shared.RemasteredDeckNames().Contains($"{r.File}/x_lv1")).ToArray();
@@ -100,6 +103,8 @@ public static class Lan
     public static void Begin()
     {
         if (MatchOver) Wins = Losses = 0;   // a new match
+        if (OS.GetCmdlineUserArgs().Contains("--autoplay")) GD.Print($"lan: duel starts at {Wins}-{Losses}");   // dev: match tests
+        TheyReady = false;
         Link!.TheySurrendered = false;      // last duel's surrender must not end this one
         Session.Mode = Mode switch { Kind.Chaos => GameMode.Chaos, Kind.Limited => GameMode.Limited, Kind.Pack => GameMode.Pack, _ => GameMode.Regular };
         Session.Rule = Mode == Kind.Limited ? Rule : null;
@@ -117,6 +122,7 @@ public static class Lan
     public static Deck? MyDeck => Mode switch
     {
         Kind.Pack => PackDeck,
+        Kind.RivalDecks => Session.MatchDeck ?? RivalDeck,
         Kind.Duplicate => DupKey != "" ? FromKey(DupKey, "DUPLICATE") : null,
         _ => Session.MatchDeck ?? Session.Playing,   // mid-match: the side-decked copy
     };
@@ -166,6 +172,6 @@ public static class Lan
     {
         Link?.Dispose();
         Link = null; Them = null; LastWinner = -2;
-        Wins = Losses = 0; PackDeck = null; Draft = null; DupKey = "";
+        Wins = Losses = 0; PackDeck = null; Draft = null; DupKey = ""; TheyReady = false;
     }
 }

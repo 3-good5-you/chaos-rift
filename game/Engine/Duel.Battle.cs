@@ -249,6 +249,40 @@ public sealed partial class Duel
         if (flipped != null) await Flipped(flipped);
     }
 
+    /// Would `t` survive losing a battle against `a` (Marshmallon; "by monsters with 1900 or more ATK" cards read the two
+    /// battling monsters, so they are set for the question and put back)? `a` null = whoever attacks. Changes nothing.
+    public bool BattleProof(Card? a, Card t)
+    {
+        var (wasA, wasT) = (Attacker, AttackTarget);
+        (Attacker, AttackTarget) = (a, t);
+        try { return TurnFlags.Contains($"nobattledestroy{t.Controller}") || Forbidden(Q.DestroyByBattle, t); }
+        finally { (Attacker, AttackTarget) = (wasA, wasT); }
+    }
+
+    /// Both sides' numbers if `a` attacked the face-up `t` now, as the Damage Step counts them (a face-up Mirror Wall halves
+    /// the attacker, Steamroid's +500). Changes nothing.
+    public (int Atk, int Guard) BattleNumbers(Card a, Card t)
+    {
+        var (wasA, wasT) = (Attacker, AttackTarget);
+        (Attacker, AttackTarget) = (a, t);   // what changes "when it attacks" reads them
+        try { return (CalcAtk(a, t, BattleAtk(a)), t.Defense ? CalcDef(t, a, Def(t)) : CalcAtk(t, a, Atk(t))); }
+        finally { (Attacker, AttackTarget) = (wasA, wasT); }
+    }
+
+    /// The battle damage `a`'s controller takes for attacking the face-up `t`, on the numbers in sight (0 = none):
+    /// losing the battle, or winning it against a monster that turns the damage back (Amazoness Swords Woman).
+    public int BattleLoss(Card a, Card t)
+    {
+        bool Reflects(Card m) => m.Var("reflectdmg") == 1 || S(m)?.ReflectBattleDamage == true && !Negated(m);
+        if (Allowed(Q.NoBattleDamageToController, a) || a.Var("nodmg") == 1 || TurnFlags.Contains($"nobattledamage{a.Controller}")) return 0;
+        var (atk, guard) = BattleNumbers(a, t);
+        if (atk > guard) return Reflects(t) && (!t.Defense || Pierces(a)) ? atk - guard : 0;
+        return Reflects(a) ? 0 : guard - atk;
+    }
+
+    /// Battle damage goes through a Defense Position monster.
+    public bool Pierces(Card a) => Allowed(Q.Piercing, a) || a.Var("pierce") == Turn;
+
     /// The attack continues only while both monsters are still where they were.
     bool BattleValid(ref Card a, ref Card? t)
     {

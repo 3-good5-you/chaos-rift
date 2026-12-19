@@ -811,6 +811,168 @@ void fragment() {
     vec3 lc = red ? vec3(0.72, 0.03, 0.03) : vec3(0.025, 0.02, 0.025);
     c = mix(c, lc, line * 0.95);
     em += glow_col * 0.08 * grid_glow * (1.0 - line) + (red ? vec3(0.6, 0.02, 0.01) : vec3(0.0)) * line * 0.5 * grid_glow;
+  } else if (mode == 37) {   // polished white marble slabs, grey veins, gold inlay lines (a grid every 3 slabs, two bands near the court edge); plain under the cards
+    custom = true;
+    float sz = 0.6; vec2 q = p / sz; cell = floor(q); vec2 f = fract(q); vec2 e2 = min(f, 1.0 - f) * sz; edge = smoothstep(0.0, 0.008, min(e2.x, e2.y));
+    float vein = smoothstep(0.03, 0.0, abs(w3fbm(p * 1.3 + cell * 3.1) - 0.5)) * 0.3 + smoothstep(0.012, 0.0, abs(w3fbm(p * 3.0 + 9.0 + cell) - 0.5)) * 0.22;
+    c = stone * (0.9 + 0.1 * w3h(cell)) * (1.0 - vein) * mix(0.82, 1.0, edge);
+    float gl = 0.0;
+    if (!is_plaza) {
+      vec2 g = abs(fract(p / (sz * 3.0) + 0.5) - 0.5) * sz * 3.0; gl = smoothstep(0.014, 0.006, min(g.x, g.y));
+      if (ell.x > 0.0) { vec2 qe = abs(p / ell); float sc = pow(pow(qe.x, 4.0) + pow(qe.y, 4.0), 0.25); gl = max(gl, smoothstep(0.012, 0.004, abs(sc - 0.925) * ell.y)); gl = max(gl, smoothstep(0.008, 0.002, abs(sc - 0.955) * ell.y)); }
+    }
+    c = mix(c, vec3(0.86, 0.66, 0.3) * (0.85 + 0.3 * w3n(p * 60.0)), gl); em += vec3(0.5, 0.36, 0.1) * gl * grid_glow;
+  } else if (mode == 38) {   // packed ochre dust: blown in streaks out from the centre (wingbeats), hairline cracks in patches, pebbles, three-toed tracks; plain under the cards
+    custom = true;
+    c = stone * (0.86 + 0.24 * w3fbm(p * 1.5));
+    float rr = length(p), ang = atan(p.y, p.x);
+    c *= 1.0 + (w3fbm(vec2(ang * 22.0, rr * 0.5)) - 0.5) * 0.4 * smoothstep(2.5, 4.6, rr);
+    vec3 v = cvor(p / 0.42); float crack = smoothstep(0.0, 0.03, v.x);
+    float pm = smoothstep(0.6, 0.72, w3fbm(p * 0.45 + 7.0)) * (is_plaza ? 0.3 : 1.0);
+    c = mix(c, c * mix(0.5, 1.03, crack), pm); edge = mix(1.0, crack, pm);
+    vec2 pc = floor(p / 0.1); vec2 pf = fract(p / 0.1) - 0.5;
+    if (w3h(pc) > 0.88) { float d = length(pf - (vec2(w3h(pc + 3.1), w3h(pc + 5.7)) - 0.5) * 0.5); c = mix(c, vec3(0.62, 0.55, 0.48) * (0.7 + 0.5 * w3h(pc + 1.0)), smoothstep(0.17, 0.1, d)); c *= 1.0 - smoothstep(0.24, 0.17, length(pf - (vec2(w3h(pc + 3.1), w3h(pc + 5.7)) - 0.5) * 0.5 - vec2(0.05, -0.05))) * 0.15; }
+    if (!is_plaza) {
+      vec2 tc = floor(p / 0.36);
+      if (w3h(tc + 11.0) > 0.78) {
+        vec2 tf = (fract(p / 0.36) - 0.5) * 0.36; float ta = w3h(tc + 2.0) * 6.2832;
+        vec2 q = vec2(cos(ta) * tf.x + sin(ta) * tf.y, -sin(ta) * tf.x + cos(ta) * tf.y);
+        float tr = 0.0;
+        for (int i = -1; i <= 1; i++) { vec2 d = vec2(sin(float(i) * 0.55), cos(float(i) * 0.55)); float t = clamp(dot(q, d), 0.0, 0.055); tr = max(tr, smoothstep(0.007, 0.003, length(q - d * t))); }
+        tr = max(tr, smoothstep(0.007, 0.003, length(q - vec2(0.0, -clamp(-q.y, 0.0, 0.022)))));
+        c *= 1.0 - tr * 0.4;
+      }
+    }
+  } else if (mode == 39) {   // arena floor: big worn plates, sand drifted over them, hairline cracks, teal light (glow_col) breathing in some joints and cracks; plain under the cards
+    custom = true;
+    vec3 v = cvor(p / 0.72); cell = v.yz;
+    edge = smoothstep(0.0, 0.045, v.x);
+    c = stone * (0.72 + 0.3 * w3h(cell)) * (0.84 + 0.26 * w3fbm(p * 5.0 + cell)) * mix(0.42, 1.0, edge);
+    float cr = smoothstep(0.012, 0.0, abs(w3fbm(p * 1.7 + cell * 1.3) - 0.5)) * step(0.35, w3h(cell + 4.0));
+    c *= 1.0 - cr * 0.5;
+    c = mix(c, c * 1.15, step(0.93, w3n(p * 60.0)) * 0.4);
+    float sm = smoothstep(0.42, 0.72, w3fbm(p * 0.55 + 2.0)) + smoothstep(0.08, 0.0, v.x) * 0.35;
+    sm = clamp(sm, 0.0, 1.0) * (is_plaza ? 0.35 : 1.0);
+    c = mix(c, vec3(0.58, 0.45, 0.31) * (0.88 + 0.22 * w3n(p * 40.0)) * (0.9 + 0.2 * w3fbm(p * 3.0)), sm * 0.85);
+    float outside = 0.0;
+    { vec2 qe = abs(p / (ell.x > 0.0 ? ell : vec2(4.35, 3.15))); outside = step(1.12, pow(pow(qe.x, 4.0) + pow(qe.y, 4.0), 0.25)); }
+    c *= 1.0 - outside * 0.25;
+    if (!is_plaza && outside < 0.5) {
+      float ln = max(smoothstep(0.022, 0.0, v.x) * step(0.72, w3h(cell + 7.0)), cr * step(0.82, w3h(cell + 3.0)));
+      ln *= 1.0 - smoothstep(0.35, 0.7, sm);
+      float pulse = 0.55 + 0.45 * sin(TIME * 1.3 + w3h(cell) * 6.2832);
+      c = mix(c, glow_col * 0.3, ln * 0.6);
+      em += glow_col * ln * pulse * 0.9 * grid_glow;
+    }
+  } else if (mode == 40) {   // slickrock: pale sandstone swirled with cross-bedding, broken into big slabs, cracks, grit; quiet under the cards
+    custom = true;
+    vec3 v = cvor(p / 0.95 + (vec2(w3n(p * 3.0), w3n(p * 3.0 + 7.0)) - 0.5) * 0.08); cell = v.yz; edge = smoothstep(0.0, 0.02, v.x);
+    float wv = w3fbm(p * 0.35 + 3.0) * 4.0;
+    float bands = sin((p.x * 0.6 + p.y * 1.1) * 2.2 + wv * 2.5 + w3fbm(p * 1.2) * 3.0);
+    c = mix(stone, stone * vec3(1.0, 0.74, 0.62), smoothstep(0.3, 0.9, bands) * 0.7);
+    c = mix(c, stone * vec3(0.94, 0.84, 0.68), smoothstep(0.2, -0.6, bands) * 0.4);
+    c *= (0.9 + 0.12 * w3h(cell)) * (0.9 + 0.15 * w3fbm(p * 6.0 + cell)) * mix(is_plaza ? 0.88 : 0.74, 1.0, edge);
+    c *= 1.0 - smoothstep(0.012, 0.0, abs(w3fbm(p * 2.2 + cell) - 0.5)) * 0.35 * step(0.4, w3h(cell + 2.0));
+    c = mix(c, c * 0.7, step(0.95, w3n(p * 55.0)) * 0.5);
+  } else if (mode == 41) {   // acid-eaten flagstones: big slabs, pits, hairline cracks, violet acid (glow_col) in some joints and cracks with green scum on their lips, rain rings; quiet under the cards
+    custom = true;
+    vec3 v = cvor(p / 0.62); cell = v.yz;
+    edge = smoothstep(0.0, 0.035, v.x);
+    c = stone * (0.75 + 0.3 * w3h(cell)) * (0.85 + 0.25 * w3fbm(p * 5.0 + cell)) * mix(0.35, 1.0, edge);
+    float cr = smoothstep(0.012, 0.0, abs(w3fbm(p * 1.9 + cell * 1.3) - 0.5)) * step(0.3, w3h(cell + 4.0));
+    c *= 1.0 - cr * 0.5;
+    vec2 g = p * 14.0; vec2 gi = floor(g), gf = fract(g) - 0.5;
+    float pit = smoothstep(0.2, 0.12, length(gf - (vec2(w3h(gi), w3h(gi + 3.0)) - 0.5) * 0.4)) * step(0.55, w3h(gi + 1.0)) * smoothstep(0.5, 0.7, w3fbm(p * 1.1 + 3.0)) * (is_plaza ? 0.3 : 1.0);
+    c *= 1.0 - pit * 0.6;
+    if (!is_plaza) {
+      float on = step(0.78, w3h(cell + 7.0)) * smoothstep(0.45, 0.6, w3fbm(p * 0.5 + 9.0));
+      float ln = max(smoothstep(0.022, 0.0, v.x) * on, cr * step(0.85, w3h(cell + 3.0)));
+      float lip = smoothstep(0.08, 0.025, v.x) * on * (1.0 - ln) * step(0.4, w3n(p * 9.0));
+      float flow = 0.6 + 0.4 * sin(TIME * 2.0 + (p.x + p.y) * 6.0 + w3h(cell) * 6.2832);
+      c = mix(c, vec3(0.42, 0.5, 0.12) * (0.8 + 0.4 * w3n(p * 50.0)), lip * 0.55);
+      c = mix(c, glow_col * 0.25, ln * 0.7);
+      em += glow_col * ln * flow * 0.6 * grid_glow;
+    }
+    vec2 rg = p * 4.0; vec2 ri = floor(rg); vec2 rf = fract(rg) - 0.5 - (vec2(w3h(ri + 5.0), w3h(ri + 6.0)) - 0.5) * 0.5;
+    float ph = fract(TIME * 0.9 + w3h(ri + 8.0));
+    c += vec3(0.5, 0.42, 0.7) * smoothstep(0.02, 0.0, abs(length(rf) - ph * 0.3)) * (1.0 - ph) * 0.3;
+  } else if (mode == 42) {   // rune court: big square slabs of dark slate, red (vertical) and blue (horizontal) light in every other joint, diamonds where lit joints cross, a band of glyphs round the court (ell); slabs only under the cards
+    custom = true;
+    float S = 0.9; vec2 g = p / S + 0.5; cell = floor(g); vec2 f = fract(g);
+    vec2 e2 = min(f, 1.0 - f) * S;
+    edge = smoothstep(0.0, 0.018, min(e2.x, e2.y));
+    c = stone * (0.8 + 0.25 * w3h(cell)) * (0.84 + 0.26 * w3fbm(p * 4.0 + cell)) * mix(0.4, 1.0, edge);
+    c *= 1.0 - smoothstep(0.01, 0.0, abs(w3fbm(p * 2.0 + cell) - 0.5)) * 0.35 * step(0.5, w3h(cell + 3.0));
+    c = mix(c, c * 1.2, step(0.94, w3n(p * 70.0)) * 0.3);
+    if (!is_plaza) {
+      vec2 u = (fract(p / S) - 0.5) * S; vec2 jn = floor(p / S);
+      float lx = step(0.5, mod(jn.x, 2.0)), lz = step(0.5, mod(jn.y, 2.0));
+      float vx = smoothstep(0.016, 0.0, abs(u.x)) * lx, hz = smoothstep(0.016, 0.0, abs(u.y)) * lz;
+      float dm = smoothstep(0.012, 0.0, abs(abs(u.x) + abs(u.y) - 0.13)) * lx * lz;
+      float run = 0.7 + 0.3 * sin(TIME * 1.6 - length(p) * 2.0);
+      vec3 red = vec3(1.0, 0.25, 0.2), blue = glow_col;
+      float band = 0.0, glyph = 0.0;
+      if (ell.x > 0.0) {
+        vec2 qe = abs(p / ell); float s0 = pow(pow(qe.x, 4.0) + pow(qe.y, 4.0), 0.25);
+        band = smoothstep(0.006, 0.0, abs(s0 - 0.9)) + smoothstep(0.006, 0.0, abs(s0 - 0.965));
+        float ang = atan(p.y, p.x); float ca = fract(ang / 6.2832 * 64.0) - 0.5;
+        vec2 gq = vec2(ca * 0.42, (s0 - 0.9325) * 4.0);
+        glyph = smoothstep(0.012, 0.0, abs(abs(gq.x) + abs(gq.y) * 0.8 - 0.06)) * step(abs(s0 - 0.9325), 0.03);
+      }
+      vec3 lc = red * vx + blue * (hz + dm) + blue * band + mix(red, blue, step(0.5, w3h(floor(vec2(atan(p.y, p.x) * 10.0, 0.0))))) * glyph;
+      float a = clamp(vx + hz + dm + band + glyph, 0.0, 1.0);
+      c = mix(c, lc * 0.3, a * 0.7);
+      em += lc * run * 1.1 * grid_glow;
+    }
+  } else if (mode == 43) {   // vortex platform: worn grey-violet stone in big irregular slabs, moss in the cracks, a gold spiral groove (glow_col, faint) wound out from the centre; slabs only under the cards
+    custom = true;
+    vec3 v = cvor(p / 0.8); cell = v.yz; edge = smoothstep(0.0, 0.025, v.x);
+    c = stone * (0.8 + 0.25 * w3h(cell)) * (0.82 + 0.28 * w3fbm(p * 4.0 + cell)) * mix(0.45, 1.0, edge);
+    c *= 1.0 - smoothstep(0.01, 0.0, abs(w3fbm(p * 2.2 + cell) - 0.5)) * 0.3 * step(0.45, w3h(cell + 3.0));
+    c = mix(c, vec3(0.3, 0.36, 0.16) * (0.7 + 0.5 * w3n(p * 40.0)), smoothstep(0.035, 0.0, v.x) * step(0.5, w3n(p * 6.0)) * 0.6);
+    if (!is_plaza) {
+      vec2 q = p * vec2(1.0, 1.35); float rr = length(q), aa = atan(q.y, q.x);
+      float d = abs(fract((rr - aa / 6.2832 * 0.6) / 0.6) - 0.5) * 0.6;
+      float gr = smoothstep(0.016, 0.005, d) * smoothstep(0.2, 0.6, rr);
+      c = mix(c, vec3(0.62, 0.46, 0.2), gr * 0.8);
+      em += glow_col * gr * 0.35 * grid_glow * (0.55 + 0.45 * sin(TIME * 1.8 - rr * 3.0));
+    }
+  } else if (mode == 44) {   // asteroid regolith: dark slate-blue rock dusted with grit that glints (glow_col), cracks, small craters with pale rims, violet lichen in patches; quiet under the cards
+    custom = true;
+    vec3 v = cvor(p / 1.1); cell = v.yz; edge = smoothstep(0.0, 0.03, v.x);
+    c = stone * (0.78 + 0.3 * w3h(cell)) * (0.75 + 0.4 * w3fbm(p * 3.0 + cell)) * mix(0.4, 1.0, edge);
+    c *= 0.86 + 0.2 * w3n(p * 60.0);
+    c *= 1.0 - smoothstep(0.012, 0.0, abs(w3fbm(p * 2.0 + cell) - 0.5)) * 0.4 * step(0.45, w3h(cell + 3.0));
+    vec2 g = p * 1.4; vec2 gi = floor(g); vec2 gf = fract(g) - 0.5 - (vec2(w3h(gi), w3h(gi + 3.0)) - 0.5) * 0.4;
+    float cr = 0.12 + 0.2 * w3h(gi + 5.0), d = length(gf);
+    float on = step(0.55, w3h(gi + 9.0)) * (is_plaza ? 0.0 : 1.0);
+    c *= 1.0 - on * smoothstep(cr, cr * 0.4, d) * 0.4;
+    c = mix(c, c * 1.25 + 0.015, on * smoothstep(0.03, 0.0, abs(d - cr)) * 0.35);
+    vec2 sc = floor(p * 70.0); float sp = step(0.996, w3h(sc));
+    em += glow_col * sp * (0.5 + 0.5 * sin(TIME * 3.0 + w3h(sc + 1.0) * 40.0)) * 0.35 * grid_glow;
+    if (!is_plaza) c = mix(c, vec3(0.26, 0.2, 0.3) * (0.7 + 0.5 * w3n(p * 30.0)), smoothstep(0.66, 0.8, w3fbm(p * 1.3 + 4.0)) * 0.3);
+  } else if (mode == 45) {   // marsh: wet moss and mud, tussock mottling, standing puddles with the grey sky in them and rain rings
+    custom = true;
+    float g1 = w3fbm(p * 1.2), g2 = w3n(p * 60.0), g3 = w3n(p * 210.0);
+    float m = smoothstep(0.38, 0.62, w3fbm(p * 0.7 + 2.0));
+    c = mix(vec3(0.22, 0.18, 0.12) * (0.75 + 0.45 * g2), stone * (0.7 + 0.5 * g1) * (0.82 + 0.3 * g2) * (0.9 + 0.2 * g3), m);
+    c = mix(c, stone * vec3(1.35, 1.25, 0.7), smoothstep(0.62, 0.8, w3fbm(p * 0.5 + 9.0)) * 0.35);
+    float pud = smoothstep(0.64, 0.67, w3fbm(p * 0.9 + 11.0) + (w3n(p * 12.0) - 0.5) * 0.04) * (is_plaza ? 0.0 : 1.0);
+    vec2 rg = p * 5.0; vec2 ri = floor(rg); vec2 rf = fract(rg) - 0.5; float ph = fract(TIME * 0.9 + w3h(ri));
+    float ring = smoothstep(0.04, 0.0, abs(length(rf) - ph * 0.4)) * (1.0 - ph) * step(0.6, w3h(ri + 2.0));
+    c = mix(c, vec3(0.17, 0.2, 0.2) + ring * 0.12, pud * 0.85);
+    edge = 1.0 - pud;
+  } else if (mode == 36) {   // raked gravel: fine grit, rake grooves following the court's edge (straight where no ell), faint under the cards
+    custom = true;
+    float g = w3n(p * 140.0) * 0.6 + w3n(p * 55.0 + 3.0) * 0.4;
+    c = stone * (0.76 + 0.34 * g) * (0.9 + 0.16 * w3fbm(p * 1.8));
+    float t = p.y;
+    if (ell.x > 0.0) { vec2 qe = abs(p / ell); t = pow(pow(qe.x, 4.0) + pow(qe.y, 4.0), 0.25) * ell.y; }
+    float groove = 0.5 + 0.5 * sin(t * 6.2832 / 0.075 + (w3n(p * 2.5) - 0.5) * 0.8);
+    float amt = is_plaza ? 0.3 : 1.0;
+    c *= 1.0 - amt * 0.3 * smoothstep(0.55, 1.0, groove);
+    c *= 1.0 + amt * 0.14 * smoothstep(0.45, 0.0, groove);
+    c = mix(c, stone * 0.55, step(0.985, w3h(floor(p * 26.0))) * 0.7);
   } else if (mode == 2) {
     float g = 0.45; cell = floor(p / g); vec2 f = fract(p / g);
     vec2 e = min(f, 1.0 - f) * g;
@@ -847,6 +1009,15 @@ void fragment() {
   if (mode == 35) rough = mix(0.5, 0.3, edge);
   if (mode == 32) rough = mix(0.75, 0.4, edge);
   if (mode == 33) rough = mix(0.6, 0.25, edge);
+  if (mode == 36) rough = 0.95;
+  if (mode == 40) rough = 0.9;
+  if (mode == 41) rough = mix(0.34, 0.1, edge);
+  if (mode == 42) rough = mix(0.5, 0.22, edge);
+  if (mode == 43) rough = mix(0.8, 0.55, edge);
+  if (mode == 44) rough = 0.85;
+  if (mode == 45) rough = mix(0.06, 0.82, edge);
+  if (mode == 38) rough = 0.96;
+  if (mode == 37) rough = mix(0.4, 0.16, edge);
   if (is_plaza) {
     // the zones: polished dark slabs, a thin brass line round each
     for (int i = 0; i < 28; i++) {
@@ -2806,6 +2977,7 @@ void fragment() {
         NatureRows(add, G);
         WaterRows(add, G);
         MysticRows(add, G);
+        ExpansionRows(add, G);
     }
 
     /// The Field Spell to your Field Zone, the mat breaks into tiles, the town rises round the table. Night: moonlight,
@@ -2905,7 +3077,7 @@ void fragment() {
     {
         var up = new FieldWorldUp { Card = card, Side = side, Born = Time.GetTicksMsec() };
         WorldTag = card;   // editor: shaders made from here to FieldWorldOff go on this world's warm list (MenuBase)
-        if (OS.IsDebugBuild()) GD.Print($"fieldworld: {card} (side {side})");
+        ulong t0 = Time.GetTicksMsec();
         var hidden = up.Hidden; var restore = up.Restore;
         void Hide(Node3D? n) { if (n != null && n.Visible) { n.Visible = false; hidden.Add(n); } }
         w3Rise.Clear(); w3Grow.Clear(); w3Fx.Clear();
@@ -2915,14 +3087,14 @@ void fragment() {
             if (world.GetChildren().OfType<WorldEnvironment>().FirstOrDefault()?.Environment is { } env)
             {
                 bool fog = env.FogEnabled; float amb = env.AmbientLightEnergy; var ambC = env.AmbientLightColor;
-                var (ac, ae) = mood switch { "day" => ("#c4d2e8", 0.45f), "warm" => ("#b8a890", 0.3f), "golden" => ("#b8b4c0", 0.3f), "toon" => ("#d0d0c8", 0.35f), "rain" => ("#4a4450", 0.2f), "dungeon" => ("#5a3a40", 0.42f), "heaven" => ("#d0c4b4", 0.24f), "crystal" => ("#c8c0e8", 0.4f), "gold" => ("#c8a878", 0.32f), "abyss" => ("#4a3050", 0.3f), "hell" => ("#5a3020", 0.34f), "gloom" => ("#5a5070", 0.34f), "blood" => ("#5a2024", 0.34f), "cave" => ("#4a3a50", 0.3f), "swamp" => ("#3a4a30", 0.32f), "gem" => ("#3a3050", 0.3f), "desert" => ("#b89a78", 0.3f), "tomb" => ("#3a4060", 0.26f), "volcano" => ("#3a3030", 0.24f), "storm" => ("#5a6070", 0.34f), "forest" => ("#7a9070", 0.3f), "meadow" => ("#a8bcd8", 0.42f), "alpine" => ("#b0c0dc", 0.42f), "gaia" => ("#5a8060", 0.28f), "jungle" => ("#8a9a70", 0.32f), "sky" => ("#bccce8", 0.46f), "sea" => ("#9ab0c8", 0.42f), "lagoon" => ("#b0d0e0", 0.45f), "deep" => ("#3a6a8a", 0.55f), "space" => ("#6a6088", 0.3f), "plasma" => ("#5a4a80", 0.3f), "gate" => ("#5a4a7a", 0.32f), "seal" => ("#3a5a44", 0.26f), "spark" => ("#d8d0d0", 0.35f), _ => ("#3a4670", 0.22f) };
+                var (ac, ae) = mood switch { "day" => ("#c4d2e8", 0.45f), "warm" => ("#b8a890", 0.3f), "golden" => ("#b8b4c0", 0.3f), "toon" => ("#d0d0c8", 0.35f), "rain" => ("#4a4450", 0.2f), "dungeon" => ("#5a3a40", 0.42f), "heaven" => ("#d0c4b4", 0.24f), "crystal" => ("#c8c0e8", 0.4f), "gold" => ("#c8a878", 0.32f), "abyss" => ("#4a3050", 0.3f), "hell" => ("#5a3020", 0.34f), "gloom" => ("#5a5070", 0.34f), "blood" => ("#5a2024", 0.34f), "cave" => ("#4a3a50", 0.3f), "swamp" => ("#3a4a30", 0.32f), "gem" => ("#3a3050", 0.3f), "desert" => ("#b89a78", 0.3f), "tomb" => ("#3a4060", 0.26f), "volcano" => ("#3a3030", 0.24f), "storm" => ("#5a6070", 0.34f), "forest" => ("#7a9070", 0.3f), "meadow" => ("#a8bcd8", 0.42f), "alpine" => ("#b0c0dc", 0.42f), "gaia" => ("#5a8060", 0.28f), "jungle" => ("#8a9a70", 0.32f), "sky" => ("#bccce8", 0.46f), "sea" => ("#9ab0c8", 0.42f), "lagoon" => ("#b0d0e0", 0.45f), "deep" => ("#3a6a8a", 0.55f), "space" => ("#6a6088", 0.3f), "plasma" => ("#5a4a80", 0.3f), "gate" => ("#5a4a7a", 0.32f), "seal" => ("#3a5a44", 0.26f), "spark" => ("#d8d0d0", 0.35f), "mist" => ("#5c4c7c", 0.32f), "radiant" => ("#c8c0b8", 0.34f), "hunt" => ("#b8a088", 0.26f), "arena" => ("#7a6c9c", 0.26f), "canyon" => ("#b8b4c8", 0.32f), "acid" => ("#5a4878", 0.3f), "array" => ("#4a5a8a", 0.3f), "vortex" => ("#5a6478", 0.32f), "nebula" => ("#4a6a60", 0.3f), "marsh" => ("#6a7a7a", 0.36f), _ => ("#3a4670", 0.22f) };
                 env.FogEnabled = false; env.AmbientLightEnergy = ae; env.AmbientLightColor = Hx(ac);
                 restore.Add(() => { env.FogEnabled = fog; env.AmbientLightEnergy = amb; env.AmbientLightColor = ambC; });
             }
             if (world.GetChildren().OfType<DirectionalLight3D>().FirstOrDefault() is { } sun)
             {
                 var (c, e) = (sun.LightColor, sun.LightEnergy);
-                var (sc, se) = mood switch { "day" => ("#fff1d8", 1.0f), "warm" => ("#ffe0b0", 0.85f), "golden" => ("#fff0d8", 0.8f), "toon" => ("#fff4e0", 0.75f), "rain" => ("#8090b8", 0.2f), "dungeon" => ("#ffe2d2", 0.75f), "heaven" => ("#ffe8c8", 0.66f), "crystal" => ("#fff4ff", 0.85f), "gold" => ("#ffe2b0", 0.7f), "abyss" => ("#e0b0c8", 0.5f), "hell" => ("#ffb070", 0.7f), "gloom" => ("#c8c0d8", 0.55f), "blood" => ("#ffa090", 0.55f), "cave" => ("#e8d0ff", 0.55f), "swamp" => ("#c8d0a0", 0.55f), "gem" => ("#d8c8ff", 0.55f), "desert" => ("#ffd8a8", 0.78f), "tomb" => ("#9ab0e0", 0.35f), "volcano" => ("#ffd2b8", 0.45f), "storm" => ("#c8d0e0", 0.5f), "forest" => ("#fff0c8", 0.85f), "meadow" => ("#fff4dc", 0.95f), "alpine" => ("#fff8f0", 0.95f), "gaia" => ("#f0ffd0", 0.65f), "jungle" => ("#ffe8b8", 0.85f), "sky" => ("#ffffff", 0.95f), "sea" => ("#fff4e4", 0.95f), "lagoon" => ("#fff8e8", 1.0f), "deep" => ("#a0d8ff", 0.55f), "space" => ("#f0ecff", 0.75f), "plasma" => ("#c8b8ff", 0.45f), "gate" => ("#e0d0ff", 0.5f), "seal" => ("#b8e8c8", 0.35f), "spark" => ("#fff8f0", 0.7f), _ => ("#8ea4e8", 0.32f) };
+                var (sc, se) = mood switch { "day" => ("#fff1d8", 1.0f), "warm" => ("#ffe0b0", 0.85f), "golden" => ("#fff0d8", 0.8f), "toon" => ("#fff4e0", 0.75f), "rain" => ("#8090b8", 0.2f), "dungeon" => ("#ffe2d2", 0.75f), "heaven" => ("#ffe8c8", 0.66f), "crystal" => ("#fff4ff", 0.85f), "gold" => ("#ffe2b0", 0.7f), "abyss" => ("#e0b0c8", 0.5f), "hell" => ("#ffb070", 0.7f), "gloom" => ("#c8c0d8", 0.55f), "blood" => ("#ffa090", 0.55f), "cave" => ("#e8d0ff", 0.55f), "swamp" => ("#c8d0a0", 0.55f), "gem" => ("#d8c8ff", 0.55f), "desert" => ("#ffd8a8", 0.78f), "tomb" => ("#9ab0e0", 0.35f), "volcano" => ("#ffd2b8", 0.45f), "storm" => ("#c8d0e0", 0.5f), "forest" => ("#fff0c8", 0.85f), "meadow" => ("#fff4dc", 0.95f), "alpine" => ("#fff8f0", 0.95f), "gaia" => ("#f0ffd0", 0.65f), "jungle" => ("#ffe8b8", 0.85f), "sky" => ("#ffffff", 0.95f), "sea" => ("#fff4e4", 0.95f), "lagoon" => ("#fff8e8", 1.0f), "deep" => ("#a0d8ff", 0.55f), "space" => ("#f0ecff", 0.75f), "plasma" => ("#c8b8ff", 0.45f), "gate" => ("#e0d0ff", 0.5f), "seal" => ("#b8e8c8", 0.35f), "spark" => ("#fff8f0", 0.7f), "mist" => ("#c4b4ff", 0.5f), "radiant" => ("#ffecd0", 0.8f), "hunt" => ("#ffcc90", 0.72f), "arena" => ("#ffd0a8", 0.55f), "canyon" => ("#fff0d8", 0.72f), "acid" => ("#c0a4f0", 0.5f), "array" => ("#ffd4a8", 0.55f), "vortex" => ("#ffe0c0", 0.62f), "nebula" => ("#f0f8d8", 0.6f), "marsh" => ("#dfe6e0", 0.5f), _ => ("#8ea4e8", 0.32f) };
                 sun.LightColor = Hx(sc); sun.LightEnergy = se;
                 restore.Add(() => { sun.LightColor = c; sun.LightEnergy = e; });
             }
@@ -2943,10 +3115,13 @@ void fragment() {
             }
             mask.SetShaderParameter("reveal", 1f);
             build(new Random(card.GetHashCode() & 0x7fff));
+            ulong tb = Time.GetTicksMsec();
             foreach (var g in w3Grow) g.Scale = Vector3.One;
             foreach (var p in w3Fx) if (IsInstanceValid(p)) p.Emitting = true;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);   // the world draws once, hidden
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            // logged in release too (logcat): where a slow world went, on the device that was slow (Umi, S23 2.6.5 test)
+            GD.Print($"fieldworld {card} (side {side}): still+build {tb - t0} ms, first draw {Time.GetTicksMsec() - tb} ms");
             ShatterAway(shatter);
         }
     }

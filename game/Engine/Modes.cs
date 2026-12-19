@@ -1,7 +1,7 @@
 namespace PoC.Engine;
 
 /// The duel modes of the DUEL tab (2026-11-08). Regular = rival + single duel or match (the original game).
-public enum GameMode { Regular, Gauntlet, Chaos, Challenges, Pack, Limited, Legend }
+public enum GameMode { Regular, Gauntlet, Chaos, Challenges, Pack, Limited, Legend, RivalDecks }
 
 public static class Modes
 {
@@ -10,6 +10,7 @@ public static class Modes
     public static readonly Info[] All =
     {
         new(GameMode.Regular, "REGULAR", "Choose a rival. A single duel or a best-of-three match.", "Cards and DP by the rival's level", true),
+        new(GameMode.RivalDecks, "RIVAL DECKS", "Play with a rival's own deck. You don't need to own its cards.", "Cards and DP by the rival's level", true),
         new(GameMode.Gauntlet, "GAUNTLET", "Eight rivals in a row, easiest first, with one deck. Your LP carries over.", "The higher you climb, the bigger the prize: up to 3,000 DP + 6 cards", true),
         new(GameMode.Pack, "PACK DUEL", "Draft a deck from two rival decks, pack by pack, against the CPU.", "Keep 1 of 3 cards from your deck (2 of 6 for a match)", true),
         new(GameMode.Limited, "LIMITED DUEL", "Today's rule decides what your deck may hold.", "Normal rewards + 150 DP", true),

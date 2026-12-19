@@ -260,7 +260,7 @@ public static partial class Scripts
             s.AddFx(f =>
             {
                 f.Label = "Destroy the attacker"; f.Speed = 2;
-                f.Can = x => AttackOnMe(x) && x.MyMonsters().Any(m => m.FaceUp && ListsCyberDragon(m));
+                f.Can = x => AttackOnMeTargetable(x) && x.MyMonsters().Any(m => m.FaceUp && ListsCyberDragon(m));
                 f.Cost = async x =>
                 {
                     var m = await x.Pick(x.MyMonsters().Where(m => m.FaceUp && ListsCyberDragon(m)), "Send which Cyber Dragon (or its Fusion) to the GY?");

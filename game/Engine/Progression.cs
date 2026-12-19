@@ -33,6 +33,7 @@ public sealed class Profile
     public readonly HashSet<int> Seen = new();            // cards a rival revealed against you: the shop sells these
     public readonly HashSet<string> Mats = new(), Backs = new(), Frames = new();   // bought cosmetics (free ones not listed)
     public string Mat = Shop.DefaultMat, Back = Shop.DefaultBack, Frame = Shop.DefaultFrame;  // equipped
+    public Gauntlet? Gauntlet;                             // the Gauntlet run you left unfinished: GAUNTLET carries on with it (2.6.5)
     Value? brain; public string BrainFrom = "";   // the CPU's board value as trained by your duels (Value.cs), and the shipped model it grew from
     /// Your copy of the CPU's board value. A new shipped model (retrained) replaces a copy grown from an older one.
     public Value Brain

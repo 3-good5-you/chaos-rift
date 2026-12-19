@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading;
 using System.Text.Json;
 
 namespace PoC.Engine;
@@ -64,6 +65,13 @@ public static partial class SaveData
         public Dictionary<string, int>? Stats;          // achievements (added 2026-11-16): null = older file
         public List<string>? Claimed, Told;
         public string BrainFrom = "";
+        public RunDto? Gauntlet;   // added 2.6.5: an unfinished Gauntlet run
+    }
+    sealed class RunDto
+    {
+        public List<string> Rivals = new(), Decks = new();
+        public List<int> Levels = new();
+        public int Index, Lp = 8000;
     }
     sealed class DeckDto
     {
@@ -88,6 +96,11 @@ public static partial class SaveData
                 Dp = p.Dp, Seen = p.Seen.Order().ToList(), Mats = p.Mats.Order().ToList(), Backs = p.Backs.Order().ToList(), Frames = p.Frames.Order().ToList(), Mat = p.Mat, Back = p.Back, Frame = p.Frame,
                 Brain = p.Brain.ToJson(), BrainFrom = p.BrainFrom, Starters = p.Starters.Order().ToList(), Solved = p.Solved.Order().ToList(),
                 Stats = new(p.Stats), Claimed = p.Claimed.Order().ToList(), Told = p.Told.Order().ToList(),
+                Gauntlet = p.Gauntlet is { Over: false } g ? new RunDto
+                {
+                    Rivals = g.Order.Select(o => o.Rival).ToList(), Decks = g.Order.Select(o => o.DeckKey).ToList(),
+                    Levels = g.Order.Select(o => o.Level).ToList(), Index = g.Index, Lp = g.Lp,
+                } : null,
             },
             Decks = s.Decks.Select(d => new DeckDto { Name = d.Name, Cover = d.Cover, Main = d.Main.ToList(), Fusion = d.Extra.ToList(), Side = d.Side.ToList() }).ToList(),
             Playing = s.Playing,
@@ -150,38 +163,68 @@ public static partial class SaveData
         p.Claimed.UnionWith(dp.Claimed ?? new());
         if (dp.Told != null) p.Told.UnionWith(dp.Told);
         else Achievements.Quiet(p, s.Decks.Count);   // a save from before achievements: no pop-up storm on first launch
+        // An unfinished Gauntlet run; one whose rivals or decks a later version changed is dropped, not loaded half-broken.
+        if (dp.Gauntlet is { } gr && gr.Rivals.Count > 0 && gr.Rivals.Count == gr.Decks.Count && gr.Rivals.Count == gr.Levels.Count
+            && gr.Index >= 0 && gr.Index < gr.Rivals.Count && gr.Lp > 0
+            && gr.Rivals.Zip(gr.Decks).All(x => Tournament.Roster.Any(d => d.Key == x.First && d.Deck == x.Second)))
+            p.Gauntlet = new Gauntlet(gr.Rivals.Select((k, i) => new OpponentPick(k, gr.Decks[i], gr.Levels[i]))) { Index = gr.Index, Lp = gr.Lp };
         return s;
     }
 
-    /// Write to a temp file, flush it to disk, then replace the save, so a crash mid-write leaves the old save whole.
-    /// The save it replaces is kept as `<path>.bak` (Read falls back to it).
+    /// Write to a temp file, flush it to disk, read it back, then replace the save, so a crash mid-write leaves the old
+    /// save whole. The save it replaces is kept as `<path>.bak` (Read falls back to it), but only if that save is itself
+    /// sound: a damaged save.json must not overwrite the last good backup (2026-12-17 audit).
     public static void Write(string path, State s)
     {
         var tmp = path + ".tmp";
+        var packed = Pack(ToJson(s));
         using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write))
         {
-            fs.Write(Encoding.ASCII.GetBytes(Pack(ToJson(s))));
+            fs.Write(Encoding.ASCII.GetBytes(packed));
             fs.Flush(true);
         }
-        if (File.Exists(path)) File.Copy(path, path + ".bak", overwrite: true);
+        if (File.ReadAllText(tmp) != packed) throw new IOException("the save didn't write back the same (disk full?)");
+        if (File.Exists(path) && Sound(path)) File.Copy(path, path + ".bak", overwrite: true);
         File.Move(tmp, path, overwrite: true);
     }
 
-    /// The saved state, or null for a new player. A file that can't be read (broken, or changed by hand) is copied
-    /// to `<path>.bad` (broken = true); the last good save `<path>.bak` is used instead, else the game starts fresh.
-    public static State? Read(string path, out bool broken)
+    /// The file opens as a signed save (or an old plain one).
+    static bool Sound(string path)
     {
-        broken = false;
+        try { Unpack(ReadText(path), plain: true); return true; }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// The file's text; a file another program holds for a moment (antivirus, a sync tool) is tried again before giving up.
+    static string ReadText(string path)
+    {
+        for (int i = 0; ; i++)
+            try { return File.ReadAllText(path); }
+            catch (IOException e) when (e is not (FileNotFoundException or DirectoryNotFoundException) && i < 5) { Thread.Sleep(200); }
+    }
+
+    /// The saved state, or null for a new player. A file that can't be read (broken, or changed by hand) is kept as
+    /// `<path>.bad-<UTC time>` (one per failure, never overwritten; broken = true); the last good save `<path>.bak` is used
+    /// instead, else the game starts fresh. A file that exists but stays locked: `locked` = true and nothing is loaded;
+    /// the caller must not write over it (it may be fine, just held by another program).
+    public static State? Read(string path, out bool broken, out bool locked)
+    {
+        broken = locked = false;
         if (!File.Exists(path)) return null;
-        try { return FromJson(Unpack(File.ReadAllText(path), plain: true)); }
+        string text;
+        try { text = ReadText(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { locked = true; return null; }
+        try { return FromJson(Unpack(text, plain: true)); }
         catch (Exception)
         {
             broken = true;
-            try { File.Copy(path, path + ".bad", overwrite: true); } catch (IOException) { }
-            try { return File.Exists(path + ".bak") ? FromJson(Unpack(File.ReadAllText(path + ".bak"), plain: true)) : null; }
+            try { File.WriteAllText($"{path}.bad-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}", text); } catch (IOException) { }
+            try { return File.Exists(path + ".bak") ? FromJson(Unpack(ReadText(path + ".bak"), plain: true)) : null; }
             catch (Exception) { return null; }
         }
     }
+
+    public static State? Read(string path, out bool broken) => Read(path, out broken, out _);
 
     /// A save file someone picked to import: only a signed Chaos Rift save; throws Changed (edited outside the game)
     /// or InvalidDataException (not a save, another version, unknown cards) on anything else.

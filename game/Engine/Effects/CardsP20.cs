@@ -415,11 +415,11 @@ public static partial class Scripts
         }
         Spell("Rebellion", async x =>
         {
-            if (x.T0 is not { Loc: Loc.Monster } t || !await x.D.TakeControl(t, x.Me)) return;
+            if (x.T0 is not { Loc: Loc.Monster } t || !await x.D.Borrow(t, x.Me, x.Self)) return;
             var d = x.D; int me = x.Me, turn = d.Turn; bool done = false;
             d.Linger(turn, (q, c, p) => q == Q.Attack && c != null && c != t && c.Controller == me);
-            d.Watch(turn, async ev => { if (!done && ev.Kind == EvKind.BattleEnd) { done = true; if (t.Loc == Loc.Monster && t.Controller == me) await d.TakeControl(t, t.Owner); } });
-            d.Later(turn, Phase.End, async () => { if (t.Loc == Loc.Monster && t.Controller == me) await d.TakeControl(t, t.Owner); });
+            d.Watch(turn, async ev => { if (!done && ev.Kind == EvKind.BattleEnd) { done = true; if (t.Loc == Loc.Monster) await d.GiveBack(t, x.Self); } });
+            d.Later(turn, Phase.End, async () => { if (t.Loc == Loc.Monster) await d.GiveBack(t, x.Self); });
         }, x => Hopt(x) && x.D.Phase == Phase.Battle && x.D.FreeMonsterZones(x.Me) > 0 && x.Targetable(x.OppMonsters()).Any(),
         async x => { UseHopt(x); await x.Target(x.OppMonsters(), "Take control of which monster?"); });
         {

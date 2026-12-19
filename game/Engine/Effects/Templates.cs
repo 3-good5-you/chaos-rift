@@ -38,6 +38,10 @@ public static partial class Scripts
     }
 
     internal static bool AttackOnMe(Ctx x) => x.Ev is { Kind: EvKind.AttackDeclared } e && e.Player == x.Opp && e.Card!.Valid();
+    /// The event's monster can be targeted by this card ("Target the attacking / that monster"): not Obelisk, Lord of D.'s
+    /// Dragons... (2026-12-17: Sakuretsu Armor was offered against Obelisk, whose text says neither player can target it).
+    internal static bool EvTargetable(Ctx x) => x.Ev?.Card is { } c && x.Targetable(new[] { c }).Any();
+    internal static bool AttackOnMeTargetable(Ctx x) => AttackOnMe(x) && EvTargetable(x);
 
     /// Flip effect monster.
     internal static Script Flip(string name, Func<Ctx, Flow> run)

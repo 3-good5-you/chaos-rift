@@ -91,7 +91,10 @@ public partial class DeckSelect
 		float tx = x0 + cw + 26, tw = W - M - tx;
 		// the name is the rename field: tap = keyboard
 		var name = new LineEdit { Text = d.Name, Position = new Vector2(tx - 6, y - 4), Size = new Vector2(tw + 6, 60), Flat = true, MaxLength = 24, SelectAllOnFocus = true, VirtualKeyboardEnabled = true };
-		name.AddThemeFontOverride("font", Title); name.AddThemeFontSizeOverride("font_size", tw < 300 ? 26 : 32);
+		// the whole name shows: on a narrower column (16:10 tablet, 2026-12-17: "YUGI START") it takes a smaller size
+		int ns = tw < 300 ? 26 : 32;
+		while (ns > 18 && Title.GetStringSize(d.Name, HorizontalAlignment.Left, -1, ns).X > tw - 12) ns--;
+		name.AddThemeFontOverride("font", Title); name.AddThemeFontSizeOverride("font_size", ns);
 		name.AddThemeColorOverride("font_color", Silver); name.AddThemeColorOverride("caret_color", Silver);
 		name.TextChanged += t => { if (t.Trim().Length > 0) { d.Name = t.Trim(); Session.Save(); } };
 		name.TextSubmitted += _ => name.ReleaseFocus();

@@ -32,8 +32,9 @@ public static partial class Scripts
         {
             if (e.Kind != EvKind.Standby || e.Player != x.Me || !x.Self.OnField || !x.Self.FaceUp || x.Their.Hand.Count == 0 || !Hopt(x) || !await x.Ask("Ominous Fortunetelling: call a random card's type?")) return;
             UseHopt(x);
-            var c = x.Their.Hand[x.D.Rng.Int(x.Their.Hand.Count)];
             int call = await x.D.ChooseText(x.Me, "Call its type", new[] { "Monster", "Spell", "Trap" }, x.Self);
+            if (x.Their.Hand.Count == 0) return;
+            var c = x.Their.Hand[x.D.Rng.Int(x.Their.Hand.Count)];   // drawn after the call, like Ordeal of a Traveler (2026-12-17 review: the CPU saw it)
             x.D.Reveal(x.Me, c);
             if ((c.Data.IsMonster ? 0 : c.Data.IsSpell ? 1 : 2) == call) await x.D.Damage(x.Opp, 700, x.Self);
         };

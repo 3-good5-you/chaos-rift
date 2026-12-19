@@ -127,7 +127,8 @@ public sealed class Value
     /// the board is clear. This is where a low-ATK monster left in Attack Position shows up: as the opponent's damage.
     static (int dmg, int kills) Threat(Duel d, Player p, Player o, bool locks)
     {
-        var targets = o.MonstersOnField.Select(c => (atk: d.Atk(c), guard: c.Defense ? d.Def(c) : d.Atk(c), def: c.Defense)).ToList();
+        var targets = o.MonstersOnField.Select(c => (atk: d.Atk(c), guard: c.Defense ? d.Def(c) : d.Atk(c), def: c.Defense,
+            proof: c.FaceUp && d.BattleProof(null, c))).ToList();   // battle can't destroy it: it blocks for as long as it stands (Marshmallon)
         int dmg = 0, kills = 0;
         // `locks`: a monster a lock keeps from attacking (Messenger of Peace...) threatens nothing. Only for judging an upkeep
         // (Ai.Judge.cs): the model was trained without it, so its weight for a face-up Continuous card already prices
@@ -135,9 +136,10 @@ public sealed class Value
         foreach (int a in p.MonstersOnField.Where(m => !locks || !d.Forbidden(Q.Attack, m)).Select(d.Atk).OrderBy(x => x))
         {
             if (targets.Count == 0) { dmg += a; continue; }
-            var beaten = targets.Where(t => a > t.guard).OrderByDescending(t => a - t.guard).ToList();
+            var beaten = targets.Where(t => a > t.guard && !(t.proof && t.def)).OrderByDescending(t => a - t.guard).ToList();
             if (beaten.Count == 0) continue;
             if (!beaten[0].def) dmg += a - beaten[0].atk;
+            if (beaten[0].proof) continue;
             targets.Remove(beaten[0]);
             kills++;
         }

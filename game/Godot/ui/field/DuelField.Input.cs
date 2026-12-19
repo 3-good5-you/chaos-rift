@@ -59,30 +59,6 @@ public partial class DuelField
         deckChip = Box(hud, new Rect2(0, 0, 56, 36), Glass(RivalPanels.Gold * new Color(1, 1, 1, 0.9f), 0.3f));
         deckChip.Visible = false;
         deckText = Put(deckChip, "", Impact, 24, RivalPanels.Gold, new Vector2(0, 2), new Vector2(56, 32), HorizontalAlignment.Center, 3);
-        if (TouchInput.On)
-            for (int side = 0; side < 2; side++)
-            {
-                var chip = Box(hud, new Rect2(0, 0, 56, 36), Glass(RivalPanels.Gold * new Color(1, 1, 1, 0.9f), 0.3f));
-                chip.Visible = false;
-                deckCounts[side] = (chip, Put(chip, "", Impact, 24, RivalPanels.Gold, new Vector2(0, 2), new Vector2(56, 32), HorizontalAlignment.Center, 3));
-            }
-    }
-
-    // Touch has no hover, so the hover badge never showed (player report 2.6.3): both decks show their cards left all the time.
-    readonly (Panel chip, Label text)[] deckCounts = new (Panel, Label)[2];
-    void UpdateDeckCounts()
-    {
-        if (!TouchInput.On) return;
-        for (int side = 0; side < 2; side++)
-        {
-            var (chip, text) = deckCounts[side];
-            var top = sheet == null && duelMenu == null ? PileTop(side, Loc.Deck) : null;
-            chip.Visible = top != null && top.Root.Visible;
-            if (top == null || !chip.Visible) continue;
-            text.Text = top.S.Count.ToString();
-            var d = cam.UnprojectPosition(top.Root.GlobalPosition);   // on the pile itself
-            chip.Position = new Vector2(Mathf.Clamp(d.X - 28, 10, W - 66), Mathf.Clamp(d.Y - 18, 10, H - 46));
-        }
     }
 
     // ---------------------------------------------------------------- one prompt
@@ -93,7 +69,6 @@ public partial class DuelField
         answer = new TaskCompletionSource<Command>();
         var done = answer;
         acts.Clear(); actSel.Clear(); pileActs.Clear(); pileLook.Clear(); picked.Clear(); attacker = -1;
-        touchPick = -1;   // touch: a new decision starts unpicked (a card tapped in Main Phase attacked on its first tap in Battle, 2026-12-10)
         HealBoard();
         if (handLine != null && !LinePickable(p)) ReturnHand();   // a revealed hand goes back unless this picks from it
         ShowAims();
@@ -294,7 +269,7 @@ public partial class DuelField
             else show = false;
         }
         // Either deck, any time: a small badge with the cards left in it.
-        bool deck = !TouchInput.On && !show && sheet == null && hovered >= 0 && views[hovered].S.Loc == Loc.Deck;
+        bool deck = !show && sheet == null && hovered >= 0 && views[hovered].S.Loc == Loc.Deck;
         deckChip.Visible = deck;
         if (deck)
         {
@@ -332,31 +307,30 @@ public partial class DuelField
         GetViewport().SetInputAsHandled();
     }
 
-    int touchPick = -1;   // touch: the card the last tap picked (see below)
-
     public override void _UnhandledInput(InputEvent e)
     {
         if (lab) { LabKey(e); return; }
         if (e is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } && dragUid >= 0) { EndCardDrag(); return; }
         if (e is InputEventMouseButton { Pressed: true } mb)
         {
-            // Touch: a drag's press is not a tap. On a hand card you can play it picks the card up (DuelField.Drag.cs);
-            // anywhere else it does nothing (a slide across the table used to click whatever it started on).
-            if (TouchInput.Dragging && mb.ButtonIndex == MouseButton.Left) { if (dropUid < 0) TryBeginCardDrag(); return; }
+            // Touch: a drag's press is not a tap, and does nothing (a slide across the table used to click whatever it
+            // started on). Drag-to-play (DuelField.Drag.cs) is off for now: accidental plays (2.6.4 phone test).
+            if (TouchInput.Dragging && mb.ButtonIndex == MouseButton.Left) return;
             if (dropUid >= 0) { EndDrop(false); return; }   // a tap off the dropped card's column: it goes home
             // Double-click your own Deck: ask to surrender (QOL, 2026-11-09).
-            if (mb.ButtonIndex == MouseButton.Left && mb.DoubleClick && Watch == null && hovered >= 0 && views[hovered].S is { Side: 0, Loc: Loc.Deck } && sheet == null && !surrendered)
+            if (mb.ButtonIndex == MouseButton.Left && mb.DoubleClick && !TouchInput.On && Watch == null && hovered >= 0 && views[hovered].S is { Side: 0, Loc: Loc.Deck } && sheet == null && !surrendered)
             {
                 ShowSheet("SURRENDER THIS DUEL?", null, new() { ("SURRENDER", Surrender, true), ("KEEP PLAYING", CloseSheet, true) });
                 sheetClosable = true;
                 return;
             }
-            // Touch (TouchInput.cs): the first tap on a card you can act with only picks it (lifts it, shows its text and
-            // the action buttons, DuelField.TouchBar.cs); a second tap does the first action. Targets, piles to look
-            // through and empty table answer the first tap as before.
-            if (TouchInput.On && mb.ButtonIndex == MouseButton.Left && hovered != touchPick)
+            // Touch (TouchInput.cs): a tap on a card you can act with only picks it (lifts it, shows its text and the action
+            // tiles, DuelField.TouchBar.cs); a tile is the one way to play it. No second-tap / double-tap plays (accidental
+            // plays, 2.6.4 phone test); double-tap Deck surrender is PC only (the duel menu has SURRENDER). Targets, piles
+            // to look through and empty table answer the tap as before.
+            if (TouchInput.On && mb.ButtonIndex == MouseButton.Left)
             {
-                touchPick = hovered;
+                barDismissed = -1;   // a tap on a card whose tiles ✕ put away brings them back
                 if (hovered >= 0 && attacker < 0 && ask?.Kind is Ask.Main or Ask.Battle && TouchItems(hovered) != null) return;
             }
             // a click on empty table puts the card info away (PC: fades; phone: the drawer). The phone drawer only closed

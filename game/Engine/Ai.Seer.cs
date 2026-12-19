@@ -33,10 +33,11 @@ public sealed partial class Ai
         // a Classic+ pick the search rules out (Doubled) has no score to compare with (2026-12-06 review: it threw here)
         if (!reps.Any(i => keys[i] == keys[baseline])) return null;
         int rb = reps.First(i => keys[i] == keys[baseline]);
+        Probe?.Add(ref Probe.Options, reps.Count);
         var sum = new double[p.Options.Count];
         var lost = new int[p.Options.Count];   // worlds an option scored below the leader of that world
         var alive = new List<int>(reps);       // options still searched: one that loses every world by far is dropped
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var clock = Clock();   // the decision's clock: the combo lines after it get what this leaves (Ai.DecisionBudgetMs)
         int horizon = d.Turn + (d.TurnPlayer == me ? 2 : 1);   // through the opponent's next turn
         int worlds = 0;
         for (int w = 0; w < Worlds && alive.Count > 1 && clock.ElapsedMilliseconds < TimeBudgetMs; w++)
@@ -49,19 +50,26 @@ public sealed partial class Ai
             {
                 try
                 {
+                    long t = Probe != null ? AiProbe.Now() : 0;
                     var sim = d.Replay();
+                    Probe?.Replay(t);
+                    t = Probe != null ? AiProbe.Now() : 0;
                     sim.Redeal(me, seed);
                     sim.Submit(new Command(me, new[] { i }));
                     var ais = new Ai[2];
                     ais[me] = new Ai(me, seed ^ 0x51, Brain.Plus).CopyTurn(this);
-                    ais[1 - me] = new Ai(1 - me, seed ^ 0xA7, Brain.Plus) { Legacy = Legacy };
-                    for (int steps = 0; !sim.Over && sim.Turn < horizon && steps < 600; steps++)
+                    ais[1 - me] = new Ai(1 - me, seed ^ 0xA7, Brain.Plus) { Legacy = Legacy, OldBattle = OldBattle };
+                    int steps = 0;
+                    for (; !sim.Over && sim.Turn < horizon && steps < 600; steps++)
                     {
                         // A world cut short by the budget is dropped whole (a stalled rollout no longer runs on for seconds).
                         if ((steps & 15) == 15 && clock.ElapsedMilliseconds > TimeBudgetMs) { cut = true; return; }
                         sim.Submit(ais[sim.Pending!.Player].Decide(sim));
                     }
+                    Probe?.Rollout(t, steps);
+                    t = Probe != null ? AiProbe.Now() : 0;
                     world[i] = Eval(sim);
+                    Probe?.Eval(t);
                     ok[i] = true;
                 }
                 catch (Exception e) { SimError?.Invoke(e); }   // an engine error in a simulation says nothing about the option
@@ -69,6 +77,7 @@ public sealed partial class Ai
             if (cut) break;
             if (!ok[rb]) break;   // no score for the Classic+ pick in this world: nothing to compare with
             worlds++;
+            Probe?.Add(ref Probe.Worlds, 1);
             alive.RemoveAll(i => !ok[i]);
             double top = alive.Max(i => world[i]);
             foreach (int i in alive) { sum[i] += world[i]; if (world[i] < top) lost[i]++; }
@@ -84,7 +93,10 @@ public sealed partial class Ai
         {
             double bestScore = sum[rb] / worlds;
             foreach (int i in alive)
-                if (sum[i] / worlds > bestScore + Margin) { best = i; bestScore = sum[i] / worlds; }
+            {
+                double sc = sum[i] / worlds - (Bar(d, p.Options[i], Margin) - Margin);   // a losing attack starts behind
+                if (i != rb && sc > bestScore + Margin && !DeadLoss(d, p, i)) { best = i; bestScore = sc; }
+            }
         }
         if (p.Kind == Ask.Main && Combo && worlds > 0 && alive.Contains(rb) && alive.Count > 1)
             best = Deep(d, alive.OrderByDescending(i => sum[i]).Take(ComboTop).Union(new[] { rb }).ToList(), rb, best, horizon);
@@ -102,37 +114,48 @@ public sealed partial class Ai
     /// happen to do next. Fresh worlds, shared by every line (common random numbers); its own time budget.
     int Deep(Duel d, List<int> firsts, int rb, int fallback, int horizon)
     {
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var clock = Clock();
         // line totals per first action, keyed by the follow-up ("" = no Main-phase follow-up: the turn moved on)
         var lines = firsts.ToDictionary(i => i, _ => new Dictionary<string, (double sum, int n)>());
         int worlds = 0;
-        for (int w = 0; w < ComboWorlds && clock.ElapsedMilliseconds < ComboBudgetMs; w++)
+        for (int w = 0; w < ComboWorlds && clock.ElapsedMilliseconds < DecisionBudgetMs; w++)
         {
             ulong seed = rng.Next();
             // Same seeds for every line: the prefix (first action, then whatever Classic+ answers with) replays exactly.
             (Duel sim, Ai[] ais) Prefix(int i)
             {
+                long t = Probe != null ? AiProbe.Now() : 0;
                 var sim = d.Replay();
+                Probe?.Replay(t);
+                t = Probe != null ? AiProbe.Now() : 0;
                 sim.Redeal(me, seed);
                 sim.Submit(new Command(me, new[] { i }));
                 var ais = new Ai[2];
                 ais[me] = new Ai(me, seed ^ 0x51, Brain.Plus).CopyTurn(this);
-                ais[1 - me] = new Ai(1 - me, seed ^ 0xA7, Brain.Plus) { Legacy = Legacy };
-                for (int steps = 0; !sim.Over && sim.Turn == d.Turn && steps < 200; steps++)
+                ais[1 - me] = new Ai(1 - me, seed ^ 0xA7, Brain.Plus) { Legacy = Legacy, OldBattle = OldBattle };
+                int steps = 0;
+                for (; !sim.Over && sim.Turn == d.Turn && steps < 200; steps++)
                 {
                     if (sim.Pending is { Kind: Ask.Main } q && q.Player == me) break;
                     sim.Submit(ais[sim.Pending!.Player].Decide(sim));
                 }
+                Probe?.Rollout(t, steps);
                 return (sim, ais);
             }
             double Finish(Duel sim, Ai[] ais)
             {
-                for (int steps = 0; !sim.Over && sim.Turn < horizon && steps < 600; steps++)
+                long t = Probe != null ? AiProbe.Now() : 0;
+                int steps = 0;
+                for (; !sim.Over && sim.Turn < horizon && steps < 600; steps++)
                 {
-                    if ((steps & 15) == 15 && clock.ElapsedMilliseconds > ComboBudgetMs) throw new TimeoutException();
+                    if ((steps & 15) == 15 && clock.ElapsedMilliseconds > DecisionBudgetMs) throw new TimeoutException();
                     sim.Submit(ais[sim.Pending!.Player].Decide(sim));
                 }
-                return Eval(sim);
+                Probe?.Rollout(t, steps);
+                t = Probe != null ? AiProbe.Now() : 0;
+                double v = Eval(sim);
+                Probe?.Eval(t);
+                return v;
             }
             // Every (first, follow-up) line of this world.
             var jobs = new List<(int i, int j, string key)>();
@@ -140,6 +163,7 @@ public sealed partial class Ai
             {
                 try
                 {
+                    Probe?.Add(ref Probe.DeepPrefixes, 1);
                     var (sim, _) = Prefix(i);
                     if (sim.Over || sim.Pending is not { Kind: Ask.Main } q || q.Player != me || q.Options.Count < 2) { jobs.Add((i, -1, "")); continue; }
                     var seen = new HashSet<string>();
@@ -149,6 +173,7 @@ public sealed partial class Ai
                 catch (Exception e) { SimError?.Invoke(e); }
             }
             var score = new double?[jobs.Count];
+            Probe?.Add(ref Probe.DeepJobs, jobs.Count);
             bool cut = false;
             Parallel.For(0, jobs.Count, Par, k =>
             {
@@ -163,6 +188,7 @@ public sealed partial class Ai
             });
             if (cut) break;   // a world cut short is dropped whole
             worlds++;
+            Probe?.Add(ref Probe.DeepWorlds, 1);
             for (int k = 0; k < jobs.Count; k++)
                 if (score[k] is double v)
                 {
@@ -183,17 +209,56 @@ public sealed partial class Ai
     }
 
     public bool Combo = true;
-    public int ComboTop = 3, ComboWorlds = 4, ComboBudgetMs = 1500;
+    public int ComboTop = 3, ComboWorlds = 4;   // combo lines run in what the search leaves of Ai.DecisionBudgetMs
 
     const double PruneGap = 2500;
+    /// What an option must beat the rules' pick by. An attack into a face-up monster that wins the battle costs LP for sure
+    /// against a gain the worlds only guess at: it has to pay that again on top, and much more when the LP left are
+    /// within their best monster's reach (user 2026-12-19: weak monsters thrown at stronger ones, duels lost by it). The good
+    /// ones still clear it (a 1600 into Big Shield Gardna's 2600 DEF turns it to its 100 ATK for the next attackers).
+    double Bar(Duel d, Opt o, double margin)
+    {
+        if (OldBattle || o is not { Act: Act.Attack, Card: { } a, Target: { } t }) return margin;
+        if (!t.FaceUp) return StakesDuel(d, a, t) ? margin + 1500 : margin;
+        if (RemovesFirst(d, a, t) || d.BattleLoss(a, t) is not (> 0 and var loss)) return margin;   // the battle may never reach damage
+        return margin + Math.Max(300, loss) + (Me(d).Lp - loss <= OppBestAtk(d) ? 2000 : 0);
+    }
+
+    /// An attack that changes nothing but our LP (a 1600 into a 2000 DEF wall, anyone into Marshmallon): played out once on a re-dealt copy
+    /// up to the next decision, the board is the same afterwards. No gain the worlds saw can come from it, only noise. The
+    /// opponent lets it through: a Trap spent on it made a dead attack look alive (2026-12-19 review).
+    bool DeadLoss(Duel d, Prompt p, int i)
+    {
+        if (OldBattle || p.Options[i] is not { Act: Act.Attack, Card: { } a, Target: { FaceUp: true } t } || d.BattleLoss(a, t) <= 0 && !Walled(d, t, a)) return false;
+        static string Board(Duel x) => string.Join("|", Enumerable.Range(0, 2).Select(s => x.P(s)).Select(pl =>
+            string.Join(",", pl.FieldCards.Select(c => $"{c.Uid}{c.FaceUp}{c.Defense}{c.Loc}{(c.Loc == Loc.Monster ? x.Atk(c) + "/" + x.Def(c) : "")}")) + $" {pl.Hand.Count} {pl.Grave.Count} {pl.Deck.Count}"));
+        try
+        {
+            ulong seed = rng.Next();
+            var sim = d.Replay(); sim.Redeal(me, seed);
+            string before = Board(sim); var (mine, theirs) = (sim.P(me).Lp, sim.P(1 - me).Lp);
+            sim.Submit(new Command(me, new[] { i }));
+            var ais = new[] { 0, 1 }.Select(s => s == me ? new Ai(s, seed ^ 0x51, Brain.Plus).CopyTurn(this) : new Ai(s, seed ^ 0xA7, Brain.Plus)).ToArray();
+            for (int k = 0; k < 100 && !sim.Over && sim.Turn == d.Turn && sim.Pending!.Kind is not (Ask.Main or Ask.Battle); k++)
+            {
+                int pass = sim.Pending is { Kind: Ask.Respond } q && q.Player != me ? Find(q, x => x.Act == Act.Pass) : -1;
+                sim.Submit(pass >= 0 ? new Command(1 - me, new[] { pass }) : ais[sim.Pending.Player].Decide(sim));
+            }
+            return !sim.Over && sim.P(me).Lp <= mine && sim.P(1 - me).Lp >= theirs && Board(sim) == before;
+        }
+        catch (Exception e) { SimError?.Invoke(e); return false; }
+    }
+
     const double Margin = 50;   // an option must beat the Classic+ pick by this much (LP-equivalent) to replace it
 
     /// The CPU as it was before 2026-11-15 (rule brain without the text rules, search without pruning): A/B runs only.
     public bool Legacy, NoPrune;
+    /// Before 2026-12-19: attacks into battle-proof walls, cheap losing attacks, upkeep always paid by the rules. A/B runs only.
+    public bool OldBattle;
 
     Ai CopyTurn(Ai from)
     {
-        Legacy = from.Legacy;
+        Legacy = from.Legacy; OldBattle = from.OldBattle;
         turn = from.turn;
         tried.UnionWith(from.tried);
         return this;

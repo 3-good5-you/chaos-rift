@@ -21,14 +21,14 @@ public static partial class Scripts
             var s = Flip("Eria the Water Charmer", async x =>
             {
                 var t = await x.Pick(x.Targetable(x.OppMonsters().FaceUp().Where(m => x.IsAttr(m, "WATER"))), "Take control of which WATER monster?");
-                if (t != null && await x.D.TakeControl(t, x.Me)) Tie(x, t);
+                if (t != null && await x.D.Borrow(t, x.Me, x.Self)) Tie(x, t);
             });
             var flip = s.On!;
             s.On = async (x, e) =>
             {
                 await flip(x, e);
-                if (TiedMonster(x) is { Loc: Loc.Monster } t && t.Controller == x.Me && !(x.Self.Loc == Loc.Monster && x.Self.FaceUp))
-                { x.D.Flags.Remove($"tie{x.Self.Uid}"); await x.D.TakeControl(t, t.Owner); }
+                if (TiedMonster(x) is { Loc: Loc.Monster } t && !(x.Self.Loc == Loc.Monster && x.Self.FaceUp))
+                { x.D.Flags.Remove($"tie{x.Self.Uid}"); await x.D.GiveBack(t, x.Self); }
             };
         }
         Spell("Eternal Dread", async x => { foreach (var c in x.D.FieldCards.Where(c => c.FaceUp && c.Name == "Clock Tower Prison")) AddCounter(x, c, 2, "clock"); }, x => x.D.FieldCards.Any(c => c.FaceUp && c.Name == "Clock Tower Prison"));
@@ -218,7 +218,7 @@ public static partial class Scripts
                 var d = x.D; int me = x.Me;
                 if (x.N == 0) { d.Linger(d.Turn, (q, c, p) => q == Q.DestroyByBattle && c != null && c.Controller == me && c.FaceUp && (d.Race(c) is "Illusion" or "Spellcaster")); return; }
                 if (x.T0 is not { } t || !t.Valid() || !t.FaceUp) return;
-                if (x.N == 1) { if (await d.TakeControl(t, me)) d.Later(d.Turn, Phase.End, async () => { if (t.Valid() && t.Controller == me) await d.TakeControl(t, t.Owner); }); return; }
+                if (x.N == 1) { if (await d.Borrow(t, me, x.Self)) d.Later(d.Turn, Phase.End, async () => { if (t.Valid()) await d.GiveBack(t, x.Self); }); return; }
                 if (d.Attacker != null) { d.AttackTarget = t; d.BattleFlags.Add("redirectself"); }
             }, x => x.MyMonsters().Any(m => m.FaceUp && Mine(x, m)),
             async x =>

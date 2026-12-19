@@ -512,12 +512,14 @@ static class League
         var decks = db.DeckNames().ToList();
         var rng = new Rng(99);
         var rows = new List<(double ms, int opts, int log, Ask kind)>();
+        using var alloc = Environment.GetEnvironmentVariable("AI_ALLOC") == "1" ? new AllocProfile() : null;
         for (int g = 0; g < 25; g++)
         {
             var setup = new DuelSetup { Seed = rng.Next(), FirstPlayer = rng.Int(2) };
             for (int p = 0; p < 2; p++) { var (m, x) = db.Deck(decks[rng.Int(decks.Count)]); setup.Main[p].AddRange(m); setup.Extra[p].AddRange(x); }
             var d = new Duel(setup);
             var ais = new[] { new Ai(0, 1), Ai.ForLevel(1, 2, Level) };
+            ais[1].ProbeRoot = true;
             int steps = 0;
             while (!d.Over && steps++ < 4000)
             {
@@ -532,6 +534,27 @@ static class League
         rows.Sort((a, b) => a.ms.CompareTo(b.ms));
         Console.WriteLine($"searched {rows.Count}: median {rows[rows.Count / 2].ms:0} ms, 90% {rows[rows.Count * 9 / 10].ms:0}, max {rows[^1].ms:0}");
         foreach (var r in rows.TakeLast(6)) Console.WriteLine($"  {r.ms:0} ms  {r.kind} {r.opts} options, log {r.log}");
+        if (Ai.Probe is { } probe) ProbeReport(probe);
+        alloc?.Report();
+    }
+
+    /// AI_PROBE=1 (PLAN_AI_SEER_PERF.md T0.1): where a decision's time and memory go, by duel length (log commands).
+    /// Only the searched decisions (Main/Battle/Respond, 2+ options) - the rows seerbench times.
+    public static void ProbeReport(AiProbe pr)
+    {
+        var all = pr.Rows.Where(r => r.Kind is Ask.Main or Ask.Battle or Ask.Respond && r.Options > 1).ToList();
+        Console.WriteLine($"probe: {pr.Rows.Count} decisions, {all.Count} searched; peak working set {System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64 >> 20} MB, peak heap {pr.Rows.Max(r => r.Heap) >> 20} MB");
+        Console.WriteLine("  bucket       n   med ms  90% ms  max ms | replay  rollout  eval (ms/decision, mean) | replays worlds opts deepJobs deepPre judgeW | MB/dec  gc0/dec gc1/dec gc2 total");
+        foreach (var (name, lo, hi) in new[] { ("log 0-99", 0, 100), ("log 100-299", 100, 300), ("log 300+", 300, int.MaxValue), ("all", 0, int.MaxValue) })
+        {
+            var b = all.Where(r => r.Log >= lo && r.Log < hi).ToList();
+            if (b.Count == 0) continue;
+            var ms = b.Select(r => r.Ms).Order().ToList();
+            Console.WriteLine($"  {name,-11} {b.Count,4} {ms[ms.Count / 2],8:0} {ms[ms.Count * 9 / 10],7:0} {ms[^1],7:0} | {b.Average(r => r.ReplayMs),6:0} {b.Average(r => r.RolloutMs),8:0} {b.Average(r => r.EvalMs),5:0.0}"
+                + $"                       | {b.Average(r => r.Replays),7:0.0} {b.Average(r => r.Worlds),6:0.0} {b.Average(r => r.Distinct),4:0.0} {b.Average(r => r.DeepJobs),8:0.0} {b.Average(r => r.DeepPrefixes),7:0.0} {b.Average(r => r.JudgeWorlds),6:0.0}"
+                + $" | {b.Average(r => r.Bytes) / 1048576.0,6:0.0} {b.Average(r => r.Gc0),7:0.00} {b.Average(r => r.Gc1),7:0.00} {b.Sum(r => r.Gc2),5}");
+        }
+        if (Environment.GetEnvironmentVariable("AI_PROBE_CSV") is { } csv) { File.Delete(csv); pr.AppendCsv(csv); Console.WriteLine("  rows -> " + csv); }
     }
 
     /// Is the game's CPU passive? It plays `duels` duels against the Classic rules and every turn it could attack an
@@ -622,6 +645,96 @@ static class League
         Console.WriteLine($"habits: CPU turns {myTurns}; walls flipped to Attack {wallFlips}; turns with a winning attack {beats}, none made {beatsMissed}; attackers hidden in Defense {hides}; " +
             $"turns ended with a monster to play {idleMon}, with a Trap to set {idleTrap}");
         Console.WriteLine($"habits 2: Spells Set then activated the same turn {setThenUsed}; Tribute picks {tributeSummons}, spending a monster as good as the new one {wasteTributes}");
+    }
+
+    /// The game's CPU's battle and upkeep habits (user 2026-12-19): attacks that can do nothing (a Defense monster battle
+    /// can't destroy: Marshmallon), attacks into a stronger face-up monster, and "Pay X to keep Y?" answers with the LP
+    /// they were paid at. Remake rival decks against the Classic+ rules. Run: ... -- battlehabits 40
+    /// [first seed] [their deck: key part or a card in it] [the CPU's deck, same]. Stops after HABIT_SECS (default 50).
+    public static void BattleHabits(int duels, int first = 0, string foe = "", string mine = "")
+    {
+        var db = CardDb.Shared;
+        Scripts.Get(db.Named("Pot of Greed")); new Ai(0, 0);
+        var all = db.RemasteredDeckNames().Where(k => !k.StartsWith("tour/")).ToList();
+        List<string> With(string t) => t == "" ? all : all.Where(k => k.Contains(t) || db.Deck(k).Main.Any(i => db.Get(i).Name.Contains(t))).ToList();
+        var (theirs, ours) = (With(foe), With(mine));
+        var clock = System.Diagnostics.Stopwatch.StartNew(); int secs = int.Parse(Environment.GetEnvironmentVariable("HABIT_SECS") ?? "50"), done = 0;
+        int attacks = 0, futile = 0, losing = 0, paid = 0, refused = 0, wins = 0, lowPaid = 0; var lines = new List<string>();
+        Parallel.For(0, duels, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, g =>
+        {
+            if (clock.Elapsed.TotalSeconds > secs) return;
+            var rng = new Rng((ulong)(9100 + first + g));
+            var setup = new DuelSetup { Seed = rng.Next(), FirstPlayer = rng.Int(2) };
+            string k0 = theirs[rng.Int(theirs.Count)], k1 = ours[rng.Int(ours.Count)];
+            foreach (var (pl, k) in new[] { (0, k0), (1, k1) }) { var (mn, x) = db.Deck(k); setup.Main[pl].AddRange(mn); setup.Extra[pl].AddRange(x); }
+            var d = new Duel(setup); var cpu = Ai.ForLevel(1, rng.Next(), Level); var ais = new[] { new Ai(0, rng.Next(), Brain.Plus), cpu };
+            string why = ""; cpu.TurnBudgetMs = int.MaxValue; (string at, Card t, int lp, int uid)? wall = null;
+            for (int steps = 0; !d.Over && steps < 3000 && clock.Elapsed.TotalSeconds < secs + 5; steps++)
+            {
+                var pr = d.Pending!; var cmd = ais[pr.Player].Decide(d);
+                if (pr.Player == 1 && cmd.Picks.Length > 0 && pr.Options[cmd.Picks[0]] is var o)
+                {
+                    string at = $"duel {first + g} ({k1} v {k0}) t{d.Turn} LP {d.P(1).Lp}/{d.P(0).Lp}";
+                    if (o is { Act: Act.Attack, Card: { } a })
+                    {
+                        Interlocked.Increment(ref attacks);
+                        if (o.Target is { FaceUp: true } t)
+                        {
+                            int guard = t.Defense ? d.Def(t) : d.Atk(t), atk = d.Atk(a);
+                            string board = $"{a.Name} {atk} -> {t.Name} {guard}{(t.Defense ? " DEF" : "")}; mine [{string.Join(", ", d.P(1).MonstersOnField.Select(m => $"{m.Name} {d.Atk(m)}"))}] theirs [{string.Join(", ", d.P(0).MonstersOnField.Select(m => $"{m.Name} {(m.Defense ? d.Def(m) + "d" : d.Atk(m))}"))}]";
+                            if (atk < guard) { Interlocked.Increment(ref losing); why = "LOSING"; }
+                            else if (t.Defense && d.BattleProof(a, t)) wall = ($"{at}: {board}", t, d.P(0).Lp, t.Uid);   // judged by what comes of it (Drillroid removes it)
+                            if (why != "") lock (lines) lines.Add($"{why} {at}: {board} | options {string.Join(" / ", pr.Options.Take(8))}"); why = "";
+                        }
+                    }
+                    else if (pr.Kind == Ask.YesNo && pr.Text.Contains(" to keep "))
+                    {
+                        bool yes = cmd.Picks[0] == 0; Interlocked.Increment(ref yes ? ref paid : ref refused);
+                        if (yes && d.P(1).Lp <= 2000) Interlocked.Increment(ref lowPaid);
+                        lock (lines) lines.Add($"UPKEEP {(yes ? "paid" : "refused")} {at}: {pr.Text} mine [{string.Join(", ", d.P(1).MonstersOnField.Select(m => $"{m.Name} {d.Atk(m)}"))}] theirs [{string.Join(", ", d.P(0).MonstersOnField.Select(m => $"{m.Name} {d.Atk(m)}"))}]");
+                    }
+                }
+                d.Submit(cmd);
+                if (wall is { } w && (d.Over || d.Pending!.Kind is Ask.Battle or Ask.Main))
+                {
+                    if (w.t.Loc == Loc.Monster && d.P(0).Lp >= w.lp) { Interlocked.Increment(ref futile); lock (lines) lines.Add("FUTILE " + w.at); }
+                    wall = null;
+                }
+            }
+            if (d.Over) Interlocked.Increment(ref done); if (d.Over && d.Winner == 1) Interlocked.Increment(ref wins);
+        });
+        foreach (var l in lines.Order()) Console.WriteLine(l.Length > 420 ? l[..420] : l);
+        Console.WriteLine($"battlehabits: {done} duels finished, CPU won {wins}; attacks {attacks}, futile {futile}, into a stronger monster {losing}; upkeep paid {paid} (at 2000 LP or less {lowPaid}), refused {refused}");
+    }
+
+    /// The battle / upkeep rules of 2026-12-19 against the ones before (Ai.OldBattle): every pairing of rival decks is
+    /// played twice with the seats' brains swapped. Run: ... -- battleab 400 [seer] [deck part or card]   (HABIT_SECS as above)
+    public static void BattleAb(int pairs, bool seer, string with = "")
+    {
+        var db = CardDb.Shared; Scripts.Get(db.Named("Pot of Greed")); new Ai(0, 0);
+        var all = db.RemasteredDeckNames().Where(k => !k.StartsWith("tour/")).ToList();
+        var some = with == "" ? all : all.Where(k => k.Contains(with) || db.Deck(k).Main.Any(i => db.Get(i).Name.Contains(with))).ToList();
+        var clock = System.Diagnostics.Stopwatch.StartNew(); int secs = int.Parse(Environment.GetEnvironmentVariable("HABIT_SECS") ?? "50");
+        int win = 0, loss = 0, open = 0, turns = 0;
+        Parallel.For(0, pairs, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, g =>
+        {
+            if (clock.Elapsed.TotalSeconds > secs) return;
+            var res = new int[2]; int tn = 0;
+            for (int swap = 0; swap < 2; swap++)
+            {
+                var rng = new Rng((ulong)(31000 + g));
+                var setup = new DuelSetup { Seed = rng.Next(), FirstPlayer = rng.Int(2) };
+                for (int pl = 0; pl < 2; pl++) { var (mn, x) = db.Deck(some[rng.Int(some.Count)]); setup.Main[pl].AddRange(mn); setup.Extra[pl].AddRange(x); }
+                var d = new Duel(setup);
+                var ais = new[] { 0, 1 }.Select(pl => { var a = seer ? Ai.ForLevel(pl, rng.Next(), 7) : new Ai(pl, rng.Next(), Brain.Plus); a.OldBattle = pl != swap; return a; }).ToArray();
+                for (int steps = 0; !d.Over && steps < 4000 && clock.Elapsed.TotalSeconds < secs + 20; steps++) d.Submit(ais[d.Pending!.Player].Decide(d));
+                res[swap] = !d.Over || d.Winner < 0 ? 0 : d.Winner == swap ? 1 : -1; tn += d.Turn;
+            }
+            foreach (int r in res) Interlocked.Increment(ref r > 0 ? ref win : ref r < 0 ? ref loss : ref open);
+            Interlocked.Add(ref turns, tn);
+        });
+        int n = win + loss; double p = n == 0 ? 0 : win / (double)n;
+        Console.WriteLine($"battleab ({(seer ? "game CPU" : "rules")}{(with == "" ? "" : ", decks with " + with)}): new won {win}, old won {loss}, unfinished/draw {open}: {p:P1} +-{(n == 0 ? 0 : 1.96 * Math.Sqrt(p * (1 - p) / n)):P1}, {turns / Math.Max(1.0, n + open):0.0} turns");
     }
 
     /// Which cards the rule brain (the look-ahead's rollout policy) sits on: at every turn it ends, each card it could

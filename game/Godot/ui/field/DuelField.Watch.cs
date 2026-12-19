@@ -75,7 +75,7 @@ public partial class DuelField
         var r = Replay.Of(D, Me, winner, reason);
         r.You = Settings.PlayerName; r.Them = ThemName;
         r.Rival = Lan.On ? null : Rival.File;
-        r.Mode = Lan.On ? "LAN" : Session.Tour != null ? "Tournament" : Session.Match ? $"Match {Session.MatchWins + Session.MatchLosses + 1}" : Session.Mode.ToString();
+        r.Mode = Lan.On ? "LAN" : Session.Tour != null ? "Tournament" : Session.Match ? $"Match {Session.MatchWins + Session.MatchLosses + 1}" : Session.Mode == GameMode.RivalDecks ? "Rival Decks" : Session.Mode.ToString();
         (r.Mat, r.Mat2, r.Back, r.Back2) = (dressMat, dressMat2, dressBack, dressBack2);
         Session.LastReplay = r;
         if (saveReplay) { GD.Print($"replay: saved {r.Save(Session.ReplayDir)} ({r.Log.Count} commands, hash {r.Hash:x})"); GetTree().Quit(); }

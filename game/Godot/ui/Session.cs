@@ -38,9 +38,9 @@ public static class Session
     public static OpponentPick Pick => Tour?.Foe is { } f ? new OpponentPick(f.Key, f.Deck, f.Level)
         : Run?.Current is { } g ? g
         : Mode == GameMode.Legend ? Modes.Legend(Roster[Selected < 0 ? 0 : Selected].File)
-        : Mode == GameMode.Pack && PackPick != null ? PackPick
+        : Mode is GameMode.Pack or GameMode.RivalDecks && ModePick != null ? ModePick
         : Picks[Selected < 0 ? 0 : Selected];
-    public static OpponentPick? PackPick;   // Pack Draft: the drafted rival deck's difficulty (rival picks stay as they are)
+    public static OpponentPick? ModePick;   // Pack Draft / RIVAL DECKS: this duel's opponent (rival picks stay as they are)
     public static int MatchWins, MatchLosses;   // running score of the current match
 
     /// The duel that just ended, for the results screen. Winner: 0 you, 1 rival, -1 draw.
@@ -77,6 +77,21 @@ public static class Session
 
     /// Record a finished duel: streak / Joey level, the match score, and (in a match) the loser goes first
     /// next. True when the match goes on (side-decking before the next duel); false = results.
+    /// Set when a Gauntlet duel's result is already in the run (GauntletResult); Results then only shows and pays it.
+    public static bool RunRecorded;
+
+    /// A Gauntlet duel's result goes into the run and the save the moment it is known (the duel is over, or SURRENDER
+    /// was pressed), before the end animations and Results: closing the game then can't bring a lost floor back
+    /// (user 2026-12-17: a surrender counts as a loss; a run left by a crash still carries on).
+    public static void GauntletResult(bool won, int lp)
+    {
+        if (Run is not { Over: false } r) return;
+        r.Record(won, lp);
+        RunRecorded = true;
+        if (r.Over) Profile.Gauntlet = null;   // the prize is paid in Results; the saved run is gone either way
+        Save();
+    }
+
     public static bool FinishDuel(int winner, string reason)
     {
         LastDuel = new DuelResult(winner, reason);
@@ -161,7 +176,7 @@ public static class Session
     // every cosmetic and plenty of DP. Decks built there are kept between test runs; the real save is never touched.
     static bool UnlockAll => OS.GetCmdlineUserArgs().Contains("--unlockall");
     static string SavePath => ProjectSettings.GlobalizePath(UnlockAll ? "user://save_test.json" : "user://save.json");
-    static bool loaded;
+    static bool loaded, locked;
     static bool NoSave => Demo.On || OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--shot="));
 
     /// Load the save once, at startup. Missing = new player; unreadable = kept as save.json.bad, start fresh.
@@ -171,8 +186,10 @@ public static class Session
         loaded = true;
         if (Demo.On) { if (Demo.Arg("lang") is { Length: > 0 } dl) Lang.Set(dl); return; }
         var path = UnlockAll && !File.Exists(SavePath) ? ProjectSettings.GlobalizePath("user://save.json") : SavePath;
-        var s = SaveData.Read(path, out bool broken);
-        if (broken) GD.PushWarning($"Save file unreadable; kept as {SavePath}.bad, starting fresh.");
+        var s = SaveData.Read(path, out bool broken, out locked);
+        if (broken) GD.PushWarning($"Save file unreadable; kept as {path}.bad-<time>, loaded the last good one ({path}.bak) or started fresh.");
+        // held by another program the whole time: play on, but never write over it (2026-12-17 audit)
+        if (locked) GD.PushError($"Save file {path} couldn't be opened (another program holds it); progress this session won't be saved.");
         if (s != null)
         {
             Profile = s.Profile;
@@ -199,18 +216,24 @@ public static class Session
 
     public static void Save()
     {
-        if (NoSave) return;
+        if (NoSave || locked) return;
         try { SaveData.Write(SavePath, Current); }
         catch (Exception e) { GD.PushError($"Save failed: {e.Message}"); return; }
         if (Syncs) SaveSync.Push(Current);
     }
 
+    /// Save, but only once the save was loaded: before that the profile is empty and must not be written over it.
+    public static void SaveLoaded() { if (loaded) Save(); }
+
     /// Options EXPORT SAVE: your progress as a signed, scrambled file (the same format as the save) at `path`.
     /// Godot's FileAccess, not File: Android's file picker hands back a content:// address (2.6.3: "Could not find a part of the path").
     public static void Export(string path)
     {
-        using var f = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write) ?? throw new IOException(Godot.FileAccess.GetOpenError().ToString());
-        if (!f.StoreString(SaveData.Pack(SaveData.ToJson(Current)))) throw new IOException(f.GetError().ToString());
+        var text = SaveData.Pack(SaveData.ToJson(Current));
+        using (var f = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write) ?? throw new IOException(Godot.FileAccess.GetOpenError().ToString()))
+            if (!f.StoreString(text)) throw new IOException(f.GetError().ToString());
+        // Read it back: 2.6.4 said EXPORTED on Android phones that ended up with no file.
+        if (ReadPicked(path) != text) throw new IOException("The file didn't save. Try another folder.");
     }
 
     /// A picked save file's text (any path, or Android's content:// address); refuses anything too big for a save.

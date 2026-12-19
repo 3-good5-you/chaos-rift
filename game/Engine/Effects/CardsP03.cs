@@ -301,8 +301,8 @@ public static partial class Scripts
             Spell("Brain Control", async x =>
             {
                 if (x.T0 is not { } t || !t.Valid() || !t.FaceUp) return;
-                if (await x.D.TakeControl(t, x.Me))
-                    x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid() && t.Controller == x.Me) await x.D.TakeControl(t, t.Owner); });
+                if (await x.D.Borrow(t, x.Me, x.Self))
+                    x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid()) await x.D.GiveBack(t, x.Self); });
             }, x => x.My.Lp > 800 && x.D.FreeMonsterZones(x.Me) > 0 && x.Targetable(x.OppMonsters().FaceUp().Where(m => Normalable(x, m))).Any(),
             async x => { x.D.Pay(x.Me, 800); await x.Target(x.OppMonsters().FaceUp().Where(m => Normalable(x, m)), "Take control of which monster?"); });
         }

@@ -36,6 +36,9 @@ public partial class DuelField
         // LP.
         ["lp_down_them"] = "SE_LP_COUNT_RIVAL",                               // 14
         ["lp_down_you"] = "SE_LP_COUNT_PLAYER + SE_DIRECT_ATTACK_RIVAL",      // 15
+        // A direct attack on you: its wind-up already played SE_DIRECT_ATTACK_RIVAL 80 ms before the hit, so the LP drop
+        // only counts. The 80 ms same-sound guard caught it on PC; a phone's slower frames let both through (2.6.4 test).
+        ["lp_down_you_direct"] = "SE_LP_COUNT_PLAYER",
         ["lp_up"] = "SE_LP_RECOVERY_PLAYER + life_up",                        // 30
         ["banner_win"] = "SE_DUEL_WIN",                                       // 16
         ["banner_special_win"] = "SE_DUEL_SPECIAL_WIN",

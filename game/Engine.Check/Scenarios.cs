@@ -10,10 +10,10 @@ static class Scenarios
     internal sealed class Sc
     {
         public readonly Duel D;
-        public Sc(string[] deck0, string[] deck1, bool classic = true, string[]? extra0 = null, string[]? extra1 = null)
+        public Sc(string[] deck0, string[] deck1, bool classic = true, string[]? extra0 = null, string[]? extra1 = null, ulong seed = 11)
         {
             var db = CardDb.Shared;
-            var s = new DuelSetup { Seed = 11, Classic = classic, Shuffle = false };
+            var s = new DuelSetup { Seed = seed, Classic = classic, Shuffle = false };
             s.Main[0].AddRange(deck0.Concat(Enumerable.Repeat(Filler, 40 - deck0.Length)).Select(n => db.Named(n).Idx));
             s.Main[1].AddRange(deck1.Concat(Enumerable.Repeat(Filler, 40 - deck1.Length)).Select(n => db.Named(n).Idx));
             if (extra0 != null) s.Extra[0].AddRange(extra0.Select(n => db.Named(n).Idx));
@@ -242,6 +242,224 @@ static class Scenarios
             check(s.Mon(0, "Neo the Magic Swordsman") != null, "control taken");
             s.EndTurn();
             check(s.Mon(1, "Neo the Magic Swordsman") != null, "control returned");
+        });
+
+        // 2026-12-17 player question: the Gods are not on the limit list, so 3 copies each (normal rule).
+        T("Egyptian Gods: 3 copies each in a deck", () =>
+        {
+            foreach (var n in new[] { "Slifer the Sky Dragon", "Obelisk the Tormentor", "The Winged Dragon of Ra" })
+            {
+                check(CardDb.Shared.ByIdx.Values.Any(c => c.Name == n), $"{n} in the card list");
+                foreach (var d in CardDb.Shared.ByIdx.Values.Where(c => c.Name == n))
+                    check(DeckRules.Limit(d) == 3, $"{n} #{d.Idx} (konami {d.KonamiId}) limit {DeckRules.Limit(d)}");
+            }
+        });
+
+        // 2026-12-17 player report: offered with only a face-down monster (ATK gain / 2500+ check need face-up ones).
+        foreach (bool up in new[] { false, true })
+            T($"Gingerbread House offered in their Standby only with a face-up monster (face-up: {up})", () =>
+            {
+                var s = new Sc(new[] { "Gingerbread House" }, new[] { "Neo the Magic Swordsman" });
+                var gh = s.D.P(0).Hand.First(c => c.Name == "Gingerbread House");
+                s.D.Place(gh, 0, Loc.Spell); gh.FaceUp = true;
+                var neo = Put(s, 1, "Neo the Magic Swordsman"); neo.FaceUp = up; neo.Defense = !up;
+                s.D.RefreshPrompt();
+                s.EndTurn();
+                bool asked = s.D.Pending is { Kind: Ask.YesNo } p && p.Text.Contains("Gingerbread");
+                check(asked == up, $"asked {asked}");
+            });
+
+        // 2026-12-17 player report "Sakuretsu Armor destroyed Ra": legal under the Ra text in play (no Trap immunity, no
+        // untargetable clause; Obelisk has "Neither player can target this card"). Pins both so a blanket God immunity isn't added by mistake.
+        foreach (var god in new[] { "The Winged Dragon of Ra", "Obelisk the Tormentor" })
+            T($"Sakuretsu Armor vs an attacking {god}", () =>
+            {
+                var s = new Sc(new[] { god }, new[] { "Sakuretsu Armor" });
+                s.EndTurn();
+                s.Do(Act.SetSpell, "Sakuretsu Armor").EndTurn();
+                var g = Put(s, 0, god); g.Defense = false; s.D.RefreshPrompt();
+                s.Do(Act.ToBattle).PassAll().Do(Act.Attack, god, "direct");
+                bool offered = false;
+                while (s.Has(Ask.Respond)) { if (s.D.Pending!.Player == 1 && s.D.Pending.Options.Any(o => o.Act == Act.Activate && o.Card?.Name == "Sakuretsu Armor")) { offered = true; s.Respond("Sakuretsu Armor"); } else s.Pass(); }
+                bool ra = god.Contains("Ra");
+                check(offered == ra, $"offered {offered}");
+                if (ra) check(g.Loc == Loc.Grave, $"Ra destroyed ({g.Loc})");
+            });
+
+        // 2026-12-17 player report: White Veil hit by MST went to the GY, came back to the field and was destroyed again.
+        T("White Veil destroyed by Mystical Space Typhoon: once to the GY, 3000 LP once", () =>
+        {
+            var s = new Sc(new[] { "Neo the Magic Swordsman", "White Veil" }, new[] { "Mystical Space Typhoon" });
+            s.Do(Act.Summon, "Neo the Magic Swordsman").PassAll(); if (s.Has(Ask.Position)) s.AttackPos();
+            s.Do(Act.Activate, "White Veil"); if (s.Has(Ask.Pick)) s.Pick("Neo the Magic Swordsman"); s.PassAll();
+            var veil = s.D.P(0).FieldCards.First(c => c.Name == "White Veil");
+            check(veil.EquippedTo?.Name == "Neo the Magic Swordsman", "equipped");
+            s.EndTurn();
+            var log = new List<string>();
+            s.D.OnEvent += e => { if (e.Card == veil || e.Cards?.Contains(veil) == true) log.Add($"{e.Kind}:{veil.Loc}"); };
+            s.Do(Act.Activate, "Mystical Space Typhoon"); if (s.Has(Ask.Pick)) s.Pick("White Veil"); s.PassAll();
+            check(veil.Loc == Loc.Grave && s.D.P(0).Lp == 5000, $"veil {veil.Loc}, LP {s.D.P(0).Lp}");
+            check(log.Count(l => l.StartsWith("Destroyed")) == 1 && log.Count(l => l.StartsWith("LeftField")) == 1, string.Join(" ", log));
+        });
+
+        // 2026-12-17 player report: the rival "always guessed right". The random card was drawn before the call and the CPU's
+        // look-ahead worlds kept it while re-dealing the hand. Hand: 3 monsters, 1 Spell, 1 Trap: a fair caller is right ~60%.
+        T("Ordeal of a Traveler: the CPU's call can't see the random card", () =>
+        {
+            int asked = 0, right = 0, broken = 0;
+            var was = Ai.Overruled; Ai.Overruled = m => { if (m.StartsWith("simulation failed")) broken++; };   // its worlds must run, or it never looked
+            for (ulong seed = 1; seed <= 40; seed++)
+            {
+                var s = new Sc(new[] { "Ordeal of a Traveler", "Mystical Elf", "Dark Hole", "Trap Hole" }, new[] { "Battle Ox" }, seed: seed);
+                // real moves only: the CPU's look-ahead replays the command log
+                s.Do(Act.SetSpell, "Ordeal of a Traveler").EndTurn();
+                s.Do(Act.Summon, "Battle Ox").PassAll(); if (s.Has(Ask.Position)) s.AttackPos();
+                var ox = s.Mon(1, "Battle Ox")!;
+                s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Battle Ox", "direct");
+                if (s.Has(Ask.Respond) && s.D.Pending!.Player == 0) s.Respond("Ordeal of a Traveler");
+                while (s.Has(Ask.Respond)) s.Pass();
+                if (s.D.Pending is not { Kind: Ask.Choose, Player: 1 } p || !p.Text.StartsWith("Ordeal")) continue;
+                asked++;
+                s.D.Submit(Ai.ForLevel(1, seed, 7).Decide(s.D));
+                if (ox.Loc == Loc.Monster) right++;
+            }
+            Ai.Overruled = was;
+            check(asked >= 35 && broken == 0, $"the call was asked {asked}/40 times, {broken} broken look-aheads");
+            check(right <= asked * 0.8, $"CPU called right {right}/{asked}");
+        });
+
+        // 2026-12-17 player report: control went back to the owner, not to the player it was taken from.
+        T("Change of Heart on a monster you revived from their GY gives it back to you", () =>
+        {
+            var s = new Sc(new[] { "Monster Reborn", "Mystical Space Typhoon" }, new[] { "Neo the Magic Swordsman", "Change of Heart", "Snatch Steal" });
+            var neo = s.D.P(1).Hand.First(c => c.Name == "Neo the Magic Swordsman");
+            ToGy(s, 1, neo); s.D.RefreshPrompt();
+            s.Do(Act.Activate, "Monster Reborn");
+            if (s.Has(Ask.Pick)) s.Pick("Neo the Magic Swordsman");
+            s.PassAll(); if (s.Has(Ask.Position)) s.AttackPos();
+            check(neo.Loc == Loc.Monster && neo.Controller == 0 && neo.Owner == 1, $"revived on my side ({neo.Loc}, ctl {neo.Controller})");
+            s.EndTurn();
+            s.Do(Act.Activate, "Change of Heart").Pick("Neo the Magic Swordsman").PassAll();
+            check(neo.Controller == 1, "they took it");
+            s.EndTurn();
+            check(neo.Loc == Loc.Monster && neo.Controller == 0, $"back to me, not to its owner (ctl {neo.Controller})");
+            // a lasting take (Snatch Steal) ending: same rule
+            s.EndTurn();
+            s.Do(Act.Activate, "Snatch Steal").Pick("Neo the Magic Swordsman").PassAll();
+            check(neo.Controller == 1, "Snatch Steal took it");
+            s.EndTurn();
+            s.Do(Act.Activate, "Mystical Space Typhoon").Pick("Snatch Steal").PassAll();
+            check(neo.Loc == Loc.Monster && neo.Controller == 0, $"Snatch Steal gone: back to me (ctl {neo.Controller})");
+        });
+
+        // 2026-12-17 review: overlapping takes. Ending one returns control to the latest take still in force, else to
+        // whoever had it before the first take.
+        T("Snatch Steal + Change of Heart: Snatch Steal destroyed, Change of Heart ends: back to its owner", () =>
+        {
+            var s = new Sc(new[] { "Neo the Magic Swordsman", "Change of Heart", "Mystical Space Typhoon" }, new[] { "Snatch Steal" });
+            s.Do(Act.Summon, "Neo the Magic Swordsman").PassAll(); if (s.Has(Ask.Position)) s.AttackPos();
+            var neo = s.Mon(0, "Neo the Magic Swordsman")!;
+            s.EndTurn();
+            s.Do(Act.Activate, "Snatch Steal").Pick("Neo the Magic Swordsman").PassAll();
+            check(neo.Controller == 1, "Snatch Steal took it");
+            s.EndTurn();
+            s.Do(Act.Activate, "Change of Heart").Pick("Neo the Magic Swordsman").PassAll();
+            check(neo.Controller == 0, "Change of Heart took it back");
+            s.Do(Act.Activate, "Mystical Space Typhoon").Pick("Snatch Steal").PassAll();
+            check(neo.Controller == 0, $"Snatch Steal gone, still mine (ctl {neo.Controller})");
+            s.EndTurn();
+            check(neo.Loc == Loc.Monster && neo.Controller == 0, $"End Phase: stays with its owner (ctl {neo.Controller})");
+        });
+
+        T("Snatch Steal + Change of Heart: Change of Heart ends while Snatch Steal stays: back to the Snatch Steal player", () =>
+        {
+            var s = new Sc(new[] { "Neo the Magic Swordsman", "Change of Heart" }, new[] { "Snatch Steal" });
+            s.Do(Act.Summon, "Neo the Magic Swordsman").PassAll(); if (s.Has(Ask.Position)) s.AttackPos();
+            var neo = s.Mon(0, "Neo the Magic Swordsman")!;
+            s.EndTurn();
+            s.Do(Act.Activate, "Snatch Steal").Pick("Neo the Magic Swordsman").PassAll();
+            s.EndTurn();
+            s.Do(Act.Activate, "Change of Heart").Pick("Neo the Magic Swordsman").PassAll();
+            s.EndTurn();
+            check(neo.Controller == 1, $"End Phase: Snatch Steal still holds it (ctl {neo.Controller})");
+        });
+
+        T("Change of Heart, Tributed, Monster Reborn: the revived monster stays", () =>
+        {
+            var s = new Sc(new[] { "Change of Heart", "Monster Reborn" }, new[] { "Neo the Magic Swordsman" });
+            s.EndTurn();
+            s.Do(Act.Summon, "Neo the Magic Swordsman").PassAll(); if (s.Has(Ask.Position)) s.AttackPos();
+            var neo = s.Mon(1, "Neo the Magic Swordsman")!;
+            s.EndTurn();
+            s.Do(Act.Activate, "Change of Heart").Pick("Neo the Magic Swordsman").PassAll();
+            s.D.MoveTo(neo, Loc.Grave);   // left the field (a Tribute): Change of Heart's take is over
+            s.D.RefreshPrompt();
+            check(neo.Loc == Loc.Grave, $"in the GY ({neo.Loc})");
+            s.Do(Act.Activate, "Monster Reborn"); if (s.Has(Ask.Pick)) s.Pick("Neo the Magic Swordsman");
+            s.PassAll(); if (s.Has(Ask.Position)) s.AttackPos();
+            check(neo.Loc == Loc.Monster && neo.Controller == 0, $"revived on my side ({neo.Loc}, ctl {neo.Controller})");
+            s.EndTurn();
+            check(neo.Loc == Loc.Monster && neo.Controller == 0, $"End Phase: Monster Reborn's control stays (ctl {neo.Controller})");
+        });
+
+        T("Ominous Fortunetelling: the CPU's call can't see the random card", () =>
+        {
+            int asked = 0, right = 0, broken = 0;
+            var was = Ai.Overruled; Ai.Overruled = m => { if (m.StartsWith("simulation failed")) broken++; };
+            for (ulong seed = 1; seed <= 40; seed++)
+            {
+                // CPU (player 1) holds it; your hand: 4 monsters, 1 Spell, 1 Trap (a fair caller is right ~67%)
+                var s = new Sc(new[] { "Dark Hole", "Trap Hole" }, new[] { "Ominous Fortunetelling" }, seed: seed);
+                s.EndTurn();
+                s.Do(Act.SetSpell, "Ominous Fortunetelling").EndTurn();   // a Trap: Set, then flipped on a later turn
+                s.EndTurn();
+                s.Do(Act.Activate, "Ominous Fortunetelling").PassAll();
+                s.EndTurn(); s.EndTurn();
+                if (s.D.Pending is { Kind: Ask.YesNo, Player: 1 } y && y.Text.StartsWith("Ominous")) s.Yes();
+                if (s.D.Pending is not { Kind: Ask.Choose, Player: 1 } p || !p.Text.StartsWith("Call its type")) continue;
+                asked++;
+                int lp = s.D.P(0).Lp;
+                s.D.Submit(Ai.ForLevel(1, seed, 7).Decide(s.D));
+                if (s.D.P(0).Lp < lp) right++;
+            }
+            Ai.Overruled = was;
+            check(asked >= 35 && broken == 0, $"the call was asked {asked}/40 times, {broken} broken look-aheads");
+            check(right <= asked * 0.85, $"CPU called right {right}/{asked}");
+        });
+
+        T("LAN: Tailscale addresses are told apart (100.64.0.0/10)", () =>
+        {
+            foreach (var (ip, ts) in new[] { ("100.64.0.1", true), ("100.101.42.7", true), ("100.127.255.254", true), ("100.63.0.1", false), ("100.128.0.1", false), ("192.168.1.5", false), ("10.0.0.2", false) })
+                check(Beacon.IsTailscale(System.Net.IPAddress.Parse(ip)) == ts, $"{ip} tailscale {ts}");
+            var local = Beacon.Local();
+            check(local.Count == 0 || !Beacon.IsTailscale(local[^1]) || local.All(Beacon.IsTailscale), "Tailscale addresses listed first");
+        });
+
+        // 2026-12-17: replays skip response windows the original answered without asking: they must still rebuild the
+        // exact duel (the CPU's look-ahead and LAN rely on it).
+        T("A replay rebuilds the exact duel (state, pending prompt)", () =>
+        {
+            var db = CardDb.Shared; int compared = 0;
+            string[] decks = Tournament.Roster.Select(x => x.Deck).Distinct().Take(8).ToArray();
+            for (int j = 0; j < 8; j++)
+            {
+                var rng = new Rng((ulong)(j + 3) * 104729);
+                var su = new DuelSetup { Seed = rng.Next(), FirstPlayer = rng.Int(2), Classic = j % 2 == 0 };
+                var (am, ae) = db.Deck(decks[j]); var (bm, be) = db.Deck(decks[(j + 3) % decks.Length]);
+                su.Main[0].AddRange(DeckRules.ForCpu(am)); su.Extra[0].AddRange(ae); su.Main[1].AddRange(DeckRules.ForCpu(bm)); su.Extra[1].AddRange(be);
+                var d = new Duel(su); var ai = new[] { new Ai(0, rng.Next(), Brain.Plus), new Ai(1, rng.Next(), Brain.Plus) };
+                for (int i = 0; i < 3000 && !d.Over; i++)
+                {
+                    if (i % 7 == 0)
+                    {
+                        var r = d.Replay(); compared++;
+                        if (r.Hash() != d.Hash() || r.Pending?.Kind != d.Pending?.Kind || r.Pending?.Options.Count != d.Pending?.Options.Count)
+                        { check(false, $"duel {j} command {i}: replay differs ({r.Pending} vs {d.Pending})"); return; }
+                    }
+                    d.Submit(ai[d.Pending!.Player].Decide(d));
+                }
+            }
+            check(compared > 100, $"compared {compared} replays");
         });
 
         T("Magic Cylinder reflects the attacker's ATK", () =>
@@ -830,6 +1048,8 @@ static class Scenarios
             s.EndTurn();
             s.Do(Act.SetSpell, "Spellbinding Circle").Do(Act.SetSpell, kill).EndTurn();
             s.Do(Act.ToBattle).PassAll().Do(Act.Attack, "Elemental HERO Wildheart", "direct");
+            // 2026-12-17: a targeting Trap (Sakuretsu Armor) isn't even offered vs a monster it can't target (Targetable): no window.
+            if (s.D.Pending is not { Player: 1, Kind: Ask.Respond }) { check(kill == "Sakuretsu Armor", $"no response window for {kill}"); return; }
             foreach (ulong seed in new ulong[] { 1, 20 })
             {
                 var ai = brain == Brain.Seer ? Ai.ForLevel(1, seed, 7) : new Ai(1, seed, brain);
@@ -1523,6 +1743,215 @@ static class Scenarios
                     if (s.D.Pending!.Options[cmd.Picks[0]].Text == "Yes") yes++;
                 }
                 check(mineBig ? yes <= 1 : yes >= n - 1, $"pays in {yes}/{n} seeds");
+            });
+
+        // User 2026-12-19: the CPU hit Marshmallon with every monster, every turn, for nothing. One look at it (Set) is fair;
+        // face-up in Defense Position battle can't destroy it, so nobody attacks it again.
+        foreach (var (brain, name) in new[] { (Brain.Classic, "Classic"), (Brain.Plus, "Plus"), (Brain.Seer, "the game's CPU") })
+            T($"CPU ({name}): no attack into a face-up Marshmallon in Defense", () =>
+            {
+                int hits = 0, seen = 0;
+                for (ulong seed = 1; seed <= 4; seed++)
+                {
+                    var s = new Sc(new[] { "Marshmallon" }, new[] { "Neo the Magic Swordsman", "Gemini Elf", "Summoned Skull" }, classic: false, seed: seed);
+                    s.Do(Act.Set, "Marshmallon").EndTurn();
+                    var ai = brain == Brain.Seer ? Ai.ForLevel(1, seed, 7) : new Ai(1, seed, brain);
+                    for (int t = 0; t < 4; t++)
+                    {
+                        for (int i = 0; i < 200 && !s.D.Over && !(s.D.Pending is { Player: 0, Kind: Ask.Main }); i++)
+                        {
+                            if (s.D.Pending!.Player == 0) { s.Pass(); continue; }
+                            var cmd = ai.Decide(s.D); var o = s.D.Pending.Options[cmd.Picks[0]];
+                            if (o is { Act: Act.Attack, Target: { Name: "Marshmallon" } m }) { if (m.FaceUp) hits++; else seen++; }
+                            s.D.Submit(cmd);
+                        }
+                        if (s.D.Over) break;
+                        s.EndTurn();
+                    }
+                    check(s.SeerBlind() == null, $"board replays ({s.SeerBlind()})");
+                }
+                check(seen > 0, "it was attacked while Set (else this shows nothing)");
+                check(hits == 0, $"{hits} attacks into the face-up Marshmallon");
+            });
+
+        // The 2026-12-19 review's boards, reached by real plays (the look-ahead replays them): `foe` is yours, "set:" = face-down.
+        Sc Field(string[] foe, string[] cpu, int lp0 = 8000, int lp1 = 8000)
+        {
+            var s = new Sc(foe.Select(n => n.Replace("set:", "")).ToArray(), cpu, classic: false);
+            void Play(string n)
+            {
+                bool set = n.StartsWith("set:"); n = n.Replace("set:", "");
+                if (!CardDb.Shared.Named(n).IsMonster) { s.Do(Act.SetSpell, n); return; }
+                s.Do(set ? Act.Set : Act.Summon, n); if (s.Has(Ask.Position)) s.AttackPos(); s.PassAll();
+            }
+            for (int i = 0; i < Math.Max(foe.Length, cpu.Length); i++)
+            {
+                if (i < foe.Length) Play(foe[i]); s.EndTurn();
+                if (i < cpu.Length) Play(cpu[i]); s.EndTurn();
+            }
+            s.Lp(lp0, lp1); s.EndTurn();   // now the CPU's turn
+            return s;
+        }
+        // The CPU's turn played out: its attacks, in order.
+        List<string> Attacks(Sc s, Ai ai)
+        {
+            var l = new List<string>(); int turn = s.D.Turn;
+            for (int i = 0; i < 200 && !s.D.Over && s.D.Turn == turn; i++)
+            {
+                if (s.D.Pending!.Player == 0) { s.Pass(); continue; }
+                var cmd = ai.Decide(s.D); if (s.D.Pending.Options[cmd.Picks[0]] is { Act: Act.Attack } o) l.Add($"{o.Card!.Name}>{o.Target?.Name ?? "direct"}");
+                s.D.Submit(cmd);
+            }
+            return l;
+        }
+        Ai Brainy(string b, ulong seed) => b == "game" ? Ai.ForLevel(1, seed, 7) : new Ai(1, seed, b == "Plus" ? Brain.Plus : Brain.Classic);
+        void Fights(string what, string[] foe, string[] cpu, int lp, string[] brains, Func<Sc, List<string>, bool> ok) =>
+            T($"CPU battle: {what}", () =>
+            {
+                foreach (var b in brains) for (ulong seed = 1; seed <= 2; seed++)
+                {
+                    var s = Field(foe, cpu, lp1: lp);
+                    check(s.SeerBlind() == null, $"board replays ({s.SeerBlind()})");
+                    var l = Attacks(s, Brainy(b, seed));
+                    check(ok(s, l), $"{b}/{seed}: {string.Join(" ; ", l)} -> LP {s.D.P(1).Lp}/{s.D.P(0).Lp}, theirs {string.Join(",", s.D.P(0).MonstersOnField.Select(m => m.Name))}");
+                }
+            });
+        string[] all3 = { "Classic", "Plus", "game" }, smart = { "Plus", "game" };
+        Fights("Amazoness Swords Woman's reflected damage isn't taken at 600 LP", new[] { "Amazoness Swords Woman" }, new[] { "Giant Orc" }, 600, all3, (s, l) => s.D.P(1).Lp > 0);
+        Fights("a Set monster isn't attacked when a wall's DEF would end the duel", new[] { "set:Giant Soldier of Stone" }, new[] { "Giant Rat" }, 600, smart, (s, l) => s.D.P(1).Lp > 0);
+        T("CPU battle: a face-up Mirror Wall is counted (Giant Orc at 700 LP)", () =>
+        {
+            foreach (var b in new[] { Brain.Classic, Brain.Plus })
+            {
+                var s = Field(new[] { "Gemini Elf", "Mirror Wall" }, new[] { "Giant Orc" }, lp1: 700);
+                s.D.P(0).FieldCards.First(c => c.Name == "Mirror Wall").FaceUp = true; s.D.RefreshPrompt();
+                Attacks(s, new Ai(1, 1, b)); check(s.D.P(1).Lp > 0, $"{b} lost the duel by it");
+            }
+        });
+        foreach (var remover in new[] { "Drillroid", "Neo-Spacian Grand Mole", "D.D. Warrior Lady" })
+            T($"CPU battle: {remover} still gets Marshmallon off the field", () =>
+            {
+                foreach (var b in remover == "D.D. Warrior Lady" ? smart : all3)
+                {
+                    var s = new Sc(new[] { "Marshmallon" }, new[] { "Gemini Elf", remover }, classic: false);
+                    s.Do(Act.Set, "Marshmallon").EndTurn();
+                    s.Do(Act.Summon, "Gemini Elf").AttackPos().PassAll().Do(Act.ToBattle).PassAll().Do(Act.Attack, "Gemini Elf", "Marshmallon").PassAll().EndTurn();   // now known
+                    s.EndTurn();
+                    s.Do(Act.Summon, remover).AttackPos().PassAll();
+                    check(s.Mon(0, "Marshmallon") is { FaceUp: true, Defense: true } && s.SeerBlind() == null, $"board ({s.SeerBlind()})");
+                    var l = Attacks(s, Brainy(b, 1));
+                    check(s.Mon(0, "Marshmallon") == null, $"{b}: {string.Join(" ; ", l)}");
+                }
+            });
+        foreach (var trap in new[] { "Sakuretsu Armor", "Waboku" })
+            T($"CPU battle: your Set {trap} doesn't bring the attacks on Marshmallon back", () =>
+            {
+                for (ulong seed = 1; seed <= 3; seed++)
+                {
+                    var s = new Sc(new[] { "Marshmallon", trap, "Trap Hole" }, new[] { "Gemini Elf", "Vorse Raider", "Neo the Magic Swordsman" }, classic: false);
+                    s.Do(Act.Set, "Marshmallon").EndTurn();
+                    s.Do(Act.Summon, "Gemini Elf").AttackPos().PassAll().Do(Act.ToBattle).PassAll().Do(Act.Attack, "Gemini Elf", "Marshmallon").PassAll().EndTurn();
+                    s.Do(Act.SetSpell, trap).Do(Act.SetSpell, "Trap Hole").EndTurn();
+                    s.Do(Act.Summon, "Vorse Raider").AttackPos().PassAll().EndTurn().EndTurn();
+                    s.Do(Act.Summon, "Neo the Magic Swordsman").AttackPos().PassAll();
+                    check(s.SeerBlind() == null, $"board replays ({s.SeerBlind()})");
+                    var l = Attacks(s, Ai.ForLevel(1, seed, 7));
+                    check(!l.Any(x => x.EndsWith(">Marshmallon")), $"{seed}: {string.Join(" ; ", l)}");
+                }
+            });
+        T("CPU battle: Drillroid still breaks a known 2000 DEF wall, whatever its ATK", () =>
+        {
+            for (ulong seed = 1; seed <= 2; seed++)
+            {
+                var s = new Sc(new[] { "Giant Soldier of Stone", "Celtic Guardian" }, new[] { "Gemini Elf", "Drillroid" }, classic: false);
+                s.Do(Act.Set, "Giant Soldier of Stone").EndTurn();
+                s.Do(Act.Summon, "Gemini Elf").AttackPos().PassAll().Do(Act.ToBattle).PassAll().Do(Act.Attack, "Gemini Elf", "Giant Soldier of Stone").PassAll().EndTurn();   // now face-up
+                s.Do(Act.Summon, "Celtic Guardian").AttackPos().PassAll().EndTurn();
+                s.Do(Act.Summon, "Drillroid").AttackPos().PassAll();
+                check(s.Mon(0, "Giant Soldier of Stone") is { FaceUp: true, Defense: true } && s.SeerBlind() == null, $"board ({s.SeerBlind()})");
+                var l = Attacks(s, Ai.ForLevel(1, seed, 7));
+                check(l.Contains("Drillroid>Giant Soldier of Stone") && s.Mon(0, "Celtic Guardian") == null, $"{seed}: {string.Join(" ; ", l)}");
+            }
+        });
+        // Removers with a condition on what they battle, and one that has its effect only beside another Six Samurai.
+        foreach (var (who, wall, hits) in new[] { ("Nanobreaker", "Marshmallon", true), ("Getsu Fuhma", "Spirit Reaper", true), ("Getsu Fuhma", "Marshmallon", false), ("The Six Samurai - Zanji", "Marshmallon", false) })
+            T($"CPU battle: {who} {(hits ? "attacks" : "leaves")} a face-up {wall}", () =>
+            {
+                foreach (var b in smart)
+                {
+                    var s = new Sc(new[] { wall }, new[] { "Gemini Elf", who }, classic: false);
+                    s.Do(Act.Set, wall).EndTurn();
+                    s.Do(Act.Summon, "Gemini Elf").AttackPos().PassAll().Do(Act.ToBattle).PassAll().Do(Act.Attack, "Gemini Elf", wall).PassAll().EndTurn().EndTurn();
+                    s.Do(Act.Summon, who).AttackPos().PassAll();
+                    check(s.Mon(0, wall) is { FaceUp: true, Defense: true } && s.SeerBlind() == null, $"board ({s.SeerBlind()})");
+                    var l = Attacks(s, Brainy(b, 1));
+                    check(l.Contains($"{who}>{wall}") == hits, $"{b}: {string.Join(" ; ", l)}");
+                }
+            });
+        Fights("a remover whose effect comes after damage doesn't die for it (300 LP)", new[] { "Amazoness Swords Woman" }, new[] { "The Six Samurai - Zanji" }, 300, all3, (s, l) => s.D.P(1).Lp > 0);
+        T("CPU rules: only the monster that must attack is thrown into a stronger one", () =>
+        {
+            var s = Field(new[] { "Giant Orc" }, new[] { "Zombyra the Dark", "Berserk Gorilla" });
+            var orc = s.Mon(0, "Giant Orc")!; orc.Vars["modatk"] = 800; s.D.RefreshPrompt();   // 3000: above both
+            s.Do(Act.ToBattle).PassAll();
+            var l = Attacks(s, new Ai(1, 1, Brain.Plus));
+            check(l.Any(x => x.StartsWith("Berserk Gorilla")) && !l.Any(x => x.StartsWith("Zombyra")), string.Join(" ; ", l));
+        });
+        T("CPU: Messenger of Peace isn't kept when it holds back only the CPU's own attacker", () =>
+        {
+            for (ulong seed = 1; seed <= 3; seed++)
+            {
+                var s = new Sc(new[] { "Messenger of Peace", "Giant Orc" }, new[] { "Giant Rat" }, classic: false);
+                s.Do(Act.Activate, "Messenger of Peace").PassAll().Do(Act.Summon, "Giant Orc").AttackPos().PassAll().EndTurn();
+                s.Do(Act.Summon, "Giant Rat").AttackPos().PassAll().EndTurn();
+                check(s.D.Pending is { Kind: Ask.YesNo } && s.SeerBlind() == null, $"asked ({s.D.Pending}, {s.SeerBlind()})");
+                check(s.D.Pending!.Options[Ai.ForLevel(0, seed, 7).Decide(s.D).Picks[0]].Text == "No", $"seed {seed} pays");
+            }
+        });
+
+        // Still worth it: piercing damage through it, and its controller's LP while it is in Attack Position.
+        foreach (bool pierce in new[] { true, false })
+            T($"CPU: Marshmallon is attacked when the damage counts ({(pierce ? "piercing" : "Attack Position")})", () =>
+            {
+                var s = new Sc(new[] { "Marshmallon" }, new[] { pierce ? "Mad Sword Beast" : "Gemini Elf" }, classic: false);
+                s.EndTurn(); s.Do(Act.Summon, pierce ? "Mad Sword Beast" : "Gemini Elf").AttackPos().PassAll().EndTurn();
+                var m = Put(s, 0, "Marshmallon"); m.FaceUp = true; m.Defense = pierce; s.D.RefreshPrompt();
+                s.EndTurn();
+                var ai = new Ai(1, 3, Brain.Plus); bool hit = false;
+                for (int i = 0; i < 60 && s.D.TurnPlayer == 1 && !s.D.Over; i++)
+                {
+                    if (s.D.Pending!.Player == 0) { s.Pass(); continue; }
+                    var cmd = ai.Decide(s.D); if (s.D.Pending.Options[cmd.Picks[0]] is { Act: Act.Attack }) hit = true; s.D.Submit(cmd);
+                }
+                check(hit && s.D.P(0).Lp < 8000, $"attacked {hit}, LP {s.D.P(0).Lp}");
+            });
+
+        // User 2026-12-19: "attack with a low attack monster vs my high attack monster, causing it to lose the duel". A Set
+        // monster's DEF is unknown: at 200 LP an 1800 ATK attack into one can end the duel.
+        foreach (bool low in new[] { true, false })
+            T($"CPU rules: an 1800 ATK attack into a Set monster {(low ? "is not made at 200 LP" : "is made at 8000 LP")}", () =>
+            {
+                var s = new Sc(new[] { "Giant Soldier of Stone" }, new[] { "Gil Garth", "Rogue Doll" }, classic: false);
+                s.Do(Act.Set, "Giant Soldier of Stone").EndTurn();
+                var o = s.D.Pending!.Options.First(x => x.Act == Act.Summon && x.Card!.Data.Atk is >= 1500 and < 1900).Card!;
+                s.Do(Act.Summon, o.Name).AttackPos().PassAll();
+                s.Lp(8000, low ? 200 : 8000);
+                s.Do(Act.ToBattle).PassAll();
+                var pick = s.D.Pending!.Options[new Ai(1, 1, Brain.Plus).Decide(s.D).Picks[0]];
+                check((pick.Act == Act.Attack) == !low, $"{pick}");
+            });
+
+        // The rules' upkeep answer: never the last LP, never a card that only holds back the CPU's own side.
+        foreach (var (lp, want) in new[] { (8000, true), (2500, false), (800, false) })
+            T($"CPU rules: Imperial Order's 700 LP at {lp} LP: {(want ? "paid" : "refused")}", () =>
+            {
+                var s = new Sc(new[] { "Imperial Order" }, new string[0], classic: false);
+                s.Do(Act.SetSpell, "Imperial Order").EndTurn();
+                var io = s.D.P(0).FieldCards.First(c => c.Name == "Imperial Order"); io.FaceUp = true; s.Lp(lp, 8000); s.D.RefreshPrompt();
+                s.EndTurn();
+                check(s.D.Pending is { Kind: Ask.YesNo } q && q.Text.Contains("Imperial Order"), $"asked ({s.D.Pending})");
+                var pick = s.D.Pending!.Options[new Ai(0, 1, Brain.Plus).Decide(s.D).Picks[0]].Text;
+                check(pick == (want ? "Yes" : "No"), $"{pick}");
             });
 
         foreach (bool lethal in new[] { true, false })

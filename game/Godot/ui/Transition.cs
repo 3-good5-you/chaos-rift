@@ -85,7 +85,9 @@ void fragment() {
         if (busy) return;
         busy = true;
         var size = tree.Root.GetVisibleRect().Size;
-        var old = ImageTexture.CreateFromImage(tree.Root.GetTexture().GetImage());
+        var shot = tree.Root.GetTexture().GetImage();
+        var old = ImageTexture.CreateFromImage(shot);
+        shot.Dispose();   // its pixels are in the texture now: the CPU copy (~20 MB at 1800p) goes here, not at a later .NET GC
         var layer = new CanvasLayer { Layer = 100 };
         tree.Root.AddChild(layer);
         var block = new Control { Size = size, MouseFilter = Control.MouseFilterEnum.Stop };
@@ -106,6 +108,9 @@ void fragment() {
         else tw.TweenMethod(set, 0f, 1f, 0.8).SetTrans(Tween.TransitionType.Linear);
         await rect.ToSignal(tw, Tween.SignalName.Finished);
         layer.QueueFree();
+        // Drop our references now: the snapshot (~20 MB of video memory at 1800p) and its material then go with the
+        // layer, instead of when a gen-2 .NET GC finalizes these wrappers (+20 MB per screen change until then).
+        mat.Dispose(); old.Dispose();
         busy = false;
     }
 

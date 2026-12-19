@@ -68,8 +68,12 @@ public sealed partial class Duel
     }
 
     /// Number of face-up, non-negated copies of a card on the field.
-    public int CountActive(string name, int player = -1) =>
-        Sources().Count(s => (Scripts.NameOf(s.c) == name || (name == "Umi" && MaidenUmi(s.c))) && (player < 0 || s.c.Controller == player));
+    public int CountActive(string name, int player = -1)
+    {
+        int n = 0;
+        foreach (var s in new SourceWalk(this, true)) if ((Scripts.NameOf(s.c) == name || (name == "Umi" && MaidenUmi(s.c))) && (player < 0 || s.c.Controller == player)) n++;
+        return n;
+    }
 
     /// Maiden of the Aqua: the field is treated as "Umi" while no Field Spell is active.
     bool MaidenUmi(Card c) => c.Name == "Maiden of the Aqua" && c.Loc == Loc.Monster && !Players.Any(p => p.FieldZone is { FaceUp: true } f && !Negated(f));
@@ -82,8 +86,11 @@ public sealed partial class Duel
     public readonly List<(Card c, int controller, int level, Loc to, int turn, bool faceUp, Dictionary<string, int> vars)> LeftFieldLog = new();
     public readonly List<(string name, int player, int turn)> SummonLog = new();   // every Summon (Lucky Cloud: "Summoned this turn")
 
-    public Duel(DuelSetup setup, IEnumerable<Command>? replay = null, CardDb? db = null)
+    public Duel(DuelSetup setup, IEnumerable<Command>? replay = null, CardDb? db = null) : this(setup, replay, db, null, 0) { }
+
+    Duel(DuelSetup setup, IEnumerable<Command>? replay, CardDb? db, HashSet<int>? asked, int knownWindows)
     {
+        replayAsked = asked; replayKnown = knownWindows;
         Db = db ?? CardDb.Shared;
         Setup = setup;
         Rng = new Rng(setup.Seed);
@@ -197,23 +204,61 @@ public sealed partial class Duel
     public IEnumerable<Card> FaceUpMonsters => AllMonsters.Where(c => c.FaceUp);
 
     /// Cards whose continuous effects currently apply (face-up on field, not negated).
+    /// The zones are walked directly instead of through Player.FieldCards (its LINQ chain cost ~500 bytes per call, and
+    /// this runs ~170 million times in a look-ahead workload: PLAN_AI_SEER_PERF.md T-Sources). Same order and timing as
+    /// FieldCards: Monster Zones then Spell & Trap Zones, read as the walk reaches them; the Field Zone card is read when
+    /// the player's walk starts (FieldCards built its Field Zone part then).
     IEnumerable<(Card c, Script s)> Sources(bool checkNegation = true)
     {
-        foreach (var pl in Players)
-            foreach (var c in pl.FieldCards)
+        var w = new SourceWalk(this, checkNegation);
+        while (w.MoveNext()) yield return w.Current;
+    }
+
+    /// Sources() as a struct enumerator, so the hottest callers (Forbidden, Allowed, Level, CountActive: ~25 million walks in
+    /// a look-ahead workload) don't allocate an iterator per call (PLAN_AI_SEER_PERF.md T-SourceWalk). The walk rule lives here (and in NegatedCore's hand copy):
+    /// players 0 then 1, Monster Zones, Spell & Trap Zones, then the Field Zone card read when the player's walk starts;
+    /// each card read as the walk reaches it; face-up, with a script, and (checkNegation) not negated, tested in that order.
+    /// KEEP IN STEP WITH NegatedCore (and Player.FieldCards).
+    struct SourceWalk
+    {
+        readonly Duel d;
+        readonly bool checkNegation;
+        int pi, i;
+        Card? field;
+        (Card c, Script s) current;
+
+        public SourceWalk(Duel d, bool checkNegation) { this.d = d; this.checkNegation = checkNegation; pi = 0; i = -1; field = null; current = default; }
+        public readonly (Card c, Script s) Current => current;
+        public readonly SourceWalk GetEnumerator() => this;
+
+        public bool MoveNext()
+        {
+            var players = d.Players;
+            for (; pi < players.Length; pi++, i = -1)
             {
-                if (!c.FaceUp) continue;
-                var s = S(c);
-                if (s == null) continue;
-                if (checkNegation && Negated(c)) continue;
-                yield return (c, s);
+                var pl = players[pi];
+                if (i < 0) { field = pl.FieldZone; i = 0; }
+                while (i < pl.Monsters.Length + pl.Spells.Length + 1)
+                {
+                    int k = i++;
+                    var c = k < pl.Monsters.Length ? pl.Monsters[k] : k < pl.Monsters.Length + pl.Spells.Length ? pl.Spells[k - pl.Monsters.Length] : field;
+                    if (c == null) continue;
+                    if (!c.FaceUp) continue;
+                    var s = d.S(c);
+                    if (s == null) continue;
+                    if (checkNegation && d.Negated(c)) continue;
+                    current = (c, s);
+                    return true;
+                }
             }
+            return false;
+        }
     }
 
     int depth;
     public bool Negated(Card c)
     {
-        if (Flags.ContainsKey($"neg{c.Uid}")) return true;
+        if (Flags.ContainsKey(c.NegKey)) return true;
         if (c.Loc == Loc.Monster && c.Var("gemini") == 0 && S(c)?.Gemini == true) return true;   // a Gemini not yet Gemini Summoned: a Normal Monster   // negated where it lies (Ancient Gear Beast's victims, in the GY too)
         if (++depth > 400) { depth = 0; throw new InvalidOperationException($"Negation recursion at {c}"); }
         try { return NegatedCore(c); } finally { depth--; }
@@ -228,15 +273,37 @@ public sealed partial class Duel
         if (!negChecking.Add(c)) return false;   // a negation cycle (two Royal Decrees): the source asking counts as live
         try
         {
-            foreach (var (src, s) in Sources(false))
-                if (src != c && s.Forbid != null && s.Forbid(X(src), Q.Negate, c)
-                    // 2026-12-05: a lock counts once its own activation has resolved (Dust Tornado chained to Royal Decree
-                    // destroys it), and not while it is negated itself (Imperial Order under Metal Detector)
-                    && !Chain.Any(l => l.Card == src && l.IsCardActivation) && !Negated(src)) return true;
+            // The same walk as Sources(false), written out so no iterator is created per call (~146 million calls in a
+            // look-ahead workload: PLAN_AI_SEER_PERF.md T-NegatedWalk). KEEP IN STEP WITH SourceWalk: players 0 then 1, Monster
+            // Zones, Spell & Trap Zones, then the Field Zone card read when the player's walk starts.
+            foreach (var pl in Players)
+            {
+                var field = pl.FieldZone;
+                foreach (var src in pl.Monsters) if (NegatesIt(src, c)) return true;
+                foreach (var src in pl.Spells) if (NegatesIt(src, c)) return true;
+                if (NegatesIt(field, c)) return true;
+            }
             return false;
         }
         finally { negChecking.Remove(c); }
     }
+
+    /// One step of NegatedCore's walk: Sources(false)'s filters (a card, face-up, with a script), then the lock test.
+    bool NegatesIt(Card? src, Card c)
+    {
+        if (src == null || !src.FaceUp) return false;
+        var s = S(src);
+        if (s == null) return false;
+        return src != c && s.Forbid != null && s.Forbid(X(src), Q.Negate, c)
+            // 2026-12-05: a lock counts once its own activation has resolved (Dust Tornado chained to Royal Decree
+            // destroys it), and not while it is negated itself (Imperial Order under Metal Detector)
+            && !ActivatedOnChain(src) && !Negated(src);
+    }
+
+    /// `src`'s own card activation is on the open chain. Its own method: as a lambda in NegatedCore's loop it captured the
+    /// loop variable, so its closure was allocated for every source looked at, ~800 million times in a look-ahead workload,
+    /// though it is reached only when a lock applies (PLAN_AI_SEER_PERF.md T-NegatedClosure).
+    bool ActivatedOnChain(Card src) => Chain.Any(l => l.Card == src && l.IsCardActivation);
 
     public int QueryPlayer = -1; // player argument for player-level queries (TakeDamage)
 
@@ -245,7 +312,7 @@ public sealed partial class Duel
         QueryPlayer = player;
         foreach (var (until, rule) in lingering)
             if (Turn <= until && rule(q, c, player)) return true;
-        foreach (var (src, s) in Sources())
+        foreach (var (src, s) in new SourceWalk(this, true))
             if (s.Forbid != null && s.Forbid(X(src), q, c)) return true;
         return false;
     }
@@ -255,7 +322,7 @@ public sealed partial class Duel
         QueryPlayer = player;
         foreach (var (until, rule) in lingeringAllow)
             if (Turn <= until && rule(q, c, player)) return true;
-        foreach (var (src, s) in Sources())
+        foreach (var (src, s) in new SourceWalk(this, true))
             if (s.Allow != null && s.Allow(X(src), q, c)) return true;
         return false;
     }
@@ -326,7 +393,7 @@ public sealed partial class Duel
     {
         if (!c.Data.IsMonster && c.AsMonster == null) return 0;
         int lv = (c.AsMonster ?? c.Data).Level + (c.Loc == Loc.Monster ? c.Var("modlevel") : 0) - (c.Var("lvdownturn") == Turn && c.Loc is Loc.Hand or Loc.Monster ? c.Var("lvdown") : 0);
-        if (c.Loc is Loc.Hand or Loc.Monster && c.Data.Level > 0) foreach (var (sc, s) in Sources()) if (s.LevelMod != null) lv += s.LevelMod(X(sc), c);
+        if (c.Loc is Loc.Hand or Loc.Monster && c.Data.Level > 0) foreach (var (sc, s) in new SourceWalk(this, true)) if (s.LevelMod != null) lv += s.LevelMod(X(sc), c);
         if (c.Var("lvsetturn") == Turn && c.Var("lvset") > 0 && c.Loc is Loc.Hand or Loc.Monster) lv = c.Var("lvset");   // "its Level becomes N until the end of this turn" (Level Conversion Lab)
         return c.Data.Level > 0 ? Math.Max(1, lv) : lv;
     }
@@ -410,7 +477,7 @@ public sealed partial class Duel
         {
             Seq++;
             OnEvent?.Invoke(e);
-            Trace(e.ToString());
+            if (OnTrace != null) Trace(e.ToString());   // the text only for a listener (PLAN_AI_SEER_PERF.md T-RaiseStrings)
             if (held != null) { held.Add(e); return; }
         }
         // Automatic (triggered/continuous) reactions. Turn player's cards first.
@@ -424,7 +491,7 @@ public sealed partial class Duel
             if (s?.On == null) continue;
             if (c.Loc == Loc.Hand && !c.Data.IsMonster) continue;   // a Spell/Trap in the hand never reacts (Dragon Capture Jar)
             if (c.OnField && ((!c.FaceUp && !s.AlwaysActive) || Negated(c))) continue;
-            if (!c.OnField && Flags.ContainsKey($"neg{c.Uid}")) continue;
+            if (!c.OnField && Flags.ContainsKey(c.NegKey)) continue;
             int before = Seq;
             await s.On(X(c, e), e);
             // announced by this very run (Announce at or after `before`); a reaction to an event raised inside it is not
@@ -465,17 +532,34 @@ public sealed partial class Duel
     /// after everything it did, playtest 2026-11-21 Cyber Jar); the usual call after it ran is then skipped.
     public void Announce(Card c, Ev e) { announcedFx[c.Uid] = Seq; OnTriggered?.Invoke(c, Seq, e); }
 
+    /// Every card that may react to an event: the turn player's field (Player.FieldCards order), hand and GY, then the
+    /// other player's. Built without FieldCards' LINQ chain and sized once: RaiseCore asks for it on every event (~4.2
+    /// million times in a look-ahead workload, ~1 KB each: PLAN_AI_SEER_PERF.md T-Reactors).
     List<Card> Reactors()
     {
-        var l = new List<Card>();
-        foreach (var i in new[] { TurnPlayer, 1 - TurnPlayer })
-        {
-            var p = Players[i];
-            l.AddRange(p.FieldCards);
-            l.AddRange(p.Hand);
-            l.AddRange(p.Grave);
-        }
+        Player a = Players[TurnPlayer], b = Players[1 - TurnPlayer];
+        var l = new List<Card>(ReactorCount(a) + ReactorCount(b));
+        AddReactors(l, a);
+        AddReactors(l, b);
         return l;
+    }
+
+    static int ReactorCount(Player p)
+    {
+        int n = p.Hand.Count + p.Grave.Count + (p.FieldZone != null ? 1 : 0);
+        foreach (var c in p.Monsters) if (c != null) n++;
+        foreach (var c in p.Spells) if (c != null) n++;
+        return n;
+    }
+
+    /// KEEP IN STEP WITH Player.FieldCards: Monster Zones, Spell & Trap Zones, Field Zone; then hand, then GY.
+    static void AddReactors(List<Card> l, Player p)
+    {
+        foreach (var c in p.Monsters) if (c != null) l.Add(c);
+        foreach (var c in p.Spells) if (c != null) l.Add(c);
+        if (p.FieldZone != null) l.Add(p.FieldZone);
+        l.AddRange(p.Hand);
+        l.AddRange(p.Grave);
     }
 
     async Flow OpenWindow(Ev e)
@@ -488,10 +572,11 @@ public sealed partial class Duel
         {
             foreach (var p in new[] { 1 - TurnPlayer, TurnPlayer })
             {
-                var opts = ResponseOptions(p);
+                var opts = WindowOptions(p);
                 if (e is { Kind: EvKind.Summoned, Card: { } ns } && (SummonKind)e.Arg is SummonKind.Normal or SummonKind.Tribute && S(ns)?.NoTrapsOnSummon == true)
                     opts = opts.Where(o => o.Card?.Data.IsTrap != true).ToList();   // "When this card is Normal Summoned, no Traps can be activated" (Eagle Eye)
                 if (opts.Count == 0) continue;
+                Asked();
                 opts.Add(new Opt(Act.Pass));
                 var o = await Choose(p, Ask.Respond, opts, $"Respond to {e.Kind}?");
                 if (o.Act == Act.Pass) continue;
@@ -511,10 +596,21 @@ public sealed partial class Duel
         if (a) throw new DuelOver(1, "LP reached 0");
         if (b) throw new DuelOver(0, "LP reached 0");
         foreach (var pl in Players)
+            if (HoldsExodia(pl.Hand)) throw new DuelOver(pl.Index, "Exodia");
+    }
+
+    /// Every Exodia piece's name is among the hand's card names (the same test as a name set of the hand containing all
+    /// five, without building one: CheckWin runs after every event, ~4.7 million times in a look-ahead workload, and the
+    /// set cost ~740 bytes per call: PLAN_AI_SEER_PERF.md T-CheckWin).
+    static bool HoldsExodia(List<Card> hand)
+    {
+        foreach (var piece in Exodia)
         {
-            var names = pl.Hand.Select(c => c.Name).ToHashSet();
-            if (Exodia.All(names.Contains)) throw new DuelOver(pl.Index, "Exodia");
+            bool found = false;
+            foreach (var c in hand) if (c.Name == piece) { found = true; break; }
+            if (!found) return false;
         }
+        return true;
     }
 
     public static readonly string[] Exodia =
@@ -601,5 +697,28 @@ public sealed partial class Duel
     }
 
     /// Rebuild a duel from its setup + log (AI look-ahead, replays, LAN resync).
-    public Duel Replay(int upTo = -1) => new(Setup, upTo < 0 ? Log : Log.Take(upTo), Db);
+    /// A copy of this duel, rebuilt by playing its commands again (effects pause mid-resolution as running code, so a
+    /// duel can't be copied field by field). The whole log also passes on which response windows asked: the copy skips
+    /// the others without working out who could respond (2026-12-17: that was most of a replay, and the CPU's
+    /// look-ahead replays the duel for every world it plays, so late in a duel each move took seconds).
+    public Duel Replay(int upTo = -1) => upTo < 0 ? new(Setup, Log, Db, askedWindows, windows) : new(Setup, Log.Take(upTo), Db);
+
+    // Response windows, numbered in the order the duel opens them; the ones that asked a player (had options).
+    int windows;
+    readonly HashSet<int> askedWindows = new();
+    readonly HashSet<int>? replayAsked;   // a replay: the original's asked windows...
+    readonly int replayKnown;             // ...for its windows 1..replayKnown; past them (a look-ahead playing on) all are worked out
+
+    /// Who can respond in a response window (OpenWindow, the chain's response loop). In a replay, a window the original
+    /// duel answered without asking anyone is known to be empty.
+    List<Opt> WindowOptions(int p)
+    {
+        int n = ++windows;
+        if (replayAsked != null && n <= replayKnown && !replayAsked.Contains(n)) return new();
+        var o = ResponseOptions(p);
+        return o;
+    }
+
+    /// A window that is about to ask (it has options): remembered for this duel's replays.
+    void Asked() => askedWindows.Add(windows);
 }

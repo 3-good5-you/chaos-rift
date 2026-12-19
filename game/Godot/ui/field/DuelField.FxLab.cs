@@ -35,7 +35,7 @@ public partial class DuelField
                          "Dark Magician Girl", "Buster Blader", "Fissure", "Thousand Knives", "Snatch Steal", "Waboku", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Yami", "Mountain", "Umi", "Sogen", "Elemental HERO Neos" };
         string[] them = { "Vorse Raider", "Gemini Elf", "Trap Hole", "Summoned Skull", "Feral Imp", "Gaia The Fierce Knight", "Mirror Force", "Raigeki", "Robbin' Goblin",
                           "Battle Ox", "Celtic Guardian", "Swords of Revealing Light", "Dark Hole", "Kuriboh", "Curse of Dragon", "Blue-Eyes White Dragon", "Umi", "Yami" };
-        if (r3Lab) { you = FsRecipes.Keys.ToArray(); them = FsRecipes.Keys.ToArray(); }   // Round 3 Lab: every Field Spell on both sides
+        if (r3Lab) { you = FsRecipes.Keys.Concat(ExpansionFields).ToArray(); them = FsRecipes.Keys.ToArray(); }   // Round 3 Lab: every Field Spell on both sides
         var s = new PoC.Engine.DuelSetup { Seed = 1, FirstPlayer = 0, Shuffle = false, Classic = true };
         List<int> Deck(string[] top) => top.Where(db.ByName.ContainsKey).Concat(Enumerable.Range(0, Math.Max(0, 40 - top.Length)).Select(i => Filler[i % Filler.Length])).Select(n => db.Named(n).Idx).ToList();   // names this card pool lacks are left out
         s.Main[0].AddRange(Deck(you)); s.Main[1].AddRange(Deck(them));

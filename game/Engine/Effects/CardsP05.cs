@@ -127,7 +127,7 @@ public static partial class Scripts
             if (!await x.D.SpecialSummon(tok, x.Me, await x.D.ChoosePosition(x.Me, tok), by: x.Self)) return;
             var d = x.D;
             d.Watch(int.MaxValue, async e => { if (e.Kind == EvKind.Destroyed && e.Card == t && t.Loc == Loc.Grave && tok.Loc == Loc.Monster) await d.Destroy(tok); });
-        }, x => x.Ev is { Kind: EvKind.Summoned } e && e.Player == x.Opp && e.Summoned(SummonKind.Normal, SummonKind.Tribute, SummonKind.Flip) && e.Card!.Valid() && e.Card.Data.Level > 0 && x.D.FreeMonsterZones(x.Me) > 0,
+        }, x => x.Ev is { Kind: EvKind.Summoned } e && e.Player == x.Opp && e.Summoned(SummonKind.Normal, SummonKind.Tribute, SummonKind.Flip) && e.Card!.Valid() && EvTargetable(x) && e.Card.Data.Level > 0 && x.D.FreeMonsterZones(x.Me) > 0,
         async x => x.T.Add(x.Ev!.Card!));
         {
             var s = S("Cloudian - Eye of the Typhoon");

@@ -72,7 +72,7 @@ public static partial class Scripts
     static void CardsPX07(CardDb db)
     {
         // ---------------------------------------------------------------- 15 Six Samurai
-        Spell("Shien's Spy", async x => { if (x.T0 is { Loc: Loc.Monster } t && t.Controller == x.Me && await x.D.TakeControl(t, x.Opp)) x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid() && t.Controller != t.Owner) await x.D.TakeControl(t, t.Owner); }); },
+        Spell("Shien's Spy", async x => { if (x.T0 is { Loc: Loc.Monster } t && t.Controller == x.Me && await x.D.Borrow(t, x.Opp, x.Self)) x.D.Later(x.D.Turn, Phase.End, async () => { if (t.Valid()) await x.D.GiveBack(t, x.Self); }); },
             x => x.Targetable(x.MyMonsters().FaceUp()).Any() && x.D.FreeMonsterZones(x.Opp) > 0, async x => await x.Target(x.MyMonsters().FaceUp(), "Give which monster to your opponent?"));
         S("Tenkabito Shien").Forbid = (x, q, c) => q == Q.AffectedByTrap && c == x.Self;
         {

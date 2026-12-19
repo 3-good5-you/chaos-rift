@@ -241,7 +241,7 @@ public static partial class Scripts
             if (x.T0 is not { } a || !a.Valid() || !a.FaceUp) return;
             await x.D.Destroy(a, x.Self);
             if (a.Loc != Loc.Monster) await x.D.Damage(x.Opp, 1000, x.Self);
-        }, x => AttackOnMe(x) && x.D.Tributable(x.Me).Any(),
+        }, x => AttackOnMeTargetable(x) && x.D.Tributable(x.Me).Any(),
         async x =>
         {
             var t = await x.Pick(x.D.Tributable(x.Me), "Tribute 1 monster");

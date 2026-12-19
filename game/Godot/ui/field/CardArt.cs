@@ -65,7 +65,8 @@ public static class CardArt
         while (Time.GetTicksUsec() - start < 4000 && decoded.TryDequeue(out var job))
         {
             if (job.img == null) { job.done(Back); continue; }
-            if (!cache.TryGetValue(job.path, out var t) || t == null) cache[job.path] = t = ImageTexture.CreateFromImage(job.img);
+            if (!cache.TryGetValue(job.path, out var t) || t == null) t = Keep(job.path, job.img);
+            else job.img.Dispose();   // decoded twice (two requests in flight): the cached texture wins, this copy goes
             job.done(t);
         }
     }
@@ -97,7 +98,34 @@ public static class CardArt
         if (!Exists(path)) return cache[path] = null;
         var img = Image.LoadFromFile(path);
         img.GenerateMipmaps();
-        return cache[path] = ImageTexture.CreateFromImage(img);
+        return Keep(path, img);
+    }
+
+    // Every picture is an uncompressed texture (an HD scan with mipmaps is ~5 MB). Kept forever, a phone ran out of
+    // memory after 1-2 duels (Reno 14, 2.6.4: +170 MB of textures per duel in a PC soak). Over budget, the cache lets go
+    // of the pictures nothing shows any more (its own reference is their last one); pictures on screen are never
+    // dropped. The first cut dropped everything, on-screen cards too: they decoded again on the main thread and the
+    // phone hitched (2.6.4 test build).
+    static readonly long Budget = (OS.HasFeature("mobile") ? 160L : 600L) << 20;
+    static long bytes;
+
+    static long Size(Texture2D t) => (long)t.GetWidth() * t.GetHeight() * 4 * 4 / 3;
+
+    static Texture2D Keep(string path, Image img)
+    {
+        var t = ImageTexture.CreateFromImage(img);
+        img.Dispose();   // the pixels are in the texture: the decoded copy (an HD scan with mipmaps ~5 MB) goes now, not at a .NET GC
+        bytes += Size(t);
+        if (bytes > Budget) Trim();
+        return cache[path] = t;
+    }
+
+    static void Trim()
+    {
+        foreach (var (k, t) in cache.ToList())
+            if (t != null && t.GetReferenceCount() <= 1) { cache.Remove(k); bytes -= Size(t); }
+        foreach (var (k, t) in pictures.ToList())
+            if (t.GetReferenceCount() <= 1) pictures.Remove(k);
     }
 
     static void Index()

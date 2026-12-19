@@ -111,6 +111,18 @@ public partial class LanLobby
             }
             return;
         }
+        if (Lan.Mode == Lan.Kind.RivalDecks)
+        {
+            var rd = Lan.MyDeck;
+            if (rd != null) One(rd, rd.Name.ToUpperInvariant(), Lang.F("{0} CARDS   ·   FOR THIS DUEL ONLY", rd.Main.Count));
+            else Text("Choose which rival's deck you play with.", y + 6);
+            if (CanChoose)
+            {
+                float bx = rd == null ? x : x + cw + 34;
+                PButton(decks, new Rect2(bx, rd == null ? y + 60 : y + ch - CH, Math.Min(360, x + w - bx), CH), rd == null ? "CHOOSE YOUR DECK" : "CHANGE DECK", true, ChooseRivalDeck, main: rd == null);
+            }
+            return;
+        }
         if (Lan.Mode == Lan.Kind.Duplicate)
         {
             if (Lan.DupKey != "" && !Lan.MatchOver) { var d = Lan.FromKey(Lan.DupKey, ""); One(d, Lan.DeckTitle(Lan.DupKey), Lang.Tr("THIS MATCH") + "\n" + Lang.F("{0} CARDS   ·   THE SAME FOR BOTH", d.Main.Count)); }

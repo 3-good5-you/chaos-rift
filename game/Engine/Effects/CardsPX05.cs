@@ -96,11 +96,11 @@ public static partial class Scripts
                 if (x.T0 is not { } t || !t.Valid() || t.Controller != x.Opp) return;
                 await x.D.Equip(x.Self, t);
                 Tie(x, t);
-                await x.D.TakeControl(t, x.Me);
+                await x.D.Borrow(t, x.Me, x.Self);
             };
             s.On = async (x, e) =>
             {
-                if (e.Is(EvKind.LeftField, x.Self) && TiedMonster(x) is { } m) { x.D.Flags.Remove($"tie{x.Self.Uid}"); if (m.Valid() && m.Controller != m.Owner) await x.D.TakeControl(m, m.Owner); return; }
+                if (e.Is(EvKind.LeftField, x.Self) && TiedMonster(x) is { } m) { x.D.Flags.Remove($"tie{x.Self.Uid}"); if (m.Valid()) await x.D.GiveBack(m, x.Self); return; }
                 if (!x.Self.OnField || x.Self.EquippedTo == null) return;
                 if (!x.D.FieldCards.Any(c => c.Controller == x.Me && c.FaceUp && c.In("Archfiend"))) { await x.D.Destroy(x.Self, x.Self); return; }
                 if (e.Kind == EvKind.Standby && e.Player == x.Opp) await x.D.Damage(x.Me, 800, x.Self);

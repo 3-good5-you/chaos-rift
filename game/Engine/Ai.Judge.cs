@@ -36,6 +36,8 @@ public sealed partial class Ai
             // prompt a judged world stops at: those worlds play on through the opponent's next turn, so a lock that holds
             // back the CPU's own attackers is weighed against the attacks it stops (user 2026-12-11: Yugi kept paying while
             // his Dark Magician could not attack).
+            // A lock that holds back nobody but our own attackers: the worlds' guess at monsters still to come kept it paid for.
+            case Ask.YesNo when !OldBattle && HoldsOnlyOurs(d, p): return Rule(d, p);
             case Ask.YesNo when p.Text.Contains(" to keep "):
                 // The kept card is scored by what it did in those turns and the attacks it still stops, not by the flat
                 // worth the board value gives any face-up Continuous card (that outweighed a monster and 500 LP won by
@@ -155,10 +157,15 @@ public sealed partial class Ai
         var seen = new HashSet<string> { SetKey(rule) };
         foreach (var a in alts) if (seen.Add(SetKey(a))) cands.Add(a);
         if (cands.Count < 2) return rule;
+        Probe?.Add(ref Probe.JudgeCands, cands.Count);
         var sc = Play(d, cands.Select(c => (int[]?)c).ToList(), horizon, upkeep);
         if (sc == null || double.IsNaN(sc[0])) return rule;
         int best = 0;
-        for (int i = 1; i < cands.Count; i++) if (sc[i] > sc[best] + (best == 0 ? JudgeMargin : 0)) best = i;
+        for (int i = 1; i < cands.Count; i++) {
+            // an upkeep is asked every turn: a small price never beat the margin, so the rules' answer stood for good
+            double bar = p.Kind == Ask.Battle ? Bar(d, p.Options[cands[i][0]], JudgeMargin) : upkeep >= 0 && !OldBattle ? 0 : JudgeMargin;
+            if (sc[i] > sc[0] + bar && (best == 0 || sc[i] > sc[best]) && !(p.Kind == Ask.Battle && DeadLoss(d, p, cands[i][0]))) best = i;
+        }
         if (best > 0) Overruled?.Invoke($"{p.Kind} '{p.Text}' {Show(cands[best])} {sc[best] - sc[0]:+0} over {Show(rule)}");
         string Show(int[] s) => "[" + string.Join(", ", s.Select(i => p.Options[i])) + "]";
         int pass = cands.FindIndex(c => c.Length == 1 && p.Options[c[0]].Act == Act.Pass);
@@ -172,9 +179,9 @@ public sealed partial class Ai
     {
         var sum = new double[cands.Count];
         var bad = new bool[cands.Count];
-        var clock = Stopwatch.StartNew();
+        var clock = Clock();
         int worlds = 0;
-        int budget = horizon > 0 ? TimeBudgetMs : JudgeBudgetMs;   // a long look gets the Seer's time
+        int budget = Math.Min(horizon > 0 ? TimeBudgetMs : JudgeBudgetMs, DecisionBudgetMs);   // a long look gets the Seer's time
         for (int w = 0; w < JudgeWorlds && clock.ElapsedMilliseconds <= budget; w++)
         {
             ulong seed = rng.Next();
@@ -184,15 +191,20 @@ public sealed partial class Ai
             {
                 try
                 {
+                    long t = Probe != null ? AiProbe.Now() : 0;
                     var sim = d.Replay();
+                    Probe?.Replay(t);
                     sim.Redeal(me, seed);
                     if (cands[i] is { } c) { sim.Submit(new Command(me, c)); if (!Settle(sim, seed, clock, horizon, budget)) { cut = true; return; } }
+                    t = Probe != null ? AiProbe.Now() : 0;
                     s[i] = Eval(sim, locks: upkeep >= 0) - (upkeep >= 0 && Board != null && sim.CardByUid(upkeep) is { OnField: true, FaceUp: true } ? Board.ContPoints : 0);
+                    Probe?.Eval(t);
                 }
                 catch (Exception e) { bad[i] = true; Overruled?.Invoke($"simulation failed: {e.InnerException?.Message ?? e.Message}"); SimError?.Invoke(e); }
             });
             if (cut) break;   // a world cut short by the budget is dropped whole
             worlds++;
+            Probe?.Add(ref Probe.JudgeWorlds, 1);
             for (int i = 0; i < s.Length; i++) sum[i] += s[i];
         }
         return worlds == 0 ? null : sum.Select((v, i) => bad[i] ? double.NaN : v / worlds).ToArray();
@@ -205,13 +217,16 @@ public sealed partial class Ai
         if (budget == 0) budget = JudgeBudgetMs;
         var ais = new Ai[2];
         ais[me] = new Ai(me, seed ^ 0x51, Brain.Plus).CopyTurn(this);
-        ais[1 - me] = new Ai(1 - me, seed ^ 0xA7, Brain.Plus) { Legacy = Legacy };
+        ais[1 - me] = new Ai(1 - me, seed ^ 0xA7, Brain.Plus) { Legacy = Legacy, OldBattle = OldBattle };
         int t = sim.Turn;
-        for (int steps = 0; !sim.Over && (horizon > 0 ? sim.Turn < horizon && steps < 600 : sim.Turn == t && sim.Pending!.Kind is not (Ask.Main or Ask.Battle) && steps < 300); steps++)
+        long t0 = Probe != null ? AiProbe.Now() : 0;
+        int steps = 0;
+        for (; !sim.Over && (horizon > 0 ? sim.Turn < horizon && steps < 600 : sim.Turn == t && sim.Pending!.Kind is not (Ask.Main or Ask.Battle) && steps < 300); steps++)
         {
             if ((steps & 15) == 15 && clock.ElapsedMilliseconds > budget) return false;
             sim.Submit(ais[sim.Pending.Player].Decide(sim));
         }
+        Probe?.Rollout(t0, steps);
         return true;
     }
 

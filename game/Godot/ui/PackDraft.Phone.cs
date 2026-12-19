@@ -41,7 +41,7 @@ public partial class PackDraft
 		var real = face.Texture;
 		face.Texture = back;
 		card.Modulate = new Color(1, 1, 1, 0);
-		var tw = CreateTween();
+		var tw = card.CreateTween();   // the card's own: a rebuild mid-flip frees it, and the tween goes with it (a freed face was set, S23 2.6.5 test)
 		tw.TweenProperty(card, "modulate:a", 1f, 0.12).SetDelay(0.15 + i * 0.1);
 		tw.TweenProperty(card, "scale:x", 0f, 0.08);
 		tw.TweenCallback(Callable.From(() => face.Texture = real));
@@ -173,9 +173,14 @@ public partial class PackDraft
 		float ch = w < 520 ? 230 : 280, cw = ch * 0.686f;
 		Card(dark, c, new Vector2(x0 + cw / 2, y + ch / 2), ch, 0, 1f, large: true);
 		float tx = x0 + cw + 26, tw = W - M - tx;
-		var name = Put(dark, c.Name.ToUpperInvariant(), Title, 24, Silver, new Vector2(tx, y), new Vector2(tw, 100));
+		// names wrap between words, never inside one: a word too wide for the column (POLYMERIZATION on a 16:10 tablet,
+		// 2026-12-17) takes the name down a size until it fits
+		string nm = Lang.Tr(c.Name.ToUpperInvariant());
+		int ns = 24;
+		while (ns > 16 && nm.Split(' ').Max(wd => Title.GetStringSize(wd, HorizontalAlignment.Left, -1, Z(ns)).X) > tw) ns--;
+		var name = Put(dark, c.Name.ToUpperInvariant(), Title, ns, Silver, new Vector2(tx, y), new Vector2(tw, 100));
 		name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		float ty = y + Title.GetMultilineStringSize(Lang.Tr(c.Name.ToUpperInvariant()), HorizontalAlignment.Left, tw, Z(24)).Y + 10;
+		float ty = y + Title.GetMultilineStringSize(nm, HorizontalAlignment.Left, tw, Z(ns)).Y + 10;
 		string type = c.IsMonster ? $"{Lang.Tr(c.Attribute)}  ·  {Lang.Tr(c.Race)}" : $"{Lang.Tr(c.Frame)} {Lang.Tr(c.Kind.ToString())}";
 		Fit(dark, type.ToUpperInvariant(), Thin, 18, 15, Mist, new Rect2(tx, ty, tw, 28)).HorizontalAlignment = HorizontalAlignment.Left;
 		ty += 34;
