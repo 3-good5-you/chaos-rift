@@ -15,7 +15,8 @@ param(
     [switch] $Content,   # also export the content pack (first release, or after Updater.ContentVersion was bumped)
     [string] $Base,      # an earlier release folder made by this script: also make a patch against it
     [switch] $NoApk,     # skip the APK (patch only)
-    [switch] $Test       # internal test build: feature "android_test" (patches from GitHub release android-test), folder <v>-test
+    [switch] $Test,      # internal test build: feature "android_test" (patches from GitHub release android-test), folder <v>-test
+    [string] $Feature    # with -Test: one more custom feature, e.g. world_bisect (DuelField.WorldBisect.cs)
 )
 $ErrorActionPreference = 'Continue'   # Godot logs to stderr; PS 5.1 'Stop' aborts on the first line
 $Godot = "C:\Users\norma\tools\godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe"   # not _console: its wrapper hung after Godot had exited (2026-12-11)
@@ -46,7 +47,7 @@ function Export([string] $mode, [string] $preset, [string] $file, [string[]] $mo
 
 $presets = Join-Path $Proj "export_presets.cfg"
 $keep = [IO.File]::ReadAllText($presets)
-if ($Test) { [IO.File]::WriteAllText($presets, [regex]::Replace($keep, '(name="Android"\r?\n(?:[^\[\r\n]*\r?\n){3})custom_features=""', '$1custom_features="android_test"')) }
+if ($Test) { [IO.File]::WriteAllText($presets, [regex]::Replace($keep, '(name="Android"\r?\n(?:[^\[\r\n]*\r?\n){3})custom_features=""', '$1custom_features="android_test' + $(if ($Feature) { ",$Feature" }) + '"')) }
 try {
 if (-not $NoApk) {
     Export --export-release "Android" (Join-Path $Out "ChaosRift-$Version.apk")

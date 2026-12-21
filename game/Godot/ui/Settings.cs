@@ -23,6 +23,7 @@ public static class Settings
     public static readonly string[] FrameRates = { "30", "60" };
     public static int Quality, FrameRate = 1;
     public static bool ShowFps;
+    public static bool FieldWorlds = true;   // OFF: a Field Spell keeps the plain table (slow phones, 2026-12-21)
     static ulong buzzedAt;
 
     /// One vibration of about `ms` (LOW: shorter and softer). Touch only; one at a time (stacked sounds buzz once);
@@ -64,7 +65,7 @@ public static class Settings
     /// The options as the save file holds them.
     public static SaveData.Options Saved
     {
-        get => new() { Name = PlayerName, Picture = Picture, Music = Music, Sound = Sound, Speed = Speed, Responses = Responses, Haptics = Haptics, Quality = Quality, FrameRate = FrameRate, ShowFps = ShowFps, Fullscreen = Fullscreen, BanList = DeckRules.LimitGame, Lang = Lang.Code, LastAddress = LastAddress };
+        get => new() { Name = PlayerName, Picture = Picture, Music = Music, Sound = Sound, Speed = Speed, Responses = Responses, Haptics = Haptics, Quality = Quality, FrameRate = FrameRate, ShowFps = ShowFps, FieldWorlds = FieldWorlds, Fullscreen = Fullscreen, BanList = DeckRules.LimitGame, Lang = Lang.Code, LastAddress = LastAddress };
         set
         {
             var n = value.Name.Trim();
@@ -77,6 +78,7 @@ public static class Settings
             Quality = Math.Clamp(value.Quality, 0, QualityModes.Length - 1);
             FrameRate = Math.Clamp(value.FrameRate, 0, FrameRates.Length - 1);
             ShowFps = value.ShowFps;
+            FieldWorlds = value.FieldWorlds;
             Fullscreen = value.Fullscreen;
             Lang.Set(value.Lang ?? "en");   // older saves: null → English
             LastAddress = value.LastAddress ?? "";

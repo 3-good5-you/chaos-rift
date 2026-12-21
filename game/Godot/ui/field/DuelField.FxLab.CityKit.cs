@@ -3036,6 +3036,7 @@ void fragment() {
     sealed class FieldWorldUp { public Node3D Root = null!; public string Card = ""; public int Side; public ulong Born; public readonly List<Node3D> Hidden = new(); public readonly List<Action> Restore = new(); }
     FieldWorldUp? fwUp;
     bool recordWorlds;
+    string? showWorld;
     List<(string Card, Action<Random> Build, string Mood)>? worldPick;
     Dictionary<string, (Action<Random> Build, string Mood)>? fieldWorlds;
 
@@ -3053,8 +3054,8 @@ void fragment() {
     /// Visual only, so LAN lockstep is untouched.
     async Task FieldWorldSync()
     {
-        if (fxLab) return;   // the lab plays its own worlds
-        var f = views.Values.FirstOrDefault(v => v.S is { Loc: Loc.Field, Up: true } && FieldWorlds().ContainsKey(v.Card.Name));
+        if (fxLab || bisectRunning) return;   // the lab plays its own worlds; the bisect holds Umi up
+        var f = Settings.FieldWorlds ? views.Values.FirstOrDefault(v => v.S is { Loc: Loc.Field, Up: true } && FieldWorlds().ContainsKey(v.Card.Name)) : null;   // OFF (Options): the plain table
         if (f?.Card.Name == fwUp?.Card) return;
         var shatter = await FieldWorldOff(snap: true);   // the old world's last frame over the screen: it breaks away, not vanishes
         if (f == null)

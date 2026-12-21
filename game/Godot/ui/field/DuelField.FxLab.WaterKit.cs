@@ -24,8 +24,14 @@ uniform float reef = 0.0;
 uniform float clear = 0.0;
 uniform vec2 wdir = vec2(0.8, 0.6);
 varying float crest; varying float sdv;
-float sed(vec2 p) { vec2 q = abs(p) / shore; return (pow(pow(q.x, 4.0) + pow(q.y, 4.0), 0.25) - 1.0) * min(shore.x, shore.y) + (w3fbm(p * 0.7) - 0.5) * 0.6; }
+// the shore's wobble: 3 octaves are all a vertex grid this fine can show (octaves 4-6 were finer than the spacing);
+// + 0.0547 = the mean of the dropped octaves, so the shoreline stays where the 6-octave w3fbm put it
+float sfbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 3; i++) { v += a * w3n(p); p = mat2(vec2(1.6, 1.2), vec2(-1.2, 1.6)) * p; a *= 0.5; } return v + 0.0547; }
+float sed(vec2 p) { vec2 q = abs(p) / shore; return (pow(pow(q.x, 4.0) + pow(q.y, 4.0), 0.25) - 1.0) * min(shore.x, shore.y) + (sfbm(p * 0.7) - 0.5) * 0.6; }
 void vertex() {
+  // graded grid: vertices crowd round the island (0.16 m apart, as the old even 440 grid) and thin out to ~1 m at the
+  // far edges nobody sees up close; x' = x * (a + (1 - a) x^2) over the 70 x 56 plane keeps it inside its own bounds
+  vec2 gu = VERTEX.xz / vec2(35.0, 28.0); VERTEX.xz *= 0.455 + 0.545 * gu * gu;
   vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec2 p = w.xz;
   float sd = sed(p); sdv = sd;
   float damp = smoothstep(-0.2, 1.2, sd);
@@ -65,7 +71,7 @@ void fragment() {
 " + (clear ? "  ALPHA = max(mix(1.0 - clear, 0.97, smoothstep(0.2, 3.5, sd)), foam);\n" : "") + "}";
 
     void NOcean(float y, bool clear, params (string, Variant)[] u) =>
-        DSurface(y, clear ? "render_mode cull_disabled, blend_mix, depth_draw_always;" : "render_mode cull_disabled;", NOceanBody(clear), 440, u);   // ~12 verts per shortest swell: at 220 the sharp crests hopped vertex to vertex
+        DSurface(y, clear ? "render_mode cull_disabled, blend_mix, depth_draw_always;" : "render_mode cull_disabled;", NOceanBody(clear), 200, u);   // graded in the shader: ~11 verts per shortest swell by the island (at an even 220 the sharp crests hopped vertex to vertex), 40k verts not 194k
 
     /// Spray bursting where the swell hits a rock: a puff of white thrown up and falling, again and again.
     void NSpray(Vector3 p, float size, float every)

@@ -213,6 +213,7 @@ public partial class DuelField : MenuBase
             else if (a == "--uilab") { scenario = "vfxlab"; uiLab = true; }
             else if (a == "--fxlab") { scenario = "vfxlab"; fxLab = true; }
             else if (a == "--recordworlds") { scenario = "vfxlab"; recordWorlds = true; }   // editor: record each world's warm list
+            else if (a.StartsWith("--showworld=")) { scenario = "vfxlab"; showWorld = a[12..]; }   // dev: one world up at once (A/B shots with --fieldshot)
             else if (a == "--r3lab") { scenario = "vfxlab"; fxLab = r3Lab = true; }   // Round 3 Lab (DuelField.FxLab.Round3.cs, game/round3lab.bat)
             else if (a == "--cardlab") { scenario = "vfxlab"; fxLab = cardLab = true; }
             else if (a.StartsWith("--cardlab=")) { scenario = "vfxlab"; fxLab = cardLab = true; labGroup = TestGroups.FromSlug(a[10..]) ?? throw new ArgumentException($"no test group {a[10..]}"); }   // one 3.0 test group (DuelField.GroupLab.cs)
@@ -277,7 +278,7 @@ public partial class DuelField : MenuBase
         while (!D.Over && D.Turn < turn) D.Submit(D.Pending!.Player != Me ? cpu.Decide(D) : Bot(D.Pending!));
         D.OnEvent += e => steps.Add(Snap(e));
         D.OnTriggered += Triggered;
-        WarmWorlds(D.Cards.Select(c => c.Name));   // both decks' Field Spell worlds compile in the background (MenuBase)
+        if (Settings.FieldWorlds) WarmWorlds(D.Cards.Select(c => c.Name));   // both decks' Field Spell worlds compile in the background (MenuBase)
 
         GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
         // Smooth over sharp: the table renders at 77% and FSR upscales it, and the duel holds a steady 60 FPS
@@ -312,6 +313,8 @@ public partial class DuelField : MenuBase
         if (sandbox) SandboxPanel();
         if (sandbox && backToLab) GroupNextChip();
         if (recordWorlds) RecordWorlds();
+        if (showWorld != null) { var (b, m) = FieldWorlds()[showWorld]; _ = FieldWorldOn(showWorld, b, m, 0); }
+        if (BisectOn) WorldBisect();   // test builds: what a world costs, part by part (DuelField.WorldBisect.cs)
         if (backToLab)
         {
             hud.AddChild(Chips.Make("BACK TO LAB", new Vector2(W - 196 - 12 - 200, 196), new Vector2(200, 46), () => GetTree().ReloadCurrentScene(), 18));   // beside MENU
@@ -681,7 +684,24 @@ void fragment() {
         return st.Commit();
     }
 
-    static ShaderMaterial Shade(string code, params (string, Variant)[] u) => MenuBase.Mat(code, u);
+    /// A shader that picks its look by `uniform int mode` (the 45-look ground shader) gets the mode fixed as a constant,
+    /// so the GPU compiler drops the other looks: on the S23 each ground surface cost ~10 ms GPU with all 45 compiled
+    /// in, Umi 40 ms a frame against 12 ms for the bare table (2026-12-21 bisect). Each mode is then its own shader.
+    /// Its `is_plaza` and `ell` (the only two `discard`s) are fixed the same way: a surface that never discards keeps the
+    /// GPU's early depth test, so ground hidden under other ground isn't shaded (Adreno turns it off for any shader that
+    /// can discard: Umi still 19-22 ms on the S23 with the mode fixed alone).
+    static ShaderMaterial Shade(string code, params (string, Variant)[] u)
+    {
+        const string modeU = "\nuniform int mode = 0;";
+        if (!code.Contains(modeU) || u.FirstOrDefault(x => x.Item1 == "mode") is not { Item1: not null } m) return MenuBase.Mat(code, u);
+        Variant? Arg(string k) { foreach (var (n, v) in u) if (n == k) return v; return null; }
+        string F(float f) => f.ToString("0.0#####", System.Globalization.CultureInfo.InvariantCulture);
+        var ell = Arg("ell")?.AsVector2() ?? Vector2.Zero;
+        code = code.Replace(modeU, $"\nconst int mode = {(int)m.Item2};")
+            .Replace("\nuniform bool is_plaza = false;", $"\nconst bool is_plaza = {(Arg("is_plaza")?.AsBool() == true ? "true" : "false")};")
+            .Replace("\nuniform vec2 ell = vec2(0.0);", $"\nconst vec2 ell = vec2({F(ell.X)}, {F(ell.Y)});");
+        return MenuBase.Mat(code, u.Where(x => x.Item1 is not ("mode" or "is_plaza" or "ell")).ToArray());
+    }
 
     Vector3 Grid3(St s)
     {
@@ -853,7 +873,7 @@ void fragment() {
     void PerfWatch()
     {
         if (fpsLabel != null) FpsShow();
-        if (scenario != null || (Phone && Settings.Quality != 0)) return;   // a quality picked on the phone stays put
+        if (scenario != null || BisectOn || (Phone && Settings.Quality != 0)) return;   // a quality picked on the phone stays put
         ulong now = Time.GetTicksMsec();
         if (perfLast == 0 || !GetWindow().HasFocus()) { perfLast = perfWin = now; perfFrames = perfSlow = 0; return; }
         if (now - perfLast > (Godot.Engine.MaxFps == 30 ? 42u : 21u)) perfSlow++;   // a frame later than ~1.25x its slot (30 FPS phones too)

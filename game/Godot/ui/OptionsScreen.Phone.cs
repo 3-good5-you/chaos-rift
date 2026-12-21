@@ -10,6 +10,8 @@ namespace PoC.Game.UI;
 /// unbuilt placeholder rows (TEXT SIZE, HAND, HAND CARD TAP, FIELD WORLDS, CUT-INS) were removed 2026-12-10. Dev: `--phonetab=GAME`.
 public partial class OptionsScreen
 {
+	static PRow FieldWorldsRow => new("FIELD WORLDS", new[] { "OFF", "ON" }, () => Settings.FieldWorlds ? 1 : 0, i => Settings.FieldWorlds = i == 1);
+
 	PRow[] Section(string s) => s switch
 	{
 		"GAME" => new PRow[]
@@ -28,12 +30,13 @@ public partial class OptionsScreen
 			new PRow("QUALITY", Settings.QualityModes, () => Settings.Quality, i => Settings.Quality = i),
 			new PRow("FRAME RATE", Settings.FrameRates, () => Settings.FrameRate, i => Settings.FrameRate = i),
 			new PRow("FPS COUNTER", new[] { "OFF", "ON" }, () => Settings.ShowFps ? 1 : 0, i => Settings.ShowFps = i == 1),
+			FieldWorldsRow,
 		},
 		"TOUCH" => new PRow[] { new("VIBRATION", Settings.HapticModes, () => Settings.Haptics, i => { Settings.Haptics = i; Settings.Buzz(40); }) },
 		"SAVE FILE" => TouchInput.Phone
 			? new PRow[] { new("SAVE FILE", new[] { "EXPORT", "IMPORT" }, () => -1, i => { if (i == 0) ExportSave(); else ImportSave(); }) }
 			: new PRow[] { new("SAVE FILE", new[] { "EXPORT", "IMPORT", "SYNC" }, () => -1, i => { if (i == 0) ExportSave(); else if (i == 1) ImportSave(); else SyncSave(); }) },
-		"SYSTEM" => new PRow[] { new("SCREEN", new[] { "FULLSCREEN", "WINDOW" }, () => Settings.Fullscreen ? 0 : 1, i => { Settings.Fullscreen = i == 0; Settings.Apply(); }) },
+		"SYSTEM" => new PRow[] { new("SCREEN", new[] { "FULLSCREEN", "WINDOW" }, () => Settings.Fullscreen ? 0 : 1, i => { Settings.Fullscreen = i == 0; Settings.Apply(); }), FieldWorldsRow },
 		"RESET" => new PRow[] { new("RESET PROGRESS", new[] { "START OVER" }, () => -1, _ => AskReset()) },
 		_ => Array.Empty<PRow>(),
 	};

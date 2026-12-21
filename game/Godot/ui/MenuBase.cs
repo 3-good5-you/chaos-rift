@@ -241,10 +241,17 @@ public abstract partial class MenuBase : Control
     static Queue<string>? warmQueue;
 
     /// One Shader per source text: compiling it again for every material froze the duel's start (2 per card).
+    /// Phones: the worlds' fractal noise (w3fbm) sums 4 octaves, not 6. Octaves 5-6 are finer than a pixel at a phone's
+    /// render scale, and the ground shader calls w3fbm ~5 times a pixel (S23, 2026-12-21). The cache and the warm lists
+    /// stay keyed by the original code, so a warm list recorded on the PC still matches.
+    const string Fbm6 = "for (int i = 0; i < 6; i++) { v += a * w3n(p);";
+    static readonly bool phoneGpu = OS.HasFeature("mobile");
+    static string GpuCode(string code) => phoneGpu ? code.Replace(Fbm6, "for (int i = 0; i < 4; i++) { v += a * w3n(p);") : code;
+
     protected static Shader ShaderOf(string code)
     {
         code = code.Replace("\r\n", "\n");   // a CRLF checkout (the release tree) puts \r in @"" shader text: same key as the LF lists
-        if (!shaders.TryGetValue(code, out var sh)) { shaders[code] = sh = new Shader { Code = code }; if (WorldTag == null) Record(code); }
+        if (!shaders.TryGetValue(code, out var sh)) { shaders[code] = sh = new Shader { Code = GpuCode(code) }; if (WorldTag == null) Record(code); }
         if (WorldTag != null) RecordWorld(code);   // a world's shaders stay off the startup list
         return sh;
     }
@@ -304,7 +311,7 @@ public abstract partial class MenuBase : Control
         while (warmQueue.Count > 0 && (Time.GetTicksUsec() - start) / 1000.0 < budgetMs)
         {
             var code = warmQueue.Dequeue();
-            if (!shaders.ContainsKey(code)) { var sh = shaders[code] = new Shader { Code = code }; new ShaderMaterial { Shader = sh }.SetShaderParameter("_warm", 0); }
+            if (!shaders.ContainsKey(code)) { var sh = shaders[code] = new Shader { Code = GpuCode(code) }; new ShaderMaterial { Shader = sh }.SetShaderParameter("_warm", 0); }
         }
         return warmQueue.Count == 0;
     }

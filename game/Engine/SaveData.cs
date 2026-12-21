@@ -20,6 +20,7 @@ public static partial class SaveData
         public int Haptics = 1;       // phone vibration: 0 OFF, 1 LOW, 2 HIGH; older saves: LOW
         public int Quality, FrameRate = 1;   // phone: 0 AUTO, 1 BATTERY, 2 BALANCED, 3 BEST; 0 = 30 FPS, 1 = 60
         public bool ShowFps;                 // phone: the FPS counter in duels
+        public bool FieldWorlds = true;      // the Field Spell's 3D world round the table; older saves: ON
         public float Music, Sound;
         public bool Fullscreen;
         public string? LastAddress;   // LAN: the host you joined last (prefilled; older saves: none)
