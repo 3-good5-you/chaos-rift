@@ -1,0 +1,797 @@
+using System.Threading;
+using System.Reflection;
+using Godot;
+using PoC.Engine;
+
+namespace PoC.Game.UI;
+
+/// Test builds only: the game tests itself, nobody touching the phone. In order: start-up, every menu (opened, scrolled),
+/// the collection twice (cards, backs, mats, frames), the same scripted duel twice through rock-paper-scissors, every
+/// effect of the game, staged boss duels, long duels against the real CPU, every Field Spell world, and the menu again.
+/// Each step is one "PERF part" line; ends with "PERF done" and closes the game.
+/// `--quick`: a short pass over everything (PC check of the route). `--only=menus,collection,scripted,effects,scenes,long,worlds`.
+public partial class PerfProbe
+{
+    // `--fieldduel`: another Field Spell every turn of yours
+    static readonly bool fieldDuel = OS.GetCmdlineUserArgs().Contains("--fieldduel");
+    static readonly string[] Fields = fieldDuel ? new[] { "Umi", "Sogen", "Yami", "Mountain", "Wasteland", "Molten Destruction", "Rising Air Current", "Gaia Power", "Mystic Plasma Zone", "Luminous Spark", "Umiiruka", "A Legendary Ocean", "Fusion Gate", "Dark Sanctuary" } : new[] { "Umi", "Forest", "Necrovalley", "Molten Destruction" };
+
+    /// The test bot plays a Field Spell as soon as it holds one: the worlds are what stuttered.
+    public static int FieldFirst(List<Opt> o) => o.FindIndex(x => x.Act == Act.Activate && x.Card is { } c && Fields.Contains(c.Name));
+
+    /// A test duel is on: the CPU's decisions are timed. `Scripted`: both sides play the script, no CPU, so every run is the same duel.
+    public static bool Playing, Scripted;
+    public static readonly bool Testing = OS.HasFeature("self_play") || OS.GetCmdlineUserArgs().Contains("--selfplay");
+
+    // The scripted duel: what each side holds and draws, in order (five cards, then one a turn).
+    static readonly string[] Yours = { "Umi", "Celtic Guardian", "Pot of Greed", "Mirror Force", "Raigeki", "Summoned Skull", "Swords of Revealing Light", "Battle Ox", "Dark Hole", "Necrovalley",
+        "Monster Reborn", "Dark Magician", "Mystical Space Typhoon", "Vorse Raider", "Change of Heart", "Molten Destruction", "Blue-Eyes White Dragon", "Harpie's Feather Duster", "Gemini Elf", "Magic Cylinder",
+        "Forest", "Jinzo", "Brain Control", "Mystical Elf", "Time Wizard", "Heavy Storm" };
+    static readonly string[] Theirs = { "Gemini Elf", "Trap Hole", "Vorse Raider", "Negate Attack", "Mystical Space Typhoon", "Battle Ox", "Gaia The Fierce Knight", "Torrential Tribute", "Celtic Guardian", "Dark Hole",
+        "Vorse Raider", "Summoned Skull", "Monster Reborn", "Gemini Elf", "Ring of Destruction", "Raigeki", "Battle Ox", "Heavy Storm", "Red-Eyes B. Dragon", "Mirror Force" };
+
+    /// DuelField: the test's own duel in place of the shuffled one.
+    public static void Stack(PoC.Engine.DuelSetup s, int me)
+    {
+        if (!Playing) return;
+        if (!Scripted) { s.StartingLp = 40000; return; }   // a long duel against the real CPU
+        s.Shuffle = false; s.StartingLp = 16000; s.FirstPlayer = me;
+        string[] Only(string[] deck) => fieldDuel && deck == Yours ? new[] { "Celtic Guardian", "Battle Ox", "Vorse Raider", "Gemini Elf" }.Concat(Fields).Append("Mystical Elf").ToArray() : OS.HasFeature("baked_run") || OS.GetCmdlineUserArgs().Contains("--bakedduel") ? deck.Select(n => n switch { "Necrovalley" => "Forest", "Molten Destruction" => "Umi", _ => n }).ToArray() : deck;   // only worlds that are baked
+        foreach (var (side, names) in new[] { (me, Only(Yours)), (1 - me, Theirs) })
+        {
+            s.Main[side].Clear(); s.Extra[side].Clear();
+            for (int i = 0; i < 40; i++) s.Main[side].Add(CardDb.Shared.Named(names[i % names.Length]).Idx);
+        }
+    }
+
+    async Task Sec(double s) => await ToSignal(GetTree().CreateTimer(s, true, false, true), SceneTreeTimer.SignalName.Timeout);
+    async Task Next() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+    static string Path(string scene) => $"res://ui/{scene}.tscn";
+    bool At(string scene) => GetTree().CurrentScene is { } s && s.SceneFilePath == Path(scene) && !Transition.Busy;
+
+    async Task<bool> On(string scene, double max)
+    {
+        for (ulong t = Time.GetTicksUsec(); Ms(t, Time.GetTicksUsec()) < max * 1000;) { if (At(scene)) return true; await Next(); }
+        Log($"PERF FAIL {scene} did not open in {max} s"); return false;
+    }
+
+    /// Opens a screen as its own step, and times it from the press to the screen standing still.
+    async Task<bool> Go(string scene, string step)
+    {
+        for (int i = 0; i < 200 && (Transition.Busy || GetTree().CurrentScene == null); i++) await Sec(0.05);
+        Part(step);
+        ulong t = Time.GetTicksUsec();
+        Transition.Go(GetTree().CurrentScene, Path(scene));
+        bool ok = await On(scene, 40);
+        Log($"PERF open {step} | ms={N(Ms(t, Time.GetTicksUsec()))}");
+        return ok;
+    }
+
+    /// Every list on the screen, down at a finger's speed and back up twice as fast.
+    async Task Scroll(double secs)
+    {
+        int n = 0;
+        await Next(); await Next();   // a rebuilt screen still holds its old lists this frame
+        foreach (var sc in GetTree().CurrentScene.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Where(x => x.IsVisibleInTree()).ToList())
+            foreach (bool down in new[] { true, false })
+            {
+                if (!IsInstanceValid(sc)) break;
+                ScrollBar bar = down ? sc.GetVScrollBar() : sc.GetHScrollBar();
+                if (bar.MaxValue - bar.Page < 40) continue;
+                n++;
+                foreach (double speed in new[] { 3000.0, -6000.0 })
+                    for (double left = secs, at = bar.Value; left > 0;)
+                    {
+                        await Next();
+                        if (!IsInstanceValid(sc) || !IsInstanceValid(bar)) break;
+                        double dt = GetProcessDeltaTime() / Math.Max(0.01, Godot.Engine.TimeScale); left -= dt;
+                        double to = Math.Clamp(at + speed * dt, 0, bar.MaxValue - bar.Page);
+                        if (to == at) break;
+                        at = to;
+                        if (down) sc.ScrollVertical = (int)at; else sc.ScrollHorizontal = (int)at;
+                    }
+            }
+        if (n == 0) await Sec(1.5);   // nothing to scroll: the screen as it stands
+    }
+
+    bool quick;
+
+    async void SelfPlay()
+    {
+        // the lab's own robot taps and presses Back: nothing of that may reach the game
+        GetNodeOrNull("/root/TouchInput")?.SetProcessInput(false);
+        GetTree().Root.GuiDisableInput = true; GetTree().QuitOnGoBack = false;
+        var args = OS.GetCmdlineUserArgs();
+        quick = args.Contains("--quick");
+        bool screen = DisplayServer.GetName() != "headless";
+        if (args.Contains("--offscreen")) DisplayServer.WindowSetPosition(new Vector2I(DisplayServer.ScreenGetSize().X + 200, 60));   // PC: out of the way of whoever is working
+        var only = args.FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
+        async Task Do(string name, Func<Task> run)
+        {
+            if (only != null && !only.Contains(name)) return;
+            try { await run(); }
+            catch (Exception e) { Log($"PERF FAIL {name}: {e}"); }
+        }
+        try
+        {
+            if (!await On("MainMenu", 240)) return;
+            if (!screen) Settings.FieldWorlds = false;   // no frames are drawn there, and a world waits for one
+            Part("Main menu"); await Sec(args.FirstOrDefault(x => x.StartsWith("--linger="))?[9..].ToInt() ?? (quick ? 3 : 8));
+            GcCost("at the start");
+            if (args.FirstOrDefault(x => x.StartsWith("--jit="))?[6..] is { } jit) { Jit(jit); return; }
+            if (only != null && only.Contains("rivals")) await WorldMem();
+            if (only != null && only.Contains("backs")) await Backs();
+            if (only != null && only.Contains("stages")) await Stages();
+            if (args.Contains("--table")) await Do("table", Table);
+            if (only != null && only.Contains("leave")) await Do("leave", Leave);
+            if (OS.HasFeature("baked_run")) { await Do("scripted", () => Scripts(1)); await Do("baked", Baked); await Do("scripted", () => Scripts(2)); await Sec(2); PartEnd(); Log("PERF done"); return; }
+            if (only != null && only.Contains("baked")) await Do("baked", Baked);
+            await Do("scripted", async () => { await Scripts(1); await Scripts(2); });   // first: straight into a duel after installing, the hardest case
+            if (screen) await Do("storm", async () => { await Storm(false); await Storm(true); });   // early: the crash fix is what this build is for
+            if (OS.HasFeature("table_costs")) await Do("table", Table);
+            // Firebase stops a phone after 45 minutes: what was never measured first, the second long duel only when there is time left
+            if (screen) await Do("plain", PlainTable);
+            await Do("menus", Menus);
+            await Do("collection", () => Collection(1));
+            await Do("long", () => LongDuel(1));
+            if (screen) await Do("worlds", Worlds);
+            if (screen) await Do("mats", Mats);
+            await Do("scenes", Scenes);
+            await Do("effects", Effects);
+            if (!quick) { if (Time.GetTicksMsec() < 32 * 60000) await Do("long", () => LongDuel(2)); else Log("PERF note no time left for the second long duel"); }
+            if (await Go("MainMenu", "Main menu at the end")) await Sec(5);
+            Log($"PERF store at the end | {CardArt.Store()}");
+            GcCost("at the end");
+            PartEnd();
+            Log("PERF done");
+        }
+        catch (Exception e) { Log($"PERF FAIL {e}"); }
+        finally { lock (gate) file?.Flush(); await Sec(1); GetTree().Quit(); }
+    }
+
+    // ---------------------------------------------------------------- menus
+
+    async Task Menus()
+    {
+        foreach (var scene in new[] { "DuelModes", "RivalSelect", "RivalDecks", "ChallengeSelect", "Gauntlet", "Tournament", "PackDraft", "LanModes", "DeckSelect", "DeckBuilder", "Achievements", "Replays", "Options" })
+        {
+            if (scene == "RivalSelect") { Session.ClearMode(); Session.RollPicks(); Session.Selected = 0; }
+            if (scene == "DeckBuilder") DeckBuilder.Editing = Session.Decks.FirstOrDefault();
+            if (!await Go(scene, "Menu: " + scene)) continue;
+            await Scroll(quick ? 1 : 4);
+        }
+        Session.ClearMode(); Session.Draft = null; Session.ModePick = null;
+        string was = Lang.Code;
+        foreach (var l in Lang.All.Select(l => l.Code).Where(c => c != was)) { Lang.Set(l); if (await Go("DuelModes", $"Menu: DuelModes in {l}")) await Sec(1.5); }   // other letters, drawn for the first time
+        Lang.Set(was);
+        Part("Saving the game 5 times");
+        for (int i = 0; i < 5; i++) { ulong t = Time.GetTicksUsec(); Session.Save(); Log($"PERF save | ms={N(Ms(t, Time.GetTicksUsec()))}"); await Sec(0.3); }
+    }
+
+    /// `--jit=InvokeGodotClassMethod` (or `*`): how long the C# runtime takes to compile each method of that name, the small ones first.
+    static void Jit(string want)
+    {
+        const System.Reflection.BindingFlags Own = System.Reflection.BindingFlags.DeclaredOnly | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        var all = typeof(PerfProbe).Assembly.GetTypes().Where(t => !t.ContainsGenericParameters).SelectMany(t => t.GetMembers(Own).OfType<System.Reflection.MethodBase>())
+            .Where(m => !m.IsAbstract && !m.ContainsGenericParameters && (want == "*" || m.Name == want)).Select(m => (M: m, Size: m.GetMethodBody()?.GetILAsByteArray()?.Length ?? 0)).OrderBy(m => m.Size).ToList();
+        Log($"PERF jit {all.Count} methods called {want}, runtime {(Type.GetType("Mono.RuntimeStructs") != null ? "Mono" : "CoreCLR")} {System.Environment.Version}");
+        double total = 0;
+        foreach (var (m, size) in all)
+        {
+            string name = $"{m.DeclaringType!.Name}.{m.Name}";
+            if (size > 4000) Log($"PERF jit next {name}, {size} bytes");
+            var w = System.Diagnostics.Stopwatch.StartNew();
+            try { m.MethodHandle.GetFunctionPointer(); } catch (Exception e) { Log($"PERF jit {name}: {e.GetType().Name}"); }
+            double ms = w.Elapsed.TotalMilliseconds; total += ms;
+            if (ms >= 20) Log($"PERF jit {ms:0} ms {name}, {size} bytes");
+        }
+        Log($"PERF jit total {total:0} ms");
+    }
+
+    /// `--only=stages`: one worker repeats one stage of making a picture for 2.5 s; how long do the frames get?
+    async Task Stages()
+    {
+        const string png = "res://assets/backs/storm.png";
+        string some = "res://assets/backs/" + DirAccess.GetFilesAt("res://assets/backs").First(f => f.EndsWith(".png.import")).Replace(".import", "");
+        using var imp = new ConfigFile(); imp.Load(some + ".import"); var file = imp.GetValue("remap", "path", "").AsString();
+        var bytes = Godot.FileAccess.GetFileAsBytes(file); var webp = bytes[56..];
+        using var full = new Image(); full.LoadWebpFromBuffer(webp); using var rgba = (Image)full.Duplicate(); rgba.Convert(Image.Format.Rgba8);
+        var jobs = new (string, Action)[]
+        {
+            ("nothing", () => System.Threading.Thread.Sleep(5)),
+            ("counting (no Godot)", () => { double x = 1; for (int i = 0; i < 4_000_000; i++) x = Math.Sqrt(x + i); if (x < 0) GD.Print(x); }),
+            ("reading the file", () => { using var c = new ConfigFile(); c.Load(some + ".import"); Godot.FileAccess.GetFileAsBytes(file); }),
+            ("decoding WebP", () => { using var i = new Image(); i.LoadWebpFromBuffer(webp); }),
+            ("copying the picture", () => { using var i = (Image)rgba.Duplicate(); }),
+            ("resizing Lanczos", () => { using var i = (Image)rgba.Duplicate(); i.Resize(256, 373, Image.Interpolation.Lanczos); }),
+            ("resizing Cubic", () => { using var i = (Image)rgba.Duplicate(); i.Resize(256, 373, Image.Interpolation.Cubic); }),
+            ("mipmaps", () => { using var i = (Image)rgba.Duplicate(); i.GenerateMipmaps(); }),
+            ("converting", () => { using var i = (Image)full.Duplicate(); i.Convert(Image.Format.Rgba8); }),
+        };
+        for (int round = 0; round < 2; round++)
+            foreach (var (name, job) in jobs)
+            {
+                Part($"Stage {name} {round}"); int n = 0; bool stop = false;
+                var t = System.Threading.Tasks.Task.Run(() => { while (!stop) { job(); n++; } });
+                await Sec(2.5); stop = true; await t;
+                Log($"PERF stage {name} | each={2500.0 / Math.Max(1, n):0.0} ms");
+            }
+    }
+
+    /// `--only=backs`: pictures piled up like a player browsing, then the card backs opened and tapped.
+    async Task Backs()
+    {
+        if (!await Go("CardList", "Backs: opening the screen")) return;
+        CardList C() => (CardList)GetTree().CurrentScene;
+        int pile = int.Parse(OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--pile="))?[7..] ?? "60");
+        Part("Backs: pile up"); for (int i = 0; i < pile; i++) { C().ProbeJump((float)i / pile); await Sec(0.12); C().ProbeCard((float)i / pile); await Sec(0.18); }
+        MemLine("before the backs");
+        foreach (var tab in new[] { "backs", "mats", "frames" })
+        {
+            Part($"Backs: {tab}, opening"); C().ProbeTab(tab); await Sec(3); MemLine($"after {tab} opened");
+            Part($"Backs: {tab}, looking at 12"); for (int i = 0; i < 12 && C().ProbeItem(tab, i, 12); i++) await Sec(0.3);
+        }
+        Part("Backs: cards again"); C().ProbeTab("cards"); await Sec(8); MemLine("at the end");
+    }
+
+    /// Twice: what the second round still adds to the memory is not given back.
+    async Task Collection(int round)
+    {
+        int cards = quick ? 20 : 100, items = quick ? 10 : 40;
+        if (!await Go("CardList", $"Collection {round}: opening the screen")) return;
+        await Sec(1);
+        CardList C() => (CardList)GetTree().CurrentScene;
+        Part($"Collection {round}: scrolling the cards"); await Scroll(quick ? 2 : 10);
+        Part($"Collection {round}: looking at {cards} cards");
+        for (int i = 0; i < cards; i++) { Note("the list jumped"); C().ProbeJump((float)i / cards); await Sec(0.25); Note("a card was tapped"); C().ProbeCard((float)i / cards); await Sec(0.3); if (i % 10 == 9) MemLine($"after {i + 1} cards"); }
+        foreach (var tab in new[] { "backs", "mats", "frames" })
+        {
+            Part($"Collection {round}: {tab}, scrolling"); C().ProbeTab(tab); await Scroll(quick ? 1.5 : 5);
+            Part($"Collection {round}: {tab}, looking at {items}");
+            for (int i = 0; i < items && C().ProbeItem(tab, i, items); i++) { await Sec(0.3); if (i % 10 == 9) MemLine($"after {i + 1} {tab}"); }
+        }
+        if (await Go("MainMenu", $"Collection {round}: back on the menu")) await Sec(quick ? 2 : 5);
+    }
+
+    // ---------------------------------------------------------------- duels
+
+    Deck TestDeck()
+    {
+        if (Session.Decks.FirstOrDefault(d => d.Name == "PERF") is { } have) return have;
+        var db = CardDb.Shared;
+        int[] field = Fields.Select(n => db.Named(n).Idx).SelectMany(i => new[] { i, i, i }).ToArray();
+        var deck = new Deck("PERF", field.Concat(db.Deck("yugi/cpu01").Main.Where(i => !field.Contains(i)).Take(28)));
+        Session.Decks.Add(deck);
+        if (DeckRules.Problem(deck, Session.Profile) is { } bad) Log($"PERF FAIL test deck: {bad}");
+        return deck;
+    }
+
+    /// The way a player goes: opponent, duel setup, rock-paper-scissors, the field; then `secs` of the duel, or until it ends.
+    async Task PlayDuel(string name, double secs)
+    {
+        Session.ClearMode(); Session.Tour = null; Session.RollPicks(); Session.Selected = 0; Session.Playing = TestDeck(); Session.Match = false;
+        if (!await Go("RivalSelect", $"{name}: choosing the opponent")) return;
+        await Sec(quick ? 1.5 : 3); Session.Selected = 0;
+        if (!await Go("DuelSetup", $"{name}: duel setup")) return;
+        await Sec(4);
+        if (Session.Playing?.Name != "PERF") Log("PERF FAIL the test deck was not taken");
+        if (quick) { Note("PLANTED 120 ms freeze"); System.Threading.Thread.Sleep(120); await Sec(0.5); }   // the logger must report it
+        Playing = true;
+        try
+        {
+            Part($"{name}: into rock-paper-scissors");
+            typeof(DuelSetup).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(GetTree().CurrentScene, null);
+            if (!await On("field/DuelField", 40)) return;
+            async Task While(string step, double max, Func<string, bool> still)
+            {
+                for (ulong t = Time.GetTicksUsec(); Ms(t, Time.GetTicksUsec()) < max * 1000 && At("field/DuelField") && still(Where());) await Next();
+                if (step != "" && At("field/DuelField")) Part($"{name}: {step}");
+            }
+            await While("out of rock-paper-scissors, the field opens", 60, w => w.Contains("RPS"));
+            await While("first 6 seconds on the field", 30, w => w.Contains("opening"));
+            await While("the duel", 6, _ => true);
+            await While("", secs, _ => true);
+            if (GetTree().CurrentScene is DuelField f) Log($"PERF duel {name} | {f.ProbeState()}");
+            else { if (await On("Results", 30)) { Part($"{name}: results screen"); await Sec(6); } }
+        }
+        finally { Playing = false; }
+    }
+
+    async Task Scripts(int round)
+    {
+        Scripted = true;
+        try { await PlayDuel($"Scripted duel {round}", quick ? (round == 1 ? 40 : 15) : 150); }
+        finally { Scripted = false; }
+    }
+
+    Task LongDuel(int i) => PlayDuel($"Long duel {i} against the CPU", quick ? 40 : 240);
+
+    async Task<DuelField?> Field(string what, string step)
+    {
+        Session.ClearMode(); Session.Tour = null; Session.Match = false; Session.RpsCall = false; Session.Playing = TestDeck();
+        DuelField.ProbeNext(what);
+        return await Go("field/DuelField", step) ? GetTree().CurrentScene as DuelField : null;
+    }
+
+    /// One effect; again when it was slow in the full test: a slow second time is its real weight, not first-time compiling.
+    async Task Show(DuelField f, string name, Func<Task> run)
+    {
+        for (int pass = 1; pass <= (quick ? 1 : 2); pass++)
+        {
+            if (pass == 2 && !partMs.Any(ms => ms > 33.4f)) return;
+            f.ProbeClear();
+            if (DisplayServer.GetName() == "headless") Godot.Engine.TimeScale = 5;   // only the route is checked there
+            if (Asking)   // as in a duel with that card in a deck: its own list and the main one, nothing else
+            {
+                var own = name.Split(": ", 2)[^1]; f.ProbeWarmAll(own == "banished" ? System.Array.Empty<string>() : new[] { own });
+                await Sec(0.2); for (int i = 0; i < 300 && !DuelField.ProbeWarmed; i++) await Sec(0.1);
+            }
+            int before = Unprepared;
+            Part(pass == 1 ? name : name + " (again)");
+            Task t; try { t = run(); } catch (Exception e) { t = Task.FromException(e); }
+            if (await Task.WhenAny(t, Sec(20)) != t) { Log($"PERF FAIL {name} did not finish in 20 s"); return; }
+            if (t.Exception?.GetBaseException() is { } bad) { Log($"PERF FAIL {name}: {bad.Message} {bad.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); return; }
+            await Sec(0.3); if (Asking) Log($"PERF effect {name} | unprepared={Unprepared - before} worst={partMs.DefaultIfEmpty().Max():0}");
+        }
+    }
+
+    async Task Effects()
+    {
+        if (await Field("vfxlab", "Effects: the empty field") is not { } f) return;
+        await Sec(4);
+        foreach (var (name, run) in f.ProbeEffects().Where(e => !Asking || !e.Item1.StartsWith("Effect: ")).Skip(OS.GetCmdlineUserArgs().FirstOrDefault(x => x.StartsWith("--skip="))?[7..].ToInt() ?? 0)) { if (!IsInstanceValid(f) || GetTree().CurrentScene != f) break; await Show(f, name, run); }
+    }
+
+    /// A duel left while its effects still have steps to come: nothing may touch the freed table afterwards (2026-12-27).
+    async Task Leave()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            if (await Field("vfxlab", $"Leaving a duel in mid-effect {i}") is not { } f) return;
+            f.ProbeCardsOut(); await Sec(0.5);
+            f.ProbeAllAtOnce(); await Sec(i * 0.3);
+            GetTree().ChangeSceneToFile(Path("MainMenu")); await Sec(4);
+        }
+    }
+
+    async Task Scenes()
+    {
+        foreach (var s in quick ? new[] { "reel:lightsworn", "exodia" } : new[] { "reel:samurai", "reel:lightsworn", "reel:gladiator", "reel:darkarmed", "reel:shining", "reel:heraklinos", "reel:finish", "exodia" })
+        {
+            if (await Field(s, $"Staged duel: {s.Split(':')[^1]}") is not { } f) continue;
+            for (double t = 0; t < (s == "exodia" ? 30 : 16) && IsInstanceValid(f) && GetTree().CurrentScene == f; t += 0.25) await Sec(0.25);
+        }
+    }
+
+    /// The two baked worlds with cards on the field: the cards' 3D at every pixel and at 77 %, and the plain table before them.
+    /// Every playmat as yours, the rival's half as it always is: opening it, a few seconds as played, then its cost with no
+    /// frame limit. For one mat of each scenery also without the scenery around the table, and without the mat itself.
+    async Task Mats()
+    {
+        string was = Session.Profile.Mat; var seen = new HashSet<string>(); var vsync = DisplayServer.WindowGetVsyncMode();
+        try
+        {
+            foreach (var it in Shop.Mats)
+            {
+                Session.Profile.Mat = it.Key;
+                if (await Field("vfxlab", $"Mat: {it.Name}, opening") is not { } f) continue;
+                f.ProbeCardsOut(); await Sec(1);
+                Part($"Mat: {it.Name}"); await Sec(3);
+                var rid = GetViewport().GetViewportRid();
+                async Task<string> Cost()
+                {
+                    await Sec(0.4); var g = new List<double>(); ulong t0 = Time.GetTicksUsec();
+                    while (Time.GetTicksUsec() < t0 + 1500000) { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); g.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid)); }
+                    double ms = (Time.GetTicksUsec() - t0) / 1000.0 / g.Count; g.Sort();
+                    return $"{g[g.Count / 2]:0.00} ({ms:0.0} a frame)";
+                }
+                Part($"Mat costs: {it.Name}"); DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Godot.Engine.MaxFps = 0;
+                string all = await Cost(), bare = "", plain = "", kind = f.ProbeScenery();
+                if (seen.Add(kind)) { f.ProbeHide(true, false); bare = await Cost(); f.ProbeHide(false, true); plain = await Cost(); f.ProbeHide(false, false); }
+                Log($"PERF mat look | {it.Key} | scenery {kind} | {all} | {bare} | {plain} | video {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} ram {Mem().Ram}");
+                DisplayServer.WindowSetVsyncMode(vsync); Godot.Engine.MaxFps = 60;
+                if (!OS.GetCmdlineUserArgs().Contains("--noclean")) { Part("Mat cleaning"); long b = Mem().Ram; await Task.Run(() => { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); }); await Sec(0.3); Log($"PERF mat clean | ram {b} -> {Mem().Ram} video {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0}"); }   // 25 tables in a row: far more than anyone opens
+            }
+        }
+        finally { Session.Profile.Mat = was; DisplayServer.WindowSetVsyncMode(vsync); }
+    }
+
+    /// The crash of 2026-12-26 on a Galaxy A54 (graphics device lost), hurried: one world's two pictures go to the graphics chip over
+    /// and over while .NET collects garbage all the time. `old`: from a worker, as up to 3.0.0-perf15; else from the main thread.
+    async Task Storm(bool old)
+    {
+        string how = old ? "from a worker" : "from the main thread";
+        if (await Field("vfxlab", $"Picture storm ({how}): the table") == null) return;
+        await Sec(2); Part($"Picture storm ({how})");
+        // Stock engine: "Couldn't wait for Vulkan fence (VkResult error 2)", then sometimes a crash. Mended engine (tools/android_engine_patch.py):
+        // the same line is only a report that a wait was cut off and taken up again.
+        Log($"PERF storm {how} starts");
+        var (c, d) = await Task.Run(() => { var c = new Image(); c.LoadWebpFromBuffer(Godot.FileAccess.GetFileAsBytes("res://assets/baked/umi.colour.bake")); c.Convert(Image.Format.Rgba8); var d = new Image(); d.LoadWebpFromBuffer(Godot.FileAccess.GetFileAsBytes("res://assets/baked/umi.depth.bake")); d.Convert(Image.Format.Rg8); return (c, d); });
+        bool stop = false; int sent = 0, gcs = GC.CollectionCount(0), full = GC.CollectionCount(2);
+        var garbage = Task.Run(() => { for (int n = 1; !Volatile.Read(ref stop); n++) { _ = new byte[200000]; if (n % 8 == 0) GC.Collect(); else GC.Collect(0); Thread.Sleep(3); } });
+        void Send(Image i) { using var t = ImageTexture.CreateFromImage(i); sent++; }
+        var until = Time.GetTicksMsec() + (ulong)(quick ? 8000 : 90000);
+        try
+        {
+            if (old) await Task.Run(() => { while (Time.GetTicksMsec() < until) { Send(c); Send(d); Thread.Sleep(5); } });
+            else while (Time.GetTicksMsec() < until) { Send(c); Send(d); await Next(); }
+        }
+        finally { Volatile.Write(ref stop, true); await garbage; c.Dispose(); d.Dispose(); }
+        Log($"PERF storm {how} survived | sent={sent} collections={GC.CollectionCount(0) - gcs} full={GC.CollectionCount(2) - full}");
+        PartEnd();
+    }
+
+    Task Baked() => Baked(false);
+    Task PlainTable() => Baked(true);   // full size against 77 %, with cards out
+    async Task Baked(bool plain)
+    {
+        if (await Field("vfxlab", "Baked worlds: the plain table") is not { } f) return;
+        var vsync0 = DisplayServer.WindowGetVsyncMode(); int fps0 = Godot.Engine.MaxFps;
+        bool pc = OS.GetName() == "Windows", snap = OS.GetCmdlineUserArgs().Contains("--snap");
+        if (pc) { GetWindow().Size = new Vector2I(2340, 1080); DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Godot.Engine.MaxFps = 0; }
+        await Sec(5); f.ProbeClear(); f.ProbeCardsOut(); await Sec(2);
+        var vp = GetViewport(); var rid = vp.GetViewportRid(); RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+        // flat out: no frame limit, so a phone's chip can't lower its clock and hide what something costs
+        void Free(bool on) { DisplayServer.WindowSetVsyncMode(on || pc ? DisplayServer.VSyncMode.Disabled : DisplayServer.VSyncMode.Enabled); Godot.Engine.MaxFps = on || pc ? 0 : 60; }
+        async Task Both(string what) { await Look(what); Free(true); await Look(what + " flat out", 6); Free(false); }
+        async Task Look(string what, double secs = 10)
+        {
+            Part(what); await Sec(1.5); var g = new List<double>(); int n = 0; ulong t0 = Time.GetTicksUsec(), end = t0 + (ulong)((pc ? 2 : secs) * 1e6);
+            while (Time.GetTicksUsec() < end) { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); g.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid)); n++; }
+            g.Sort(); Log($"PERF baked look | {what,-34} fps={n * 1e6 / (Time.GetTicksUsec() - t0):0.0} gpu={g[g.Count / 2]:0.00} scale={vp.Scaling3DScale:0.00} video={Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} mem={Mem().Ram}");
+            if (snap) vp.GetTexture().GetImage().SavePng($"user://look_{what.Replace(' ', '_').Replace(":", "").Replace("%", "")}.png");
+        }
+        await Both("Plain table: full size");
+        DuelField.halfCards = true; f.ProbeScale(); await Both("Plain table: 77 %"); DuelField.halfCards = false; f.ProbeScale();
+        if (plain) { DisplayServer.WindowSetVsyncMode(vsync0); Godot.Engine.MaxFps = fps0; return; }   // or the rest of the test runs capped at 60
+        Free(true); f.ProbeOldLights(true); await Look("Flat out: old side lights", 5); f.ProbeOldLights(false);
+        foreach (var (name, off, on) in f.ProbeParts().Where(x => x.Item1 is "glow" or "edges: none" or "sun's shadow" || x.Item1.StartsWith("depths + haze") || x.Item1.StartsWith("cards") || x.Item1.StartsWith("2D interface") || x.Item1 == "all 3D")) { off(); await Look("Flat out without " + name, 5); on(); }
+        await Look("Flat out: plain table again", 5); Free(false);
+        foreach (var w in OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--world="))?[8..].Replace((char)95, (char)32).Split((char)44) ?? new[] { "Umi", "Forest", "Wetlands", "Molten Destruction", "Acidic Downpour", "Rising Air Current" })
+        {
+            f.ProbeWarm(w); for (int i = 0; i < 600 && !DuelField.ProbeWarmed; i++) await Sec(0.1);
+            var t = f.ProbeUp(w); if (await Task.WhenAny(t, Sec(60)) != t) { Log($"PERF FAIL world {w} did not finish"); return; }
+            DuelField.halfCards = false; f.ProbeScale(); if (OS.GetCmdlineUserArgs().Contains("--shift"))
+            {
+                Godot.Engine.TimeScale = 0;
+                foreach (var (what, move, zoom, dark) in new[] { ("rest", 0f, 0f, 0f), ("shaken", 0.15f, 0f, 0f), ("zoomed", 0f, 3f, 0f), ("dark", 0f, 0f, 1f) })
+                { f.ProbeCam(move, zoom, dark); for (int i = 0; i < 6; i++) await Next(); vp.GetTexture().GetImage().SavePng($"user://shift_{w}_{what}.png"); }
+                f.ProbeCam(0, 0, 0); Godot.Engine.TimeScale = 1; continue;
+            }
+            await Both($"{w}: full size");
+            if (w == "Umi") { DuelField.halfCards = true; f.ProbeScale(); await Both($"{w}: 77 %"); }
+            DuelField.halfCards = false; f.ProbeScale();
+        }
+    }
+
+    /// What each part of the empty table costs on the graphics chip: one part off at a time, the full table measured before each.
+    async Task Table()
+    {
+        if (await Field(OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--field="))?[8..] ?? "vfxlab", "Table: costs") is not { } f) return;
+        if (OS.GetName() == "Windows") { GetWindow().Size = new Vector2I(OS.GetCmdlineUserArgs().Contains("--bake") ? 2592 : 2340, 1080); DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Godot.Engine.MaxFps = 0; }
+        await Sec(6); f.ProbeClear();
+        var vp = GetViewport(); var rid = vp.GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+        async Task<double> Gpu(double sec)
+        {
+            await Sec(1.2); var g = new List<double>(); ulong end = Time.GetTicksUsec() + (ulong)(sec * 1e6);
+            while (Time.GetTicksUsec() < end) { await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); g.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid)); }
+            g.Sort(); return g[g.Count / 2];
+        }
+        Log($"PERF table {RenderingServer.GetVideoAdapterName()} window {GetWindow().Size} scale {vp.Scaling3DScale:0.00} msaa {vp.Msaa3D} aa {vp.ScreenSpaceAA} | {f.ProbeTable()}");
+        bool snap = OS.GetCmdlineUserArgs().Contains("--snap");
+        async Task Pic(string n) { for (ulong t = Time.GetTicksMsec(); Time.GetTicksMsec() - t < 2500;) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); vp.GetTexture().GetImage().SavePng($"user://table_{(part0.StartsWith("World") ? part0.Replace(" ", "_").Replace(":", "").Replace("\"", "").Replace("'", "") + "_" : "")}{System.Text.RegularExpressions.Regex.Replace(n, @"[^A-Za-z0-9~]+", "_")}.png"); }
+        var worlds = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--world="))?[8..].Replace('_', ' ').Split(',') ?? (OS.HasFeature("table_costs") ? new[] { "Umi", "Forest", "Gaia Power" } : System.Array.Empty<string>());
+        if (OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--world=")) == false || OS.HasFeature("table_costs")) await Costs(f.ProbeParts());
+        if (worlds[..Math.Min(1, worlds.Length)] is [var part1] && part1.StartsWith("all")) { var every = f.ProbeWorlds().Select(x => x.Item1).ToArray(); worlds = part1 == "all" ? every : every.Where((_, i) => i % (part1.Length > 4 ? part1[4] - '0' : 6) == part1[3] - '0').ToArray(); }
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(x => x.StartsWith("--done="))?[7..] is { } dn) { var had = System.IO.File.ReadAllLines(dn); int part = OS.GetCmdlineUserArgs().Contains("--half") ? 1 : 0; worlds = worlds.Where(x => !had.Contains(x)).Where((_, i) => i % 2 == part).ToArray(); }
+        foreach (var w in worlds)
+        {
+            if (!OS.GetCmdlineUserArgs().Any(x => x is "--street" or "--parts" or "--bake")) f.ProbeWarm(w); for (int i = 0; i < 900 && !DuelField.ProbeWarmed; i++) await Sec(0.1);
+            Log("PERF warmed: " + DuelField.ProbeWait()); part0 = "World: " + w; int before = Unprepared; var t = f.ProbeUp(w);
+            if (await Task.WhenAny(t, Sec(60)) != t) { Log($"PERF FAIL world {w} did not finish"); return; }
+            if (OS.GetCmdlineUserArgs().Contains("--resize")) { GetWindow().Size = new Vector2I(1500, 1000); await Sec(1.5); Log($"PERF resized {GetWindow().Size}"); }
+            if (OS.GetCmdlineUserArgs().Contains("--parts")) { foreach (var l in f.ProbeMoving()) Log($"PERF moving {w} | {l}"); if (!OS.GetCmdlineUserArgs().Contains("--bake")) continue; }
+            if (snap) await Pic("shot");
+            if (OS.GetCmdlineUserArgs().Contains("--clip"))   // 6 s, 12 pictures a second
+            {
+                System.IO.Directory.CreateDirectory(ProjectSettings.GlobalizePath("user://clip")); ulong from = Time.GetTicksMsec();
+                for (int i = 0; i < 72; i++) { while (Time.GetTicksMsec() < from + (ulong)(i * 1000 / 12)) await Next(); using var im = vp.GetTexture().GetImage(); im.Resize(1170, 540, Image.Interpolation.Bilinear); im.SaveJpg($"user://clip/{string.Concat(w.Where(char.IsLetter))}_{i:000}.jpg", 0.9f); }
+                continue;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--bake")) { await f.Bake(ProjectSettings.GlobalizePath("res://assets/baked")); continue; }
+            Log($"PERF tris {w} | {f.ProbeTris()}"); if (OS.GetCmdlineUserArgs().Any(x => x is "--tris" or "--street")) continue;
+            Log($"PERF table world {w} | gpu={await Gpu(1):0.0} unprepared={Unprepared - before} video={Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0}"); await Costs(f.ProbeWorldParts());
+        }
+        async Task Costs(List<(string, Action, Action)> parts) {
+        foreach (var (name, off, on) in parts.Where(x => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--costs="))?[8..].Split(',').Any(w => x.Item1.Contains(w)) ?? true))
+        {
+            double full = await Gpu(quick ? 0.8 : 1.5); if (snap) { Godot.Engine.TimeScale = 0; await Pic(name + "~now"); } off(); if (snap) { await Pic(name); Godot.Engine.TimeScale = 1; } double without = await Gpu(quick ? 0.8 : 1.5); on();
+            Log($"PERF table | {name,-26} full {full:0.00} without {without:0.00} costs {full - without:0.00} ms");
+        }
+        }
+    }
+
+    static int Unprepared;   // shaders made at their first use
+    async Task Worlds()
+    {
+        if (await Field("vfxlab", "Field Spells: the empty field") is not { } f) return;
+        await Sec(3);
+        var all = f.ProbeWorlds();
+        foreach (var (card, run) in quick ? all.Where((_, i) => i % 8 == 0) : all)
+        {
+            Part($"World shaders: {card}"); f.ProbeWarm(card);
+            for (int i = 0; i < 600 && !DuelField.ProbeWarmed; i++) await Sec(0.1);   // a duel does this from the setup screen on
+            Log($"PERF world ready {card} | {await f.ProbeInHand(card)}");   // as when the card sits in the hand
+            await Sec(0.4);
+            Part($"World: {card}");
+            var t = run();
+            if (await Task.WhenAny(t, Sec(40)) != t) { Log($"PERF FAIL world {card} did not finish in 40 s"); return; }
+            if (t.Exception?.GetBaseException() is { } bad) Log($"PERF FAIL world {card}: {bad.Message}");
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the few private things the test needs
+
+public partial class CardList
+{
+    public void ProbeJump(float at) => grid.Scroll.ScrollVertical = (int)(at * grid.Scroll.GetVScrollBar().MaxValue);
+    public void ProbeCard(float at) => grid.Tap!(grid.List[(int)(at * grid.List.Count)]);
+    public void ProbeTab(string to)
+    {
+        ulong t = Time.GetTicksUsec();
+        tab = to; pdark = null; PhoneBuild();
+        GD.Print($"PERF tab {to} | build={(Time.GetTicksUsec() - t) / 1000}");
+        Ready(to, t);
+    }
+    async void Ready(string what, ulong t) { while (Late.Busy) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); GD.Print($"PERF ready {what} | ms={(Time.GetTicksUsec() - t) / 1000}"); }
+    public bool ProbeItem(string of, int i, int n)
+    {
+        var all = Shop.All(of switch { "backs" => Shop.Cosmetic.Back, "mats" => Shop.Cosmetic.Mat, _ => Shop.Cosmetic.Frame }).ToList();
+        if (i >= all.Count) return false;
+        // a real tap: the press goes to the tile itself
+        var list = FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Last(x => !x.IsQueuedForDeletion()).GetChild<Control>(0);
+        var hits = list.GetChildren().OfType<Control>().Where(c => c.GetClass() == "Control" && c.MouseFilter == MouseFilterEnum.Pass).ToList();
+        if (hits.Count != all.Count) { GD.Print($"PERF FAIL {of}: {hits.Count} tiles for {all.Count} items"); return false; }
+        var was = pickKey;
+        hits[i * Math.Max(1, all.Count / n) % all.Count].EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left });
+        if (i > 0 && pickKey == was) GD.Print($"PERF FAIL {of}: the tap picked nothing");
+        return true;
+    }
+}
+
+public partial class DuelField
+{
+    /// The next duel field opens as the effect lab's table ("vfxlab") or as a staged duel (DuelField.Scenario.cs, Trailer.cs).
+    public static void ProbeNext(string what) => labLaunch = what;
+
+    static readonly string[] ProbeCards = GodNames.Concat(SummonFx.Keys).Concat(DestroyFx.Keys)
+        .Concat(new[] { "Change of Heart", "Brain Control", "Swords of Revealing Light", "Magic Cylinder", "Negate Attack", "Wave-Motion Cannon" }).Distinct().ToArray();
+
+    public string ProbeState() => $"turn={D.Turn} commands={D.Log.Count} lp={D.P(Me).Lp}/{D.P(1 - Me).Lp}";
+
+    public void ProbeClear() { if (labScroll == null) return; LabClear(); labScroll.Visible = labBox.Visible = false; }
+
+    public void ProbeOldLights(bool old) { var m = W3Mat()!; m.Layers = old ? 1u : NoRims; ((ShaderMaterial)m.MaterialOverride).SetShaderParameter("rims", old ? 0f : 1f); }
+    float probeFov;
+    public void ProbeCam(float move, float zoom, float dark) { if (probeFov == 0) probeFov = cam.Fov; cam.Position = camHome + new Vector3(move, move * 0.6f, move); cam.Fov = probeFov - zoom; SetDark(dark); }
+    public void ProbeScale() => GetViewport().Scaling3DScale = Scale3D;
+    public void ProbeCardsOut()
+    {
+var all = views.Values.OrderBy(v => v.Card.Uid).DistinctBy(v => v.Card.Name).ToList(); int k = 0;
+        foreach (var v in all.Where(v => v.Card.Data.IsMonster).Take(6)) { Place(v, Mon(v, 1 + k % 3, k / 3)); k++; }
+        k = 0; foreach (var v in all.Where(v => !v.Card.Data.IsMonster).Take(4)) { Place(v, SpellZ(1 + 2 * (k % 2), k / 2, false)); k++; }
+    }
+    public void ProbeAllAtOnce()
+    {
+        var all = views.Values.Where(v => v.Card.Data.IsMonster).Take(2).ToList(); var (a, b) = (all[0], all[1]);
+        CrackBreak(a, a.Root.GlobalPosition + Vector3.Back); SwordClash(b); ShieldPop(b); NegateGlitch(b); EquipThread(a, b); LpGlints(0); Toast("LEAVING", "TEST"); GoldRays(b);
+        for (int k = 0; k < 12; k++) After(0.1 + k * 0.1, () => { Cue("shield"); Glint("md/flash", Colors.White, Vector3.Up, 240, 0.3f, 1.1f, 0.4); });
+        ZoneWave(0, Colors.Gold, true);
+    }
+    public void ProbeWarm(string card) => WarmWorlds(new[] { card });
+    public void ProbeWarmAll(string[] cards) => WarmWorlds(cards);
+
+    IEnumerable<MeshInstance3D> ProbeWith(string code) => world.GetChildren().OfType<MeshInstance3D>().Where(m => (m.MaterialOverride as ShaderMaterial)?.Shader.Code.Contains(code) == true);
+    Godot.Environment ProbeEnv => world.GetChildren().OfType<WorldEnvironment>().First().Environment;
+    /// The scenery around the table on your side: 0 lava, 1 water, 2 clouds, 3 stone ... (Surrounds).
+    public string ProbeScenery() => $"{(Pm.Tex is { } k && Surrounds.TryGetValue(k, out var s) ? s : PlainWorld).Kind}{(Pm.Tex == null ? " plain mat" : "")}, quality {perfLevel}";
+    public void ProbeHide(bool scenery, bool mat)
+    {
+        foreach (var m in ProbeWith("vec3 world(int k").Concat(ProbeWith("glow2.rgb, glow.rgb, smoothstep(0.47"))) m.Visible = !scenery;
+        foreach (var m in ProbeWith("Engraved seal")) m.Visible = !mat;
+    }
+    public string ProbeTable() => $"mats {Pm.Tex}/{Pm.TexThem} surround {ProbeWith("vec3 world(int k").Count()} haze {ProbeWith("glow2.rgb, glow.rgb, smoothstep(0.47").Count()} mat {ProbeWith("Engraved seal").Count()} frames {ProbeWith("corner * 1.4").Count()}";
+
+    /// What in the world that is up changes from moment to moment: shaders that read the clock, blended ones, particles.
+    public List<string> ProbeMoving()
+    {
+        var l = new List<string>(); var vs = GetViewport().GetVisibleRect().Size;
+        static string Sig(Material? m) => m switch
+        {
+            StandardMaterial3D s => $"Std shade={s.ShadingMode} tr={s.Transparency} blend={s.BlendMode} bill={s.BillboardMode} keep={s.BillboardKeepScale} cull={s.CullMode} vc={s.VertexColorUseAsAlbedo} nofog={s.DisableFog} emit={s.EmissionEnabled} depth={s.DepthDrawMode}/{s.NoDepthTest} recv={s.DisableReceiveShadows} rep={s.TextureRepeat} tf={s.TextureFilter} tex={s.AlbedoTexture != null}",
+            ParticleProcessMaterial p => $"Ppm shape={p.EmissionShape} turb={p.TurbulenceEnabled} align={p.ParticleFlagAlignY} rot={p.ParticleFlagRotateY} noz={p.ParticleFlagDisableZ} ramp={p.ColorRamp != null} init={p.ColorInitialRamp != null} scale={p.ScaleCurve != null} alpha={p.AlphaCurve != null} coll={p.CollisionMode} sub={p.SubEmitterMode} anim={p.AnimSpeedMax != 0} orbit={p.OrbitVelocityMax != 0}", null => "-", _ => m.GetClass(),
+        };
+        foreach (var g in fwUp!.Root.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>())
+        {
+            var inner = g is GpuParticles3D gp ? gp.DrawPass1?.SurfaceGetMaterial(0) : g is MeshInstance3D { Mesh: { } im } && im.GetSurfaceCount() > 0 ? im.SurfaceGetMaterial(0) : null; var own = g.MaterialOverride ?? inner;
+            if (g is GpuParticles3D || own is StandardMaterial3D) l.Add($"MAT {g.GetClass()} shadow={(g.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off ? 0 : 1)} {Sig(own)} {(g is GpuParticles3D g2 ? Sig(g2.ProcessMaterial) : "")}");
+            string code = g.MaterialOverride is ShaderMaterial { Shader: { } s } ? SourceOf(s) : g is MeshInstance3D { Mesh: { } mh } && mh.GetSurfaceCount() > 0 ? mh.SurfaceGetMaterial(0) is ShaderMaterial { Shader: { } s2 } ? SourceOf(s2) : mh.SurfaceGetMaterial(0)?.GetClass() ?? "" : "";
+            bool time = code.Contains("TIME"), blend = code.Contains("blend_") || code.Contains("ALPHA ="); if (!time && !blend && g is not GpuParticles3D) continue;
+            var box = g.GlobalTransform * g.GetAabb(); var r = new Rect2(); bool first = true;
+            for (int i = 0; i < 8; i++) { var c = box.GetEndpoint(i); if (cam.IsPositionBehind(c)) continue; var p = cam.UnprojectPosition(c); if (first) { r = new Rect2(p, Vector2.Zero); first = false; } else r = r.Expand(p); }
+            r = r.Intersection(new Rect2(Vector2.Zero, vs)); int f = code.IndexOf("void fragment()"); string mode = System.Text.RegularExpressions.Regex.Match(code, @"const int mode = \d+").Value;
+            string where = System.Text.RegularExpressions.Regex.Replace(string.Join(' ', System.Text.RegularExpressions.Regex.Matches(mode != "" ? OneLook(code) : code, @"[^\n;{]*TIME[^\n;]*").Take(3).Select(m => m.Value.Trim())), @"\s+", " ");
+            l.Add($"{g.GetClass()} area={r.Area / (vs.X * vs.Y) * 100:0}% time={(time ? 1 : 0)} blend={(blend ? 1 : 0)} len={code.Length} key={CodeKey(code)[..6]} {mode} sea={(IsSea(code) ? 1 : 0)} box={box.Size:0.0} at={box.GetCenter():0.0} :: {where[..Math.Min(260, where.Length)]}");
+        }
+        return l;
+    }
+
+    static long Tris(GeometryInstance3D x) => x is MultiMeshInstance3D { Multimesh: { Mesh: { } mm0 } mu } ? (long)mu.InstanceCount * mm0.GetFaces().Length / 3 : x is MeshInstance3D { Mesh: { } me } ? me.GetFaces().Length / 3 : 0;
+    /// The world's triangles, and the six heaviest things in it.
+    public string ProbeTris()
+    {
+        var all = fwUp!.Root.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().Where(g => g.IsVisibleInTree()).Select(g => (G: g, T: Tris(g))).OrderByDescending(x => x.T).ToList();
+        string Of(GeometryInstance3D g) => g is MultiMeshInstance3D m ? $"{m.Multimesh.InstanceCount}x{m.Multimesh.Mesh.GetClass()}" : g is MeshInstance3D n ? n.Mesh.GetClass() : g.GetClass();
+        return $"total={all.Sum(x => x.T)} shadowed={all.Where(x => x.G.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off).Sum(x => x.T)} | " + string.Join(" ; ", all.Take(6).Select(x => $"{x.T} {Of(x.G)} {((x.G.MaterialOverride as ShaderMaterial)?.Shader.Code.Length ?? 0)}"));
+    }
+
+    /// A world's parts: its noise worked out as before 2026-12-24, then everything drawn with one shader hidden at a time.
+    public List<(string, Action, Action)> ProbeWorldParts()
+    {
+        var l = new List<(string, Action, Action)>(); var all = fwUp!.Root.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().Where(g => g.Visible).ToList();
+        var olds = new List<(GeometryInstance3D G, Material Now, Material Old)>(); var made = new Dictionary<Material, ShaderMaterial>(); var sh = new Dictionary<Shader, Shader>();
+        foreach (var g in all.Where(g => g.MaterialOverride is ShaderMaterial m && m.Shader.Code.Contains("noise_cells")))
+        {
+            var m = (ShaderMaterial)g.MaterialOverride;
+            if (!made.TryGetValue(m, out var o))
+            {
+                if (!sh.TryGetValue(m.Shader, out var s)) sh[m.Shader] = s = new Shader { Code = Uncelled(m.Shader) };
+                made[m] = o = new ShaderMaterial { Shader = s, RenderPriority = m.RenderPriority };
+                foreach (var u in m.Shader.GetShaderUniformList()) { var k = u.AsGodotDictionary()["name"].AsString(); if (k != "noise_cells" && m.GetShaderParameter(k) is { VariantType: not Variant.Type.Nil } v) o.SetShaderParameter(k, v); }
+            }
+            olds.Add((g, m, o));
+        }
+        l.Add(($"OLD noise in {fwUp.Card} ({sh.Count} shaders, {olds.Count} things)", () => olds.ForEach(x => x.G.MaterialOverride = x.Old), () => olds.ForEach(x => x.G.MaterialOverride = x.Now)));
+        if (ProbeSea() is { } psea) for (int i = 0; i < 3; i++) l.Add(($"SEA{i} for phones", psea.Item1, psea.Item2)); var balls = ProbeBalls.Where(x => IsInstanceValid(x.Cut) && fwUp.Root.IsAncestorOf(x.Cut)).ToList(); if (balls.Count == 0) balls = ProbeBalls.Where(x => IsInstanceValid(x.Cut)).ToList();
+        if (balls.Count > 0) l.Add(($"BALLS all of them ({balls.Count})", () => balls.ForEach(x => { x.Cut.Visible = false; x.All.Visible = true; x.Cut.GetParent().GetChildren().OfType<MultiMeshInstance3D>().Where(y => y.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly).ToList().ForEach(y => y.Visible = false); }), () => balls.ForEach(x => { x.Cut.Visible = true; x.All.Visible = false; x.Cut.GetParent().GetChildren().OfType<MultiMeshInstance3D>().Where(y => y.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly).ToList().ForEach(y => y.Visible = true); })));
+        var gr = probeGrounds.Where(x => IsInstanceValid(x.M) && fwUp.Root.IsAncestorOf(x.M)).ToList();
+        if (gr.Count > 0) l.Add(($"GROUND live ({gr.Count})", () => gr.ForEach(x => x.M.MaterialOverride = x.Was), () => gr.ForEach(x => x.M.MaterialOverride = x.Show)));
+        foreach (var g in all.GroupBy(g => (g.MaterialOverride as ShaderMaterial)?.Shader.Code ?? g.GetClass()).OrderByDescending(g => g.Key.Length))
+        {
+            var on = g.ToList(); string of = on[0].MaterialOverride is ShaderMaterial { Shader: { } s } ? System.Text.RegularExpressions.Regex.Match(s.Code, @"void fragment\(\)\s*\{\s*(.{0,46})", System.Text.RegularExpressions.RegexOptions.Singleline).Groups[1].Value.Replace('\n', ' ') + (System.Text.RegularExpressions.Regex.Match(s.Code, @"const int mode = (\d+)") is { Success: true } mo ? " mode " + mo.Groups[1].Value : "") : "";
+            long tris = on.Sum(x => x is MultiMeshInstance3D { Multimesh: { Mesh: { } mm0 } mu } ? (long)mu.InstanceCount * mm0.GetFaces().Length / 3 : x is MeshInstance3D { Mesh: { } me } ? me.GetFaces().Length / 3 : 0);
+            l.Add(($"hide {on.Count} of {g.Key.Length} chars tris={tris} shadow={on.Count(x => x.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off)} [{of}] {on[0].GetAabb().Size:0.0}", () => on.ForEach(x => x.Visible = false), () => on.ForEach(x => x.Visible = true)));
+        }
+        return l;
+    }
+
+    public List<(string, Action, Action)> ProbeParts()
+    {
+        var l = new List<(string, Action, Action)>(); var vp = GetViewport(); var env = ProbeEnv;
+        void Hide(string name, IEnumerable<Node3D> nodes) { var on = nodes.Where(n => n.Visible).ToList(); l.Add(($"{name} ({on.Count})", () => on.ForEach(n => n.Visible = false), () => on.ForEach(n => n.Visible = true))); }
+        l.Add(("nothing changed", () => { }, () => { }));
+        // each change of 2026-12-24 undone, alone and together
+        ShaderMaterial Was(Material now, string code, bool noise, params (string, Variant)[] more)
+        {
+            var from = (ShaderMaterial)now; var m = new ShaderMaterial { Shader = noise ? NewShader(code) : new Shader { Code = OneLook(code) } };
+            foreach (var u in from.Shader.GetShaderUniformList()) { var k = u.AsGodotDictionary()["name"].AsString(); if (k != "noise_cells") m.SetShaderParameter(k, from.GetShaderParameter(k)); }
+            foreach (var (k, v) in more) m.SetShaderParameter(k, v);
+            return m;
+        }
+        var dm = ProbeWith("vec3 world(int k").First(); var dNow = (ShaderMaterial)dm.MaterialOverride; int K(string k) { var c = dNow.Shader.Code; int i = c.IndexOf($"const int {k} = ") + k.Length + 13; return int.Parse(c[i..c.IndexOf(';', i)]); }
+        var kinds = new (string, Variant)[] { ("kind", K("kind")), ("kind2", K("kind2")), ("split", 1f), ("seam", K("seam")) };
+        var hm = ProbeWith("glow2.rgb, glow.rgb, smoothstep(0.47").First(); var mm = ProbeWith("Engraved seal").First(); var (hNow, mNow, sNow) = (hm.MaterialOverride, mm.MaterialOverride, env.Sky.SkyMaterial);
+        var (dOld, dOldN) = (Was(dNow, OldSurroundShader, false, kinds), Was(dNow, OldSurroundShader, true, kinds)); var dHash = Was(dNow, Depths((int)kinds[0].Item2, (int)kinds[1].Item2, (int)kinds[3].Item2), false);
+        var (mOld, mOldN, mHash) = (Was(mNow, OldMatShader, false), Was(mNow, OldMatShader, true), Was(mNow, MatShader, false)); var hOld = Was(hNow, HazeShader, false); var sOld = Was(sNow, OldSkyShader, false);
+        void Set(Material d, Material h, Material m, Material s) { dm.MaterialOverride = d; hm.MaterialOverride = h; mm.MaterialOverride = m; env.Sky.SkyMaterial = s; env.Sky.ProcessMode = s == sNow ? Sky.ProcessModeEnum.Realtime : Sky.ProcessModeEnum.Automatic; }
+        void Now() => Set(dNow, hNow, mNow, sNow);
+        l.Add(("OLD all", () => Set(dOld, hOld, mOld, sOld), Now)); l.Add(("OLD sky", () => Set(dNow, hNow, mNow, sOld), Now));
+        l.Add(("OLD depths", () => Set(dOld, hNow, mNow, sNow), Now)); l.Add(("OLD mat", () => Set(dNow, hNow, mOld, sNow), Now));
+        l.Add(("OLD noise only", () => Set(dHash, hOld, mHash, sNow), Now)); l.Add(("OLD depths and mat, new noise", () => Set(dOldN, hNow, mOldN, sNow), Now));
+        Hide("depths (SurroundShader)", ProbeWith("vec3 world(int k"));
+        Hide("haze", ProbeWith("glow2.rgb, glow.rgb, smoothstep(0.47"));
+        Hide("depths + haze", ProbeWith("vec3 world(int k").Concat(ProbeWith("glow2.rgb, glow.rgb, smoothstep(0.47")).ToList());
+        Hide("mat", ProbeWith("Engraved seal"));
+        var plain = new StandardMaterial3D { AlbedoColor = new Color(0.1f, 0.1f, 0.1f) }; var mat = ProbeWith("Engraved seal").First(); var was = mat.MaterialOverride;
+        l.Add(("mat's own shader (plain one)", () => mat.MaterialOverride = plain, () => mat.MaterialOverride = was));
+        Hide("zone outlines", ProbeWith("corner * 1.4"));
+        Hide("zone names", world.GetChildren().OfType<Label3D>());
+        Hide("side lights", world.GetChildren().OfType<OmniLight3D>());
+        var sun = world.GetChildren().OfType<DirectionalLight3D>().First();
+        l.Add(("sun's shadow", () => sun.ShadowEnabled = false, () => sun.ShadowEnabled = true));
+        l.Add(("sun's shadow: 1 distance not 2", () => sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, () => sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits));
+        var (slabs, quads) = (new List<MeshInstance3D>(), new List<MeshInstance3D>());
+        foreach (var m in world.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) if (m.Mesh == CardSlab && m.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off) { slabs.Add(m); quads.AddRange(m.GetParent().GetChildren().OfType<MeshInstance3D>().Where(q => q.Mesh == CardQuad && q.MaterialOverride is StandardMaterial3D)); }
+        l.Add(($"OLD shadows ({slabs.Count} cards)", () => { sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits; sun.DirectionalShadowSplit1 = 0.1f; slabs.ForEach(m => m.CastShadow = GeometryInstance3D.ShadowCastingSetting.On); quads.ForEach(m => m.CastShadow = GeometryInstance3D.ShadowCastingSetting.On); },
+            () => { sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits; sun.DirectionalShadowSplit1 = 0.5f; slabs.ForEach(m => m.CastShadow = GeometryInstance3D.ShadowCastingSetting.DoubleSided); quads.ForEach(m => m.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off); }));
+        Hide("cards", slabs.Select(m => m.GetParent<Node3D>()));
+        var (On2, Off2, Dbl) = (GeometryInstance3D.ShadowCastingSetting.On, GeometryInstance3D.ShadowCastingSetting.Off, GeometryInstance3D.ShadowCastingSetting.DoubleSided);
+        l.Add(("shadow test: 4 distances", () => { sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits; sun.DirectionalShadowSplit1 = 0.1f; }, () => { sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits; sun.DirectionalShadowSplit1 = 0.5f; }));
+        l.Add(("shadow test: every piece casts", () => { slabs.ForEach(m => m.CastShadow = On2); quads.ForEach(m => m.CastShadow = On2); }, () => { slabs.ForEach(m => m.CastShadow = Dbl); quads.ForEach(m => m.CastShadow = Off2); }));
+        l.Add(("sun", () => sun.Visible = false, () => sun.Visible = true));
+        l.Add(("glow", () => env.GlowEnabled = false, () => env.GlowEnabled = true));
+        l.Add(("fog", () => env.FogEnabled = false, () => env.FogEnabled = true));
+        l.Add(("sky", () => env.BackgroundMode = Godot.Environment.BGMode.Color, () => env.BackgroundMode = Godot.Environment.BGMode.Sky));
+        l.Add(("reflections of the sky", () => env.ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled, () => env.ReflectedLightSource = Godot.Environment.ReflectionSource.Bg));
+        var aa = (vp.Msaa3D, vp.ScreenSpaceAA); void AA(Viewport.Msaa m, Viewport.ScreenSpaceAAEnum s) { vp.Msaa3D = m; vp.ScreenSpaceAA = s; }
+        l.Add(("edges: none", () => AA(Viewport.Msaa.Disabled, Viewport.ScreenSpaceAAEnum.Disabled), () => AA(aa.Msaa3D, aa.ScreenSpaceAA)));
+        l.Add(("edges: 4x", () => AA(Viewport.Msaa.Msaa4X, Viewport.ScreenSpaceAAEnum.Disabled), () => AA(aa.Msaa3D, aa.ScreenSpaceAA)));
+        l.Add(("edges: FXAA", () => AA(Viewport.Msaa.Disabled, Viewport.ScreenSpaceAAEnum.Fxaa), () => AA(aa.Msaa3D, aa.ScreenSpaceAA)));
+        float sc = vp.Scaling3DScale; l.Add(("3D at half size", () => vp.Scaling3DScale = 0.5f, () => vp.Scaling3DScale = sc));
+        l.Add(("all 3D", () => vp.Disable3D = true, () => vp.Disable3D = false));
+        var ui = GetChildren().OfType<CanvasItem>().Where(c => c.Visible).ToList(); var layers = GetChildren().OfType<CanvasLayer>().Where(c => c.Visible).ToList();
+        l.Add(($"2D interface ({ui.Count}+{layers.Count})", () => { ui.ForEach(c => c.Visible = false); layers.ForEach(c => c.Visible = false); }, () => { ui.ForEach(c => c.Visible = true); layers.ForEach(c => c.Visible = true); }));
+        return l;
+    }
+    public static bool ProbeWarmed => WorldsWarm; public static string ProbeWait() => $"wanted {worldWanted.Count} looks {worldLooks.Count} left {worldLeft()} at {Time.GetTicksMsec()}";
+
+    public async Task<string> ProbeInHand(string card)
+    {
+        ulong t = Time.GetTicksMsec(); BakedAhead(new() { card });
+        return await BakedReady(card) ? $"baked, {Time.GetTicksMsec() - t} ms" : "drawn live";
+    }
+
+    public async Task ProbeUp(string card) { await FieldWorldOff(snap: false); BakedAhead(new() { card }); var (b, m) = FieldWorlds()[card]; await FieldWorldOn(card, b, m, 0); await Wait(3); }
+
+    public List<(string, Func<Task>)> ProbeWorlds() => FieldWorlds().Select(w => (w.Key, (Func<Task>)(async () => { await FieldWorldOn(w.Key, w.Value.Build, w.Value.Mood, 0); await Wait(3); if (OS.GetCmdlineUserArgs().Contains("--snap")) (await Snap(true)).GetImage().SavePng("user://world_" + string.Concat(w.Key.Where(char.IsLetterOrDigit)) + ".png"); await FieldWorldOff(); }))).ToList();
+
+    /// Every effect real duels play: the locked general ones, each card's own arrival, destruction and moment, 3.0's marks, the special wins.
+    public List<(string, Func<Task>)> ProbeEffects()
+    {
+        var l = new List<(string, Func<Task>)>();
+        foreach (var e in labEvents) foreach (var (label, run) in e.Vars) l.Add(($"Effect: {e.Name.Split("  ", 2)[^1]}{(e.Vars.Length > 1 ? $" · {label}" : "")}", run));
+        foreach (var n in GodNames.Concat(SummonFx.Keys)) l.Add(($"Arrival: {n}", async () => { var v = PutMon(n, 2, 0); SigArrive(v, v.S); await sigTask!; await Wait(0.8); }));
+        foreach (var (n, fx) in DestroyFx) l.Add(($"Destroys: {n}", async () =>
+        {
+            var by = CardDb.Shared.Named(n).IsMonster ? PutMon(n, 2, 0) : Put(n, SpellZ(2, 0, true));
+            var row = n is "Harpie's Feather Duster" or "Heavy Storm" or "Mystical Space Typhoon"
+                ? new[] { "Trap Hole", "Mirror Force", "Pot of Greed" }.Where(c => c != n).Select((c, i) => Put(c, SpellZ(1 + i, 1, true))).ToList()
+                : new[] { "Vorse Raider", "Feral Imp", "Gaia The Fierce Knight" }.Select((c, i) => PutMon(c, 1 + i, 1)).ToList();
+            lastAttack = (row[^1].Card, null);
+            await Wait(0.4); await fx(this, row, by.Card); await Wait(0.8);
+        }));
+        View Foe() => PutMon("Gaia The Fierce Knight", 2, 1);
+        l.Add(("Moment: Pot of Greed", async () => { await PotOn(Put("Pot of Greed", SpellZ(2, 0, true)), 0); await Wait(0.6); }));
+        l.Add(("Moment: Magic Cylinder", async () => { Put("Magic Cylinder", SpellZ(2, 0, true)); await CylinderOn(Foe(), ZonePos(Loc.Monster, 2, 0), 1); await Wait(0.6); }));
+        l.Add(("Moment: Negate Attack", async () => { await NegateOn(Foe(), ZonePos(Loc.Monster, 2, 0), 1); await Wait(0.6); }));
+        l.Add(("Moment: Swords of Revealing Light", async () => { Foe(); await SwordsOn(1); await Wait(0.6); }));
+        l.Add(("Moment: Monster Reborn", async () => { var v = Put("Summoned Skull", GyAt()); await RebornOn(v, Mon(v, 2, 0)); await Wait(0.6); }));
+        l.Add(("Moment: Change of Heart", async () => { var t = Foe(); var h = await HeartBeats(t); await HeartCarry(t, h, 0.9); await Wait(0.6); }));
+        l.Add(("Moment: Brain Control", async () => { var t = Foe(); await BrainControlOn(Put("Brain Control", SpellZ(2, 0, true)), t); await BrainControlEnd(t); await Wait(0.6); }));
+        l.Add(("Moment: banished", async () => { await BanishOn(Foe(), 1); await Wait(0.8); }));
+        l.Add(("3.0: unaffected", async () => { UnaffectedFx(Foe()); await Wait(1.4); }));
+        l.Add(("3.0: Wave-Motion Cannon charging", async () => { var c = Put("Wave-Motion Cannon", SpellZ(2, 0, true)); for (int n = 1; n <= 3; n++) { CannonCharge(c, n); await Wait(0.8); } }));
+        l.Add(("3.0: Final Countdown", async () => { ClockShow(0, 3); await Wait(0.8); await ClockOut(0); await Wait(0.6); }));
+        l.Add(("Emotes", async () => { for (int i = 0; i < 4; i++) { EmSend(i % 2, EmStickers[i * 3].Card); await Wait(0.9); } await Wait(1.5); }));
+        l.Add(("Special win: Destiny Board", async () => { var cs = Letters.Select((n, i) => Put(n, SpellZ(i, 0, true)).Card).ToList(); await Wait(0.3); await AltWinFinish(0, "Destiny Board", 0, cs); }));
+        foreach (var (reason, card) in new[] { ("Exodius", "Exodius the Ultimate Forbidden Lord"), ("Vennominaga", "Vennominaga the Deity of Poisonous Snakes") })
+            l.Add(($"Special win: {reason}", async () => { var v = PutMon(card, 2, 0); await Wait(0.3); await AltWinFinish(0, reason, 0, new() { v.Card }); }));
+        return l;
+    }
+
+    /// The scripted duel's moves, for both sides: Field Spells and big Spells first, then the strongest monster, Traps set, attack.
+    Command? ProbeMove(Prompt p)
+    {
+        var o = p.Options;
+        int First(Func<Opt, bool> f) => o.FindIndex(x => f(x));
+        int k = -1;
+        if (p.Kind == Ask.Main)
+        {
+            if (actionsTurn != D.Turn) { actionsTurn = D.Turn; actions = 0; }
+            if (actions++ < 8)
+            {
+                k = PerfProbe.FieldFirst(o);
+                if (k < 0) k = First(x => x.Act == Act.Activate && x.Card?.Data.IsSpell == true);
+                if (k < 0) k = Enumerable.Range(0, o.Count).Where(i => o[i].Act is Act.Summon or Act.Special).OrderByDescending(i => o[i].Card!.Data.Atk).DefaultIfEmpty(-1).First();
+                if (k < 0) k = First(x => x.Act == Act.SetSpell && x.Card?.Data.IsTrap == true);
+            }
+            if (k < 0) k = First(x => x.Act == Act.ToBattle);
+            if (k < 0) k = First(x => x.Act == Act.EndTurn);
+        }
+        else if (p.Kind == Ask.Respond) { k = First(x => x.Act != Act.Pass && x.Card?.Data.IsTrap == true); if (k < 0) k = First(x => x.Act == Act.Pass); }
+        return k < 0 ? null : new Command(p.Player, new[] { k });
+    }
+}

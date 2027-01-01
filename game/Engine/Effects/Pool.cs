@@ -8,18 +8,39 @@ namespace PoC.Engine;
 public static partial class Scripts
 {
     /// The name a card goes by right now ("This card's name is treated as X while face-up on the field").
-    public static string NameOf(Card c) => c.TempName is { } tn && c.Loc == Loc.Monster && c.FaceUp ? tn : Get(c.Data) is { TreatedAs: { } n } s && (s.TreatedAlways || (c.OnField && c.FaceUp)) ? n : c.Name;
+    public static string NameOf(Card c) => c.TempName is { } tn && c.Loc == Loc.Monster && c.FaceUp ? tn : Get(c.Data) is { TreatedAs: { } n } s && (s.TreatedAlways || (c.OnField && c.FaceUp && !s.TreatedOnlyInGrave && !(s.Gemini && c.Var("gemini") == 0)) || s.TreatedInGrave && c.Loc == Loc.Grave) ? n : c.Name;
 
     /// Archetype membership, by the official rule (the archetype's name is in the card's name, case matters).
     public static bool In(this Card c, string archetype) => NameOf(c).Contains(archetype, StringComparison.Ordinal) || (Get(c.Data)?.AlsoIn?.Contains(archetype) ?? false);
 
     // "You can only use this effect of X once per turn" / "You can only activate 1 X per turn": per player and card name.
     internal static bool Hopt(Ctx x, string key = "") => x.D.Flags.GetValueOrDefault($"hopt:{x.Self.Name}{key}:{x.Me}") != x.D.Turn;
+    /// A plain "once per turn": this copy, this stay on the field (Hopt: once per turn for the card name).
+    static string OptKey(Ctx x, string key) => $"opt:{x.Self.Uid}:{x.Self.Stint}{key}";
+    internal static bool Opt(Ctx x, string key = "") => x.D.Flags.GetValueOrDefault(OptKey(x, key)) != x.D.Turn;
+    internal static void UseOpt(Ctx x, string key = "") => x.D.Flags[OptKey(x, key)] = x.D.Turn;
+    /// `to` plays with `from`'s effects this turn (Duel.S). A borrowed "once per turn" effect is a new one: what `to` used
+    /// before (often the very effect that borrows) doesn't count against it (2026-12-31, Phantom of Chaos).
+    internal static void Lend(Duel d, Card to, CardData from)
+    {
+        if (from.Idx < 0) { d.Seq++; return; }   // a Token without a card of its own has no effect to lend
+        foreach (var k in to.Vars.Keys.Where(k => k.StartsWith("usedturn")).ToList()) to.Vars.Remove(k);
+        to.Vars["copyidx"] = from.Idx + 1; to.Vars["copyturn"] = d.Turn; d.Seq++;
+    }
     internal static void UseHopt(Ctx x, string key = "") => x.D.Flags[$"hopt:{x.Self.Name}{key}:{x.Me}"] = x.D.Turn;
 
     // Counters on a card (cleared when it leaves the field). kind "" = a plain counter.
     public static int Counters(this Card c, string kind = "") => c.Var("ctr:" + kind);
-    internal static void AddCounter(Ctx x, Card c, int n = 1, string kind = "") { c.Vars["ctr:" + kind] = Math.Max(0, c.Counters(kind) + n); x.D.Seq++; }
+    /// Counters go on face-up cards only, and not by an effect the card is unaffected by.
+    internal static void AddCounter(Ctx x, Card c, int n = 1, string kind = "")
+    {
+        if (n > 0 && !(c.OnField && c.FaceUp) || x.D.paying == 0 && x.D.Shrugs(c, x.Self)) return;
+        bool had = c.Counters(kind) > 0;
+        c.Vars["ctr:" + kind] = Math.Max(0, c.Counters(kind) + n); x.D.Seq++;
+        if (kind == "a" && n < 0 && had) CellsRemoved(x.D);
+    }
+    /// "A" Cell Incubator: "each time an A-Counter(s) is removed by a card effect" (a cost of one too).
+    internal static void CellsRemoved(Duel d) { foreach (var f in d.FieldCards.Where(f => f.FaceUp && f.Name == "\"A\" Cell Incubator" && !d.Negated(f)).ToList()) f.Vars["ctr:a"] = f.Counters("a") + 1; }
 
     /// "Could make a player discard when it resolves" (Gravekeeper's Watcher, Gemini Imps): a discard in an effect, not a
     /// cost ("Discard 1 card; ...") and not a trigger on being discarded.
@@ -38,15 +59,12 @@ public static partial class Scripts
         foreach (var d in db.ByIdx.Values.Where(d => d.Modern && d.IsMonster).GroupBy(d => d.Name).Select(g => g.First()))
         {
             bool fusionOnly = d.Desc.Contains("Must be Fusion Summoned") || d.Desc.Contains("cannot be Special Summoned except by Fusion Summon");
-            bool noNormal = Regex.IsMatch(d.Desc, @"(This card )?[Cc]annot be Normal Summoned( or |/)Set");
+            bool noNormal = Regex.IsMatch(d.Desc, @"(This card )?[Cc]annot be Normal Summoned( or |/)Set(?! except)");
             var mats = d.IsFusion && !d.Desc.Contains("You do not use \"Polymerization\"") ? ParseMaterials(db, d.Desc) : null;
             if (!fusionOnly && !noNormal && mats == null) continue;
             var s = S(d.Name);
             s.MustFusion |= fusionOnly;
             s.NoNormalSummon |= noNormal;
-            // "A Fusion Summon of this card can only be done with the above Fusion Materials": no substitutes.
-            if (mats != null && System.Text.RegularExpressions.Regex.IsMatch(d.Desc, @"can only be (conducted|done) with the above Fusion Material"))
-                mats = mats.Select(m => m with { Name = null }).ToList();
             s.Materials ??= mats;
             // Nothing but materials and "Must be Fusion Summoned": the rules above are the whole card.
             if (mats != null && Regex.Replace(string.Join("\n", d.Desc.Split('\n').Skip(1)), @"Must be Fusion Summoned and cannot be Special Summoned by other ways\.|\(This card is always treated as[^)]*\)|A Fusion Summon of this (card|monster) can only be (conducted|done) with the above Fusion Material( Monster)?s\.", "").Trim().Length == 0)

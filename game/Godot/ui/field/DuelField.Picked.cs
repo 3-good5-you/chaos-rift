@@ -171,7 +171,7 @@ public partial class DuelField
     {
         v.Root.Visible = false; v.Stat.Visible = false;
         // A monster that already broke with the one it fought stays gone until its own move to the Graveyard plays.
-        After(s, () => { if (crackedEarly.Contains(v.Card.Uid)) return; v.Root.Visible = v.S.Loc != Loc.None; if (v.Root.Visible) UpdateStat(v, false); });
+        After(s, () => { if (!IsInstanceValid(v.Root) || crackedEarly.Contains(v.Card.Uid)) return; v.Root.Visible = v.S.Loc != Loc.None; if (v.Root.Visible) UpdateStat(v, false); });
     }
 
     // ---------------------------------------------------------------- 1. destroyed by battle: MD crack, orange

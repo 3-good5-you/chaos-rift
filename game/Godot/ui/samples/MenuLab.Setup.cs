@@ -111,7 +111,7 @@ public partial class MenuLab
     {
         var decks = LabDecks();
         Rift(0.64f, 0.58f);
-        Back("RIVALS");
+        TopBack(this);
         var rv = RivalPanels.All[1];
         var tex = RivalPanels.Portrait(rv);
         float ph = H * 0.72f, pw = ph * tex.GetWidth() / tex.GetHeight();
@@ -216,7 +216,7 @@ public partial class MenuLab
 
     // ---------------------------------------------------------------- row 6: all rivals in regular duels
 
-    static readonly string[] DmEra = { "yugi", "kaiba", "joey", "mai", "pegasus", "marik", "bakura", "ishizu", "odion", "weevil", "rex", "mako", "keith" };
+    static readonly string[] DmEra = { "yugi", "kaiba", "joey", "mai", "pegasus", "marik", "bakura", "ishizu", "odion", "weevil", "rex", "mako", "keith", "rafael", "arkana", "paradox", "noah", "espa" };
     static string rivalFocus = "kaiba";
     static int lineupPage;
     static readonly Dictionary<string, Texture2D> busts = new();

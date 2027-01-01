@@ -76,7 +76,7 @@ float w3box(vec2 p, vec2 b) { vec2 q = abs(p) - b; return length(max(q, 0.0)) + 
     /// styles, with a glowing edge where it is opening. Returns the masked copy (its parameters copied from the mat).
     ShaderMaterial W3MaskedMat(ShaderMaterial orig)
     {
-        string code = orig.Shader.Code;
+        string code = SourceOf(orig.Shader);
         code = code.Replace("void vertex() { lp = VERTEX; }", @"uniform float reveal = 0.0;
 uniform int rstyle = 0;
 uniform vec2 rorg = vec2(0.0);
@@ -126,13 +126,12 @@ void vertex() { lp = VERTEX; }");
             var box = s.Mesh.GetAabb();
             float w = box.Size.X, d = box.Size.Z, top = s.Position.Y + box.End.Y, bot = s.Position.Y + box.Position.Y;
             var outer = W3Loop(w, d, MatCorner + (w - MatW) / 2);
-            var m = s.MaterialOverride is BaseMaterial3D bm ? (BaseMaterial3D)bm.Duplicate() : null;
-            if (m != null) m.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+            var m = s.MaterialOverride is StandardMaterial3D sm ? Plain(sm) : s.MaterialOverride;
             Tmp(new MeshInstance3D { Mesh = Build(st => { W3Band(st, open, outer, top, top, _ => Vector3.Up); W3Band(st, outer, outer, top, bot, i => Out(outer, i, 1)); W3Band(st, open, outer, bot, bot, _ => Vector3.Down); }),
-                MaterialOverride = (Material?)m ?? s.MaterialOverride, CastShadow = s.CastShadow }, world);
+                MaterialOverride = m, CastShadow = s.CastShadow }, world);
             hide(s);
         }
-        var wall = new StandardMaterial3D { AlbedoColor = Pm.Stone * 0.35f, Roughness = 0.8f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        var wall = Plain(new() { AlbedoColor = Pm.Stone * 0.35f, Roughness = 0.8f });
         Tmp(new MeshInstance3D { Mesh = Build(st => { W3Band(st, open, open, 0.0f, basin, i => Out(open, i, -1)); }), MaterialOverride = wall }, world);
         return mask;
     }

@@ -6,10 +6,10 @@ public sealed record Duelist(string Key, string Name, string Deck, int Level, st
 
 /// Tournament mode (v1.0): 8 duelists in a single-elimination bracket, you plus 7 drawn from the roster. Your matches
 /// are played on the duel field; the others are played out by the engine (fast CPU) when a round starts.
-/// Kept in memory only: quitting the game mid-tournament ends it (like a match).
+/// An unfinished one is in the save (Profile.Tour): TOURNAMENT carries on with it, in the middle of a match too (3.0).
 public sealed class Tournament
 {
-    public static readonly Duelist[] Roster =
+    public static readonly Duelist[] Everyone =
     {
         new("yugi", "YUGI", "yugi/x_lv6", 6, "Dark Magician", "7a2fb3"),
         new("kaiba", "KAIBA", "kaiba/x_lv6", 6, "Blue-Eyes White Dragon", "2669d9"),
@@ -32,7 +32,24 @@ public sealed class Tournament
         new("syrus", "SYRUS", "tour/syrus", 5, "Super Vehicroid Jumbo Drill", "5fa3e0"),
         new("aster", "ASTER", "tour/aster", 3, "Destiny HERO - Dogma", "c9c9d6"),
         new("crowler", "CROWLER", "tour/crowler", 4, "Ancient Gear Golem", "8f7a4a"),
+        new("jesse", "JESSE", "jesse/x_lv5", 5, "Rainbow Dragon", "4fc3c7"),
+        new("sartorius", "SARTORIUS", "sartorius/x_lv6", 6, "Arcana Force XXI - The World", "e8e4f2"),
+        new("axel", "AXEL", "axel/x_lv5", 5, "Volcanic Doomfire", "d4501e"),
+        new("jim", "JIM", "jim/x_lv4", 4, "Fossil Warrior Skull King", "b08a4e"),
+        new("adrian", "ADRIAN", "adrian/x_lv5", 5, "Cloudian - Nimbusman", "7fa6c9"),
+        new("viper", "PROFESSOR VIPER", "viper/x_lv5", 5, "Vennominaga the Deity of Poisonous Snakes", "6f8f2f"),
+        new("yubel", "YUBEL", "yubel/x_lv6", 6, "Yubel", "7a3f8f"),
+        new("rafael", "RAFAEL", "rafael/x_lv6", 6, "Guardian Eatos", "c7a24f"),
+        new("arkana", "ARKANA", "arkana/x_lv4", 4, "Dark Magician", "a3203a"),
+        new("paradox", "PARADOX BROTHERS", "paradox/x_lv4", 4, "Gate Guardian", "4f7f5f"),
+        new("noah", "NOAH", "noah/x_lv5", 5, "Shinato, King of a Higher Plane", "5fc7a0"),
+        new("espa", "ESPA ROBA", "espa/x_lv3", 3, "Jinzo", "5f9f4a"),
     };
+
+    /// The duelists of this build: the 3.0 newcomers play 3.0 cards, so they come with them (CardDb.WithExpansion).
+    public static readonly Duelist[] Roster = CardDb.WithExpansion ? Everyone : Everyone[..Originals];
+    const int Originals = 21;   // everyone up to 2.8; newcomers go after them
+    public static bool Newcomer(string key) => Array.FindIndex(Everyone, d => d.Key == key) >= Originals;
 
     public const string You = "you";
     public const int Size = 8;
@@ -44,6 +61,22 @@ public sealed class Tournament
     public int Round;          // 0 quarterfinal, 1 semifinal, 2 final, 3 = finished
     public bool YouOut;
     readonly Rng rng;
+
+    /// This round's best of three once its first duel began: the score, who begins the next duel, and both decks as
+    /// they were side-decked. Null = not begun. The decks are the ones in play, not copies, so a save has the latest swaps.
+    public sealed class Match
+    {
+        public int Wins, Losses;
+        public bool YouFirst;
+        public required Deck Mine;
+        public Deck? Theirs;   // null = as listed
+        public CpuSide.Seen Seen = new();
+        public bool Quit;      // the last duel was surrendered, or the game closed in the middle of it
+        public bool Over => Wins >= 2 || Losses >= 2;
+    }
+    public Match? Now;
+    public int Call;      // rock-paper-scissors for this round, as Gauntlet.Call
+    public bool Open;     // a duel is under way: closing the game now loses it (Gauntlet.Open)
 
     public Tournament(Rng rng, IEnumerable<string>? pick = null)
     {
@@ -57,6 +90,38 @@ public sealed class Tournament
     }
 
     readonly Dictionary<string, string> gods = new();
+    public IReadOnlyDictionary<string, string> Gods => gods;
+    public ulong RngState => rng.State;
+
+    Tournament(string[] seats, IReadOnlyDictionary<string, string> gods, ulong rng)
+    {
+        Seats = seats; this.rng = new Rng(rng);
+        foreach (var (k, d) in gods) this.gods[k] = d;
+    }
+
+    /// A tournament from the save; null when it doesn't add up (a duelist or deck a later version changed, a winner who
+    /// didn't play, you already out).
+    public static Tournament? Restore(string[] seats, IReadOnlyDictionary<string, string> gods, IReadOnlyList<string?[]> winners, IEnumerable<string> log, int round, ulong rng)
+    {
+        if (seats.Length != Size || seats[0] != You || seats.Distinct().Count() != Size || !seats.Skip(1).All(k => Roster.Any(d => d.Key == k))) return null;
+        var decks = CardDb.Shared.RemasteredDeckNames();
+        if (!gods.All(g => seats.Contains(g.Key) && decks.Contains(g.Value))) return null;
+        var t = new Tournament(seats, gods, rng);
+        if (round is < 0 or > 2 || winners.Count != 3) return null;
+        for (; t.Round < round; t.Round++)
+        {
+            var row = t.Winners[t.Round];
+            if (winners[t.Round].Length != row.Length) return null;
+            for (int m = 0; m < row.Length; m++)
+            {
+                var (a, b) = t.Pair(t.Round, m);
+                if (winners[t.Round][m] is not { } w || w != a && w != b) return null;
+                row[m] = w;
+            }
+        }
+        t.Log.AddRange(log);
+        return t.Foe == null ? null : t;
+    }
     /// A seat's duelist with the deck they brought to this tournament.
     public Duelist Seat(string key) => gods.TryGetValue(key, out var g) ? Get(key) with { Deck = g } : Get(key);
 
@@ -131,10 +196,20 @@ public sealed class Tournament
             Winners[Round][m] = youWon ? You : foe;
             Log.Add(youWon ? $"YOU def. {Get(foe).Name}" : $"{Get(foe).Name} def. YOU");
         }
+        GaveUp = !youWon && Now is { Quit: true };
+        Now = null; Call = 0;
         if (!youWon) { YouOut = true; LostRound = Round; }
         Round++;
         while (YouOut && Round <= 2) { PlayOthers(); Round++; }
     }
+
+    /// Out by a duel you surrendered or closed. In the first round that pays nothing and the same line-up waits (Same), or
+    /// giving up would be the quickest way to a prize and to easier rivals (user 2026-12-27).
+    public bool GaveUp;
+    public bool NoPrize => GaveUp && LostRound == 0;
+    public Tournament Same() => new(Seats, gods, rng.State);
+    /// What your place pays, once it's over for you (without the champion's ace card).
+    public (int Dp, int Cards, int New) Prize => Place is { } p && !NoPrize ? Ladder[p] : default;
 
     public string? Champion => Winners[2][0];
 

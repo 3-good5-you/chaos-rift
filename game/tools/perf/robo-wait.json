@@ -1,0 +1,187 @@
+[
+ {
+  "id": 1000,
+  "crawlStage": "crawl",
+  "contextDescriptor": {
+   "condition": "always"
+  },
+  "maxNumberOfRuns": 1,
+  "actions": [
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "WAIT",
+    "delayTime": 60000
+   },
+   {
+    "eventType": "TERMINATE_CRAWL"
+   }
+  ]
+ }
+]

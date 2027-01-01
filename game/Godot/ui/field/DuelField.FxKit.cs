@@ -29,10 +29,20 @@ public partial class DuelField
         return m;
     }
 
+    /// What is round fades toward its circle, everything else toward its four sides: 46 of the 58 effect shaders still had light where
+    /// their square ends, seen as a straight cut (user 2026-12-31, Change of Heart, Magic Cylinder; `ui/samples/FxEdges.tscn` measures
+    /// them all). Not the water's two halves, which meet edge to edge, nor Mirror Force's pane, a sheet of glass with an edge of its own.
+    static string Soft(string frag) => soft.TryGetValue(frag, out var s) ? s : soft[frag] = frag is TideFx or MirrorFx || frag.LastIndexOf('}') is var end && end < 0 ? frag
+        : frag[..frag.LastIndexOf('}')] + (Round.Contains(frag) || frag is VoidDiscFx or YinYangFx ? $"  ALPHA *= smoothstep(1.0, {(Round.Contains(frag) ? "0.82" : "0.95")}, length(UV * 2.0 - 1.0));\n}}"   /* the two discs keep the bright rim they end in */
+           
+            : "  vec2 edge_ = smoothstep(vec2(0.0), vec2(0.07), UV) * smoothstep(vec2(0.0), vec2(0.07), 1.0 - UV); ALPHA *= edge_.x * edge_.y;\n}");
+    static readonly Dictionary<string, string> soft = new();
+    static readonly HashSet<string> Round = new() { RingFx, CoreGlowFx, GroundGlowFx, HaloFx, VortexFx, WellFx, PuffFx, FirePuffFx, ScorchFx, DustSwirlFx };
+
     /// A shader quad that lives `life` seconds (t 0..1) and frees itself.
     MeshInstance3D FxQuad(string frag, Vector3 at, Vector2 size, double life, Color col, Basis? basis = null, bool mix = false, string? tex = null, params (string, Variant)[] u)
     {
-        var m = FxMat(frag, col, mix, tex, u);
+        var m = FxMat(Soft(frag), col, mix, tex, u);
         var q = new MeshInstance3D { Mesh = new QuadMesh { Size = size }, MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         world.AddChild(q);
         q.Transform = new Transform3D(basis ?? Flat, at);
@@ -275,11 +285,13 @@ void fragment() {
   ALBEDO = mix(col.rgb, vec3(1.0), clamp(core, 0.0, 1.0)); ALPHA = clamp((core + body) * reach * (1.0 - smoothstep(0.6, 1.0, t)) * amt, 0.0, 1.0);
 }";
 
-    /// A beam lying over the table from a to b.
-    MeshInstance3D Beam(Vector3 a, Vector3 b, float width, double life, Color c)
+    static readonly string SoftBeamFx = BeamFx.Replace("* reach *", "* reach * smoothstep(0.0, 0.05, UV.x) * (1.0 - smoothstep(0.88, 1.0, UV.x)) * (1.0 - smoothstep(0.5, 1.0, y)) *");
+
+    /// A beam lying over the table from a to b. `soft`: it fades out at its ends and sides (a wide one showed the quad's edge).
+    MeshInstance3D Beam(Vector3 a, Vector3 b, float width, double life, Color c, bool soft = false)
     {
         var d = b - a; var mid = (a + b) / 2;
-        return FxQuad(BeamFx, mid, new Vector2(d.Length(), width), life, c, new Basis(Vector3.Up, Mathf.Atan2(-d.Z, d.X)) * Flat);
+        return FxQuad(soft ? SoftBeamFx : BeamFx, mid, new Vector2(d.Length(), width), life, c, new Basis(Vector3.Up, Mathf.Atan2(-d.Z, d.X)) * Flat);
     }
 
     // ---------------------------------------------------------------- meshes

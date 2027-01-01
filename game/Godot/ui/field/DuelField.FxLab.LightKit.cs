@@ -104,8 +104,8 @@ void fragment() {
                 cl.Face(P[i, b], P[i + 1, b], P[i + 1, b + 1], P[i, b + 1], Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, new Vector3(mid.X, 0.15f, mid.Z));
             }
         }
-        Tmp(new MeshInstance3D { Mesh = top.St.Commit(), MaterialOverride = Shade(CStreetShader, ("mode", topMode), ("stone", Hx(grass)), ("wet_amt", -1f), ("grid_glow", glow), ("glow_col", glowCol ?? new Color(1, 0.3f, 0.1f))) }, world);
-        Tmp(new MeshInstance3D { Mesh = cl.St.Commit(), MaterialOverride = Shade(LCliffShader, ("rock", Hx(rock)), ("grass", Hx(grass)), ("haze", Hx(haze)), ("top_y", LG), ("depth", depth)) }, world);
+        Ground(top.Now(), Vector3.Zero, ("mode", topMode), ("stone", Hx(grass)), ("wet_amt", -1f), ("grid_glow", glow), ("glow_col", glowCol ?? new Color(1, 0.3f, 0.1f)));
+        Tmp(cl.On(new MeshInstance3D { MaterialOverride = Shade(LCliffShader, ("rock", Hx(rock)), ("grass", Hx(grass)), ("haze", Hx(haze)), ("top_y", LG), ("depth", depth)) }), world);
     }
 
     void LCommit(LX x, Node3D grp)
@@ -753,7 +753,7 @@ void fragment() {
         foreach (int sd in new[] { -1, 1 })
             piv.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(1.72f, 1.72f) }, MaterialOverride = Shade(LCoinShader, ("back", sd < 0 ? 1f : 0f)), Position = new Vector3(sd * 0.061f, 0, 0), RotationDegrees = new Vector3(0, sd * 90, 0) });
         piv.Visible = false; After(1.8, () => { if (IsInstanceValid(piv)) piv.Visible = true; });
-        var tw = piv.CreateTween().SetLoops(); tw.TweenProperty(piv, "rotation:y", Mathf.Tau, 9.0).From(0f);
+        var tw = Twn(piv).SetLoops(); tw.TweenProperty(piv, "rotation:y", Mathf.Tau, 9.0).From(0f);
         k.LightsC.Add((cc + new Vector3(1.0f, 1.6f, 0), Hx("#ffd890")));
         CCommit(k, grp, Hx("#ffd890"));
         LCommit(x, grp);

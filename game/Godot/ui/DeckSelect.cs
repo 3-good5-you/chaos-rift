@@ -3,10 +3,10 @@ using PoC.Engine;
 
 namespace PoC.Game.UI;
 
-/// Your Decks (Chaos Rift sample A, locked 2026-11-08): between the main menu and the Deck Builder. Your decks as
-/// cases (cover card on two card backs) in the light, plus NEW DECK; IMPORT bottom left. The chosen deck opens up in
-/// the dark: cover, name (click to rename), IN USE, Main / Side / Fusion counts, legality, COPY / EXPORT / DELETE.
-/// Pointing at a deck shows it on the right; clicking it opens the Deck Builder. No USE button: the duel setup asks.
+/// YOUR DECKS, between the main menu and the Deck Builder: the hall of the stone tablets (user's pick 2026-12-26, RiftMenu.Shrine.cs).
+/// By day your decks as cases (cover card on two card backs), twelve to a page, NEW DECK and IMPORT on the step under them. The deck you
+/// point at stands in the night's tablet: cover, name (click to rename), counts, what keeps it from being played; COPY / EXPORT / DELETE.
+/// Clicking a deck opens the Deck Builder. No USE button: the duel setup asks.
 public partial class DeckSelect : RiftMenu
 {
     static Deck? remembered;
@@ -26,99 +26,105 @@ public partial class DeckSelect : RiftMenu
         Session.Decks.RemoveAll(d => d != Session.Playing && d.Main.Count + d.Extra.Count + d.Side.Count == 0);   // left by an old bug (NEW DECK saved before any card)
         sel = remembered != null && Session.Decks.Contains(remembered) ? remembered : Session.Playing ?? Session.Decks.FirstOrDefault();
         if (TouchInput.Phone) { PhoneBuild(); return; }
-        Rift(0.56f, 0.5f);
-        Back();
-        Heading("YOUR DECKS", new Vector2(80, 60), 46);
+        Rift(0.575f, 0.535f);
+        slab = new Rect2(1480 * Sx - 284 * Sy, 86 * Sy, 568 * Sy, 970 * Sy);
+        Shrine(slab);
+        Tablet(this, slab, true);
+        TopBack(this, "YOUR DECKS");
         list = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
         detail = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
+        detail.SetMeta("dark", true);
         AddChild(list); AddChild(detail);
-        var imp = Put(this, "IMPORT DECK FILE", Title, 18, GoldDeep, new Vector2(110, H - 96));
-        Click(imp, Import, h => imp.AddThemeColorOverride("font_color", h ? Ink : GoldDeep));
-        Put(this, ".ydc (the original game)  ·  .ydk (YGOPro / EDOPro)", Body, 16, Graphite, new Vector2(110, H - 62));
         Refresh();
     }
+
+    Rect2 slab;   // the tablet
+    const string Formats = ".ydc (the original game)  ·  .ydk (YGOPro / EDOPro)";
 
     void Refresh()
     {
         if (TouchInput.Phone) { PhoneBuild(); return; }
         foreach (var c in list.GetChildren()) c.QueueFree();
         var decks = Session.Decks;
-        const float cw = 150, gx = 100, gy = 110;
-        float ch = cw * 1.458f;
-        int cols = 3, rows = Math.Max(1, (int)((H - 400 + gy) / (ch + gy)));
-        Action redraw = () => { };
-        redraw = Paged(list, new Rect2(110, 230, W * 0.46f, H - 380), decks.Count + 1, cols, rows, new Vector2(cw + gx, ch + gy), (i, host, at) =>
+        if (decks.Count == 0) { None(new Rect2(100 * Sx, 0, CrackX(H * 0.5f) - 150 * Sx, H), H * 0.42f, 78 * Sy, 58 * Sy, 28); Detail(); return; }
+        const int cols = 4, rows = 3;
+        float ch = 213 * Sy, cw = ch * 0.686f, stepX = 226 * Sx, stepY = 294 * Sy, x0 = 116 * Sx;
+        // pointing at another deck draws those two again, not the whole page
+        var cases = new Dictionary<Deck, Action>();
+        Paged(list, new Rect2(x0, 168 * Sy, stepX * cols, stepY * rows), decks.Count, cols, rows, new Vector2(stepX, stepY), (i, host, at) =>
         {
-            if (i == decks.Count)
-            {
-                var slot = new ColorRect { Position = at, Size = new Vector2(cw, ch), Color = Ink * new Color(1, 1, 1, 0.05f), Material = Kit.RoundedMat(cw / ch, 0.06f) };
-                host.AddChild(slot);
-                Put(host, "+", Title, 60, Graphite, at + new Vector2(0, ch / 2 - 46), new Vector2(cw, 70), HorizontalAlignment.Center);
-                var nl = Put(host, "NEW DECK", Title, 16, Graphite, at + new Vector2(-30, ch + 18), new Vector2(cw + 60, 24), HorizontalAlignment.Center);
-                Click(slot, NewDeck, h => nl.AddThemeColorOverride("font_color", h ? GoldDeep : Graphite));
-                return;
-            }
             var d = decks[i];
-            bool on = d == sel;
-            Case(host, d, at, cw, on);
-            var l = Put(host, d.Name.ToUpperInvariant(), Title, 15, on ? GoldDeep : Ink, at + new Vector2(-30, ch + 18), new Vector2(cw + 60, 44), HorizontalAlignment.Center);
-            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            if (on) Pip(host, at + new Vector2(cw / 2, ch + 70), 8);
-            if (d == Session.Playing) Put(host, "IN USE", Title, 12, GoldDeep, at + new Vector2(0, -40), new Vector2(cw, 18), HorizontalAlignment.Center);
-            var hit = new Control { Position = at - new Vector2(10, 10), Size = new Vector2(cw + 30, ch + 20) };
+            var box = new Control { MouseFilter = MouseFilterEnum.Ignore };
+            host.AddChild(box);
+            void Draw()
+            {
+                if (!IsInstanceValid(box)) return;
+                foreach (var c in box.GetChildren()) { box.RemoveChild(c); c.QueueFree(); }
+                bool on = d == sel;
+                DeckStack(box, d, at, ch, on);
+                float nw = stepX - 18 * Sx;
+                var l = Put(box, d.Name.ToUpperInvariant(), Title, 15, on ? new Color(0.45f, 0.26f, 0) : StoneInk, at + new Vector2(cw / 2 - nw / 2, ch + 14), new Vector2(nw, 46), HorizontalAlignment.Center);
+                for (int n = Z(15); n > 12 && Title.GetMultilineStringSize(l.Text, HorizontalAlignment.Center, nw, n).Y > 2.3f * Title.GetHeight(n); n--) l.AddThemeFontSizeOverride("font_size", n - 1);
+                Edged(Lines(l, nw, 46), Sheet, 6);
+                if (d == Session.Playing) Tag(box, "IN USE", at + new Vector2(cw - 12, 0), GoldC, Ink, 11);
+            }
+            Draw(); cases[d] = Draw;
+            var hit = new Control { Position = at - new Vector2(10, 10), Size = new Vector2(cw + 30, ch + 60 * Sy) };
             host.AddChild(hit);
-            Click(hit, () => { sel = d; Edit(); }, h => { if (h && sel != d) { sel = d; redraw(); Detail(); } });
-        }, new Vector2(110, H - 140));
+            Click(hit, () => { sel = d; Edit(); }, h => { if (!h || sel == d) return; var was = sel; sel = d; if (was != null) cases.GetValueOrDefault(was)?.Invoke(); Draw(); Detail(); });
+        }, default, pager: turn => StonePager(list, new Vector2(CrackX(H) - 40 * Sx - 130, 1130 * Sy), turn));
+        var (y, bh) = (1102 * Sy, 56 * Sy);
+        Solid(list, new Rect2(x0, y, 220 * Sx, bh), "NEW DECK", NewDeck, false);
+        Solid(list, new Rect2(x0 + 236 * Sx, y, 200 * Sx, bh), "IMPORT", Import, false).TooltipText = Formats;
         Detail();
     }
 
-    /// A deck case: the cover card standing on two fanned card backs.
-    void Case(Control host, Deck d, Vector2 at, float w, bool on)
+    /// Nothing yet: what to do, and the two ways to do it.
+    void None(Rect2 r, float y, float big, float small, int size)
     {
-        float h = w * 1.458f;
-        for (int k = 2; k >= 1; k--)
-        {
-            var b = Pic(host, UI.Cosmetics.Back(P.Back, 256), at + new Vector2(k * 9, -k * 6), new Vector2(w, h));
-            b.PivotOffset = new Vector2(w, h) / 2; b.Rotation = k * 0.04f; b.Modulate = new Color(1, 1, 1, 0.9f);
-        }
-        int cover = d.CoverCard();
-        var c = cover >= 0 ? Card(host, Db.Get(cover), at + new Vector2(w, h) / 2, h, -0.02f, on ? 1.3f : 0.6f) : null;
-        if (c != null && on) c.Scale = new Vector2(1.06f, 1.06f);
+        float mid = r.GetCenter().X, w = Math.Min(r.Size.X, 760);
+        Edged(Exact(list, "Build your first deck, or bring one in from another game.", Body, size, StoneInk, new Rect2(mid - w / 2, y, w, size * 1.6f)), Sheet, 6);
+        Edged(Exact(list, Formats, Body, size * 0.76f, new Color(0.36f, 0.28f, 0.19f), new Rect2(mid - w / 2, y + size * 1.7f, w, size * 1.3f)), Sheet, 6);
+        y += size * 3.6f;
+        Solid(list, new Rect2(mid - 170, y, 340, big), "NEW DECK", NewDeck, true);
+        Solid(list, new Rect2(mid - 130, y + big + 18, 260, small), "IMPORT", Import, false);
+    }
+
+    static string Counts(Deck d) => Lang.F("Main {0}  ·  Side {1}  ·  Fusion {2}", d.Main.Count, d.Side.Count, d.Extra.Count);
+    static string Kinds(Deck d)
+    {
+        var main = d.Main.Select(Db.Get).ToList();
+        return Lang.F("Monsters {0}  ·  Spells {1}  ·  Traps {2}", main.Count(c => c.IsMonster), main.Count(c => c.IsSpell), main.Count(c => c.IsTrap));
+    }
+
+    /// The name, a field to click. Written down as you type.
+    void Name(Rect2 r, int size, HorizontalAlignment a)
+    {
+        var d = sel!;
+        var name = NameField(detail, d.Name, r, size, a);
+        name.TextChanged += t => { if (t.Trim().Length > 0) { d.Name = t.Trim(); Session.Save(); } };
+        name.FocusExited += () => Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree()) Refresh(); }).CallDeferred();
     }
 
     void Detail()
     {
         foreach (var c in detail.GetChildren()) c.QueueFree();
-        if (sel == null) { Put(detail, "NO DECKS YET", Title, 30, Silver, new Vector2(W * 0.6f, H * 0.45f)); return; }
+        float mid = slab.GetCenter().X, w = slab.Size.X - 80 * Sy;
+        if (sel == null) { NightText(detail, "NO DECKS YET", Title, 38 * Sy, NightGold, new Rect2(mid - w / 2, H * 0.44f, w, 60 * Sy)); return; }
         var d = sel;
-        float rx = W * 0.57f;
-        int cover = d.CoverCard();
-        if (cover >= 0) Card(detail, Db.Get(cover), new Vector2(rx + 150, H * 0.42f), 400, 0.04f, 1f, large: true);
-        float tx = rx + 340, y = H * 0.42f - 200;   // level with the cover's top edge
-        // the name is the rename field (user 2026-11-29: no RENAME button)
-        var name = new LineEdit { Text = d.Name, Position = new Vector2(tx - 8, y - 6), Size = new Vector2(W - tx - 52, 62), Flat = true, MaxLength = 24, SelectAllOnFocus = true, TooltipText = "Click to rename" };
-        name.AddThemeFontOverride("font", Title); name.AddThemeFontSizeOverride("font_size", 38);
-        name.AddThemeColorOverride("font_color", Silver); name.AddThemeColorOverride("caret_color", Silver);
-        name.TextChanged += t => { if (t.Trim().Length > 0) { d.Name = t.Trim(); Session.Save(); } };
-        name.TextSubmitted += _ => name.ReleaseFocus();
-        name.FocusExited += () => Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree()) Refresh(); }).CallDeferred();
-        detail.AddChild(name);
-        if (d == Session.Playing) Put(detail, "IN USE", Title, 16, GoldLight, new Vector2(tx + 2, y + 56));
-        var main = d.Main.Select(Db.Get).ToList();
-        y += 104;
-        foreach (var (k, v) in new[] { ("MAIN", $"{d.Main.Count}"), ("SIDE", $"{d.Side.Count}"), ("FUSION", $"{d.Extra.Count}"),
-            ("MONSTER · SPELL · TRAP", $"{main.Count(c => c.IsMonster)} · {main.Count(c => c.IsSpell)} · {main.Count(c => c.IsTrap)}") })
-        {
-            Put(detail, k, Thin, 15, Mist, new Vector2(tx, y)); Put(detail, v, Title, 20, Silver, new Vector2(tx, y + 22)); y += 60;
-        }
+        float ch = 574 * Sy, y = 148 * Sy;
+        DeckStack(detail, d, new Vector2(mid - ch * 0.343f - 16 * Sy, y), ch, false, large: true);
+        y += ch + 26 * Sy;
+        Name(new Rect2(mid - w / 2, y, w, 69 * Sy), (int)(42 * Sy), HorizontalAlignment.Center);
+        Hair(detail, new Vector2(mid - 56, y + 68 * Sy), 112, GoldC);
+        y += 80 * Sy;
+        NightText(detail, Counts(d), Body, 25 * Sy, Night1, new Rect2(mid - w / 2, y, w, 38 * Sy));
+        NightText(detail, Kinds(d), Body, 21 * Sy, Night2, new Rect2(mid - w / 2, y + 40 * Sy, w, 34 * Sy));
         // no ban list choice any more (user 2026-11-17): only what keeps the deck from being played
-        var why = DeckRules.Problem(d, P);
-        if (why != null) Put(detail, Lang.Duel(why), Body, 17, new Color(1f, 0.6f, 0.55f), new Vector2(tx, y), new Vector2(W - tx - 60, 24)).ClipText = true;
-
-        // no EDIT / USE / RENAME (user 2026-11-29): click the deck to edit, duel setup picks it, the name is editable.
-        // the rest sit in one row along the bottom, level with IMPORT on the left
-        float bx = (rx + W - 60) / 2 - 230;
-        foreach (var (s2, act) in new (string, Action)[] { ("COPY", CopyDeck), ("EXPORT", Export), ("DELETE", Delete) }) { Button(detail, s2, new Vector2(bx, H - 84), act, 19); bx += 230; }
+        if (DeckRules.Problem(d, P) is { } why) NightText(detail, Lang.Duel(why), Body, 23 * Sy, NightRed, new Rect2(mid - w / 2, y + 80 * Sy, w, 36 * Sy));
+        // no EDIT / USE / RENAME (user 2026-11-29): click the deck to edit, duel setup picks it, the name is editable
+        float bw = 182 * Sx, bx = mid - bw * 1.5f - 16;
+        foreach (var (s2, act) in new (string, Action)[] { ("COPY", CopyDeck), ("EXPORT", Export), ("DELETE", Delete) }) { Solid(detail, new Rect2(bx, 1102 * Sy, bw, 56 * Sy), s2, act, false); bx += bw + 16; }
     }
 
     // ---------------------------------------------------------------- actions

@@ -1,0 +1,58 @@
+Royal Court|Corte Real|البلاط الملكي|Istana Kerajaan
+Gadget Fortress|Fortaleza Gadget|حصن الأدوات|Benteng Gadget
+Silent Swordsman|Espadachín Silencioso|المبارز الصامت|Pendekar Pedang Senyap
+Silent Magician|Mago Silencioso|الساحر الصامت|Penyihir Senyap
+Envoy of the Beginning|Enviado del Principio|رسول البداية|Utusan Permulaan
+Industrial Strength|Fuerza Industrial|قوة صناعية|Kekuatan Industri
+XYZ Hangar|Hangar XYZ|حظيرة XYZ|Hanggar XYZ
+Blue-Eyes Shining|Ojos Azules Resplandecientes|العيون الزرقاء اللامعة|Mata Biru Bersinar
+Battleguard Brawl|Pelea de Guardias de Batalla|عراك حراس المعركة|Tawuran Penjaga Tempur
+Scapegoat Luck|Suerte de Chivo Expiatorio|حظ كبش الفداء|Hoki Kambing Hitam
+Red-Eyes Roar|Rugido de Ojos Rojos|زئير العيون الحمراء|Raungan Mata Merah
+Swordmaster|Maestro de la Espada|سيد السيف|Ahli Pedang
+Black Dragon Rising|El Alza del Dragón Negro|صعود التنين الأسود|Kebangkitan Naga Hitam
+Neo-Spacian Arrival|Llegada Neo-Espacial|وصول النيو سباسيان|Kedatangan Neo-Spacian
+Elements United|Elementos Unidos|اتحاد العناصر|Elemen Bersatu
+Punishing Game|Juego de Castigo|لعبة العقاب|Permainan Hukuman
+Rod of Domination|Cetro de la Dominación|صولجان السيطرة|Tongkat Dominasi
+Monster World|Mundo de Monstruos|عالم الوحوش|Dunia Monster
+Spirit Reapers|Segadores de Espíritus|حاصدو الأرواح|Pencabut Roh
+Occult Fiends|Demonios Ocultos|شياطين الغموض|Iblis Gaib
+Army of the Dead|Ejército de los Muertos|جيش الموتى|Pasukan Orang Mati
+Pegasus's Challenger|El Retador de Pegasus|متحدي بيغاسوس|Penantang Pegasus
+Zoa's Upgrade|La Mejora de Zoa|ترقية زوا|Peningkatan Zoa
+Gatling Fire|Fuego de Ametralladora|نيران الرشاش|Tembakan Gatling
+Intercontinental Champion|Campeón Intercontinental|بطل القارات|Juara Antarbenua
+Periodic Table|Tabla Periódica|الجدول الدوري|Tabel Periodik
+Magnet Equation|Ecuación Magnética|معادلة المغناطيس|Persamaan Magnet
+Spirit Charmers|Encantadoras de Espíritus|ساحرات الأرواح|Pemikat Roh
+Proof Complete|Demostración Completa|اكتمل البرهان|Pembuktian Selesai
+Keeper of Balance|Guardiana del Equilibrio|حافظة التوازن|Penjaga Keseimbangan
+Nephthys Reborn|Nephthys Renacido|ولادة نفتيس من جديد|Nephthys Terlahir Kembali
+Sanctuary in the Sky|Santuario en el Cielo|ملاذ في السماء|Suaka di Langit
+Vision of the Future|Visión del Futuro|رؤية المستقبل|Penglihatan Masa Depan
+Athena's Judgment|El Juicio de Atenea|حكم أثينا|Penghakiman Athena
+Locust Plague|Plaga de Langostas|وباء الجراد|Wabah Belalang
+Ultimate Metamorphosis|Metamorfosis Definitiva|التحول المطلق|Metamorfosis Pamungkas
+Dark City Watch|Vigía de la Ciudad Oscura|حارس المدينة المظلمة|Penjaga Kota Gelap
+Father's Card|La Carta de Papá|بطاقة الأب|Kartu Ayah
+Bracchio Stampede|Estampida de Bracchio|اندفاع البراكيو|Serbuan Bracchio
+Toy Box|Caja de Juguetes|صندوق الألعاب|Kotak Mainan
+Emergency Services|Servicios de Emergencia|خدمات الطوارئ|Layanan Darurat
+Truesdale Legacy|El Legado Truesdale|إرث تروسديل|Warisan Truesdale
+Cyberdark Heir|Heredero Ciberoscuro|وريث سايبردارك|Pewaris Cyberdark
+Illusion Ritual|Ritual de Ilusión|طقس الوهم|Ritual Ilusi
+Thousand Eyes|Mil Ojos|ألف عين|Seribu Mata
+Entrance Examiner|Examinador de Ingreso|ممتحن القبول|Penguji Masuk
+Gadjiltron Assembly|Ensamblaje Gadjiltron|تجميع غادجيلترون|Perakitan Gadjiltron
+Golem Unleashed|Gólem Desatado|الغولم المنطلق|Golem Lepas Kendali
+First-Year Zane|Zane de Primer Año|زين في سنته الأولى|Zane Tahun Pertama
+Cyber Style Dojo|Dojo del Estilo Cyber|دوجو أسلوب سايبر|Dojo Gaya Siber
+Hell Kaiser|Kaiser Infernal|قيصر الجحيم|Kaisar Neraka
+Three Ugly Brothers|Tres Hermanos Feos|ثلاثة إخوة قبيحين|Tiga Saudara Jelek
+Hellfire Chthonian|Ctónico del Fuego Infernal|كثوني نار الجحيم|Chthonian Api Neraka
+Light and Darkness|Luz y Oscuridad|النور والظلام|Cahaya dan Kegelapan
+Morning Catch|Pesca de la Mañana|صيد الصباح|Tangkapan Pagi
+Ferry Island|Isla del Ferry|جزيرة العبّارة|Pulau Feri
+Frog Pond|Estanque de Ranas|بركة الضفادع|Kolam Katak
+Amazon Alliance|Alianza Amazona|تحالف الأمازون|Aliansi Amazon

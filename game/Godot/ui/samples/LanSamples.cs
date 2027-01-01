@@ -66,7 +66,7 @@ void fragment() {
         AddChild(go);
     }
 
-    static Texture2D? Pic(int i) => Settings.PictureCard(i) is { } c ? CardArt.Picture(c) : null;
+    static Texture2D? Pic(int i) => Settings.PictureOf(i);
     static Texture2D? Art(int i) => Pic(i);
 
     Control Avatar(int pic, float size, Vector2 at, Control? parent = null)

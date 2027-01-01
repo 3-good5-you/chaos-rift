@@ -1817,8 +1817,79 @@ static class Scenarios
                 }
             });
         string[] all3 = { "Classic", "Plus", "game" }, smart = { "Plus", "game" };
+        // User 2026-12-31: "you also need training for CPU to know how to play": cards of the rivals' decks it held, could play and
+        // never did (measured over 19,000 duels). `cpu` = what it plays first, `hold` = what is in its hand that turn; `want` false = a trap for it.
+        void Plan(string what, string[] foe, string[] cpu, string[] hold, string card, bool want, Func<Sc, bool>? after = null, string rest = "Blue-Eyes White Dragon", int lp0 = 8000, int lp1 = 8000) =>
+            T($"CPU plan: {what}", () =>
+            {
+                foreach (var b in smart) for (ulong seed = 1; seed <= 3; seed++)
+                {
+                    var s = new Sc(foe.Select(n => n.Replace("set:", "")).ToArray(), cpu.Select(n => n.Replace("set:", "")).Concat(hold).Concat(Enumerable.Repeat("Blue-Eyes White Dragon", 4).Concat(Enumerable.Repeat(rest, 20))).ToArray(), classic: false);
+                    void Play(string n)
+                    {
+                        bool set = n.StartsWith("set:"); n = n.Replace("set:", "");
+                        if (!CardDb.Shared.Named(n).IsMonster) s.Do(set ? Act.SetSpell : Act.Activate, n); else { s.Do(set ? Act.Set : Act.Summon, n); if (s.Has(Ask.Position)) s.AttackPos(); }
+                        s.PassAll();
+                    }
+                    void End() { s.EndTurn(); while (s.Has(Ask.Pick)) s.D.Submit(new Command(s.D.Pending!.Player, new[] { s.D.Pending.Options.Count - 1 })); }   // a hand over 6: the last drawn goes
+                    for (int i = 0; i < Math.Max(foe.Length, cpu.Length); i++) { if (i < foe.Length) Play(foe[i]); End(); if (i < cpu.Length) Play(cpu[i]); End(); }
+                    if (lp0 != 8000 || lp1 != 8000) s.Lp(lp0, lp1);
+                    End();
+                    check(s.SeerBlind() == null && hold.All(h => s.D.P(1).Hand.Any(c => c.Name == h)), $"board ({s.SeerBlind()}; hand {string.Join(",", s.D.P(1).Hand.Select(c => c.Name))})");
+                    var used = new List<string>(); s.D.OnEvent += e => { if (e.Kind == EvKind.Activated && e.Link?.Player == 1 || e.Kind is EvKind.Summoned or EvKind.Set && e.Player == 1) used.Add((e.Card ?? e.Link!.Card).Name); };
+                    var cpu1 = Brainy(b, seed); int turn = s.D.Turn;
+                    for (int g = 0; g < 300 && s.D.Turn == turn && !s.D.Over; g++)   // your side passes, and gives its first pick when a card asks you
+                        if (s.D.Pending!.Player == 1) s.D.Submit(cpu1.Decide(s.D)); else if (s.Has(Ask.Respond)) s.Pass(); else s.D.Submit(new Command(0, Enumerable.Range(0, Math.Max(1, s.D.Pending.Min)).ToArray()));
+                    check(used.Contains(card) == want && (after == null || after(s)), $"{b}/{seed}: {(want ? "never used" : "used")} {card} (it did: {string.Join(", ", used)}; its field {string.Join(",", s.D.P(1).MonstersOnField.Select(m => m.Name))}, theirs {string.Join(",", s.D.P(0).MonstersOnField.Select(m => m.Name))})");
+                }
+            });
+        Plan("Creature Swap gives a Giant Germ for a Gemini Elf", new[] { "Gemini Elf" }, new[] { "Giant Germ" }, new[] { "Creature Swap" }, "Creature Swap", true, s => s.Mon(1, "Gemini Elf") != null);
+        // from the review of these rules (2026-12-31): each of them did harm on a board its first test didn't have
+        Plan("Creature Swap gives the weaker of two", new[] { "Goblin Attack Force" }, new[] { "Giant Rat", "Gemini Elf" }, new[] { "Creature Swap" }, "Creature Swap", true, s => s.Mon(1, "Giant Rat") == null && s.Mon(0, "Gemini Elf") == null);
+        Plan("Confiscation isn't paid for into a lost duel", new[] { "Gemini Elf", "Vorse Raider" }, new[] { "Kuriboh", "set:Castle Walls" }, new[] { "Confiscation" }, "Confiscation", false, lp1: 4500);
+        Plan("Confiscation with LP to spare", new[] { "Gemini Elf" }, new[] { "Giant Rat" }, new[] { "Confiscation" }, "Confiscation", true);
+        Plan("Smoke Grenade of the Thief stays in the hand", new[] { "Gemini Elf" }, Array.Empty<string>(), new[] { "Smoke Grenade of the Thief" }, "Smoke Grenade of the Thief", false);
+        Plan("a weapon isn't spent when another monster is Summoned", new[] { "Gemini Elf" }, new[] { "Giant Rat" }, new[] { "Rod of Silence - Kay'est", "Guardian Kay'est", "Vorse Raider" }, "Rod of Silence - Kay'est", false);
+        Plan("Blaze Accelerator doesn't cost the winning attack", new[] { "Gemini Elf", "Kuriboh" }, new[] { "Vorse Raider" }, new[] { "Blaze Accelerator", "Volcanic Shell" }, "(none)", false, s => s.D.Over && s.D.Winner == 1, lp0: 1000);
+        Plan("Creature Swap isn't used to give the better monster away", new[] { "Kuriboh" }, new[] { "Gemini Elf" }, new[] { "Creature Swap" }, "Creature Swap", false);
+        Plan("a Guardian's weapon goes on a monster, then the Guardian comes", new[] { "Gemini Elf" }, new[] { "Giant Rat" }, new[] { "Butterfly Dagger - Elma", "Guardian Elma" }, "Guardian Elma", true);
+        Plan("...also when the weapon gives no ATK", new[] { "Gemini Elf" }, new[] { "Giant Rat" }, new[] { "Rod of Silence - Kay'est", "Guardian Kay'est" }, "Guardian Kay'est", true);
+        Plan("Dark World Dealings throws away a warlord that comes back", new[] { "Gemini Elf" }, new[] { "Giant Rat" }, new[] { "Dark World Dealings", "Goldd, Wu-Lord of Dark World" }, "Goldd, Wu-Lord of Dark World", true);
+        Plan("The Forceful Sentry takes a card from a full hand", new[] { "Gemini Elf" }, new[] { "Giant Rat" }, new[] { "The Forceful Sentry" }, "The Forceful Sentry", true);
+        Plan("Blaze Accelerator fires a small Pyro at a monster it can't beat", new[] { "Gemini Elf" }, new[] { "Giant Rat" }, new[] { "Blaze Accelerator", "Volcanic Shell" }, "Blaze Accelerator", true, s => !s.D.P(0).MonstersOnField.Any());
+        Plan("Swords of Concealing Light hides a stronger field", new[] { "Gemini Elf", "Vorse Raider" }, new[] { "Giant Rat" }, new[] { "Swords of Concealing Light" }, "Swords of Concealing Light", true);
+        Plan("Evil Dragon Ananta comes once the GY is full of Reptiles", new[] { "Gemini Elf" }, new[] { "Giant Rat" }, new[] { "Snake Rain", "Evil Dragon Ananta" }, "Evil Dragon Ananta", true, null, "Gagagigo");
+        Plan("Swords of Concealing Light waits while it is ahead", new[] { "Kuriboh" }, new[] { "Gemini Elf" }, new[] { "Swords of Concealing Light" }, "Swords of Concealing Light", false);
         Fights("Amazoness Swords Woman's reflected damage isn't taken at 600 LP", new[] { "Amazoness Swords Woman" }, new[] { "Giant Orc" }, 600, all3, (s, l) => s.D.P(1).Lp > 0);
         Fights("a Set monster isn't attacked when a wall's DEF would end the duel", new[] { "set:Giant Soldier of Stone" }, new[] { "Giant Rat" }, 600, smart, (s, l) => s.D.P(1).Lp > 0);
+        // User 2026-12-28: the CPU attacked with Dark Elf at any price (1000 LP each time), down to paying its last LP.
+        bool Hit(List<string> l, string who) => l.Any(x => x.StartsWith(who + ">"));
+        Fights("Dark Elf doesn't pay its last 1000 LP", Array.Empty<string>(), new[] { "Dark Elf" }, 1000, all3, (s, l) => s.D.P(1).Lp > 0 && !Hit(l, "Dark Elf"));
+        Fights("Dark Elf stays home when its price is most of the LP left", Array.Empty<string>(), new[] { "Dark Elf" }, 1500, all3, (s, l) => !Hit(l, "Dark Elf"));
+        Fights("Dark Elf's price isn't paid into a lost board", new[] { "Gemini Elf", "Goblin Attack Force" }, new[] { "Dark Elf" }, 2500, all3, (s, l) => !Hit(l, "Dark Elf"));
+        Fights("Dark Elf still attacks an open field with LP to spare", Array.Empty<string>(), new[] { "Dark Elf" }, 8000, all3, (s, l) => l.Contains("Dark Elf>direct"));
+        Fights("Dark Elf still destroys a 1900 with LP to spare", new[] { "Gemini Elf" }, new[] { "Dark Elf" }, 8000, all3, (s, l) => l.Contains("Dark Elf>Gemini Elf"));
+        T("CPU battle: Toll's price counts too", () =>
+        {
+            foreach (var b in all3) for (ulong seed = 1; seed <= 2; seed++)
+            {
+                var s = new Sc(new[] { "Toll" }, new[] { "Gemini Elf" }, classic: false);
+                s.Do(Act.Activate, "Toll").PassAll().EndTurn();
+                s.Do(Act.Summon, "Gemini Elf").AttackPos().PassAll().EndTurn();
+                s.Lp(8000, 1100).EndTurn();
+                check(s.SeerBlind() == null && s.D.AttackPrice(s.Mon(1, "Gemini Elf")!) == 500, $"board ({s.SeerBlind()})");
+                var l = Attacks(s, Brainy(b, seed)); check(!Hit(l, "Gemini Elf"), $"{b}/{seed}: {string.Join(" ; ", l)}");
+            }
+        });
+        T("CPU battle: Dark Elf pays when that attack wins the duel", () =>
+        {
+            foreach (var b in all3) for (ulong seed = 1; seed <= 2; seed++)
+            {
+                var s = Field(Array.Empty<string>(), new[] { "Dark Elf" }, lp0: 2000, lp1: 1100);
+                check(s.SeerBlind() == null, $"board replays ({s.SeerBlind()})");
+                var l = Attacks(s, Brainy(b, seed)); check(s.D.Over && s.D.Winner == 1, $"{b}/{seed}: {string.Join(" ; ", l)}");
+            }
+        });
         T("CPU battle: a face-up Mirror Wall is counted (Giant Orc at 700 LP)", () =>
         {
             foreach (var b in new[] { Brain.Classic, Brain.Plus })

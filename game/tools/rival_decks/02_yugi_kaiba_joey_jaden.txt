@@ -1,0 +1,85 @@
+// Yugi
+# yugi 1 | Kuriboh | Kuriboh | The five Kuriboh brothers and the flute that calls them
+3 Kuriboh; 2 Kuribah; 2 Kuribee; 2 Kuribeh; 2 Kuriboo; 1 Kuribabylon; 1 Winged Kuriboh; 2 The Flute of Summoning Kuriboh; 2 Multiply; 3 Giant Soldier of Stone; 2 Celtic Guardian; 2 Gemini Elf; 1 Dark Magician Girl; 1 Dark Magician; 1 Summoned Skull
+C 42
+# yugi 2 | Valkyrion the Magna Warrior | Valkyrion the Magna Warrior | Three magnets lock together into one giant
+3 Alpha The Magnet Warrior; 3 Beta The Magnet Warrior; 3 Gamma The Magnet Warrior; 2 Valkyrion the Magna Warrior; 2 Magnet Force; 2 Giant Soldier of Stone; 2 Destroyer Golem; 1 Gaia Power; 2 Giant Rat; 2 Unity; 2 Mine Golem
+# yugi 3 | Royal Court | King's Knight | Queen's, King's and Jack's Knight arrive together.
+3 Queen's Knight; 3 King's Knight; 2 Jack's Knight; 2 Marauding Captain; 2 Celtic Guardian; 2 Big Shield Gardna; 1 Kuriboh; 1 Beast of Gilfer; 2 Reinforcement of the Army; 1 The A. Forces; 1 Gazelle the King of Mythical Beasts; 1 Berfomet; 1 Polymerization; 1 The Warrior Returning Alive
+F 1 Chimera the Flying Mythical Beast
+# yugi 4 | Gadget Fortress | Stronghold the Moving Fortress | Green, Red and Yellow Gadget find each other and build the Stronghold.
+3 Green Gadget; 3 Red Gadget; 3 Yellow Gadget; 2 Stronghold the Moving Fortress; 2 Boot-Up Soldier - Dread Dynamo; 1 Marshmallon; 1 Kuriboh; 1 Beast of Gilfer; 2 Big Shield Gardna; 1 Limiter Removal; 1 Machine Duplication; 2 Celtic Guardian; 1 Summoned Skull
+# yugi 5 | Silent Swordsman | Silent Swordsman LV7 | Silent Swordsman grows turn by turn behind Marshmallon.
+2 Silent Swordsman LV3; 2 Silent Swordsman LV5; 2 Silent Swordsman LV7; 2 Queen's Knight; 2 King's Knight; 1 Jack's Knight; 1 Marshmallon; 2 Level Up!; 2 Reinforcement of the Army; 2 D.D. Warrior Lady; 1 Marauding Captain; 1 Kuriboh; 1 Sangan; 1 Big Shield Gardna
+# yugi 5 | Silent Magician | Silent Magician LV8 | The final duel: Silent Magician grows with every card drawn.
+2 Silent Magician LV4; 2 Silent Magician LV8; 2 Level Up!; 2 Magician's Valkyria; 2 Apprentice Magician; 1 Breaker the Magical Warrior; 1 Marshmallon; 1 Magician of Faith; 2 Kycoo the Ghost Destroyer; 1 Sangan; 2 Magical Dimension; 1 Old Vindictive Magician; 2 Gemini Elf; 1 Magical Exemplar
+# yugi 6 | Legend of Heart | Legendary Knight Timaeus | Timaeus answers the Legend of Heart, and his Eye lends Dark Magician a dragon.
+2 Queen's Knight; 1 King's Knight; 1 Legendary Knight Timaeus; 2 Legend of Heart; 2 Gearfried the Iron Knight; 2 D.D. Warrior Lady; 1 D.D. Assailant; 1 Exiled Force; 1 Marauding Captain; 1 Command Knight; 2 Reinforcement of the Army; 1 Sangan; 1 Breaker the Magical Warrior; 1 Marshmallon; 2 Dark Magician; 1 Buster Blader; 2 Skilled Dark Magician; 1 Dark Magician Girl; 1 Magical Dimension; 1 The Eye of Timaeus; 1 Dark Magic Curtain
+C 44
+F 1 Dark Paladin; 1 Dark Flare Knight; 1 Amulet Dragon
+# yugi 6 | Magician's Circle | Magician's Circle | Magician's Circle brings both Dark Magicians; Magical Dimension strikes back.
+2 Dark Magician; 2 Dark Magician Girl; 2 Skilled Dark Magician; 2 Magician's Valkyria; 2 Magician's Circle; 1 Magical Dimension; 2 Gemini Elf; 1 Breaker the Magical Warrior; 2 Apprentice Magician; 1 Old Vindictive Magician; 1 Sangan; 1 Dark Magic Attack; 1 Kycoo the Ghost Destroyer
+# yugi 7 | Dark Paladin | Dark Paladin | Dark Magician and Buster Blader fuse to stop every Spell
+2 Dark Magician; 2 Buster Blader; 2 King of the Swamp; 2 Polymerization; 1 Fusion Sage; 1 De-Fusion; 2 Skilled Dark Magician; 1 Breaker the Magical Warrior; 2 Mystic Tomato; 1 Emblem of Dragon Destroyer; 1 Sangan; 2 Fusion Recovery; 1 Necro Gardna; 1 Skilled White Magician; 1 The Eye of Timaeus; 1 Magical Dimension
+C 42
+F 2 Dark Paladin; 1 Dark Flare Knight
+# yugi 7 | Envoy of the Beginning | Black Luster Soldier - Envoy of the Beginning | Light and dark in the Graveyard, and the Envoy who ends the duel.
+1 Dark Magician of Chaos; 1 Dimension Fusion; 1 Asura Priest; 1 Black Luster Soldier - Envoy of the Beginning; 2 Chaos Sorcerer; 2 Skilled Dark Magician; 1 Breaker the Magical Warrior; 2 Magician's Valkyria; 1 Sangan; 1 D.D. Warrior Lady; 2 Gemini Elf; 2 Shining Angel; 1 Mystic Tomato; 1 Marshmallon; 1 Kycoo the Ghost Destroyer; 1 Honest; 1 Skilled White Magician; 2 Dark Magician; 1 Buster Blader
+C 43
+
+// Kaiba
+# kaiba 1 | Judge Man | Judge Man | Kaiba's first Duelist Kingdom muscle: fiends and brutes, no dragons
+3 Judge Man; 3 Ryu-Kishin Powered; 3 La Jinn the Mystical Genie of the Lamp; 2 Swordstalker; 2 Gyakutenno Megami; 2 Ushi Oni; 3 Ryu-Kishin; 2 Destroyer Golem; 2 Dark Energy; 1 Yami; 2 Invigoration
+# kaiba 2 | Crush Card | Crush Card | A weak clown carries the virus that kills a whole deck
+3 Saggi the Dark Clown; 1 Crush Card; 2 Mystic Clown; 1 Sangan; 1 Witch of the Black Forest; 2 Killer Needle; 1 Yami; 2 Hitotsu-Me Giant; 2 Grappler; 3 Mystic Lamp; 2 Dark Zebra; 2 Shadow Spell; 2 Negate Attack; 2 Magic-Arm Shield; 1 Kaiser Glider; 1 Vorse Raider
+# kaiba 3 | Industrial Strength | Kaiser Sea Horse | Kaiser Sea Horse counts as two Tributes for a LIGHT monster: Blue-Eyes comes down fast.
+3 Kaiser Sea Horse; 3 Blue-Eyes White Dragon; 3 Vorse Raider; 2 La Jinn the Mystical Genie of the Lamp; 2 Battle Ox; 2 Spear Dragon; 2 Blade Knight; 1 Kaiser Glider; 1 Burst Stream of Destruction; 1 Enemy Controller; 1 Judge Man; 1 Trade-In; 2 Luster Dragon
+C 42
+# kaiba 4 | XYZ Hangar | XYZ-Dragon Cannon | X, Y and Z combine without Polymerization.
+3 X-Head Cannon; 3 Y-Dragon Head; 3 Z-Metal Tank; 3 Vorse Raider; 2 Kaiser Sea Horse; 1 Heavy Mech Support Platform; 2 Enemy Controller; 1 Frontline Base; 1 Limiter Removal; 2 Mechanicalchaser; 1 Shrink; 1 Roll Out!; 1 Blade Knight
+F 2 XYZ-Dragon Cannon; 1 XY-Dragon Cannon; 1 XZ-Tank Cannon; 1 YZ-Tank Dragon
+# kaiba 5 | Spear Dragon | Spear Dragon | Level 4 dragons that pierce, with no Tributes needed
+3 Spear Dragon; 2 Cave Dragon; 3 Element Dragon; 2 Exploder Dragon; 3 Masked Dragon; 2 Mirage Dragon; 2 Blizzard Dragon; 2 Stamping Destruction; 2 Luster Dragon; 1 Mountain; 2 Dragon Nails; 1 The Dragon's Bead
+# kaiba 6 | Five-Headed Dragon | Five-Headed Dragon | Fill the Graveyard with dragons, then Dragon's Mirror makes five into one
+2 Dragon's Mirror; 1 Future Fusion; 3 Masked Dragon; 2 Twin-Headed Behemoth; 2 Felgrand Dragon; 2 Super Rejuvenation; 2 Trade-In; 2 White-Horned Dragon; 1 Foolish Burial; 1 Dark Horus; 2 Tyrant Dragon; 1 Divine Dragon Ragnarok; 1 Card Destruction; 2 Luster Dragon; 2 Spear Dragon
+F 2 Five-Headed Dragon
+# kaiba 6 | Deck Devastation Virus | Deck Devastation Virus | Tribute one big DARK monster and the hand full of small ones dies
+2 Deck Devastation Virus; 2 Eradicator Epidemic Virus; 1 Crush Card; 2 Vampire Lord; 3 Archfiend Soldier; 2 Skull Archfiend of Lightning; 2 Inferno Hammer; 2 Dark Ruler Ha Des; 3 Mystic Tomato; 1 Jinzo; 1 Sangan; 2 Enemy Controller; 1 Pyramid Turtle; 1 Beast of Talwar
+# kaiba 7 | Chaos Emperor Dragon - Envoy of the End | Chaos Emperor Dragon - Envoy of the End | Light and dark leave the Graveyard; the End clears the rest
+1 Chaos Emperor Dragon - Envoy of the End; 2 Chaos Sorcerer; 3 Thunder Dragon; 3 Shining Angel; 3 Mystic Tomato; 1 Sangan; 2 Kycoo the Ghost Destroyer; 2 D.D. Assailant; 2 Dekoichi the Battlechanted Locomotive; 1 Tribe-Infecting Virus; 2 Different Dimension Dragon; 1 Magical Merchant; 1 Polymerization
+F 1 Twin-Headed Thunder Dragon
+# kaiba 7 | Blue-Eyes Shining | Burst Stream of Destruction | Blue-Eyes by every road: Kaibaman, Ancient Rules, Kaiser Sea Horse, and back from the Graveyard.
+3 Blue-Eyes White Dragon; 2 Kaibaman; 2 Kaiser Sea Horse; 2 Trade-In; 1 Ancient Rules; 1 Burst Stream of Destruction; 1 Enemy Controller; 2 Vorse Raider; 2 Luster Dragon; 1 Lord of D.; 1 The Flute of Summoning Dragon; 1 Sangan; 1 Silent Doom
+
+// Joey
+# joey 1 | Axe Raider | Axe Raider | Cheap warriors, big axes, no plan beyond hitting harder
+3 Axe Raider; 3 Kojikocy; 3 Tiger Axe; 2 Beautiful Beast Trainer; 2 Hibikime; 2 Garoozis; 3 Battle Steer; 2 Beaver Warrior; 2 Legendary Sword; 1 Sogen; 1 Axe of Despair; 2 Stim-Pack
+# joey 2 | Battleguard Brawl | Swamp Battleguard | Lava and Swamp Battleguard stand stronger together.
+3 Swamp Battleguard; 3 Lava Battleguard; 3 Axe Raider; 2 Garoozis; 3 Alligator's Sword; 1 Red-Eyes B. Dragon; 2 Rude Kaiser; 1 Kunai with Chain; 1 Shield & Sword; 1 Giant Trunade; 3 Vorse Raider; 2 Gearfried the Iron Knight
+# joey 3 | Scapegoat Luck | Little-Winguard | Scapegoats and dice hold the line until a big hit gets through.
+3 Panther Warrior; 2 Scapegoat; 2 Graceful Dice; 2 Skull Dice; 3 Little-Winguard; 3 Rocket Warrior; 2 Battle Warrior; 2 Kojikocy; 2 Axe Raider; 1 Alligator's Sword; 1 Red-Eyes B. Dragon; 1 Time Wizard; 1 Baby Dragon
+# joey 4 | Red-Eyes Roar | Red-Eyes Wyvern | Red-Eyes B. Dragon with Inferno Fire Blast; the Wyvern calls it back.
+3 Red-Eyes B. Dragon; 2 Black Dragon's Chick; 2 Red-Eyes Wyvern; 3 Panther Warrior; 2 Rocket Warrior; 2 Gearfried the Iron Knight; 2 Inferno Fire Blast; 2 Axe Raider; 1 Goblin Attack Force; 1 Red-Eyes Spirit; 1 Little-Winguard; 2 Luster Dragon
+# joey 5 | Swordmaster | Gearfried the Swordmaster | Gearfried sheds his iron and cuts down a monster with each new weapon.
+2 Gearfried the Swordmaster; 3 Gearfried the Iron Knight; 2 Release Restraint; 2 Fusion Sword Murasame Blade; 1 Axe of Despair; 1 Divine Sword - Phoenix Blade; 2 Marauding Captain; 2 Blue Flame Swordsman; 2 Goblin Attack Force; 1 Command Knight; 2 Reinforcement of the Army; 1 D.D. Warrior Lady; 1 Exiled Force; 1 Sangan
+# joey 6 | Goblin Attack Force | Goblin Attack Force | Goblins hit for 2300 and Skill Drain takes away their weakness
+3 Goblin Attack Force; 3 Goblin Elite Attack Force; 3 Giant Orc; 2 Second Goblin; 2 Goblin King; 2 Skill Drain; 2 Indomitable Fighter Lei Lei; 2 Goblin Recon Squad; 1 Goblin of Greed; 1 Coach Goblin; 1 Robbin' Goblin; 1 Final Attack Orders; 1 Book of Moon; 1 Big Bang Shot
+# joey 7 | The Warrior Returning Alive | The Warrior Returning Alive | A tool for every problem, and the Captain brings two at once
+2 The Warrior Returning Alive; 2 Reinforcement of the Army; 3 Marauding Captain; 2 Command Knight; 1 Exiled Force; 1 D.D. Warrior Lady; 2 D.D. Assailant; 1 The A. Forces; 2 Mystic Swordsman LV2; 1 Mystic Swordsman LV4; 2 Freed the Matchless General; 1 Hayabusa Knight; 1 Don Zaloog; 2 Blade Knight; 1 Divine Sword - Phoenix Blade; 1 Royal Decree
+# joey 7 | Black Dragon Rising | Red-Eyes Darkness Metal Dragon | Darkness Metal Dragon returns a dragon to the field every turn.
+2 Red-Eyes Darkness Metal Dragon; 2 Red-Eyes B. Dragon; 2 Red-Eyes Wyvern; 3 Luster Dragon; 2 Spear Dragon; 2 Masked Dragon; 1 Black Dragon's Chick; 1 Inferno Fire Blast; 1 Stamping Destruction; 1 Sangan; 1 Prime Material Dragon; 2 Exploder Dragon
+
+// Jaden
+# jaden 1 | Winged Kuriboh | Winged Kuriboh | Jaden's partner takes every hit until it grows wings
+3 Winged Kuriboh; 1 Winged Kuriboh LV10; 1 Transcendent Wings; 2 The Flute of Summoning Kuriboh; 2 Kuriboh; 3 Warrior Dai Grepher; 3 Dunames Dark Witch; 3 Mystical Elf; 2 Hoshiningen; 2 Watapon; 2 Sebek's Blessing; 2 Draining Shield
+# jaden 4 | Bubble Illusion | Bubble Illusion | Bubbleman empties the hand, refills it and plays Traps from it
+3 Elemental HERO Bubbleman; 2 Aqua Spirit; 1 Maiden of the Aqua; 1 Elemental HERO Avian; 2 Bubble Shuffle; 2 Bubble Illusion; 2 Elemental HERO Ocean; 2 Abyss Soldier; 2 Mother Grizzly; 2 Salvage; 1 Umiiruka; 1 Bubble Crash; 2 Elemental HERO Neos Alius; 1 E - Emergency Call
+F 1 Elemental HERO Mariner
+# jaden 3 | Neo-Spacian Arrival | Elemental HERO Aqua Neos | Neos and the Neo-Spacians meet in Neo Space.
+3 Elemental HERO Neos; 2 Neo-Spacian Grand Mole; 2 Neo-Spacian Aqua Dolphin; 1 Neo-Spacian Air Hummingbird; 1 Neo-Spacian Flare Scarab; 2 Neo Space; 3 Elemental HERO Neos Alius; 2 Elemental HERO Wildheart; 2 E - Emergency Call; 1 Elemental HERO Stratos; 1 Common Soul; 1 Elemental HERO Ocean; 1 Elemental HERO Prisma; 1 Hero Signal
+F 1 Elemental HERO Grand Neos; 1 Elemental HERO Aqua Neos; 1 Elemental HERO Air Neos; 1 Elemental HERO Flare Neos
+# jaden 5 | Elements United | Elemental HERO Terra Firma | Ocean, Woodsman, Heat and Lady Heat: the four elements join in Terra Firma.
+2 Elemental HERO Ocean; 2 Elemental HERO Woodsman; 2 Elemental HERO Heat; 2 Elemental HERO Lady Heat; 1 Elemental HERO Stratos; 3 Elemental HERO Neos Alius; 2 E - Emergency Call; 2 Polymerization; 1 Miracle Fusion; 1 Elemental HERO Voltic; 1 Reinforcement of the Army; 1 HERO's Bond; 1 Elemental HERO Prisma; 1 Hero Signal
+F 1 Elemental HERO Terra Firma; 1 Elemental HERO Inferno
+# jaden 6 | Hero Flash!! | Hero Flash!! | Spell out H, E, R, O and every hero attacks directly
+1 Hero Flash!!; 2 H - Heated Heart; 2 E - Emergency Call; 2 R - Righteous Justice; 2 O - Oversoul; 3 Elemental HERO Neos; 3 Elemental HERO Sparkman; 3 Elemental HERO Necroshade; 1 Elemental HERO Clayman; 2 Magical Stone Excavation; 2 Elemental HERO Neos Alius; 1 Elemental HERO Stratos; 1 Elemental HERO Wildheart; 1 Reinforcement of the Army

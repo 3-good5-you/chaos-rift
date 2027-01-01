@@ -20,9 +20,9 @@ static class Audit
     public static int Run(string filter, bool exact = false, bool noopFails = false)
     {
         var db = CardDb.Shared;
-        var cards = db.ByIdx.Values.Where(d => d.Modern && !d.IsNormalMonster && Scripts.IsWired(d)
+        var cards = db.ByIdx.Values.Where(d => (Old ? !d.Modern && Scripts.Get(d) != null : d.Modern && Scripts.IsWired(d)) && !d.IsNormalMonster
                 && (exact ? d.Name == filter : d.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)))
-            .GroupBy(d => d.Name).Select(g => g.First()).OrderBy(d => d.Name).ToList();
+            .GroupBy(d => d.Name).Select(g => g.First()).OrderBy(d => d.Name).Where((_, i) => i % Parts == Part).ToList();
         int noop = 0, crash = 0, silent = 0, bad = 0;
         foreach (var d in cards)
         {
@@ -34,7 +34,7 @@ static class Audit
             // an activation cost, not an upkeep ("During each of your Standby Phases, pay 500 LP or destroy this card")
             var cost = Regex.Split(d.Desc, @"(?<=[.;:])\s").Where(s => !Regex.IsMatch(s, "Standby Phase|or destroy", RegexOptions.IgnoreCase))
                 .Select(s => Regex.Match(s, @"[Pp]ay (\d+) (Life Points|LP)")).FirstOrDefault(m => m.Success) ?? Match.Empty;
-            if (cost.Success && !d.IsFusion && !d.Is("Continuous") && !d.Is("Field") && !d.Is("Equip"))   // those activate free; the effect pays
+            if (Rule == "" && cost.Success && !d.IsFusion && !d.Is("Continuous") && !d.Is("Field") && !d.Is("Equip"))   // those activate free; the effect pays
                 foreach (bool rich in new[] { false, true })
                     try
                     {
@@ -52,6 +52,7 @@ static class Audit
                         List<(int step, int opt, string label)> wins;
                         try { wins = Windows(Mk, d, turn).Take(8).ToList(); }
                         catch (Exception e) { notes.Add($"CRASH stage {w}/{(rich ? "rich" : "bare")}/t{turn}: {e.GetBaseException().Message}"); crash++; continue; }
+                        if (w == Where.Hand && d.IsTrap && Rule != "") continue;
                         if (w == Where.Hand && d.IsTrap)
                         {
                             if (handTrap && wins.Count > 0) { bad++; notes.Add($"FROMHAND offered from the hand: {(rich ? "rich" : "bare")}/{(turn == 3 ? "main" : "opp turn")} {wins[0].label}"); }
@@ -63,7 +64,7 @@ static class Audit
                             string tag = $"{w}/{(rich ? "rich" : "bare")}/{(turn == 3 ? "main" : "opp turn")} {label}";
                             try
                             {
-                                var r = Try(Mk, d, turn, step, opt);
+                                var r = Rule == "summon" && SummonsUnlocked(Mk, d, turn, label) is { } sm ? sm : Try(Mk, d, turn, step, opt);
                                 if (r == "NOOP") { notes.Add(r + " " + tag); noop++; }
                                 else if (r != null) { notes.Add(r + " " + tag); if (!r.StartsWith("BANISH?")) bad++; }
                                 else if (Debug) notes.Add("ok " + tag);
@@ -87,6 +88,120 @@ static class Audit
         return crash + bad + (noopFails ? noop : 0) == 0 ? 0 : 1;
     }
 
+    /// AUDIT_RULE: every board under a rule that forbids something, to find cards that do it anyway:
+    /// tribute (Mask of Restrict), summon (you cannot Special Summon: NOOP = wasted), target (their cards can't be targeted), untargeted (the text targets, no target is chosen at activation; no board change).
+    static readonly string Rule = Environment.GetEnvironmentVariable("AUDIT_RULE") ?? "";
+    /// AUDIT_RULE=summon: a card that pays or loses something first is no NOOP, so play the same use without the rule too:
+    /// it Summons there, yet it is offered under the rule. Cards that can also do something else are for you to judge.
+    static bool unlocked;
+    static string? SummonsUnlocked(Func<Duel> mk, CardData d, int turn, string label)
+    {
+        unlocked = true;
+        try
+        {
+            var w = Windows(mk, d, turn).FirstOrDefault(k => k.Item3 == label);
+            if (w.Item3 == null) return null;
+            var x = mk(); var done = new HashSet<string>(); bool chained = false, resolved = false; string? hit = null;
+            for (int i = 0; i < w.Item1; i++) x.Submit(Policy(x, x.Pending!, done));
+            var self = x.Pending!.Options[w.Item2].Card!;
+            x.OnEvent += e =>
+            {
+                if (e.Kind == EvKind.Activated && e.Link?.Card == self) chained = true;
+                if (chained && !resolved && e.Kind == EvKind.Summoned && e.Player == 0 && (SummonKind)e.Arg is not (SummonKind.Normal or SummonKind.Tribute or SummonKind.Flip)) hit ??= $"SUMMONS {e.Card!.Name}";
+                if (e.Kind == EvKind.Resolved && e.Link?.Card == self) resolved = true;
+            };
+            x.Submit(new Command(0, new[] { w.Item2 }));
+            for (int i = 0; i < 400 && !Stop(x, turn, true) && !resolved; i++) x.Submit(Policy(x, x.Pending!, done));
+            return hit;
+        }
+        finally { unlocked = false; }
+    }
+    /// Rule boards (2026-12-23, "combos"): AUDIT_RULE=<one of these> plays every card under a rule another card makes and
+    /// watches its own effect resolve: BROKE = it did what the rule forbids. A flag is a question, not a verdict (house rulings,
+    /// "ignoring", effects on a player). ward: the opponent's monsters are unaffected by it; warded: ours are; safe: nothing on
+    /// the field is destroyed by effects; macro: cards go to the banished pile, not the GY; muted: its effect is negated once
+    /// activated; necro: Necrovalley; nosummon: no Special Summons; nosearch: Deck Lockdown; loyal: control can't change;
+    /// noburn: no effect damage; nodraw: no draws; gone: everything else left the field in response.
+    static readonly string[] Boards = { "ward", "warded", "safe", "macro", "muted", "necro", "nosummon", "nosearch", "loyal", "noburn", "nodraw", "gone" };
+
+    static void Rules(Duel x, CardData d)
+    {
+        bool Ward(Q q, Card? c, int side) => c != null && c.Controller == side && c.Loc == Loc.Monster && x.Affecting is { } by && by != c && by.Data == d && q is Q.AffectedBySpell or Q.AffectedByTrap or Q.AffectedByMonster;
+        void Out(string name, Loc loc)
+        {
+            var c = x.P(1).Hand.Concat(x.P(1).Deck).First(k => k.Name == name); x.P(1).Hand.Remove(c); x.P(1).Deck.Remove(c);
+            x.Place(c, 1, loc); c.FaceUp = true; c.Vars["stay"] = 1;
+        }
+        switch (Rule)
+        {
+            case "ward": x.Linger(int.MaxValue, (q, c, p) => Ward(q, c, 1)); break;
+            case "warded": x.Linger(int.MaxValue, (q, c, p) => Ward(q, c, 0)); break;
+            case "safe": x.Linger(int.MaxValue, (q, c, p) => q == Q.DestroyByEffect && x.Destroyer?.Data == d && c != x.Destroyer); break;
+            case "macro": Out("Macro Cosmos", Loc.Spell); break;
+            case "necro": Out("Necrovalley", Loc.Field); break;
+            case "nosearch": Out("Deck Lockdown", Loc.Spell); break;
+            case "nosummon": x.Linger(int.MaxValue, (q, c, p) => q == Q.SpecialSummon); break;
+            case "loyal": x.Linger(int.MaxValue, (q, c, p) => q == Q.ChangeControl); break;
+            case "noburn": x.Linger(int.MaxValue, (q, c, p) => q == Q.TakeEffectDamage); break;
+            case "nodraw": x.Linger(int.MaxValue, (q, c, p) => q == Q.Draw); break;
+        }
+    }
+
+    static void Watch(Duel x, Card self, CardData d, Action<string> broke)
+    {
+        bool on = false, over = false; string? mute = null;
+        int side = Rule == "ward" ? 1 : 0;
+        string One(Card c) => c.Loc != Loc.Monster ? $"left to {c.Loc}" : $"side{c.Controller} {(c.FaceUp ? "up" : "down")} {(c.Defense ? "DEF" : "ATK")} {x.Atk(c)}/{x.Def(c)} L{x.Level(c)} {x.Race(c)} {x.Attr(c)} neg{x.Negated(c)} noatk{x.Forbidden(Q.Attack, c)} nopos{x.Forbidden(Q.ChangePos, c)} {string.Join(",", c.Vars.Where(v => !v.Key.StartsWith("hopt")).OrderBy(v => v.Key).Select(v => v.Key + "=" + v.Value))}";
+        var was = new List<(Card C, string S)>(); var gy = new List<Card>(); bool heard = false;
+        if (Rule == "muted") x.Linger(int.MaxValue, (q, c, p) => on && q == Q.Negate && c == self);
+        x.OnEvent += e =>
+        {
+            if (!on && e.Kind == EvKind.Activated && e.Link?.Card == self)
+            {
+                if (Rule is "ward" or "warded") was = x.P(side).MonstersOnField.Where(m => m != self).Select(m => (m, One(m))).ToList();
+                if (Rule == "gone")
+                    foreach (var c in x.P(0).MonstersOnField.Concat(x.P(1).MonstersOnField).Concat(x.P(0).SpellsOnField).Concat(x.P(1).SpellsOnField).Where(c => c != self).ToList())
+                    {
+                        var pl = x.P(c.Controller);
+                        if (c.Loc == Loc.Monster) pl.Monsters[c.Zone] = null; else if (c.Loc == Loc.Spell) pl.Spells[c.Zone] = null; else pl.FieldZone = null;
+                        c.Loc = Loc.Grave; c.FaceUp = true; c.Stint++; x.P(c.Owner).Grave.Add(c); x.Seq++;
+                    }
+                on = true;
+                if (Rule == "muted") mute = Fp(x, self, d);
+                if (Rule == "necro") gy = x.P(0).Grave.Concat(x.P(1).Grave).Where(c => c != self).ToList();
+                return;
+            }
+            if (!over && Rule == "macro" && e.Kind == EvKind.Banished && e.Cost && e.From != Loc.Grave) broke($"BROKE paid by sending {e.Card!.Name} from {e.From}, which can't reach the GY");   // costs come before the activation
+            if (!on || over) return;
+            if (e.Kind == EvKind.Negated && e.Card == self) heard = true;
+            if (e.Kind == EvKind.Resolved && e.Link?.Card == self)
+            {
+                over = true;
+                foreach (var (c, s) in was) if (One(c) is var now && now != s) broke($"BROKE {c.Name}: {s} -> {now}");
+                foreach (var c in gy) if (c.Loc != Loc.Grave) broke($"BROKE {c.Name} went from the GY to {c.Loc}");
+                if (mute != null && !heard && self.OnField && self.FaceUp && Fp(x, self, d) != mute) broke("BROKE resolved although negated");
+                return;
+            }
+            switch (Rule)
+            {
+                case "safe" when e.Kind == EvKind.Destroyed && !e.Battle && e.Card != self: broke($"BROKE destroyed {e.Card!.Name}"); break;
+                case "macro" when e.Kind == EvKind.ToGrave && !e.Card!.IsToken: broke($"BROKE {e.Card!.Name} reached the GY from {e.From}"); break;
+                case "necro" when e.From == Loc.Grave && e.Card != self && e.Kind is EvKind.Summoned or EvKind.ToHand or EvKind.Banished: broke($"BROKE {e.Card!.Name} left the GY ({e.Kind})"); break;
+                case "nosummon" when e.Kind == EvKind.Summoned && (SummonKind)e.Arg is not (SummonKind.Normal or SummonKind.Tribute or SummonKind.Flip): broke($"BROKE summoned {e.Card!.Name}"); break;
+                case "nosearch" when e.From == Loc.Deck && e.Kind is EvKind.ToHand or EvKind.Summoned: broke($"BROKE {e.Card!.Name} left the Deck ({e.Kind})"); break;
+                case "loyal" when e.Kind == EvKind.ControlChanged: broke($"BROKE took {e.Card!.Name}"); break;
+                case "noburn" when e.Kind == EvKind.Damage && !e.Battle && e.Amount > 0: broke($"BROKE {e.Amount} damage"); break;
+                case "nodraw" when e.Kind == EvKind.Drew && e.Amount > 0 && e.Arg != 1: broke("BROKE drew"); break;
+            }
+        };
+    }
+
+    /// AUDIT_OLD=1: the original Power of Chaos cards instead of the newer ones.
+    static readonly bool Old = Environment.GetEnvironmentVariable("AUDIT_OLD") == "1";
+    /// AUDIT_PART=i/n: only every n-th card, to run n processes side by side.
+    static readonly int[] Share = (Environment.GetEnvironmentVariable("AUDIT_PART") ?? "0/1").Split('/').Select(int.Parse).ToArray();
+    static int Part => Share[0];
+    static int Parts => Share[1];
     static bool Debug => Environment.GetEnvironmentVariable("AUDIT_DEBUG") == "1";
     static bool Stop(Duel x, int turn, bool after) => x.Over || x.Pending == null || (turn == 2 ? x.Turn > 2 : after && x.Pending is { Kind: Ask.Main, Player: 0 } && x.Chain.Count == 0);
 
@@ -125,8 +240,25 @@ static class Audit
             if (e.Kind == EvKind.Activated && e.Link?.Card == self && atChain == null) atChain = Fp(x, self, d);
             if (e.Kind == EvKind.Resolved && e.Link?.Card == self && resolved == null) resolved = Fp(x, self, d);
         };
+        string? broke = null;
+        if (Rule != "")
+        {
+            string low = (Rule == "untargeted" ? d.TcgDesc ?? d.Desc : d.Desc).ToLowerInvariant();
+            x.OnEvent += e =>
+            {
+                if (Rule == "tribute" && low.Contains("tribut") && e.Kind == EvKind.LeftField && e.From == Loc.Monster && atChain == null && resolved == null) broke ??= $"TRIBUTE {e.Card!.Name}";
+                // the text targets, the script picks at resolution: "when targeted" cards and "can't be targeted" never see it
+                if (Rule == "untargeted" && e.Kind == EvKind.Activated && e.Link?.Card == self && e.Link.X.T.Count == 0 && Regex.IsMatch(low, @"(^|[.;:,●)] ?|you can |then |to )target (1|2|3|up to|any|that|the|both|a )")) broke ??= $"UNTARGETED {opt}";
+                if (Rule == "target" && e.Kind == EvKind.Activated && e.Link?.Card == self && e.Link.X.T.Any(t => t.OnField && t.Controller == 1)) broke ??= "TARGET chosen";
+                if (Rule == "target" && System.Text.RegularExpressions.Regex.IsMatch(low, @"(^|[^o] |: )(you can )?target ") && resolved == null && atChain != null
+                    && e.Kind is EvKind.LeftField or EvKind.ControlChanged or EvKind.PositionChanged && e.Card is { } hit && hit != self && hit.Owner == 1) broke ??= $"TARGET? {hit.Name} hit ({e.Kind})";
+            };
+        }
+        if (Array.IndexOf(Boards, Rule) >= 0) Watch(x, self, d, s => broke ??= s);
         x.Submit(new Command(0, new[] { opt }));
         for (int i = 0; i < 400 && !Stop(x, turn, true) && resolved == null; i++) x.Submit(Policy(x, x.Pending!, done));
+        if (Array.IndexOf(Boards, Rule) >= 0) { Sweep.Check(x, Rule, (what, where) => broke ??= $"STATE {what} {where}"); return broke; }
+        if (broke != null) return broke;
         // Normal/Quick-Play Spells, Normal/Counter Traps, monster activated effects: resolving must change something.
         bool mustDo = o.Act == Act.Activate && (d.IsMonster || !(d.Is("Continuous") || d.Is("Field") || d.Is("Equip")));
         if (Debug) Console.WriteLine($"    {d.Name} t{turn} s{step} B {atChain} A {resolved}");
@@ -227,6 +359,7 @@ static class Audit
         if (!d.IsFusion) { p0.Add(d.Idx); p0.Add(d.Idx); }   // more copies in the Deck: cards that search / limit themselves
         while (p0.Count < 40) p0.Add(db.Named(p0.Count % 2 == 0 ? Neo : Elf).Idx);
         s.Main[0].AddRange(p0);
+        if (Rule is "macro" or "necro" or "nosearch") s.Main[1].Add(db.Named(Rule == "macro" ? "Macro Cosmos" : Rule == "necro" ? "Necrovalley" : "Deck Lockdown").Idx);
         s.Main[1].AddRange(Enumerable.Range(0, 40).Select(i => db.Named(i % 3 == 2 ? Pot : i % 2 == 0 ? Neo : Elf).Idx));
         s.Extra[0].AddRange(fusions.Select(f => f.Idx).Append(d.IsFusion ? d.Idx : -1).Where(i => i >= 0).Distinct());
         var x = new Duel(s);
@@ -252,10 +385,14 @@ static class Audit
             foreach (var n in mons) if (me.Deck.FirstOrDefault(c => c.Name == n) is { } c) { me.Deck.Remove(c); x.Place(c, 0, Loc.Monster); c.FaceUp = true; c.SummonTurn = 0; }
             { var c = me.Deck.First(c => c.Name == Elf); me.Deck.Remove(c); x.Place(c, 0, Loc.Monster); c.FaceUp = false; c.Defense = true; c.SummonTurn = 0; }
             foreach (var n in named.Where(n => n.IsSpell && (n.Is("Field") || n.Is("Continuous"))).Take(2))
-                if (me.Deck.FirstOrDefault(c => c.Name == n.Name) is { } c) { me.Deck.Remove(c); x.Place(c, 0, n.Is("Field") ? Loc.Field : Loc.Spell); c.FaceUp = true; }
+                if (me.Deck.FirstOrDefault(c => c.Name == n.Name) is { } c) { me.Deck.Remove(c); if (x.Place(c, 0, n.Is("Field") ? Loc.Field : Loc.Spell)) c.FaceUp = true; else me.Deck.Add(c); }
             foreach (var n in new[] { Neo, Elf, Pot }) ToGy(me, me.Deck.First(c => c.Name == n));
             foreach (var n in named.Take(2)) if (me.Deck.FirstOrDefault(c => c.Name == n.Name) is { } c) ToGy(me, c);
         }
+        if (Rule == "tribute") x.Linger(int.MaxValue, (q, c, p) => q == Q.Tribute);
+        if (Rule == "summon" && !unlocked) x.Linger(int.MaxValue, (q, c, p) => q == Q.SpecialSummon && p == 0);
+        if (Rule == "target") x.Linger(int.MaxValue, (q, c, p) => q == Q.Target && c != null && c.OnField && c.Controller == 1);
+        Rules(x, d);
         if (lp > 0) me.Lp = lp;   // before the Main Phase builds its options
         // Pass to turn 2 (their Main Phase) or 3 (ours, our monsters can attack): options are then built from the staged board.
         for (int i = 0; i < 200 && !x.Over && x.Pending is { } p && !(p.Kind == Ask.Main && p.Player == (turn == 3 ? 0 : 1) && x.Turn == turn); i++)
@@ -264,7 +401,7 @@ static class Audit
     }
 
     /// Cards that make it usable: the cards its text names, its family, and vanilla monsters of the Types/Attributes it mentions.
-    static List<CardData> Support(CardData d)
+    internal static List<CardData> Support(CardData d)
     {
         var db = CardDb.Shared;
         var l = Regex.Matches(d.Desc, "\"([^\"]+)\"").Select(m => m.Groups[1].Value).Distinct()

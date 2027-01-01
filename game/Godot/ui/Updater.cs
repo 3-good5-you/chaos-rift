@@ -65,29 +65,59 @@ public static class Updater
     /// The same pack on itch's "android-content" channel (2.6.5), pushed with butler (same channel and upload id when
     /// ContentVersion goes up). itch serves the pack itself, or its own zip of it while a fresh build is processing.
     const long ContentUpload = 21395359;
-    /// The content pack is in place (always, off Android). Mounted by LoadPatch.
-    public static bool HasContent => !Android || File.Exists(ContentFile);
+    /// The add-on (3.0): the art and sounds made or changed since content pack 3, so a phone keeps the pack it has and
+    /// downloads only this; a new phone downloads both. Later art: bump AddonVersion and build it again (android_apk.ps1
+    /// -Content): always against the shipped content pack, so one add-on holds everything and replaces the one before.
+    /// GitHub release "android-addon-<n>", never marked latest. The sizes are what the first screen says.
+    public const int AddonVersion = 1;
+    public const int ContentMB = 629, AddonMB = 284;
+    static string AddonFile => Path.Combine(OS.GetUserDataDir(), $"content-{ContentVersion}-add-{AddonVersion}.pck");
+    const string AddonUrl = "https://github.com/3-good5-you/chaos-rift/releases/download/android-addon-{0}/ChaosRift-Android-Addon.pck";
+    const long AddonUpload = 0;   // its upload on itch, once it has a channel there; 0 = GitHub only
+    /// The content pack is here from an earlier version: only the add-on is missing.
+    public static bool HasOldContent => File.Exists(ContentFile);
+    /// Both packs are in place (always, off Android). Mounted by LoadPatch.
+    public static bool HasContent => !Android || HasOldContent && File.Exists(AddonFile);
 
-    /// Android first start: the content pack into the game's storage (a .part first, renamed when whole). Older
-    /// packs are deleted once the new one is in.
+    /// Android first start: the packs that are missing, the content pack first, counted as one download. Older packs
+    /// are deleted once all is in.
+    public static void GetContent(Node host, Action<long, long> progress, Action<string?> done)
+    {
+        string content = ContentFile, addon = AddonFile;
+        long before = 0;
+        void Addon() => GetPack(host, addon, AddonUpload, Test ? TestServer + "ChaosRift-Android-Addon.pck" : string.Format(AddonUrl, AddonVersion), (n, all) => progress(before + n, all > 0 ? before + all : -1), why =>
+        {
+            if (why == null) foreach (var old in Directory.GetFiles(OS.GetUserDataDir(), "content-*"))
+                if (Path.GetFileName(old) != Path.GetFileName(content) && Path.GetFileName(old) != Path.GetFileName(addon)) try { File.Delete(old); } catch { }   // older packs and their .part / .zip.part files
+            done(why);
+        });
+        if (File.Exists(content)) { Addon(); return; }
+        GetPack(host, content, ContentUpload, Test ? TestServer + "ChaosRift-Android-Content.pck" : string.Format(ContentUrl, ContentVersion), (n, all) => progress(n, all > 0 ? all + ((long)AddonMB << 20) : -1), why =>
+        {
+            if (why != null) { done(why); return; }
+            before = new FileInfo(content).Length;
+            Addon();
+        });
+    }
+
+    /// One pack into `file` in the game's storage (a .part first, renamed when whole), from its upload on itch (0 = not there) or GitHub.
     /// Resumable (2026-12-12, players: slow, stalls, starts over after a failure): the pack comes in 16 MB pieces
     /// (Range requests) appended to the .part, which is kept on a failure, so TRY AGAIN or the next start goes on from
     /// where it stopped. A piece that fails or stalls (Get) is asked again 5 times (2-32 s apart) before the player
     /// sees TRY AGAIN. Every piece asks for the link again, so a signed file link never runs out.
     /// Two hosts (2.6.5): itch and GitHub, each into its own .part (itch's may be a zip, unpacked at the end). A new download times a 4 MB piece from each and takes itch unless GitHub is clearly faster; a resumed one stays on the host
     /// it started with. A host that fails 6 times in a row (or whose zip won't unpack) hands over to the other.
-    public static void GetContent(Node host, Action<long, long> progress, Action<string?> done)
+    static void GetPack(Node host, string file, long upload, string github, Action<long, long> progress, Action<string?> done)
     {
-        string[] parts = { ContentFile + ".zip.part", ContentFile + ".part" };   // 0 itch, 1 GitHub
-        string piece = ContentFile + ".piece";
-        string github = Test ? TestServer + "ChaosRift-Android-Content.pck" : string.Format(ContentUrl, ContentVersion);
-        var dead = new[] { Test, false };   // a test build has its own host only
+        string[] parts = { file + ".zip.part", file + ".part" };   // 0 itch, 1 GitHub
+        string piece = file + ".piece";
+        var dead = new[] { Test || upload == 0, false };   // a test build has its own host only
         long total = -1;
         int src = -1, fails = 0;
         void Link(int from, Action<string?> got)
         {
             if (from == 1) { got(github); return; }
-            Itch(host, $"{Page}/file/{ContentUpload}?source=game_download", true, (result, code, body) =>
+            Itch(host, $"{Page}/file/{upload}?source=game_download", true, (result, code, body) =>
             {
                 var json = result == (long)HttpRequest.Result.Success && code == 200 ? Json.ParseString(System.Text.Encoding.UTF8.GetString(body)) : default;
                 got(json.VariantType == Variant.Type.Dictionary && json.AsGodotDictionary().TryGetValue("url", out var u) ? u.AsString() : null);
@@ -175,9 +205,9 @@ public static class Updater
             // itch's own zip for a while (seen 2026-12-13): the pack out of it, off the main thread (seconds on a phone).
             bool pck;
             using (var f = File.OpenRead(parts[src])) { var magic = new byte[4]; pck = f.Read(magic, 0, 4) == 4 && System.Text.Encoding.ASCII.GetString(magic) == "GDPC"; }
-            if (pck) { File.Move(parts[src], ContentFile, true); Done(); return; }
+            if (pck) { File.Move(parts[src], file, true); done(null); return; }
             progress(total, total);
-            string zip = parts[0], tmp = ContentFile + ".unzip";
+            string zip = parts[0], tmp = file + ".unzip";
             System.Threading.Tasks.Task.Run(() =>
             {
                 string? bad = null;
@@ -189,13 +219,13 @@ public static class Updater
                         System.IO.Compression.ZipFileExtensions.ExtractToFile(e, tmp, true);
                         if (new FileInfo(tmp).Length != e.Length) throw new InvalidDataException("short unzip");
                     }
-                    File.Move(tmp, ContentFile, true);
+                    File.Move(tmp, file, true);
                 }
                 catch (Exception x) { bad = x.Message; try { File.Delete(tmp); } catch { } }
                 Callable.From(() =>
                 {
                     if (!GodotObject.IsInstanceValid(host)) return;
-                    if (bad == null) { Done(); return; }
+                    if (bad == null) { done(null); return; }
                     GD.PrintErr($"content: itch zip: {bad}, taking GitHub's");
                     try { File.Delete(zip); } catch { }
                     if (dead[1]) { done("unzip: " + bad); return; }
@@ -203,12 +233,6 @@ public static class Updater
                     Next();
                 }).CallDeferred();
             });
-        }
-        void Done()
-        {
-            foreach (var old in Directory.GetFiles(OS.GetUserDataDir(), "content-*"))
-                if (old != ContentFile) try { File.Delete(old); } catch { }   // older packs and their .part / .zip.part files
-            done(null);
         }
         Pick();
     }
@@ -223,7 +247,9 @@ public static class Updater
     {
         // replaceFiles false: the content pack also carries the export's code and project files (Godot adds them to every
         // Android pack); the APK's own, newer ones must stay
-        if (Android && File.Exists(ContentFile) && !ProjectSettings.LoadResourcePack(ContentFile, false)) GD.PrintErr("update: could not load " + ContentFile);
+        // (and so the add-on goes first: what it holds wins over the older pack's copy)
+        if (Android) foreach (var p in new[] { AddonFile, ContentFile })
+            if (File.Exists(p) && !ProjectSettings.LoadResourcePack(p, false)) GD.PrintErr("update: could not load " + p);
         if (Android) try { File.Delete(ApkFile); } catch { }   // an APK update, installed (or given up) by now
         string json = Path.Combine(PackDir, "patch.json"), pck = Path.Combine(PackDir, "patch.pck");
         if (OS.HasFeature("editor") || !File.Exists(json)) return;

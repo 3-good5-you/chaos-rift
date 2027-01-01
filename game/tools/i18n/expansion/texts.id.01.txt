@@ -1,0 +1,110 @@
+90|Sekali per giliran, selama Fase Siagamu: Lempar dadu bersisi enam. Anggap Zona Monster Utama lawan sebagai angka 1-5, dihitung dari kananmu, dan hancurkan monster yang berada di Zona Monster Utama yang sama dengan hasilnya. Jika hasilnya 6, lempar lagi.
+91|BALIK: Pilih 1 Kartu Sihir Arena dari Dekmu dan letakkan di atas Dekmu. Jika "Necrovalley" ada di arena, kamu bisa menambahkan Kartu Sihir Arena yang dipilih ke tanganmu sebagai gantinya.
+92|Jika kamu Memanggil Tumbal monster ini dengan Menumbalkan 3 monster di arena, hancurkan semua Kartu Sihir dan Jebakan di sisi arena lawan.
+93|Sekali per giliran: Kamu bisa mengubah kartu ini ke Posisi Bertahan tertutup. Saat kartu ini Dipanggil Balik: Ambil 1 kartu.
+94|Kamu bisa Menumbalkan 1 monster "Gravekeeper's", kecuali "Gravekeeper's Cannonholder"; berikan 700 kerusakan pada lawan.
+95|Saat kartu tertutup ini dihancurkan dan dikirim ke Kuburan, lawan memilih dan menjalankan 1 dari efek berikut:\n● Buang 1 kartu acak dari tangannya.\n● Pilih 1 monster di sisi arenanya dan hancurkan.
+96|Saat kamu Memanggil Normal kartu ini, dan selama setiap Fase Siagamu, pilih 1 kartu yang Dipasang di sisi arena lawan. Ambil dan lihat kartu itu, lalu kembalikan ke posisi semula.
+97|Kamu bisa membalik kartu ini ke Posisi Bertahan tertutup sekali per giliran selama Fase Utamamu. Saat kartu ini dibalik menjadi terbuka, lihat semua Kartu Sihir dan Jebakan yang Dipasang di sisi arena lawan lalu kembalikan ke posisi semula.
+98|Saat kartu ini menghancurkan 1 monster di sisi arena lawan dan mengirimnya ke Kuburan lawan akibat pertempuran, kamu bisa mengembalikan kartu itu ke atas Dek lawan.
+99|Batalkan aktivasi dan efek Kartu Sihir atau Jebakan yang memiliki efek menghancurkan 1 Kartu Sihir atau Jebakan dan hancurkan kartu itu.
+100|Pilih 1 monster terbuka dengan ATK 1000 poin atau kurang di sisi arenamu. Pada giliran saat kartu ini diaktifkan, monster yang dipilih bisa menyerang langsung Poin Nyawa lawan.
+101|Monster raksasa berbentuk kuda nil. Bersin dari tubuh raksasanya begitu dahsyat hingga orang mengiranya badai.
+102|Jika kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan: Hancurkan monster yang menghancurkan kartu ini.
+103|Kamu hanya bisa mengaktifkan kartu ini saat efek yang memberikan kerusakan pada Poin Nyawamu diaktifkan (kecuali Kerusakan Tempur). Batalkan Kerusakan Efek yang kamu terima, lalu lawan memilih 1 kartu dari tangannya dan membuangnya.
+104|Sekali per giliran: Kamu bisa mengubah kartu ini ke Posisi Bertahan tertutup. Saat kartu ini Dipanggil Balik: Targetkan 1 monster yang dikendalikan lawan; hancurkan target itu.
+105|Bayar 300 Poin Nyawa untuk memakai efek kartu ini. Kocok Dekmu atau Dek lawan. Kamu hanya bisa memakai efek ini selama giliranmu, sekali per giliran.
+106|Saat kartu ini Dipanggil Normal: Kamu bisa Memanggil Khusus 1 "Des Dendle" dari tanganmu.
+107|Jika kartu ini Dipanggil: Targetkan 1 kartu terbuka di arena yang bisa kamu beri Penanda Sihir; letakkan 1 Penanda Sihir pada target itu. Jika kartu ini dihancurkan dalam pertempuran: Kamu bisa Memanggil Khusus 1 monster Penyihir Level 2 atau lebih rendah dari Dekmu dalam Posisi Bertahan tertutup.
+108|Balik semua Kartu Monster Posisi Bertahan tertutup di arena menjadi terbuka. Efek Balik tidak aktif saat ini. Tingkatkan Poin Nyawamu sebesar 400 poin untuk setiap Kartu Monster Efek di arena.
+109|Pilih dan aktifkan 1 dari efek berikut:\n● Pasangkan 1 Monster Union di sisi arenamu pada monster yang sesuai di sisi arenamu sebagai Kartu Sihir Perlengkapan.\n● Lepaskan 1 Monster Union-mu yang terpasang dan Panggil Khusus ke sisi arenamu dalam Posisi Serang terbuka.
+110|Kendali atas semua monster di arena kembali ke pemiliknya.
+111|Kamu bisa mengambil kendali hingga 1 Monster Union yang saat ini menjadi monster di sisi arena lawan, dan memasangkannya pada kartu ini. Monster Union yang dipasangkan pada kartu ini tidak bisa diubah kembali menjadi monster dengan efeknya sendiri.
+112|"Y-Dragon Head" + "Z-Metal Tank"\nPertama kali harus Dipanggil Khusus (dari Dek Fusimu) dengan menyingkirkan kartu-kartu di atas yang kamu kendalikan. (Kamu tidak memakai "Polymerization".) Tidak bisa Dipanggil Khusus dari Kuburan. Kamu bisa membuang 1 kartu, lalu targetkan 1 monster tertutup yang dikendalikan lawan; hancurkan target itu.
+113|Berikan 200 kerusakan pada lawan untuk setiap kartu di tangannya dan untuk setiap kartu yang ia kendalikan.
+114|Saat lawan Memanggil monster: Kurangi separuh ATK asli monster itu.
+115|Lihat 3 kartu teratas Dekmu, lalu kembalikan ke atas Dek dengan urutan apa pun.
+116|Aktifkan kartu ini dengan meletakkan 3 Penanda Sihir padanya. Sekali per giliran, selama giliranmu: Kamu bisa menargetkan 1 kartu terbuka lain di arena yang bisa kamu beri Penanda Sihir; ambil 1 Penanda Sihir dari kartu ini, dan jika berhasil, letakkan 1 Penanda Sihir pada target itu. Saat Penanda Sihir terakhir diambil dari kartu ini, hancurkan kartu ini.
+117|Bebek yang bisa berjalan secepat suara. Kadang ia tidak sanggup mengatasi kecepatannya yang luar biasa dan kehilangan kendali.
+118|Ambil 10 Penanda Sihir di sisi arenamu. Hancurkan semua kartu di sisi arena lawan.
+119|Jika kartu ini menghancurkan monster lawan dalam pertempuran: Ambil 1 kartu, lalu kembalikan 1 kartu dari tanganmu ke dasar Dek.
+120|Saat kartu ini memberikan Kerusakan Tempur pada lawan, kamu bisa mengaktifkan 1 dari efek ini:\n● Targetkan 1 Kartu Sihir/Jebakan di arena; hancurkan target itu.\n● Kirim 2 kartu teratas Deknya ke Kuburan.
+121|BALIK: Kedua pemain bisa menyingkirkan hingga 3 monster dari Kuburan lawannya.
+122|Buang 1 kartu dari tanganmu dan sebutkan 1 Tipe monster. Hancurkan semua monster terbuka dengan Tipe yang disebutkan di arena.
+123|Selama Fase Siaga lawan: Kamu bisa mengaktifkan kartu ini; tidak ada Fase Tempur giliran ini.
+124|Setiap kali Kartu Sihir diaktifkan, letakkan 1 Penanda Sihir pada kartu ini saat Kartu Sihir itu diselesaikan. Kartu ini mendapat 200 ATK untuk setiap Penanda Sihir padanya. Kamu bisa mengambil 2 Penanda Sihir dari kartu ini, lalu targetkan 1 monster di arena; hancurkan target itu.
+125|Ambil semua Penanda Sihir di kedua sisi arena.
+126|Jika kartu ini memberikan kerusakan tempur pada lawan: Sebutkan 1 nama kartu; lihat tangan lawan, dan jika berhasil, buang semua kartu dengan nama itu di tangannya.
+127|Setiap kali Kartu Sihir diaktifkan, letakkan 1 Penanda Sihir pada kartu ini saat Kartu Sihir itu diselesaikan (maks. 3). Kamu bisa Menumbalkan kartu ini dengan 3 Penanda Sihir padanya; Panggil Khusus 1 "Buster Blader" dari tangan, Dek, atau Kuburanmu.
+128|BALIK: Letakkan 1 Penanda Sihir pada setiap kartu terbuka di arena yang bisa kamu beri Penanda Sihir.
+129|Selama giliranmu: Targetkan 2 Kartu Sihir di Kuburanmu; kocok target-target itu ke dalam Dek.
+130|Sekali per giliran: Kamu bisa melempar dadu bersisi enam dua kali, pilih 1 hasil, dan hancurkan 1 monster di arena yang Level-nya sama dengan hasil itu.
+131|Selama giliran lawan: Targetkan 1 monster terbuka yang dikendalikan lawan; Panggil Khusus 1 "Mirage Token" dengan Level, Tipe, Atribut, ATK, dan DEF yang sama dengan target itu. Hancurkan Token ini selama Fase Akhir.
+132|Bayar 1500 Poin Nyawa, lalu targetkan 1 monster di Kuburan lawan; Panggil Khusus target itu ke sisi arenamu dalam Posisi Serang terbuka, dan pasangkan kartu ini padanya. Saat kartu ini meninggalkan arena, hancurkan monster yang dipasangi.
+133|Kartu ini tidak bisa menyerang pada giliran yang sama saat ia Dipanggil Normal, Dipanggil Balik, atau Dipanggil Khusus. Selama setiap Fase Siagamu dan lawan, ambil 1 Penanda Sihir di sisi arenamu. Jika tidak, hancurkan kartu ini.
+134|Ambil 2 Penanda Sihir dari sisi arenamu, lalu targetkan 1 "Dark Magician" atau "Buster Blader" di Kuburanmu; Panggil Khusus target itu.
+135|Selama Fase Utamamu: Kamu bisa mengirim kartu terbuka ini ke Kuburan; berikan 1000 kerusakan pada lawan untuk setiap Fase Siagamu yang telah berlalu sejak kartu ini diaktifkan.
+136|Batalkan efek Kartu Monster yang menargetkan 1 kartu ini.
+137|Kamu tidak menerima kerusakan tempur dari serangan yang melibatkan kartu ini.
+138|Sekali per giliran, selama Fase Utamamu, jika kamu mengendalikan kartu ini di arena, kamu bisa memasangkannya pada "Aitsu" milikmu sebagai Kartu Sihir Perlengkapan, ATAU melepaskan perlengkapan Union dan Memanggil Khusus kartu ini dalam Posisi Serang terbuka. Selama dipasangkan pada monster oleh efek kartu ini, tingkatkan ATK monster yang dipasangi sebesar 3000 poin. Saat ia menyerang dengan ATK yang lebih tinggi dari DEF monster Posisi Bertahan, berikan selisihnya sebagai Kerusakan Tempur pada Poin Nyawa lawan. (1 monster hanya bisa dipasangi 1 Monster Union pada satu waktu. Jika monster yang dipasangi dihancurkan akibat pertempuran, hancurkan kartu ini sebagai gantinya.)
+139|Binatang yang sangat buas dan selalu mengamuk. Orang bilang mereka tak pernah melihatnya diam.
+140|ATK asli monster lawan yang bertempur dengan kartu ini selama gilirannya menjadi 200 poin selama Langkah Kerusakan.
+141|Jika ada 1 monster atau lebih di arena pengendali kartu ini, lawannya tidak bisa meletakkan monster di arena jika jumlah monsternya akan melebihi jumlah monster di arena pengendali kartu ini. Kartu yang sudah ada di arena sebelum kartu ini diaktifkan tidak terpengaruh oleh efek ini.
+142|Setiap pemain menunjukkan 1 kartu dari tangannya. Jika satu kartu memiliki Level lebih tinggi dari yang lain, kartu dengan Level lebih rendah dikirim ke Kuburan, dan pemain yang menunjukkannya menerima 1000 kerusakan. (Kartu bukan Monster dianggap Level 0.)
+143|Saat kartu ini dikirim ke Kuburan akibat pertempuran, lawan memilih 1 Kartu Sihir dari Kuburanmu, dan meletakkan kartu itu di atas Dekmu.
+144|Jika DEF monster Posisi Bertahan yang diserang di sisi arenamu lebih tinggi dari ATK monster penyerang di sisi arena lawan, hancurkan monster penyerang. Perhitungan kerusakan berlaku seperti biasa.
+145|BALIK: Kembalikan 2 Kartu Monster di sisi arena lawan dan 1 Kartu Monster di sisi arenamu ke tangan pemiliknya.
+146|Sekali per giliran, selama Fase Utamamu, jika kamu mengendalikan monster ini di arena, kamu bisa memasangkannya pada "Freezing Beast" milikmu sebagai Kartu Sihir Perlengkapan, ATAU melepaskan perlengkapan Union dan Memanggil Khusus kartu ini dalam Posisi Serang terbuka. Selama dipasangkan pada monster oleh efek kartu ini, setiap kali monster yang dipasangi memberikan Kerusakan Tempur pada lawan, hancurkan 1 Kartu Sihir atau Jebakan terbuka di arena. (1 monster hanya bisa dipasangi 1 Monster Union pada satu waktu. Jika monster yang dipasangi dihancurkan akibat pertempuran, hancurkan kartu ini sebagai gantinya.)
+147|Tumbalkan 1 monster di sisi arenamu untuk memberikan 400 poin kerusakan pada Poin Nyawa lawan.
+148|Sekali per giliran, selama Fase Utamamu, jika kamu mengendalikan monster ini di arena, kamu bisa memasangkannya pada "Burning Beast" milikmu sebagai Kartu Sihir Perlengkapan, ATAU melepaskan perlengkapan Union dan Memanggil Khusus kartu ini dalam Posisi Serang terbuka. Selama dipasangkan pada monster oleh efek kartu ini, setiap kali monster yang dipasangi memberikan Kerusakan Tempur pada lawan, hancurkan 1 Kartu Sihir atau Jebakan tertutup di arena. (1 monster hanya bisa dipasangi 1 Monster Union pada satu waktu. Jika monster yang dipasangi dihancurkan akibat pertempuran, hancurkan kartu ini sebagai gantinya.)
+149|Selama kamu mengendalikan monster yang dipasangi kartu ini, lawan tidak bisa memakai efek Sihir, Jebakan, atau Monster Efek yang menargetkan 1 monster, kecuali monster yang dipasangi.
+150|Tambahkan 1 kartu "Gather Your Mind" dari Dek ke tanganmu. Dekmu lalu dikocok. Kamu hanya bisa memakai 1 "Gather Your Mind" per giliran.
+151|"X-Head Cannon" + "Z-Metal Tank"\nPertama kali harus Dipanggil Khusus (dari Dek Fusimu) dengan menyingkirkan kartu-kartu di atas yang kamu kendalikan. (Kamu tidak memakai "Polymerization".) Tidak bisa Dipanggil Khusus dari Kuburan. Kamu bisa membuang 1 kartu, lalu targetkan 1 Kartu Sihir/Jebakan tertutup yang dikendalikan lawan; hancurkan target itu.
+152|Sekali per giliran, selama setiap Fase Siagamu, kamu bisa membayar 100 Poin Nyawa untuk melihat 1 kartu di atas Dek lawan dan mengembalikannya ke posisi semula. Lawan tidak bisa melihat kartu itu.
+153|Saat kartu ini Dipanggil Normal: Kamu bisa Memanggil Khusus 1 "Zombie Tiger" dari tanganmu. Jika kartu ini memberikan kerusakan tempur pada lawan lewat serangan langsung: Buang 1 kartu acak dari tangannya.
+154|Ia tampak sangat tidak bisa diandalkan, tapi mungkin punya potensi luar biasa.
+155|Sekali per giliran, selama Fase Utamamu, jika kamu mengendalikan monster ini di arena, kamu bisa memasangkannya pada "Vampiric Orchis" milikmu sebagai Kartu Sihir Perlengkapan, ATAU melepaskan perlengkapan Union dan Memanggil Khusus kartu ini dalam Posisi Serang terbuka. Selama dipasangkan pada monster oleh efek kartu ini, setiap kali monster yang dipasangi menghancurkan 1 monster lawan, Panggil Khusus 1 "Wicked Plant Token" (Tipe Tumbuhan/BUMI/Level 1/ATK 800/DEF 800). (1 monster hanya bisa dipasangi 1 Monster Union pada satu waktu. Jika monster yang dipasangi dihancurkan akibat pertempuran, hancurkan kartu ini sebagai gantinya.)
+156|Ambil 2 Penanda Sihir di sisi arenamu untuk membatalkan aktivasi Kartu Sihir dan menghancurkannya.
+157|Sekali per giliran, kamu bisa memilih: Targetkan 1 "Decayed Commander" yang kamu kendalikan; pasangkan kartu ini pada target itu, ATAU: Lepaskan kartu ini dan Panggil Khusus dalam Posisi Serang. Selama terpasang oleh efek ini, monster yang dipasangi mendapat 500 ATK/DEF. Jika monster yang dipasangi menghancurkan monster lawan dalam pertempuran: Buang 1 kartu acak dari tangannya. (Satu monster hanya bisa dipasangi 1 monster Union pada satu waktu. Jika monster yang dipasangi akan dihancurkan dalam pertempuran, hancurkan kartu ini sebagai gantinya.)
+158|Turunkan monster yang dipasangi kartu ini sebanyak 2 Level.
+159|Saat kamu Memanggil Normal monster, jika lawan mengendalikan lebih banyak monster darimu: Hancurkan monster lawan hingga lawan mengendalikan jumlah monster yang sama denganmu (lawan memilih monster mana yang dihancurkan).
+160|Kamu hanya bisa mengaktifkan kartu ini saat "Pot of Greed" diaktifkan. Batalkan efek "Pot of Greed" itu dan ambil 1 kartu dari Dekmu.
+161|Selama Fase Tempur, kamu bisa memakai efek ini pada 1 monster yang telah menyerang giliran ini dan dipasangi Monster Union. Ubah Monster Union itu kembali menjadi monster dalam Posisi Serang atau Bertahan terbuka. Selain itu, monster yang tadinya dipasangi Monster Union itu bisa menyerang lagi giliran ini.
+162|Buang 1 kartu, lalu targetkan 1 monster terbuka di arena; singkirkan target itu.
+163|Aktifkan 1 dari efek ini;\n● Dapatkan 1200 LP.\n● Berikan 800 kerusakan pada lawan.
+164|Hancurkan semua Kartu Perlengkapan di arena.
+165|Aktifkan kartu ini dengan menargetkan 1 monster di setiap sisi arena; singkirkan target-target itu. Saat kartu ini dihancurkan dan dikirim ke Kuburan: Kembalikan monster-monster yang disingkirkan itu ke arena dalam posisi tempur yang sama seperti sebelumnya.
+166|Saat monster lawan yang Dipanggil Tumbal menyatakan serangan: Hancurkan sebanyak mungkin monster Posisi Serang terbuka yang ia kendalikan, dan jika berhasil, berikan 1000 kerusakan pada lawan.
+167|Tidak bisa Dipanggil kecuali kamu mengendalikan "Twin Swords of Flashing Light - Tryce" terbuka. Saat kartu ini dihancurkan dan dikirim ke Kuburan: Panggil Khusus dari Kuburan monster yang dipakai untuk Pemanggilan Tumbalnya.
+168|Kamu hanya bisa mengaktifkan kartu ini saat Poin Nyawamu setidaknya 2000 lebih rendah dari lawan. Lewati Fase Tempur lawan berikutnya.
+169|Kedua pemain menunjukkan tangan mereka, masing-masing memilih 1 kartu dari tangan lawannya, lalu kamu membuang kartu-kartu yang dipilih dari tangan kedua pemain, lalu kedua pemain mengambil 1 kartu.
+170|Kartu ini bisa dipakai untuk Memanggil Ritual Monster Ritual KEGELAPAN apa pun. Kamu juga harus Menumbalkan monster dari tangan atau arenamu yang total Level-nya tepat sama dengan Level Monster Ritual yang kamu Panggil Ritual.
+171|Kirim 1 kartu dari tanganmu ke Kuburan; pasangkan kartu ini pada monster. Monster itu kehilangan 500 ATK, tapi bisa melakukan serangan kedua selama setiap Fase Tempur.
+172|Tidak bisa Dipanggil Khusus. Jika kartu ini Dipanggil Normal atau dibalik menjadi terbuka: Targetkan 1 monster terbuka di arena; ubah target itu ke Posisi Bertahan tertutup. Sekali per giliran, selama Fase Akhir, jika kartu ini Dipanggil Normal atau dibalik menjadi terbuka giliran ini: Kembalikan ke tangan.
+173|Bayar 500 Poin Nyawa, lalu targetkan 1 monster "Archfiend" di Kuburanmu; Panggil Khusus target itu. Monster itu tidak bisa Ditumbalkan. Hancurkan monster itu selama Fase Akhir giliran ini.
+174|Lawan memilih 1 Kartu Sihir Perlengkapan dari Deknya dan mengirimnya ke Kuburan.
+175|Tambahkan 2 monster CAHAYA dari Kuburanmu ke Dekmu dan kocok Dek itu.
+176|Kartu ini hanya bisa Dipanggil Ritual dengan Kartu Sihir Ritual, "Incandescent Ordeal". Kamu juga harus Menumbalkan monster yang total Level-nya 7 atau lebih dari arena atau tanganmu. Setiap kali kamu atau lawan mengaktifkan 1 Kartu Sihir, letakkan 1 Penanda Sihir pada kartu ini. Ambil 3 Penanda Sihir dari kartu ini untuk menghancurkan semua monster di arena kecuali kartu ini.
+177|Hancurkan semua monster yang dipasangi Kartu Perlengkapan.
+178|Sekali per giliran, selama Fase Utamamu, kamu bisa membayar 800 Poin Nyawa. Jika kamu melakukannya, hingga Fase Akhir, Kartu Sihir dan Jebakan tidak bisa diaktifkan.
+179|Goblin malang yang terisap ke dimensi lain. Meski begitu, ia berusaha sebaik mungkin dengan takdir barunya.
+180|Kartu ini dipakai untuk Memanggil Ritual "Legendary Flame Lord". Kamu juga harus Menumbalkan monster yang total Level-nya 7 atau lebih dari arena atau tanganmu.
+181|Tumbalkan 1 monster Archfiend di sisi arenamu. Selama giliran ini, 1 "Terrorking Archfiend" di sisi arenamu bisa menyerang langsung Poin Nyawa lawan.
+182|Pengendali kartu ini membayar 900 Poin Nyawa selama setiap Fase Siaganya (ini tidak opsional). Saat kartu ini ditargetkan oleh efek kartu yang dikendalikan lawan, ketika efek itu diselesaikan, lempar dadu bersisi enam. Jika hasilnya 3, batalkan efek itu dan hancurkan kartu lawan. Kerusakan Tempur yang diberikan kartu ini pada lawan dikurangi separuh.
+183|Saat kartu ini dikirim dari tangan atau Dekmu ke Kuburanmu oleh efek kartu lawan: Panggil Khusus kartu ini.
+184|Bayar 2000 Poin Nyawa. Setelah 20 giliran berlalu (giliran saat kamu mengaktifkan kartu ini dihitung sebagai giliran ke-1), kamu memenangkan Duel.
+185|Satu kali, selama sisa giliran ini, jika ada pemain yang melempar dadu, kamu bisa membuat pemain itu melempar ulang. (Kamu hanya bisa mendapat efek ini sekali per giliran.)
+186|ATK kartu ini menjadi dua kali ATK asli 1 monster yang kamu Tumbalkan untuk Pemanggilan Tumbal kartu ini.
+187|Buang 2 kartu dari tanganmu. Batalkan aktivasi Kartu Sihir dan hancurkan kartu itu. Selain itu, lihat tangan dan Dek lawan, dan jika kamu menemukan Kartu Sihir dengan nama yang sama dengan Kartu Sihir yang dihancurkan, kirim semuanya ke Kuburan.
+188|Selama kartu ini tetap terbuka di sisi arenamu, tidak ada pemain yang bisa mengaktifkan efek dengan membuang kartu dari tangannya.
+189|Cyborg dengan daya pertahanan tinggi. Awalnya ia diciptakan sebagai mesin rugbi.
+190|BALIK: Tambahkan 1 kartu "Guardian" dari Dek ke tanganmu, kecuali "Celtic Guardian", "Winged Dragon, Guardian of the Fortress #1", "Winged Dragon, Guardian of the Fortress #2", "Guardian of the Labyrinth", atau "The Reliable Guardian".
+191|Selama kartu ini tetap terbuka di arena, kendali kartu ini tidak bisa berpindah.
+192|Pengendali kartu ini membayar 500 Poin Nyawa selama setiap Fase Siaganya (ini tidak opsional). Saat kartu ini ditargetkan oleh efek kartu yang dikendalikan lawan, ketika efek itu diselesaikan, lempar dadu bersisi enam. Jika hasilnya 3, batalkan efek itu dan hancurkan kartu lawan. Selama kartu ini tetap di arena, lawan tidak bisa menyerang Kartu Monster Archfiend mana pun di sisi arenamu kecuali "Vilepawn Archfiend".
+193|Tidak bisa Dipanggil kecuali kamu mengendalikan "Shooting Star Bow - Ceal" terbuka. Kamu bisa mengirim 1 Kartu Sihir Perlengkapan yang kamu kendalikan dan dipasangkan pada kartu ini ke Kuburan untuk menargetkan 1 monster yang dikendalikan lawan; hancurkan target itu.
+194|Saat kartu Posisi Bertahan ini diserang dan DEF kartu ini lebih tinggi dari ATK monster penyerang, hancurkan monster penyerang di akhir Langkah Kerusakan.
+195|Pasangkan hanya pada monster Tipe Peri. Monster itu mendapat 500 ATK. Jika ia memberikan kerusakan tempur pada lawan: Dapatkan LP sebesar kerusakan yang diberikan.
+196|Monster yang dipasangi kehilangan 1000 ATK, tapi bisa menyerang lawan secara langsung.
+197|BALIK: Tambahkan 1 Sihir Perlengkapan dari Dek ke tanganmu.
+198|Saat kamu Memanggil Tumbal monster dengan 2 Tumbal atau lebih: Ambil 2 kartu.
+199|Saat monster Dipanggil Tumbal dengan Menumbalkan kartu ini: Pemilik kartu ini mendapat 2000 Poin Nyawa.

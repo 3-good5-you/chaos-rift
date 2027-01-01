@@ -1,0 +1,180 @@
+// Jesse Anderson
+# jesse 1 | North Academy Guest | Crystal Beast Topaz Tiger | Jesse's first friendly duel: two or three Crystal Beasts and borrowed cards.
+3 Crystal Beast Topaz Tiger; 2 Crystal Beast Amber Mammoth; 2 Crystal Beast Cobalt Eagle; 3 Silver Fang; 3 Mystic Horseman; 3 Blue-Winged Crown; 3 Mystical Elf; 2 Leogun; 2 Garvas; 2 Tiger Axe; 1 Forest
+# jesse 2 | Pegasus's Gift | Crystal Beast Sapphire Pegasus | Seven cards carved for one duelist only.
+2 Crystal Beast Sapphire Pegasus; 2 Crystal Beast Topaz Tiger; 2 Crystal Beast Amber Mammoth; 2 Crystal Beast Cobalt Eagle; 2 Crystal Beast Amethyst Cat; 2 Crystal Beast Emerald Tortoise; 1 Crystal Beast Ruby Carbuncle; 3 Mystical Elf; 3 Battle Ox; 3 Harpie's Brother; 1 Crystal Blessing; 2 Beast Fangs; 1 Crystal Release
+# jesse 3 | Enraged Battle Ox | Enraged Battle Ox | A stampede that tramples right through Defense Position
+3 Enraged Battle Ox; 3 Battle Ox; 2 Rampaging Rhynos; 3 Pitch-Black Warwolf; 2 Lady Panther; 3 Gene-Warped Warwolf; 1 Garnecia Elefantis; 2 Beast Fangs; 1 Mystical Moon; 1 Fairy Meteor Crush; 2 Wolf Axwielder; 1 Gaia Power; 1 Burden of the Mighty
+# jesse 3 | The Big March of Animals | The Big March of Animals | A crowd of small animals, then one Spell makes them all big
+3 The Big March of Animals; 3 Nimble Momonga; 3 Des Wombat; 2 Sea Koala; 2 Des Koala; 1 Gyaku-Gire Panda; 2 Wild Nature's Release; 2 Giant Rat; 1 Forest; 1 Scapegoat; 2 Beast Soul Swap; 2 Berserk Gorilla; 2 Enraged Battle Ox
+C 41
+# jesse 4 | Crystal Abundance | Crystal Abundance | Crystals pile up behind him until the whole field shatters
+3 Crystal Beast Sapphire Pegasus; 3 Crystal Beast Topaz Tiger; 2 Crystal Beast Amber Mammoth; 2 Crystal Beast Cobalt Eagle; 2 Crystal Beast Ruby Carbuncle; 2 Crystal Beast Emerald Tortoise; 1 Crystal Beast Amethyst Cat; 1 Crystal Abundance; 1 Crystal Promise; 1 Crystal Raigeki; 1 Rare Value; 1 Ancient City - Rainbow Ruins; 1 Crystal Beacon; 2 Berserk Gorilla; 2 Giant Rat; 1 Sangan
+# jesse 5 | Rainbow Dragon | Rainbow Dragon | Seven crystals in place, and the dragon wakes.
+2 Rainbow Dragon; 3 Crystal Beast Sapphire Pegasus; 2 Crystal Beast Topaz Tiger; 2 Crystal Beast Amber Mammoth; 1 Crystal Beast Cobalt Eagle; 1 Crystal Beast Amethyst Cat; 1 Crystal Beast Emerald Tortoise; 1 Crystal Beast Ruby Carbuncle; 2 Rainbow Path; 1 Rainbow Gravity; 2 Ancient City - Rainbow Ruins; 1 Rare Value; 1 Rainbow Veil; 1 Crystal Beacon; 1 Crystal Promise; 1 Foolish Burial
+# jesse 5 | Phantom Beast Cross-Wing | Phantom Beast Cross-Wing | Fallen beasts lend their strength from the Graveyard
+3 Phantom Beast Cross-Wing; 3 Phantom Beast Wild-Horn; 2 Phantom Beast Thunder-Pegasus; 2 Phantom Beast Rock-Lizard; 1 Foolish Burial; 1 Card Destruction; 2 Giant Rat; 1 Card Trooper; 2 Voltic Kong; 2 Creature Swap; 1 Gazelle the King of Mythical Beasts; 2 Magical Merchant; 1 Burial from a Different Dimension
+# jesse 6 | Possessed Jesse | Advanced Crystal Beast Sapphire Pegasus | Yubel's Jesse: the same beasts with the light gone out of them.
+2 Advanced Crystal Beast Sapphire Pegasus; 2 Advanced Crystal Beast Topaz Tiger; 2 Advanced Crystal Beast Amber Mammoth; 1 Advanced Crystal Beast Cobalt Eagle; 1 Advanced Crystal Beast Amethyst Cat; 1 Advanced Crystal Beast Emerald Tortoise; 1 Advanced Crystal Beast Ruby Carbuncle; 3 Advanced Dark; 1 Terraforming; 2 Archfiend Soldier; 2 Mystic Tomato; 1 Sangan; 2 Doomcaliber Knight
+# jesse 6 | Behemoth the King of All Animals | Behemoth the King of All Animals | The king arrives and calls the fallen back to his side
+2 Behemoth the King of All Animals; 3 Berserk Gorilla; 1 Big-Tusked Mammoth; 2 Giant Rat; 2 Soul Exchange; 2 Voltic Kong; 1 Mausoleum of the Emperor; 2 Dark Zebra; 1 Twinheaded Beast; 2 Sea Koala; 1 Nimble Momonga; 1 Brain Control; 1 Wild Nature's Release; 1 Gaia Power; 2 Des Kangaroo
+# jesse 7 | Green Baboon, Defender of the Forest | Green Baboon, Defender of the Forest | Hurt one animal and the whole forest answers
+3 Green Baboon, Defender of the Forest; 1 Rescue Cat; 3 Nimble Momonga; 1 Ryko, Lightsworn Hunter; 3 Berserk Gorilla; 2 Giant Rat; 2 Creature Swap; 1 Foolish Burial; 1 Wild Nature's Release; 2 Enraged Battle Ox; 1 Card Trooper; 1 Behemoth the King of All Animals; 1 Brain Control; 1 Pitch-Black Warwolf
+# jesse 7 | Prodigy of the North | Berserk Gorilla | The duelist Jaden calls his only equal.
+2 Crystal Beast Amber Mammoth; 1 Enraged Battle Ox; 3 Crystal Beast Sapphire Pegasus; 2 Crystal Beast Topaz Tiger; 3 Berserk Gorilla; 2 Cyber Dragon; 1 Exiled Force; 2 Giant Rat; 1 Card Trooper; 1 Sangan; 2 Rare Value; 1 Honest; 1 Breaker the Magical Warrior; 1 D.D. Assailant
+C 40
+C 43
+
+// Sartorius
+# sartorius 1 | Fortune Teller | Arcana Force I - The Magician | A table, a cloth, and the first few cards of the deck.
+2 Arcana Force I - The Magician; 2 Arcana Force III - The Empress; 3 Dunames Dark Witch; 3 Shining Abyss; 2 Doma The Angel of Silence; 3 Mystical Elf; 3 Dark Witch; 3 Petit Angel; 3 Shining Friendship; 1 Gyakutenno Megami; 1 Cup of Ace
+# sartorius 2 | Fairy Box | Fairy Box | Every attack is a coin toss, and he already knows how it lands
+2 Fairy Box; 3 Goddess of Whim; 2 Sand Gambler; 1 Gambler of Legend; 2 Cup of Ace; 1 Second Coin Toss; 3 Dunames Dark Witch; 2 Abare Ushioni; 2 Dream Clown; 2 Mystical Elf; 2 Hysteric Fairy; 2 Gamble; 1 Luminous Spark
+# sartorius 2 | The Fool's Journey | Arcana Force 0 - The Fool | The Fool cannot fall in battle, and does not know why.
+3 Arcana Force 0 - The Fool; 2 Arcana Force VI - The Lovers; 2 Arcana Force III - The Empress; 2 Arcana Force I - The Magician; 3 Shining Angel; 3 Dunames Dark Witch; 2 Dancing Fairy; 1 Dark Witch; 2 Skelengel; 2 Cup of Ace; 2 Horn of Light; 1 Marshmallon
+# sartorius 4 | The Lovers | Arcana Force VI - The Lovers | The Lovers count as two Tributes for a larger fate.
+3 Arcana Force VI - The Lovers; 2 Arcana Force XVIII - The Moon; 1 Arcana Force XXI - The World; 2 Arcana Force XIV - Temperance; 2 Arcana Force VII - The Chariot; 1 Arcana Force 0 - The Fool; 2 Shining Angel; 3 Zolga; 1 Light Barrier; 1 Reversal of Fate; 2 Hysteric Fairy; 1 Cup of Ace; 1 Sangan; 1 Marshmallon
+# sartorius 3 | The Hangman | Arcana Force XII - The Hangman | Either side of the field may pay; the card decides.
+2 Arcana Force XII - The Hangman; 2 Arcana Force XV - The Fiend; 2 Arcana Force VI - The Lovers; 3 Arcana Force VII - The Chariot; 1 Arcana Force IV - The Emperor; 2 Light Barrier; 2 Shining Angel; 2 Zolga; 1 Airknight Parshath; 2 Harvest Angel of Wisdom; 1 Tour of Doom; 1 Terraforming; 1 Sangan; 1 Marshmallon
+# sartorius 5 | Clear World | Clear World | Your monster's Attribute becomes your punishment
+2 Clear World; 1 Clear Wall; 3 Clear Phantom; 3 Clear Rage Golem; 2 Clear Cube; 2 Clear Vicious Knight; 1 Clear Vice Dragon; 1 Terraforming; 1 Field Barrier; 1 Solemn Wishes; 2 Creature Swap; 1 Rainbow Life; 1 Soul Exchange; 1 Mystic Tomato
+# sartorius 5 | White Robes | Zeradias, Herald of Heaven | His followers' cards, given up gladly.
+2 Zeradias, Herald of Heaven; 2 Harvest Angel of Wisdom; 2 Nova Summoner; 2 Shining Angel; 1 Airknight Parshath; 2 Arcana Force VII - The Chariot; 1 Arcana Force XIV - Temperance; 1 Arcana Force XXI - The World; 1 Marshmallon; 1 Honest; 1 Sangan; 2 Bountiful Artemis; 1 Light Barrier; 1 Card Trooper
+# sartorius 6 | Archlord Zerato | Archlord Zerato | Heaven's warrior: one light discarded, your whole field gone
+2 Archlord Zerato; 3 Warrior of Zera; 2 The Sanctuary in the Sky; 1 Terraforming; 1 Field Barrier; 2 Zeradias, Herald of Heaven; 2 Shining Angel; 1 Honest; 2 Thunder Dragon; 1 Neo-Parshath, the Sky Paladin; 1 Airknight Parshath; 1 Soul Exchange; 1 Trade-In; 2 Nova Summoner
+# sartorius 6 | Arcana Force EX - The Light Ruler | Arcana Force EX - The Light Ruler | Three souls pay for the last card of the tarot
+2 Arcana Force EX - The Light Ruler; 1 Arcana Force EX - The Dark Ruler; 1 Scapegoat; 2 Dandylion; 1 Treeborn Frog; 3 Nova Summoner; 2 Fires of Doomsday; 2 Fiend's Sanctuary; 2 Shining Angel; 2 Marshmallon; 1 Second Coin Toss; 2 Mystical Shine Ball; 1 Card Trooper; 1 Foolish Burial; 1 Creature Swap
+# sartorius 7 | Judgment Dragon | Judgment Dragon | The Society's Lightsworn army burns its own Deck to judge you
+2 Judgment Dragon; 2 Lumina, Lightsworn Summoner; 2 Lyla, Lightsworn Sorceress; 3 Wulf, Lightsworn Beast; 2 Jain, Lightsworn Paladin; 2 Garoth, Lightsworn Warrior; 2 Ehren, Lightsworn Monk; 1 Celestia, Lightsworn Angel; 1 Ryko, Lightsworn Hunter; 2 Solar Recharge; 1 Realm of Light; 1 Honest; 1 Foolish Burial; 1 Gragonith, Lightsworn Dragon; 1 Necro Gardna; 1 Aurkus, Lightsworn Druid
+# sartorius 7 | Arcana Force XXI - The World | Arcana Force XXI - The World | Two monsters pay, and time stops for you
+1 Light Barrier; 2 Arcana Force XXI - The World; 2 Trade-In; 3 Nova Summoner; 3 Shining Angel; 1 Treeborn Frog; 1 Dandylion; 1 Valhalla, Hall of the Fallen; 1 Light Barrier; 2 Soul Exchange; 1 Arcana Force XVIII - The Moon; 1 Guardian Angel Joan; 1 Marshmallon; 1 Card Trooper; 1 Cup of Ace; 1 Scapegoat; 1 Threatening Roar; 1 Spirit Reaper
+
+// Axel Brodie
+# axel 1 | Survival Training | Charcoal Inpachi | West Academy's outdoor course: matches, coal and patience.
+2 Charcoal Inpachi; 1 Blazing Inpachi; 2 Darkfire Soldier #1; 3 People Running About; 3 Fireyarou; 3 Fire Kraken; 2 Flame Champion; 2 Volcanic Rat; 2 Mr. Volcano; 2 Flame Cerebrus; 2 Tenkabito Shien; 1 Molten Destruction; 1 Salamandra
+# axel 2 | Volcanic Rounds | Volcanic Hammerer | Light ammunition: shells, rats and a hammer.
+3 Volcanic Slicer; 1 Volcanic Shell; 2 Volcanic Rat; 1 Volcanic Hammerer; 3 Darkfire Soldier #1; 3 Molten Zombie; 2 UFO Turtle; 2 Blazing Inpachi; 2 Flame Ruler; 2 Fire Princess; 2 Wild Fire; 1 Blaze Accelerator; 1 Solar Flare Dragon
+# axel 2 | Slow Burn | Solar Flare Dragon | Two Solar Flares protect each other and keep counting.
+3 Solar Flare Dragon; 2 Fire Princess; 2 UFO Turtle; 2 Lady Assailant of Flames; 3 Spirit of Flames; 2 Volcanic Slicer; 2 Tenkabito Shien; 3 Darkfire Soldier #2; 2 Raging Flame Sprite; 1 Backfire; 1 Volcanic Shell; 1 Gravity Bind; 1 Ookazi
+# axel 3 | Accelerator | Volcanic Shell | Load the Blaze Accelerator; every shell is a removed monster.
+3 Blaze Accelerator; 1 Volcanic Shell; 2 Volcanic Rocket; 2 Volcanic Slicer; 2 Volcanic Counter; 1 Volcanic Scattershot; 2 UFO Turtle; 3 Royal Firestorm Guards; 1 Volcanic Hammerer; 1 Wild Fire; 2 Solar Flare Dragon; 1 Volcanic Recharge; 1 Sangan
+# axel 3 | Royal Firestorm Guards | Royal Firestorm Guards | The guards put four soldiers back and draw two more
+3 Royal Firestorm Guards; 2 Flame Ruler; 2 Darkfire Soldier #1; 2 Flame Spirit Ignis; 2 Burning Beast; 2 Freezing Beast; 2 Burning Algae; 1 Molten Destruction; 1 Pot of Avarice; 1 Infernal Flame Emperor; 1 Fire Recovery; 2 UFO Turtle; 2 Magical Merchant; 1 Volcanic Eruption
+# axel 4 | Raging Flame Sprite | Raging Flame Sprite | A small flame slips past the guards and grows with every hit
+3 Raging Flame Sprite; 2 Spirit of Flames; 1 Mage Power; 2 Fairy Meteor Crush; 2 UFO Turtle; 1 Molten Destruction; 2 Burning Spear; 2 Drillago; 1 Horn of the Unicorn; 2 Blazing Inpachi; 2 Darkfire Soldier #1; 2 Volcanic Rocket; 1 Molten Zombie; 1 Big Bang Shot; 1 Ultimate Baseball Kid
+# axel 5 | Infernal Flame Emperor | Infernal Flame Emperor | The Emperor burns old fire to blow away your backrow
+2 Infernal Flame Emperor; 2 Flame Ruler; 2 Inferno; 2 Raigeki Break; 1 Card Destruction; 2 Little Chimera; 3 UFO Turtle; 1 Charcoal Inpachi; 1 Pot of Avarice; 1 Dust Tornado; 1 Royal Firestorm Guards; 1 Soul Exchange; 1 Fire Darts; 2 Solar Flare Dragon; 2 Volcanic Rocket; 1 Thestalos the Firestorm Monarch
+# axel 5 | Gaia Soul the Combustible Collective | Gaia Soul the Combustible Collective | Throw two flames on the fire and it hits for 4000
+3 Gaia Soul the Combustible Collective; 3 UFO Turtle; 2 Flame Ruler; 2 Burning Algae; 1 Molten Destruction; 1 Fox Fire; 2 Inferno Tempest; 1 Raigeki Break; 2 Dandylion; 1 Treeborn Frog; 1 Volcanic Shell; 1 Foolish Burial; 1 Enemy Controller; 2 Volcanic Rocket; 2 Blazing Inpachi; 1 Thestalos the Firestorm Monarch
+# axel 6 | Spiritual Fire Art - Kurenai | Spiritual Fire Art - Kurenai | His own monster becomes the shell he fires at you
+3 Spiritual Fire Art - Kurenai; 2 Blazing Hiita; 1 Hiita the Fire Charmer; 1 Familiar-Possessed - Hiita; 2 Gaia Soul the Combustible Collective; 2 Thestalos the Firestorm Monarch; 3 UFO Turtle; 1 Infernal Flame Emperor; 1 Lava Golem; 1 Ectoplasmer; 1 Mausoleum of the Emperor; 2 Volcanic Rocket; 2 Solar Flare Dragon
+# axel 7 | Blaze of Glory | Tri-Blaze Accelerator | Doomfire arrives, and the duel ends with it.
+1 Volcanic Doomfire; 1 Tri-Blaze Accelerator; 2 Blaze Accelerator; 3 Volcanic Rocket; 1 Volcanic Shell; 1 Volcanic Scattershot; 2 Cyber Dragon; 1 Card Trooper; 1 Sangan; 2 Volcanic Slicer; 1 Thestalos the Firestorm Monarch; 1 Snipe Hunter
+
+// Jim Crocodile Cook
+# jim 1 | Outback Dig | Shell Knight | Shirley found these bones; Jim gave them names.
+3 Destroyer Golem; 3 Giant Soldier of Stone; 3 Stone Ogre Grotto; 3 Sand Stone; 3 The Judgement Hand; 2 Millennium Golem; 2 Minomushi Warrior; 2 Trakadon; 1 Wasteland; 1 Boulder Tortoise; 1 Fossil Fusion; 2 Shell Knight; 1 Flint Cragger
+C 41
+F 1 Fossil Warrior Skull Bone
+# jim 2 | First Fossil | Fossil Warrior Skull Bone | The first good fusion from the dig site.
+2 Fossil Fusion; 2 Weathering Soldier; 2 Shell Knight; 2 Flint Cragger; 3 Destroyer Golem; 3 Giant Soldier of Stone; 2 Celtic Guardian; 2 Axe Raider; 2 Giant Rat; 2 Goggle Golem; 1 Wasteland; 1 Specimen Inspection; 1 The Rock Spirit
+F 2 Fossil Warrior Skull Bone; 1 Fossil Warrior Skull Knight
+# jim 3 | Big Koala | Big Koala | The whole outback turns up, koalas and kangaroos first
+2 Big Koala; 3 Des Kangaroo; 2 Des Koala; 2 Sea Koala; 1 Polymerization; 1 King of the Swamp; 1 The Big March of Animals; 3 Des Wombat; 1 Ayers Rock Sunrise; 2 Giant Rat; 1 Fusion Sage; 1 Gaia Power; 3 Dark Zebra; 1 Fusion Recovery
+F 2 Master of Oz
+# jim 3 | Fossil Dragon | Fossil Dragon Skullgar | Not every bone in Australia belongs to a croc.
+2 Fossil Fusion; 2 Weathering Soldier; 3 Fossil Tusker; 1 Shell Knight; 1 Flint Cragger; 1 Luster Dragon; 2 Hunter Dragon; 2 Blackland Fire Dragon; 2 Giant Rat; 1 Masked Dragon; 1 Miracle Rupture; 2 Destroyer Golem; 1 Sangan; 1 Kaiser Glider
+F 2 Fossil Dragon Skullgar; 1 Fossil Dragon Skullgios
+# jim 4 | Time Stream | Fossil Warrior Skull King | Time runs forward and the knight becomes a king.
+2 Time Stream; 2 Fossil Fusion; 3 Weathering Soldier; 1 Shell Knight; 2 Flint Cragger; 2 Fossil Tusker; 2 Gigantes; 2 Giant Rat; 2 Goblin Attack Force; 1 D.D. Assailant; 1 Miracle Rupture; 1 Specimen Inspection; 1 Sangan
+F 2 Fossil Warrior Skull Knight; 2 Fossil Warrior Skull King; 1 Fossil Warrior Skull Bone
+# jim 4 | Enraged Muka Muka | Enraged Muka Muka | The more cards he holds, the harder it hits
+3 Enraged Muka Muka; 3 Muka Muka; 1 Infinite Cards; 1 Jar of Greed; 1 Upstart Goblin; 1 Legacy of Yata-Garasu; 1 Gaia Power; 2 Giant Rat; 2 Giant Soldier of Stone; 1 Morphing Jar; 2 Gigantes; 2 Fossil Tusker; 2 Berserk Gorilla; 1 Goblin Attack Force; 1 Card Destruction
+# jim 5 | Megarock | Megarock Dragon | Every stone in the Graveyard joins the mountain.
+2 Megarock Dragon; 3 Gigantes; 2 Giant Rat; 2 Fossil Tusker; 2 Guardian Sphinx; 1 Granmarg the Rock Monarch; 1 Goggle Golem; 2 The Rock Spirit; 1 Medusa Worm; 1 Sangan; 1 Card Trooper; 1 Canyon; 1 Exiled Force; 1 Gaia Power; 1 Berserk Gorilla
+# jim 6 | Gaia Plate the Earth Giant | Gaia Plate the Earth Giant | A mountain wakes: anything that fights it is cut in half
+2 Gaia Plate the Earth Giant; 2 Trade-In; 1 Card Trooper; 1 Hand Destruction; 1 Foolish Burial; 1 Card Destruction; 2 Guardian Statue; 2 Dummy Golem; 1 Burial from a Different Dimension; 2 Armor Exe; 2 Goggle Golem; 1 Criosphinx; 1 Magical Merchant; 1 Morphing Jar; 1 Gaia Power; 2 Master Monk; 1 Monk Fighter; 1 Neo-Spacian Grand Mole
+# jim 6 | Barrier Statue of the Drought | Barrier Statue of the Drought | Only the earth may answer a Special Summon here
+3 Barrier Statue of the Drought; 3 Giant Rat; 3 Berserk Gorilla; 1 Royal Oppression; 2 D.D. Assailant; 2 Gaia Power; 1 Exiled Force; 1 My Body as a Shield; 1 Terraforming; 2 Chainsaw Insect; 1 Big Shield Gardna; 1 Dark Bribe; 1 Solemn Wishes; 1 Forced Back; 1 Command Knight; 1 Gigantes
+# jim 7 | Neo-Spacian Grand Mole | Neo-Spacian Grand Mole | It digs in, sends one monster home, and digs back out
+3 Neo-Spacian Grand Mole; 2 D.D. Assailant; 1 D.D. Warrior Lady; 1 Compulsory Evacuation Device; 1 Skill Drain; 2 Giant Orc; 2 Berserk Gorilla; 2 Phoenix Wing Wind Blast; 1 Penguin Soldier; 1 Tsukuyomi; 1 Exiled Force; 1 Kycoo the Ghost Destroyer; 1 Breaker the Magical Warrior; 1 Sangan; 2 Slate Warrior; 1 Book of Moon; 1 Sinister Serpent
+# jim 7 | Friend of the Earth | Gigantes | He asked the planet for a hand, and it gave him this one.
+1 Fossil Fusion; 1 Gigantes; 2 Weathering Soldier; 2 Berserk Gorilla; 2 Gigantes; 2 Giant Rat; 1 Exiled Force; 2 D.D. Assailant; 1 Injection Fairy Lily; 1 Card Trooper; 1 Sangan; 2 Cyber Dragon; 1 Fossil Fusion; 1 Enemy Controller
+F 1 Fossil Warrior Skull Knight; 1 Fossil Machine Skull Wagon; 1 Fossil Warrior Skull Bone
+
+// Adrian Gecko
+# adrian 2 | Weather Balloon | Cloudian - Turbulence | He measures the wind before he plays a card.
+2 Cloudian - Turbulence; 2 Cloudian - Acid Cloud; 3 7 Colored Fish; 3 Fairy of the Fountain; 3 Aqua Madoor; 3 Water Girl; 3 High Tide Gyojin; 2 Akihiron; 3 Mystical Elf; 1 Umiiruka; 2 Amphibian Beast
+# adrian 1 | Overcast | Cloudian - Poison Cloud | Clouds do not fall in battle; they only wait.
+2 Cloudian - Poison Cloud; 2 Cloudian - Altus; 2 Cloudian - Acid Cloud; 2 Cloudian - Turbulence; 2 Cloudian - Cirrostratus; 2 Cloudian - Sheep Cloud; 3 7 Colored Fish; 3 Mermaid Knight; 2 Mother Grizzly; 2 Giant Red Seasnake; 1 Fog Control; 2 Lucky Cloud; 1 Umi
+# adrian 1 | Forbidden Scrap | Exodia the Forbidden One | Five torn cards from a tomb his money opened.
+1 Exodia the Forbidden One; 1 Left Arm of the Forbidden One; 1 Right Arm of the Forbidden One; 1 Left Leg of the Forbidden One; 1 Right Leg of the Forbidden One; 3 Giant Soldier of Stone; 3 Mystical Elf; 3 Big Shield Gardna; 2 Cloudian - Poison Cloud; 2 Cloudian - Altus; 2 Skelengel; 1 Witch of the Black Forest; 1 Sangan; 1 Upstart Goblin; 3 Aqua Madoor; 1 Card Destruction
+# adrian 3 | Rain Storm | Cloudian - Storm Dragon | First the fog, then the rain, then the bill.
+1 Cloudian - Storm Dragon; 2 Rain Storm; 2 Cloudian - Altus; 2 Cloudian - Acid Cloud; 2 Cloudian - Poison Cloud; 2 Cloudian - Eye of the Typhoon; 1 Diamond-Dust Cyclone; 3 Warrior of Atlantis; 2 Mother Grizzly; 2 Space Mambo; 1 Summon Cloud; 1 Sangan; 1 Cloudian - Nimbusman; 1 Umiiruka
+# adrian 4 | Eye of the Typhoon | Cloudian - Eye of the Typhoon | Calm in the middle, ruin at the edges.
+2 Cloudian - Eye of the Typhoon; 2 Cloudian - Nimbusman; 2 Cloudian - Poison Cloud; 2 Cloudian - Altus; 2 Cloudian - Turbulence; 1 Cloudian - Ghost Fog; 2 Summon Cloud; 3 Warrior of Atlantis; 2 Abyss Soldier; 1 Mobius the Frost Monarch; 1 Natural Disaster; 1 Marshmallon; 1 Sangan; 1 Treeborn Frog
+# adrian 4 | Fog King | Fog King | The king comes without a Tribute, and allows none.
+2 Fog King; 1 Cloudian - Nimbusman; 2 Cloudian - Poison Cloud; 2 Cloudian - Altus; 3 Kycoo the Ghost Destroyer; 3 Gemini Elf; 1 Fog Control; 1 Marshmallon; 2 Frontier Wiseman; 2 Gravekeeper's Guard; 1 Sangan; 1 Breaker the Magical Warrior; 1 Dark Magician; 2 Skilled Dark Magician
+C 41
+# adrian 5 | Garuda the Wind Spirit | Garuda the Wind Spirit | Wind, water, fire and rock rise from a single Graveyard
+3 Garuda the Wind Spirit; 3 Aqua Spirit; 2 The Rock Spirit; 2 Silpheed; 2 Fenrir; 2 Gigantes; 1 Soul of Purity and Light; 2 Mother Grizzly; 2 Flying Kamakiri #1; 1 Giant Rat; 2 Magical Merchant; 1 Card Destruction; 1 Burial from a Different Dimension; 1 Return from the Different Dimension
+# adrian 5 | Obliteration | Exodius the Ultimate Forbidden Lord | He gave up someone he loved for the Forbidden Lord.
+2 Exodius the Ultimate Forbidden Lord; 1 Exodia the Forbidden One; 1 Left Arm of the Forbidden One; 1 Right Arm of the Forbidden One; 1 Left Leg of the Forbidden One; 1 Right Leg of the Forbidden One; 3 Gemini Elf; 2 Kycoo the Ghost Destroyer; 1 Breaker the Magical Warrior; 2 Skilled Dark Magician; 2 Apprentice Magician; 1 Old Vindictive Magician; 1 Sangan; 1 Marshmallon; 1 Card Trooper; 1 Magical Dimension; 1 Dark Magician
+C 41
+# adrian 6 | Batteryman Industrial Strength | Batteryman Industrial Strength | A power grid: two cells go out, two of your cards go with them
+2 Batteryman Industrial Strength; 3 Batteryman AA; 3 Batteryman C; 3 Batteryman Micro-Cell; 1 Batteryman Charger; 1 Battery Charger; 2 Short Circuit; 1 Quick Charger; 1 Portable Battery Pack; 1 Inferno Reckless Summon; 1 Limiter Removal; 2 Batteryman D; 1 Foolish Burial; 1 The Calculator; 1 Shining Angel
+# adrian 6 | Zaborg the Thunder Monarch | Zaborg the Thunder Monarch | Lightning strikes the biggest thing on the field
+3 Zaborg the Thunder Monarch; 1 The Creator; 1 The Creator Incarnate; 2 Shining Angel; 2 Thunder Dragon; 1 Treeborn Frog; 2 Soul Exchange; 1 Brain Control; 2 Nova Summoner; 1 Lightning Punisher; 2 Lightning Blade; 1 Luminous Spark; 1 Marshmallon; 1 Thunder Nyan Nyan; 1 Raigeki Break; 1 Enemy Controller
+# adrian 7 | The Dark Creator | The Dark Creator | Five dark souls below, and the Creator wakes them one by one
+2 The Dark Creator; 1 Dark Armed Dragon; 1 Armageddon Knight; 1 Dark Grepher; 2 Trade-In; 1 Allure of Darkness; 2 Mystic Tomato; 1 Card Trooper; 1 Foolish Burial; 1 Vampire Lord; 2 Dark Valkyria; 1 Necro Gardna; 1 Sangan; 1 Card Destruction; 1 Dark Eruption; 2 Hannibal Necromancer; 1 Dark Horus; 1 D.D. Crow; 1 Spirit Reaper
+
+// Professor Viper
+# viper 1 | Boot Camp | Grappler | Basic training for the new West Academy.
+3 Grappler; 3 Armored Lizard; 3 Ancient Lizard Warrior; 3 Gagagigo; 3 Emperor of the Land and Sea; 2 Worm Drake; 3 Yormungarde; 2 Drooling Lizard; 1 Venom Snake; 1 Snake Fang; 2 Celtic Guardian; 1 Wasteland
+# viper 2 | Bio-Bands | Gagagigo | The bands measure effort; the reptiles supply it.
+3 Gagagigo; 2 Giga Gagagigo; 3 Des Feral Imp; 2 Serpentine Princess; 3 Venom Snake; 2 Venom Serpent; 3 Grappler; 2 Armored Lizard; 1 Snake Whistle; 2 Damage = Reptile; 1 Snake Rain; 1 Gale Lizard
+# viper 3 | Damage = Reptile | Damage = Reptile | Wound him, and something larger crawls out
+3 Damage = Reptile; 3 Alien Shocktrooper; 3 Granadora; 2 Alien Hunter; 2 Skreech; 2 Bitelon; 1 Backs to the Wall; 2 Creature Swap; 2 Alien Skull; 2 Alien Infiltrator; 1 Snake Whistle; 1 Numinous Healer; 1 Shield Crush; 1 Umiiruka
+# viper 4 | Alien Mother | Alien Mother | Marked with a cell, your monster rises again on his side
+3 Alien Shocktrooper; 3 Alien Warrior; 2 Alien Telepath; 2 Alien Hunter; 2 Alien Skull; 2 Alien Grey; 1 Alien Mother; 1 Cosmic Horror Gangi'el; 2 Gagagigo; 1 Otherworld - The "A" Zone; 1 "A" Cell Scatter Burst; 1 Brainwashing Beam; 1 Crop Circles; 1 Creature Swap; 1 Sangan; 1 Snake Rain
+# viper 3 | Snake Rain | Vennominon the King of Poisonous Snakes | Four snakes in the grave make the king taller.
+2 Vennominon the King of Poisonous Snakes; 2 Snake Rain; 2 Venom Swamp; 3 Venom Snake; 2 Venom Boa; 2 Venom Serpent; 2 Granadora; 3 Gagagigo; 2 Alien Shocktrooper; 1 Snake Whistle; 1 Damage = Reptile; 1 Sangan; 1 Foolish Burial
+# viper 5 | Gogiga Gagagigo | Gogiga Gagagigo | The soldier who gave up his soul for power
+2 Gogiga Gagagigo; 2 Giga Gagagigo; 3 Gagagigo; 2 Ancient Rules; 2 Trade-In; 2 Birthright; 1 Swing of Memories; 2 Freed the Brave Wanderer; 1 Common Charity; 2 A Legendary Ocean; 1 Justi-Break; 3 Alien Shocktrooper; 1 Marauding Captain; 1 Heart of the Underdog; 1 Order to Charge
+# viper 6 | Colonel's Orders | Alien Shocktrooper | Discipline and nineteen hundred attack points.
+3 Alien Shocktrooper; 3 Granadora; 3 Alien Warrior; 2 Gagagigo; 2 Giga Gagagigo; 1 Snake Whistle; 1 Offering to the Snake Deity; 1 Exiled Force; 1 Goblin Attack Force; 1 Sangan; 1 Card Trooper; 1 Snipe Hunter
+# viper 6 | Evil Dragon Ananta | Evil Dragon Ananta | Every dead reptile adds 600 to the last one
+2 Evil Dragon Ananta; 1 Snake Rain; 1 Foolish Burial; 1 Card Destruction; 1 Hand Destruction; 1 Megamorph; 2 Venom Serpent; 2 Granadora; 1 Alien Grey; 1 Sinister Serpent; 2 Skreech; 2 Gagagigo; 1 Mystic Tomato; 1 Giant Rat; 2 Alien Hunter; 2 Alien Skull; 2 Alien Telepath
+# viper 5 | Ninja Grandmaster Sasuke | Ninja Grandmaster Sasuke | The Colonel's night unit: gone before you can hit back
+2 Ninja Grandmaster Sasuke; 3 Strike Ninja; 2 White Ninja; 2 Lady Ninja Yae; 2 Goe Goe the Gallant Ninja; 1 Armed Ninja; 1 Crimson Ninja; 2 Fuhma Shuriken; 2 Ninjitsu Art of Transformation; 1 Ninjitsu Art of Decoy; 1 Reinforcement of the Army; 1 Smoke Grenade of the Thief; 1 Return from the Different Dimension; 1 Mystic Swordsman LV2; 1 Vengeful Shinobi; 1 Fuh-Rin-Ka-Zan
+# viper 7 | Great Shogun Shien | Great Shogun Shien | Under his command you get one Spell or Trap a turn
+2 Great Shogun Shien; 1 Grandmaster of the Six Samurai; 2 The Six Samurai - Zanji; 2 The Six Samurai - Irou; 1 The Six Samurai - Yaichi; 2 Spirit of the Six Samurai; 1 The Six Samurai - Kamon; 1 Enishi, Shien's Chancellor; 2 Shien's Footsoldier; 1 Shien's Castle of Mist; 1 Reinforcement of the Army; 1 Six Samurai United; 1 Cunning of the Six Samurai; 1 Return of the Six Samurai; 2 Chamberlain of the Six Samurai; 1 The A. Forces; 1 Royal Decree; 1 Swift Samurai Storm!
+# viper 7 | Gladiator Beast Heraklinos | Gladiator Beast Heraklinos | Survival duels, the arena version: fight, tag out, fight again
+2 Gladiator Beast Laquari; 2 Gladiator Beast Darius; 2 Gladiator Beast Bestiari; 1 Gladiator Beast Murmillo; 1 Gladiator Beast Hoplomus; 1 Gladiator Beast Secutor; 1 Gladiator Beast Alexander; 1 Gladiator Beast Spartacus; 1 Gladiator Beast Torax; 1 Gladiator Beast Dimacari; 1 Gladiator Beast Octavius; 2 Gladiator Proving Ground; 1 Colosseum - Cage of the Gladiator Beasts; 1 Gladiator Beast's Respite; 1 Gladiator's Return; 1 Rescue Cat; 1 Gladiator Beast Andal; 1 Test Tiger; 1 Gladiator Beast's Battle Manica; 1 Elemental HERO Prisma
+F 1 Gladiator Beast Heraklinos; 1 Gladiator Beast Gyzarus; 1 Gladiator Beast Gaiodiaz
+
+// Yubel
+# yubel 1 | Childhood Promise | Winged Kuriboh | The cards of a boy and the spirit that watched over him.
+1 Winged Kuriboh; 3 Dark Chimera; 3 Horn Imp; 3 Feral Imp; 3 King of Yamimakai; 2 Dark Witch; 3 The Portrait's Secret; 3 Witty Phantom; 2 Melchid the Four-Face Beast; 2 Grand Tiki Elder; 1 Yami; 1 Mystic Tomato
+# yubel 2 | Haunted Dream | Dream Clown | Every night the same dream, and every night she won.
+2 Dream Clown; 3 Mystic Tomato; 3 Headless Knight; 3 The Earl of Demise; 2 Gil Garth; 1 Opticlops; 2 Witty Phantom; 2 Giant Germ; 2 Wall of Illusion; 2 Samsara Lotus; 2 Invitation to a Dark Sleep; 1 Castle of Dark Illusions; 1 Sangan
+# yubel 3 | Dark Room of Nightmare | Dark Room of Nightmare | Every small hurt is followed by another
+2 Dark Room of Nightmare; 2 Nightmare Wheel; 3 Solar Flare Dragon; 2 Lady Assailant of Flames; 2 Bowganian; 2 Giant Germ; 2 Cannon Soldier; 2 Archfiend Soldier; 2 Gil Garth; 2 Wall of Illusion; 1 Marshmallon; 1 Gravity Bind; 1 Mystic Tomato; 1 Sangan
+C 41
+# yubel 4 | Terror Incarnate | Yubel - Terror Incarnate | The second face, with two mouths and no mercy.
+2 Fires of Doomsday; 3 Samsara Lotus; 1 Yubel; 1 Yubel - Terror Incarnate; 1 Yubel - The Ultimate Nightmare; 2 Doomcaliber Knight; 1 Gil Garth; 1 Treeborn Frog; 3 Mystic Tomato; 3 Archfiend Soldier; 2 Newdoria; 1 Marshmallon; 1 Spirit Reaper; 1 Sangan; 2 Giant Germ; 1 Foolish Burial; 1 Mausoleum of the Emperor
+C 41
+# yubel 5 | Raviel, Lord of Phantasms | Raviel, Lord of Phantasms | Three fiends give themselves up and a phantasm wears their shape
+2 Raviel, Lord of Phantasms; 1 Fiend's Sanctuary; 1 Dark Jeroid; 1 Dark Summoning Beast; 2 Fires of Doomsday; 3 Giant Germ; 1 Fiend's Sanctuary; 2 Opticlops; 2 Mist Archfiend; 1 Second Goblin; 3 Mystic Tomato; 1 Multiply; 1 Kuriboh; 1 Mystic Plasma Zone; 1 Sangan; 2 Archfiend Soldier; 1 Night Assailant
+# yubel 5 | Dimension Wall | Dimension Wall | Strike her and feel it yourself
+2 Dimension Wall; 1 Magic Cylinder; 3 Amazoness Swords Woman; 2 Reflect Bounder; 1 Barrel Behind the Door; 1 Yubel; 2 Mirror Wall; 2 Attack and Receive; 1 Draining Shield; 2 Mystic Tomato; 1 Cross Counter; 1 Final Attack Orders; 2 Dark Elf; 2 Wall of Illusion; 1 Nightmare's Steelcage; 1 Magic-Arm Shield; 1 Marshmallon
+# yubel 6 | Phantom of Chaos | Phantom of Chaos | It becomes whatever lies dead in her Graveyard
+3 Phantom of Chaos; 1 Darkness Destroyer; 1 Belial - Marquis of Darkness; 1 Foolish Burial; 1 Card Trooper; 2 Dark Grepher; 1 Armageddon Knight; 1 Dark Eruption; 1 Allure of Darkness; 1 Trade-In; 1 Hand Destruction; 1 Dark Horus; 1 Vampire Lord; 1 Necro Gardna; 1 Mystic Tomato; 2 Phantom Dragon; 1 Dark Magician of Chaos; 1 Dark Armed Dragon; 1 Caius the Shadow Monarch
+# yubel 6 | Evil HERO Dark Gaia | Evil HERO Dark Gaia | The Supreme King's fusion: one fiend, one rock, all their power
+2 Dark Fusion; 2 Dark Calling; 2 Summoned Skull; 3 Giant Soldier of Stone; 1 Gaia Plate the Earth Giant; 2 Evil HERO Infernal Gainer; 2 Evil HERO Malicious Edge; 1 Giant Rat; 2 Mystic Tomato; 1 Trade-In; 1 Evil HERO Infernal Prodigy; 1 Belial - Marquis of Darkness; 1 Card Destruction; 1 Sangan; 2 Archfiend Soldier; 1 Gigantes
+C 41
+F 2 Evil HERO Dark Gaia; 1 Evil HERO Malicious Fiend
+# yubel 7 | Darklord Zerato | Darklord Zerato | A love that fell from heaven and never stopped falling
+2 Darklord Zerato; 1 Athena; 1 Valhalla, Hall of the Fallen; 2 Darknight Parshath; 2 Dark Valkyria; 1 Darklord Nurse Reficule; 1 Bad Reaction to Simochi; 1 Allure of Darkness; 1 Trade-In; 2 Hecatrice; 1 Dark Eruption; 1 Dark Grepher; 1 Foolish Burial; 1 Phantom of Chaos; 1 Soul Taker; 1 Mystic Tomato; 1 Mystic Plasma Zone; 1 Shining Angel; 1 Marie the Fallen One; 1 Escape from the Dark Dimension
+# yubel 7 | The Wicked Avatar | The Wicked Avatar | Whatever you Summon, the shadow is one step stronger
+1 Stray Lambs; 1 Fiend's Sanctuary; 1 The Wicked Avatar; 1 The Wicked Dreadroot; 1 The Wicked Eraser; 2 Fires of Doomsday; 1 Scapegoat; 1 Mausoleum of the Emperor; 1 Terraforming; 1 Treeborn Frog; 1 Dandylion; 1 Ectoplasmer; 2 Soul Exchange; 1 Brain Control; 3 Caius the Shadow Monarch; 1 Sangan; 2 Mystic Tomato; 1 Spirit Reaper; 1 Giant Germ; 1 Marshmallon; 1 Doomcaliber Knight

@@ -18,14 +18,17 @@ public partial class DuelField
 
     bool Mine(int player) => player == Me || hotseat;
 
+    void EmptyHands()
+    {
+        foreach (var pl in D.Players)
+            foreach (var c in pl.Hand.ToList()) { pl.Hand.Remove(c); c.Loc = Loc.Deck; pl.Deck.Add(c); }
+    }
+
     /// Called by ScenarioPlay once the duel stands at your turn 3: empty both hands, add the card being tested.
     void SandboxStart()
     {
         sandbox = true;
-        foreach (var pl in D.Players)
-        {
-            foreach (var c in pl.Hand.ToList()) { pl.Hand.Remove(c); c.Loc = Loc.Deck; pl.Deck.Add(c); }
-        }
+        EmptyHands();
         var parts = scenario!.Split(':', 2);
         if (parts.Length == 2)
         {

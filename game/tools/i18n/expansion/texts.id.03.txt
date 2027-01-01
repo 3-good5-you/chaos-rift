@@ -1,0 +1,130 @@
+330|Lawan tidak bisa menargetkan monster "Horus the Black Flame Dragon" terbuka dengan Sihir, Jebakan, atau efek kartu.
+331|Sebutkan 1 nama kartu; jika kartu itu ada di tangan lawan, ia harus membuang semua salinannya, jika tidak, kamu membuang 1 kartu acak.
+332|Monster ini mendapat efek berikut selama ada monster dengan Atribut berikut di arena: ● AIR: Kendali kartu ini tidak bisa berpindah. ● BUMI: Batalkan efek Monster Efek yang dihancurkan kartu ini dalam pertempuran.
+333|Setiap kali pemain mengambil kartu karena efek kartu, ia menerima 500 kerusakan selama Fase Akhir untuk setiap kartu yang diambil oleh efek kartu itu.
+334|Setelah perhitungan kerusakan, saat kartu ini dihancurkan dalam pertempuran dengan monster lawan: Singkirkan monster itu, singkirkan juga kartu ini.
+335|Buang 1 kartu, lalu targetkan 1 monster di arena; letakkan target itu di atas Dek.
+336|Gerbong barang khusus untuk Dekoichi. Ia bisa mengangkut apa saja, tapi kebanyakan muatannya tiba dalam keadaan rusak.
+337|Sekali per giliran, kamu bisa menambahkan 1 monster Level 7 atau lebih tinggi dari tanganmu ke Dekmu dan mengocoknya, lalu ambil 1 kartu.
+338|Saat kartu ini berhasil Dipanggil Normal, Kartu Jebakan tidak bisa diaktifkan.
+339|Aktifkan hanya saat kamu mengaktifkan salah satu Kartu Sihir Normalmu. Buang semua kartu di tanganmu ke Kuburan. Efek kartu ini menjadi sama dengan Kartu Sihir Normal itu.
+340|"Dark Blade" + "Pitch-Dark Dragon"\nSetiap kali kartu ini memberikan Kerusakan Tempur pada lawan, kamu bisa memilih hingga 3 Kartu Monster dari Kuburan lawan dan menyingkirkannya.
+341|Kamu bisa Menumbalkan kartu ini; Panggil Khusus 1 "The Creator" dari tanganmu.
+342|Jika kartu ini bertempur dengan monster KEGELAPAN, tingkatkan ATK kartu ini sebesar 500 poin hanya selama Langkah Kerusakan.
+343|Buang 1 kartu dari tanganmu. Hancurkan semua Kartu Jebakan Berkelanjutan yang terbuka.
+344|Selama Fase Akhir, jika kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan giliran ini dan terbuka di awal Langkah Kerusakan: Panggil Khusus kartu ini dari Kuburan. Kartu terbuka ini tidak bisa Ditumbalkan untuk Pemanggilan Tumbal.
+345|Jika kartu ini Dipanggil Khusus oleh efek "Ultimate Insect LV1", selama kartu ini tetap di arena semua monster lawan kehilangan 300 ATK. Selama Fase Siagamu, dengan mengirim kartu terbuka ini ke Kuburan, Panggil Khusus 1 "Ultimate Insect LV5" dari tangan atau Dekmu. (Kamu tidak bisa mengaktifkan efek ini pada giliran kartu ini Dipanggil Normal, Dipanggil Khusus, atau dibalik menjadi terbuka.)
+346|Kartu ini bisa menyerang lawan secara langsung. Jika kartu ini memberikan kerusakan tempur pada lawan lewat serangan langsung: Kartu ini mendapat 1000 ATK.
+347|Bayar 500 Poin Nyawa. Lihat tangan lawan dan semua kartu yang Dipasang di sisi arenanya.
+348|Jika kartu ini Dipanggil Normal: Letakkan 3 penanda padanya. Tidak bisa dihancurkan dalam pertempuran. Di akhir Langkah Kerusakan, jika kartu ini bertempur: Ambil 1 penanda dari kartu ini. Jika tidak bisa, hancurkan kartu ini.
+349|Lihat 3 kartu teratas Dekmu dan kembalikan kartu-kartu itu ke atas Dek dengan urutan apa pun.
+350|Jika monster yang dipasangi menyerang monster Posisi Bertahan tertutup, ia mendapat 1500 ATK hanya selama perhitungan kerusakan.
+351|(Nama kartu ini selalu dianggap sebagai "Harpie Lady".)\nMonster lawan yang bertempur dengan kartu ini tidak bisa menyatakan serangan selama 2 giliran lawan berikutnya.
+352|Aktifkan dengan memilih 2 Kartu Sihir atau Jebakan yang Dipasang di arena. Kartu Sihir atau Jebakan yang dipilih tidak bisa diaktifkan.
+353|Sekali per giliran: Kamu bisa mengubah Atribut kartu ini.
+354|Anak Harpie yang bercita-cita terbang ke sana kemari dengan indah dan memukau, tapi menyerang dengan tajam.
+355|Saat kartu ini dikirim langsung dari tanganmu ke Kuburan, tambahkan kartu ini ke Dek dan kocok Dek itu.
+356|Buang 1 kartu dari tanganmu. Hancurkan semua Kartu Sihir Berkelanjutan yang terbuka.
+357|Jika monster lawan menyerang monster yang kamu kendalikan: Kamu bisa menjadikan serangan itu serangan langsung.
+358|Selama Langkah Kerusakan, ketika monster lawan menyerang monster yang kamu kendalikan: Targetkan 1 monster terbuka lain yang kamu kendalikan; monstermu yang diserang mendapat ATK sebesar ATK target itu hanya selama Langkah Kerusakan.
+359|Hingga akhir giliran ini, ATK semua "Harpie Lady Sisters" yang saat ini ada di arena menjadi 2700, lawan tidak bisa mengaktifkan Kartu Jebakan apa pun, batalkan juga semua efek Jebakan lawan di arena.
+360|Tidak bisa Dipanggil Normal (tapi bisa Dipasang Normal). Di awal Langkah Kerusakan, jika kartu ini menyerang monster Posisi Bertahan tertutup: Hancurkan monster itu, dan jika berhasil, kamu bisa meletakkannya di atas Dek lawan sebagai ganti mengirimnya ke Kuburan.
+361|Jika kartu ini bertempur dengan monster, lempar koin dan tebak gambar atau angka sebelum perhitungan kerusakan. Jika tebakanmu benar, hancurkan monster lawan dengan efek ini.
+362|(Nama kartu ini selalu dianggap sebagai "Harpie Lady".)\nBatalkan efek monster Balik yang dihancurkan kartu ini dalam pertempuran.
+363|Wujud baru Inpachi yang misterius, dirombak dengan teknologi mutakhir Dunia Gelap. Kelincahannya dikorbankan demi zirah yang kuat, yang dianggap lebih penting.
+364|Semua monster Binatang Bersayap mendapat 200 ATK/DEF. Jika "Harpie Lady" atau "Harpie Lady Sisters" Dipanggil Normal atau Khusus: Pemain yang melakukan Pemanggilan menargetkan 1 Sihir/Jebakan di arena; pemain itu menghancurkan target itu.
+365|(Nama kartu ini selalu dianggap sebagai "Harpie Lady".)\nSemua monster ANGIN mendapat 300 ATK.
+366|Prajurit mesin yang dikembangkan sebagai penjaga. Ia terbuat dari logam antikarat.
+367|Sekali per giliran: Kamu bisa membuang 1 monster AIR ke Kuburan untuk menargetkan 1 kartu di arena; kembalikan kartu itu ke tangan.
+368|Saat kartu ini berhasil Dipanggil Tumbal, lawan tidak bisa menyatakan serangan selama gilirannya yang berikutnya.
+369|Tidak bisa menyerang pada giliran saat ia Dipanggil. Jika "Toon World" di arena dihancurkan, hancurkan kartu ini. Selama kamu mengendalikan "Toon World" dan lawan tidak mengendalikan monster Toon, kartu ini bisa menyerang lawan secara langsung. Jika kartu ini memberikan kerusakan tempur pada lawan: Buang 1 kartu acak dari tangan lawan.
+370|Kartu ini bisa dianggap sebagai 2 Tumbal untuk Pemanggilan Tumbal monster API.
+371|Kamu bisa memakai kartu ini sebagai pengganti 1 Monster Material Fusi apa pun, tapi Monster Material Fusi lainnya harus benar. Kamu bisa Menumbalkan Monster Material Fusi di arena, termasuk kartu terbuka ini; Panggil Khusus 1 Monster Fusi BUMI yang sesuai dari Dek Fusimu.
+372|Setiap kali monster Tipe Binatang di arena dihancurkan, kartu ini mendapat 500 ATK.
+373|Kartu ini bisa Dipanggil Normal atau Dipasang dengan 1 Tumbal. Jika begitu, ATK asli kartu ini menjadi 2000. Saat kartu ini Dipanggil Tumbal, kamu bisa mengembalikan monster Tipe Binatang dari Kuburanmu ke tangan pemiliknya sebanyak jumlah monster yang Ditumbalkan.
+374|Buang 1 kartu, lalu targetkan 1 kartu yang dikendalikan lawan; letakkan target itu di atas Dek.
+375|Monster yang dikendalikan lawan tidak bisa menyerang pada giliran saat ia Dipanggil.
+376|Setiap kali monster Tipe Binatang Bersayap di sisi arenamu dihancurkan, kartu ini mendapat 500 ATK.
+377|Buang 1 kartu dari tanganmu. Kartu Jebakan tidak bisa diaktifkan hingga akhir giliran ini.
+378|Tikus berapi yang berkeliling dunia demi menjadi petarung terkuat di dunia tikus. Hati-hati jangan menyentuhnya, atau kamu akan terbakar.
+379|Monster yang bertempur dengan kartu ini diubah ke Posisi Bertahan setelah perhitungan kerusakan.
+380|Jika "Gaia The Fierce Knight", "Swift Gaia the Fierce Knight", atau "Gaia the Dragon Champion" yang kamu kendalikan menyerang monster Posisi Bertahan, berikan kerusakan tembus pada lawan. Jika "Gaia the Dragon Champion" memberikan kerusakan tempur dengan efek ini: Ambil 2 kartu, lalu buang 1 kartu.
+381|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan: Kamu bisa Memanggil Khusus "Hyenas" sebanyak apa pun dari Dekmu.
+382|Saat kartu ini diubah dari Posisi Serang ke Posisi Bertahan terbuka, hancurkan 1 monster di sisi arena lawan.
+383|Mambo Angkasa yang melayang di alam semesta luas. Peninggalan hidup ini ditemukan di reruntuhan peradaban super di Alphard 4.
+384|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan, berikan 1000 kerusakan pada kedua pemain. Saat kartu ini di arena dihancurkan dan dikirim ke Kuburan selain oleh pertempuran, berikan 1000 kerusakan pada lawan.
+385|Tumbalkan 1 monster KEGELAPAN dengan ATK 2000 atau lebih; lihat tangan lawan, semua monster yang ia kendalikan, dan semua kartu yang ia ambil hingga akhir gilirannya yang ke-3 setelah kartu ini diaktifkan, dan hancurkan semua monster di antaranya dengan ATK 1500 atau kurang.
+386|Setiap kali Kartu Sihir diaktifkan, letakkan 1 Penanda Sihir pada kartu ini saat Kartu Sihir itu diselesaikan. Kamu bisa mengambil Penanda Sihir sebanyak apa pun dari kartu ini, lalu targetkan 1 monster terbuka di arena dengan ATK kurang dari atau sama dengan jumlah penanda yang kamu ambil x 700; hancurkan target itu.
+387|Sekali per giliran, selama Fase Siagamu berikutnya setelah kartu ini dihancurkan oleh efek kartu dan dikirim ke Kuburan: Panggil Khusus kartu ini dari Kuburan. Jika berhasil: Hancurkan semua Sihir dan Jebakan di arena.
+388|Setiap kali Kartu Sihir diaktifkan, dapatkan 500 LP segera setelah kartu itu diselesaikan.
+389|Monster terbuka dengan ATK tertinggi di arena tidak terpengaruh oleh efek Kartu Sihir. Saat "Pole Position" disingkirkan dari arena, hancurkan monster terbuka dengan ATK tertinggi di arena.
+390|Dari semua petarung Serangga, dialah teladan Penyerbu Serangga Tak Terhancurkan, yang hanya bisa diikuti kaum elit di antara para elit. Kita tak bisa lagi mengabaikan kehebatan tempurnya yang tiada tanding.
+391|"Barrel Dragon" + "Blowback Dragon"\nSekali per giliran: Kamu bisa melempar koin 3 kali dan menghancurkan sebanyak mungkin monster di arena, tapi tidak lebih dari jumlah gambar yang muncul.
+392|Setiap kali monster Tipe Binatang memberikan Kerusakan Tempur pada lawan, berikan 500 kerusakan pada lawan.
+393|Kamu bisa Menumbalkan kartu ini dan 1 monster lain; Panggil Khusus 1 "Sacred Phoenix of Nephthys" dari tangan atau Dekmu.
+394|Hancurkan kartu ini selama Fase Siagamu yang ke-2 setelah aktivasi. Saat kartu ini diselesaikan, ubah semua monster yang dikendalikan lawan ke Posisi Bertahan tertutup. Monster yang dikendalikan lawan tidak bisa mengubah posisi tempurnya.
+395|Jika semua monster yang dikendalikan lawan dalam Posisi Bertahan, kartu ini bisa menyerang lawan secara langsung.
+396|Saat Monster Fusi dihancurkan oleh efek kartu dan dikirim ke Kuburan: Pemiliknya menargetkan 1 Monster Material Fusi di Kuburannya yang tercantum pada Monster Fusi itu; pemain itu Memanggil Khusus target itu.
+397|Targetkan 1 monster yang kamu kendalikan; hancurkan monster itu, lalu kirim 2 kartu dari atas Dek lawan ke Kuburan.
+398|Buang 1 kartu; hancurkan semua monster terbuka yang dikendalikan lawan.
+399|Sekali per giliran, kamu bisa melempar koin dan menebak hasilnya. Jika tebakanmu benar, berikan 1000 kerusakan pada lawan. Jika tebakanmu salah, kamu menerima 1000 kerusakan.
+400|Berikan 300 kerusakan pada lawan untuk setiap kartunya yang disingkirkan.
+401|Ambil kartu sebanyak jumlah kartu "Good Goblin Housekeeping" di Kuburanmu +1, lalu pilih 1 kartu dari tanganmu dan kembalikan ke dasar Dekmu.
+402|(Kartu ini tidak dianggap sebagai kartu "Valkyrie".)\nMonster ini mendapat efek berikut selama ada monster dengan Atribut berikut di arena:\n● API: Kartu ini mendapat 500 ATK.\n● AIR: Kendali kartu ini tidak bisa berpindah.
+403|Kamu bisa memakai kartu ini sebagai pengganti 1 Monster Material Fusi apa pun, tapi Monster Material Fusi lainnya harus benar. Kamu bisa Menumbalkan Monster Material Fusi di arena, termasuk kartu terbuka ini; Panggil Khusus 1 Monster Fusi CAHAYA yang sesuai dari Dek Fusimu.
+404|BALIK: Pasangkan kartu ini pada monster di sisi arena lawan dan anggap sebagai Kartu Perlengkapan. Ambil kendali monster yang dipasangi. Lawan mendapat 500 Poin Nyawa selama setiap Fase Siaganya.
+405|Jika kartu ini Dipanggil Khusus oleh efek "Ultimate Insect LV3", selama kartu ini tetap di arena semua monster lawan kehilangan 500 ATK. Selama Fase Siagamu, dengan mengirim kartu terbuka ini ke Kuburan, Panggil Khusus 1 "Ultimate Insect LV7" dari tangan atau Dekmu. (Kamu tidak bisa mengaktifkan efek ini pada giliran kartu ini Dipanggil Normal, Dipanggil Khusus, atau dibalik menjadi terbuka.)
+406|Monster ini mendapat efek berikut selama ada monster dengan Atribut berikut di arena: ● BUMI: Batalkan efek Monster Efek yang dihancurkan kartu ini dalam pertempuran. ● ANGIN: Jika kartu ini menghancurkan monster lawan dalam pertempuran, ia bisa menyerang sekali lagi berturut-turut.
+407|Kamu bisa memakai kartu ini sebagai pengganti 1 Monster Material Fusi apa pun, tapi Monster Material Fusi lainnya harus benar. Kamu bisa Menumbalkan Monster Material Fusi di arena, termasuk kartu terbuka ini; Panggil Khusus 1 Monster Fusi KEGELAPAN yang sesuai dari Dek Fusimu.
+408|Kartu ini tidak bisa menyerang pada giliran saat ia Dipanggil. Jika "Toon World" di arena dihancurkan, hancurkan kartu ini. Selama kamu mengendalikan "Toon World" dan lawan tidak mengendalikan Monster Toon, kartu ini bisa menyerang lawan secara langsung. Jika kartu ini menyerang, kartu ini diubah ke Posisi Bertahan di akhir Fase Tempur, dan posisi tempurnya tidak bisa diubah hingga Fase Akhir giliranmu berikutnya.
+409|Kartu ini tidak bisa Dipanggil Normal atau Dipasang. Kartu ini tidak bisa Dipanggil Khusus kecuali dengan Menumbalkan 1 "Levia-Dragon - Daedalus". Kamu bisa mengirim "Umi" yang kamu kendalikan ke Kuburan untuk mengirim semua kartu di tangan kedua pemain dan di arena ke Kuburan, kecuali kartu ini.
+410|Jika kartu ini Dipanggil Khusus oleh efek "Ultimate Insect LV5", selama kartu ini tetap di arena semua monster lawan kehilangan 700 ATK dan DEF.
+411|BALIK: Selama kartu ini terbuka di arena, ambil kendali 1 monster ANGIN yang dikendalikan lawan.
+412|Selama ada monster Posisi Bertahan tertutup di sisi arenamu, tidak ada pemain yang bisa memilih kartu ini sebagai target serangan. Setiap kali monster di sisi arenamu Dipanggil Balik, berikan 300 kerusakan pada lawan.
+413|Pilih 1 monster di tanganmu dan tunjukkan pada lawan, lalu lempar dadu bersisi enam. Jika hasilnya 1, kirim monster yang dipilih ke Kuburan. Jika hasilnya 2-6, Level monster yang dipilih menjadi sama dengan hasil itu hingga akhir giliran ini.
+414|BALIK: Targetkan 1 monster Posisi Bertahan di arena; hancurkan target itu.
+415|Sekali per giliran, kamu bisa membalik kartu ini ke Posisi Bertahan tertutup. Saat kartu ini Dipanggil Balik, kembalikan 1 monster di sisi arena lawan ke tangan pemiliknya.
+416|Kartu ini tidak bisa menyerang pada giliran saat ia Dipanggil. Jika "Toon World" di arena dihancurkan, hancurkan kartu ini. Selama kamu mengendalikan "Toon World" dan lawan tidak mengendalikan Monster Toon, kartu ini bisa menyerang lawan secara langsung. Kamu bisa Menumbalkan 1 monster; berikan 500 kerusakan pada lawan.
+417|Balik kartu teratas Dek lawan menjadi terbuka, lalu lawan mengocok Deknya. Saat lawan mengambil kartu terbuka itu, segera kirim kartu itu ke Kuburan.
+418|Kartu ini hanya bisa Dipanggil Ritual dengan Kartu Sihir Ritual, "Final Ritual of the Ancients". Sekali per giliran, dengan membuang 1 Kartu Sihir dari tanganmu, ambil kendali 1 monster di sisi arena lawan hingga akhir giliran ini.
+419|Aktifkan hanya saat lawan mengaktifkan Kartu Sihir Berkelanjutan. Batalkan aktivasi dan efek kartu itu dan hancurkan.
+420|Kartu ini hanya bisa Dipanggil Ritual dengan Kartu Sihir Ritual, "Doriado's Blessing". Atribut kartu ini juga dianggap sebagai ANGIN, AIR, API, dan BUMI selama kartu ini terbuka di arena.
+421|Aktifkan hanya jika 1-satunya monster di sisi arenamu adalah "Chu-Ske the Mouse Fighter", "Monk Fighter", atau "Master Monk". Monster itu tidak bisa dihancurkan akibat pertempuran, dan tidak terpengaruh oleh efek monster lawan mana pun.
+422|Selama Fase Akhir, jika kartu ini disingkirkan saat terbuka di sisi arenamu giliran ini: Panggil Khusus kartu yang disingkirkan ini. Efek ini hanya bisa aktif sekali per giliran.
+423|Saat Token Dipanggil Khusus: Hancurkan sebanyak mungkin Token di arena, dan jika berhasil, berikan 300 kerusakan pada lawan untuk setiap Token yang dihancurkan.
+424|Sekali per giliran, kamu bisa membalik kartu ini ke Posisi Bertahan tertutup. Saat kartu ini Dipanggil Balik, hancurkan 1 monster di sisi arena lawan.
+425|Buang 1 Kartu Monster dari tanganmu ke Kuburan. Pilih 1 monster di sisi arenamu dengan Level lebih rendah dari monster yang dibuang. Monster yang dipilih bisa menyerang dua kali giliran ini.
+426|Jika semua "Batteryman AA" yang kamu kendalikan dalam Posisi Serang, kartu ini mendapat 1000 ATK untuk masing-masing. Jika semua "Batteryman AA" yang kamu kendalikan dalam Posisi Bertahan, kartu ini mendapat 1000 DEF untuk masing-masing.
+427|Bayar 500 Poin Nyawa. Panggil Khusus 1 monster "Batteryman" dari Kuburanmu.
+428|Aktifkan hanya saat lawan mengaktifkan Kartu Jebakan Berkelanjutan. Batalkan aktivasi dan efek kartu itu dan hancurkan.
+429|Berikan 1000 kerusakan pada pemain yang menghancurkan kartu yang Dipasang ini.
+430|Kartu ini dipakai untuk Memanggil Ritual "Elemental Mistress Doriado". Kamu juga harus Menumbalkan monster yang total Level-nya 3 atau lebih dari arena atau tanganmu.
+431|Pasangkan hanya pada monster di sisi arena lawan. Saat monster yang dipasangi dihancurkan dalam pertempuran dan dikirim ke Kuburan, berikan kerusakan pada lawan sebesar ATK monster yang dipasangi.
+432|Kartu ini dipakai untuk Memanggil Ritual "Reshef the Dark Being". Kamu juga harus Menumbalkan monster yang total Level-nya 8 atau lebih dari arena atau tanganmu.
+433|Aktifkan hanya jika ada setidaknya 1 "Chu-Ske the Mouse Fighter", "Monk Fighter", atau "Master Monk" terbuka di sisi arenamu. Hancurkan monster yang bertempur dengan monster-monster ini di sisi arenamu giliran ini, di akhir setiap Langkah Kerusakan.
+434|Setiap kali kartu ini menghancurkan 1 monster di sisi arena lawan dalam pertempuran dan mengirimnya ke Kuburan, kartu ini mendapat 500 ATK.
+435|Pasangkan hanya pada "Chu-Ske the Mouse Fighter", "Monk Fighter", atau "Master Monk". Saat monster yang dipasangi menghancurkan monster lawan dalam pertempuran dan mengirimnya ke Kuburan, berikan kerusakan pada lawan sebesar DEF monster yang dihancurkan.
+436|Lawan tidak bisa memilih monster Posisi Bertahan tertutup sebagai target serangan.
+437|Kerusakan Tempur pada pengendali kartu ini dari pertempuran yang melibatkan kartu ini menjadi 0.
+438|DEF asli kartu ini sama dengan jumlah monster Tipe Batu milikmu yang disingkirkan × 700.
+439|Sekali per giliran, dengan membayar 300 Poin Nyawa, susun ulang monster Posisi Bertahan tertutup di Zona Monster Utamamu, lalu kembalikan dalam Posisi Bertahan tertutup.
+440|Kartu ini tidak bisa Dipanggil Normal atau Dipasang. Kartu ini tidak bisa Dipanggil Khusus kecuali dengan Menumbalkan 1 "Monk Fighter". Kartu ini bisa menyerang dua kali dalam giliran yang sama.
+441|Saat monster dikembalikan dari arena ke tangan pemiliknya, pemilik monster itu memilih dan mengirim 1 kartu di tangannya ke Kuburan.
+442|Pilih 1 monster di sisi arenamu untuk mengaktifkan kartu ini. Selama kamu memiliki 2 monster atau lebih di sisi arenamu, dan semua monster di sisi arenamu dalam Posisi Bertahan, monster yang dipilih mendapat 700 DEF. Saat monster yang dipilih disingkirkan dari arena, hancurkan kartu ini.
+443|BALIK: Selama kartu ini terbuka di arena, ambil kendali 1 monster BUMI yang dikendalikan lawan.
+444|Hingga Fase Akhir lawan yang kedua, lawan menunjukkan padamu semua kartu yang ia ambil sebelum menambahkannya ke tangannya.
+445|Setiap kerusakan padamu dari efek kartu menjadi 0.
+446|BALIK: Targetkan 1 monster API terbuka yang dikendalikan lawan; ambil kendali target itu selama kartu ini terbuka di arena.
+447|Saat monster lawan menyatakan serangan yang menargetkan Monster Toon Level 4 atau lebih rendah yang terbuka dan kamu kendalikan: Kamu bisa menjadikan serangan itu serangan langsung.
+448|Tumbalkan 1 monster BUMI. Panggil Khusus 1 monster BUMI Level 4 atau lebih rendah dari Kuburanmu, kecuali monster yang Ditumbalkan.
+449|Pilih 1 monster terbuka yang kamu kendalikan untuk mengaktifkan kartu ini. Berikan kendali monster yang dipilih pada lawan hingga Fase Akhir giliran ini.
+450|Selama kamu tidak memiliki kartu di tanganmu, lawan tidak bisa mengaktifkan Kartu Sihir.
+451|Tumbalkan 1 monster ANGIN, lalu targetkan 1 kartu yang dikendalikan lawan; letakkan kartu itu di dasar Dek.
+452|Jika kartu ini menyerang, kartu ini diubah ke Posisi Bertahan di akhir Fase Tempur, dan posisi tempurnya tidak bisa diubah hingga akhir giliranmu berikutnya.
+453|Jika semua "Batteryman C" yang kamu kendalikan dalam Posisi Serang, semua monster Tipe Mesin yang kamu kendalikan mendapat 500 ATK untuk setiap "Batteryman C" yang kamu kendalikan. Jika semua "Batteryman C" yang kamu kendalikan dalam Posisi Bertahan, semua monster Tipe Mesin yang kamu kendalikan mendapat 500 DEF untuk setiap "Batteryman C" yang kamu kendalikan.
+454|Setiap kali lawan menyatakan monster Posisi Bertahan terbuka sebagai target serangan, lempar koin dan tebak hasilnya. Jika tebakanmu benar, ubah monster yang ditargetkan ke Posisi Serang. Jika tebakanmu salah, pengendali kartu ini menerima kerusakan sebesar selisih ATK monster penyerang yang melebihi DEF target serangan.
+455|Sekali per giliran, kamu bisa memasangkan kartu ini pada "Indomitable Fighter Lei Lei" yang kamu kendalikan, ATAU melepaskannya untuk Memanggil Khusus kartu ini dalam Posisi Serang terbuka. Saat dipasangkan pada monster oleh efek kartu ini, kamu bisa mengubah posisi tempur monster itu sekali per giliran. (Satu monster hanya bisa dipasangi 1 Monster Union pada satu waktu. Jika monster yang dipasangi akan dihancurkan dalam pertempuran, hancurkan kartu ini sebagai gantinya.)
+456|Makanan lezat yang termasyhur di kalangan atas Dunia Gelap. Rasanya sensasional.
+457|Sekali per giliran, kamu bisa memasangkan kartu ini pada "Soitsu" yang kamu kendalikan, ATAU melepaskannya untuk Memanggil Khusus kartu ini dalam Posisi Serang terbuka. Saat dipasangkan pada monster oleh efek kartu ini, monster itu mendapat 2500 ATK. (Satu monster hanya bisa dipasangi 1 Monster Union pada satu waktu. Jika monster yang dipasangi akan dihancurkan dalam pertempuran, hancurkan kartu ini sebagai gantinya.)
+458|Saat kartu terbuka ini di arena dikirim ke Kuburan (kecuali jika kartu ini diserang saat tertutup dan dihancurkan dalam pertempuran), kamu bisa mengambil 1 kartu.
+459|Sekali per giliran, kamu bisa membuang 1 Kartu Sihir untuk Memanggil Khusus 1 monstermu yang disingkirkan.

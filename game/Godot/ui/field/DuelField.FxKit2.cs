@@ -167,13 +167,15 @@ void fragment() {
 
     // ---------------------------------------------------------------- lightning between two points
 
-    /// A bolt from a to b (any direction), facing the camera.
-    MeshInstance3D Arc(Vector3 a, Vector3 b, Color c, float width = 1.2f, double life = 0.4)
+    static readonly string SoftBoltFx = BoltFx.Replace("* reach *", "* reach * smoothstep(0.0, 0.12, y) * smoothstep(0.0, 0.1, 1.0 - y) * smoothstep(0.0, 0.25, UV.x) * smoothstep(0.0, 0.25, 1.0 - UV.x) *");
+
+    /// A bolt from a to b (any direction), facing the camera. `soft`: it fades out at its ends and sides (lying across the table its glow was cut straight).
+    MeshInstance3D Arc(Vector3 a, Vector3 b, Color c, float width = 1.2f, double life = 0.4, bool soft = false)
     {
         var d = b - a; var mid = (a + b) / 2;
         var y = -d.Normalized();   // the quad's bottom (UV.y = 1, the pinned end) is b
         var z = (cam.GlobalPosition - mid).Normalized(); var x = y.Cross(z).Normalized(); z = x.Cross(y);
-        return FxQuad(BoltFx, mid, new Vector2(width, d.Length()), life, c, new Basis(x, y, z));
+        return FxQuad(soft ? SoftBoltFx : BoltFx, mid, new Vector2(width, d.Length()), life, c, new Basis(x, y, z));
     }
 
     /// A heavy strike from the sky: three bolts on one line, a white frame, a bending shock ring, a scorch that

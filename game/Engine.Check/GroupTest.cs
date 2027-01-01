@@ -108,12 +108,14 @@ static class GroupTest
         Scripts.Get(db.Named("Pot of Greed"));
         var group = arg == "all" ? null : TestGroups.FromSlug(arg) ?? throw new ArgumentException($"no test group {arg}");
         var only = Environment.GetEnvironmentVariable("CPU_ONLY");
-        var cards = db.ByIdx.Values.Where(d => d.TestGroup.Length > 0 && !d.TestLocked && (only == null || d.Name == only) && (group == null || d.TestGroup == group) && Scripts.IsWired(d)).OrderBy(d => d.TestDay).ThenBy(d => d.Name).ToList();
+        var cards = db.ByIdx.Values.Where(d => d.TestGroup.Length > 0 && !d.TestLocked && (only == null || only.Split('|').Contains(d.Name)) && (group == null || d.TestGroup == group) && Scripts.IsWired(d)).OrderBy(d => d.TestDay).ThenBy(d => d.Name).ToList();
+        if (Environment.GetEnvironmentVariable("CPU_PART")?.Split('/') is { Length: 2 } part) cards = cards.Where((_, i) => i % int.Parse(part[1]) == int.Parse(part[0])).ToList();
         var fillers = db.ByIdx.Values.Where(c => c.IsNormalMonster && c.Level <= 4 && c.Atk is >= 1000 and <= 1800 && !c.Modern).Take(20).ToList();
         int bad = 0, wasted = 0; var unused = new List<string>();
         foreach (var d in cards)
         {
             Console.WriteLine($"cpu: {d.Name}"); Console.Out.Flush();
+            var offers = new Dictionary<string, (int Seen, int Took)>();   // per kind of play: how often it was on offer, how often the CPU took it
             int used = 0;   // activations of the card (a card the CPU never plays is not checked by this run)
             var named = System.Text.RegularExpressions.Regex.Matches(d.Desc, "\"([^\"]+)\"").Select(m => m.Groups[1].Value).Distinct()
                 .Where(n => db.ByName.ContainsKey(n)).Select(n => db.ByName[n][0]).Where(c => c.Name != d.Name).ToList();
@@ -129,11 +131,34 @@ static class GroupTest
                     s.Main[p].AddRange(main);
                     s.Extra[p].AddRange(named.Where(n => n.IsFusion).Select(f => f.Idx).Concat(d.IsFusion ? new[] { d.Idx } : Array.Empty<int>()).Distinct());
                 }
+                // CPU_TURNS=n: only the first n turns, with the card in the opening hand and a Deck that fits it (cards its text
+                // quotes, monsters of the Type and Attribute it names, common Spells/Traps). The slow brains can then be asked about every card.
+                int turns = int.Parse(Environment.GetEnvironmentVariable("CPU_TURNS") ?? "0");
+                if (turns > 0)
+                {
+                    s.Shuffle = false;
+                    var rng = new Random(seed * 7919 + d.Idx);
+                    var quoted = System.Text.RegularExpressions.Regex.Matches(d.Desc, "\"([^\"]+)\"").Select(m => m.Groups[1].Value).Distinct().ToList();
+                    bool Fits(CardData c) => c.Name != d.Name && !c.IsFusion && !c.IsRitual && !c.Is("Token") && Scripts.IsWired(c)
+                        && (quoted.Any(q => c.Name.Contains(q)) || c.IsMonster && c.Level <= 4 && (d.Desc.Contains(c.Race) || d.Desc.Contains(c.Attribute)));
+                    var fit = db.ByIdx.Values.Where(Fits).OrderBy(c => c.Idx).ToList();
+                    var common = new[] { "Mystical Space Typhoon", "Sakuretsu Armor", "Fissure", "Pot of Greed", "Trap Hole", "Monster Reborn", "Book of Moon", "Magician of Faith", "Summoned Skull", "Man-Eater Bug" }.Select(n => db.Named(n)).ToList();
+                    for (int p = 0; p < 2; p++)
+                    {
+                        var rest = fit.OrderBy(_ => rng.Next()).Take(12).Concat(common).Concat(fillers.OrderBy(_ => rng.Next()).Take(14)).Select(c => c.Idx)
+                            .Concat(named.Where(n => !n.IsFusion).Take(3).Select(n => n.Idx)).OrderBy(_ => rng.Next()).ToList();
+                        var top = new List<int>(); if (!d.IsFusion) top.Add(d.Idx);
+                        top.AddRange(named.Where(n => !n.IsFusion).Take(3).Select(n => n.Idx));
+                        s.Main[p].Clear(); s.Main[p].AddRange(top.Concat(rest)); while (s.Main[p].Count < 40) s.Main[p].Add(fillers[s.Main[p].Count % fillers.Count].Idx);
+                    }
+                }
                 int step = 0; Duel? x = null;
                 try
                 {
                     x = new Duel(s);
-                    var ais = new[] { League.MakeAi("J2", 0, (ulong)seed * 7), League.MakeAi("J2", 1, (ulong)seed * 13) };
+                    var spec = Environment.GetEnvironmentVariable("CPU_SPEC") ?? "J2";   // "Plus" = the rules alone, fast: a first pass over every card
+                    Ai Make(int p, ulong sd) => spec == "Plus" ? new Ai(p, sd, Brain.Plus) : League.MakeAi(spec, p, sd);
+                    var ais = new[] { Make(0, (ulong)seed * 7), Make(1, (ulong)seed * 13) };
                     bool trace = Environment.GetEnvironmentVariable("CPU_TRACE") == "1";
                     // CPUMISUSE: an activation of the card that resolved and changed nothing (removal with nothing to
                     // hit, a Trap into an immune monster). Same board fingerprint as audit's NOOP.
@@ -146,12 +171,17 @@ static class GroupTest
                         else if (e.Kind == EvKind.Resolved && before.Remove(c, out var b) && b == Audit.Fp(x, c, d))
                         { wasted++; Console.WriteLine($"  WASTED {d.Name} seed {seed} turn {x.Turn} {x.Phase}: P{c.Controller} activated it, nothing changed"); }
                     };
-                    for (; !x.Over && step < 1500; step++) { var pd = x.Pending!; var cmd = ais[pd.Player].Decide(x); if (trace) { Console.WriteLine($"  t{x.Turn} {x.Phase} {pd} -> {string.Join(",", cmd.Picks)}"); Console.Out.Flush(); } x.Submit(cmd); }
+                    for (; !x.Over && step < 1500 && (turns == 0 || x.Turn <= turns); step++) { var pd = x.Pending!; var cmd = ais[pd.Player].Decide(x);
+                        if (pd.Kind is Ask.Main or Ask.Respond or Ask.Battle)
+                            foreach (var g in pd.Options.Select((o, k) => (o, k)).Where(t => t.o.Card?.Data == d && t.o.Act != Act.Attack).GroupBy(t => t.o.Act + (t.o.Card!.OnField ? "" : "/" + t.o.Card.Loc)))
+                            { var (seen, took) = offers.GetValueOrDefault(g.Key); offers[g.Key] = (seen + 1, took + (g.Any(t => cmd.Picks.Contains(t.k)) ? 1 : 0)); }
+                        if (trace) { Console.WriteLine($"  t{x.Turn} {x.Phase} {pd} -> {string.Join(",", cmd.Picks)}"); Console.Out.Flush(); } x.Submit(cmd); }
                     if (!x.Over && step >= 1500) { bad++; Console.WriteLine($"  STALL {d.Name} seed {seed} turn {x.Turn} {x.Pending}"); }
                 }
                 catch (Exception e) { bad++; var b = e.GetBaseException(); Console.WriteLine($"  CRASH {d.Name} seed {seed} step {step} turn {x?.Turn} {x?.Phase}: {b.Message}"); Console.WriteLine("    " + string.Join(" | ", (b.StackTrace ?? "").Split(Environment.NewLine).Take(5).Select(l => l.Trim()))); }
             }
-            Console.WriteLine($"  used {used} time(s)");
+            Console.WriteLine($"  used {used} time(s); offers {string.Join(" ", offers.OrderBy(o => o.Key).Select(o => $"{o.Key}={o.Value.Took}/{o.Value.Seen}"))}");
+            if (offers.Count == 0) Console.WriteLine($"  NOTOFFERED {d.Name}"); else foreach (var o in offers.Where(o => o.Value.Took == 0 && o.Value.Seen >= 3)) Console.WriteLine($"  IGNORED {d.Name}: {o.Key} on offer {o.Value.Seen} times, never taken");
             if (used == 0) unused.Add(d.Name);
         }
         if (unused.Count > 0) Console.WriteLine($"  never activated by the CPU ({unused.Count}): {string.Join(", ", unused)}");

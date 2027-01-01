@@ -93,7 +93,7 @@ public static class NewMark
     /// and then. `seen` set: hovering `host` clears the tab and calls it (once).
     public static Control Tag(Control host, Vector2 size, bool fresh = false, Action? seen = null)
     {
-        float k = Math.Clamp(size.Y / 400f, 0.55f, 1f), tw = 70 * k, th = 26 * k, sk = 8 * k;
+        float k = Math.Clamp(size.Y / 400f, TouchInput.Phone ? 0.9f : 0.55f, 1f), tw = 70 * k, th = 26 * k, sk = 8 * k;
         var root = new Control { Position = new Vector2(size.X - tw - 6 * k, -th * 0.35f), MouseFilter = Control.MouseFilterEnum.Ignore };
         host.AddChild(root);
         root.AddChild(new Polygon2D { Polygon = new[] { new Vector2(sk, 0), new Vector2(tw, 0), new Vector2(tw - sk, th), new Vector2(0, th) },

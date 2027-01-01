@@ -5,8 +5,8 @@ namespace PoC.Game.UI;
 
 /// Results after a duel (Chaos Rift, 2026-11-09, Victory Lab picks): you in the light (headline, numbers, the reward
 /// cards dealt and flipped; click one to see it), the rival in the dark (sad when you win, happy when you lose).
-/// Tournament champion = the podium, gauntlet cleared = the road through the rivals, a first challenge solve = the
-/// tiles. The podium reveals every prize on it; the road's cards are behind SEE YOUR PRIZE. Records the duel (streak, Joey's ladder),
+/// Any duel against a rival = their own place (Results.Place.cs), a tournament round = the stadium (Results.Tour.cs), a
+/// gauntlet floor = the tower (Results.Tower.cs), a challenge = its place on the map (Results.Map.cs). The road's cards are behind SEE YOUR PRIZE. Records the duel (streak, Joey's ladder),
 /// keeps the match score and grants the rewards into Session.Profile.
 /// Screenshot args fake the incoming duel: `--case=win|loss|draw|match1|matchwin|matchloss --rival=N`.
 public partial class Results : RiftMenu
@@ -21,7 +21,7 @@ public partial class Results : RiftMenu
     readonly List<Control> buttons = new();
     readonly List<string> targets = new();
     AudioStreamPlayer? sfx;
-    double done;   // when the podium's prizes are all open (its buttons, SAVE REPLAY and achievement pop-ups wait for it)
+    double done;   // when the champion's prizes are all open (its buttons, SAVE REPLAY and achievement pop-ups wait for it)
     protected override double PopupAt => Math.Max(0.6, done);
     const float RevealStart = 1.6f, RevealStep = 0.75f;
 
@@ -31,7 +31,9 @@ public partial class Results : RiftMenu
     protected override string? MusicPath => null;
     protected override int ItemCount => buttons.Count;
 
-    string Headline => match && matchOver ? (Won ? "MATCH WON" : "MATCH LOST") : outcome switch { 1 => "VICTORY", 0 => "DEFEAT", _ => "DRAW" };
+    /// The headline's size: Arabic letters stand and hang so far that at full size they lie on the line below.
+    static int Big(int size) => Lang.Code == "ar" ? size * 7 / 10 : size;
+    string Headline => Session.Puzzle != null ? (Won ? "SOLVED" : "NOT SOLVED") : match && matchOver ? (Won ? "MATCH WON" : "MATCH LOST") : outcome switch { 1 => "VICTORY", 0 => "DEFEAT", _ => "DRAW" };
 
     /// Screenshot/demo: stand in for the duel that just ended.
     static void Demo()
@@ -46,14 +48,23 @@ public partial class Results : RiftMenu
             if (Session.Selected < 0) Session.Selected = 1;
             // the special screens: a tournament down to its final, a gauntlet at its last rival, an unsolved challenge
             if (c == "champion") { var t = Session.Tour = new Tournament(new Rng(7)); for (int r = 0; r < 2; r++) { t.PlayOthers(); t.Record(true); } }
-            if (c == "gauntlet") { Session.Mode = GameMode.Gauntlet; Session.Run = Gauntlet.Climb(Tournament.Roster, new Rng(3)); Session.Run.Index = Session.Run.Order.Length - 1; Session.LastLp = 3450; }
+            if (c == "gauntlet") { Session.Mode = GameMode.Gauntlet; Session.Run = Gauntlet.Climb(Tournament.Roster, new Rng(3)); for (int i = 0; i < 15; i++) Session.Run.Record(true, 8000 - 400 * i); Session.LastLp = 1250; }
+            if (c is "floorwon" or "floorlost") { Session.Mode = GameMode.Gauntlet; Session.Run = Gauntlet.Climb(Tournament.Roster, new Rng(3)); int f = int.TryParse(global::PoC.Game.UI.Demo.Arg("floor", "6"), out var fl) ? fl : 6; for (int i = 0; i < f; i++) Session.Run.Record(true, 8000 - 400 * i); Session.LastLp = 4100; Session.Selected = Array.FindIndex(Session.Roster, r => r.File == Session.Run.Current!.Rival); }
             if (c is "pack" or "packmatch") { Session.Mode = GameMode.Pack; var (pm, px) = Db.Deck(DeckRules.Starters[1].Key); Session.ModeDeck = new Deck("Pack Deck", pm, px); }   // a won Pack Duel: CHOOSE YOUR PRIZE
-            if (c == "puzzle") { Session.Mode = GameMode.Challenges; Session.Puzzle = Puzzles.All[6]; Session.Profile.Solved.Remove(Session.Puzzle.Id); }
+            if (c.StartsWith("puzzle"))
+            {
+                int stop = int.TryParse(global::PoC.Game.UI.Demo.Arg("stop", "6"), out var st) ? Math.Clamp(st, 0, Puzzles.All.Length - 1) : 6;
+                Session.Mode = GameMode.Challenges; Session.Puzzle = Puzzles.All[stop];
+                Session.Selected = Array.FindIndex(Session.Roster, r => r.File == ChallengeSelect.RivalOf(Session.Puzzle).File);
+                Session.Profile.Solved.Remove(Session.Puzzle.Id);
+                if (OS.GetCmdlineUserArgs().Contains("--unlockall")) Session.Profile.Solved.Clear();   // the test save only
+                foreach (var z in Puzzles.All.Take(stop + (c == "puzzleagain" ? 1 : 0))) Session.Profile.Solved.Add(z.Id);
+            }
             Session.Match = c.StartsWith("match") || c == "packmatch";
             (Session.MatchWins, Session.MatchLosses) = c switch { "matchwin" or "packmatch" => (1, 1), "matchloss" => (0, 1), _ => (0, 0) };
 
             if (Session.Selected < 0) Session.Selected = 0;
-            Session.FinishDuel(c is "loss" or "matchloss" ? 1 : c == "draw" ? -1 : 0, "LP reached 0");
+            Session.FinishDuel(c is "loss" or "matchloss" or "floorlost" or "puzzlelost" ? 1 : c == "draw" ? -1 : 0, "LP reached 0");
         }
         if (Session.Selected < 0) Session.Selected = 0;
         if (Session.LastDuel == null) Session.FinishDuel(0, "LP reached 0");
@@ -80,7 +91,9 @@ public partial class Results : RiftMenu
             // prize for your finishing place is paid once (Tournament.Ladder).
             var foe = tour.Foe;
             tour.PlayOthers(); tour.Record(Won);   // a draw knocks you out
-            if (tour.Place is int place && foe != null)
+            p.Tour = tour.Foe != null ? tour : null;   // over: the next TOURNAMENT is a new one
+            if (tour.NoPrize) { p.Tour = tour.Same(); Session.Notice = Session.GaveUpFirst; }
+            else if (tour.Place is int place && foe != null)
             {
                 var (dp, n, fresh) = Tournament.Ladder[place];
                 prize = n;
@@ -105,7 +118,7 @@ public partial class Results : RiftMenu
             if (run.Cleared) Achievements.Bump(p, "gauntlet");
             if (run.Over)
             {
-                p.Gauntlet = null;   // done: the next GAUNTLET starts a new run
+                if (p.Gauntlet == run) p.Gauntlet = null;   // done: the next GAUNTLET starts a new run
                 // the run pays once, when it ends: the prize of the highest floor beaten (Gauntlet.Floors)
                 var (dp, n) = run.Prize;
                 prize = n; p.Dp += dp; Session.LastDp += dp;
@@ -156,146 +169,15 @@ public partial class Results : RiftMenu
             AddChild(sfx);
         }
         // The special moments (Victory Lab picks, 2026-11-09); everything else is the split results.
-        if (Session.Tour is { Place: 0 } t) Podium(t);
-        else if (Session.Run is { Cleared: true } run) Road(run);
-        else if (Session.Puzzle is { } z && Won && Session.LastDp > 0) Tiles(z);
-        else if (TouchInput.Phone) { PSplit(); return; }
-        else { Split(); SaveReplay(this, new Vector2(W * 0.14f, H - 145)); return; }   // above MAIN MENU: the corner spot sat on it (playtest 2026-11-09)
-        if (TouchInput.Phone) PSaveReplay(new Rect2(W - M - 250, 24, 250, CH), false);
-        else SaveReplay(this, new Vector2(150, H - 50));
-    }
-
-    /// SAVE REPLAY (asked after each duel, 2026-11-09): writes Session.LastReplay to user://replays once.
-    void SaveReplay(Control host, Vector2 at)
-    {
-        if (Session.LastReplay is not { } r) return;
-        Control b = null!;
-        b = Button(host, "SAVE REPLAY", at, () => NamePrompt("NAME THIS REPLAY", r.Title, name =>
+        if (Session.Tour is { } t) { TourResult(t); return; }   // Results.Tour.cs
+        if (Session.Run is { } run) { TowerResult(run); return; }   // Results.Tower.cs
+        if (Session.Puzzle is { } z)
         {
-            r.Name = name;
-            try { r.Save(Session.ReplayDir); Session.LastReplay = null; b.Visible = false; T(host, "REPLAY SAVED", Thin, 16, at - new Vector2(80, 10), new Vector2(160, 24), HorizontalAlignment.Center, 0.8f); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.PrintErr($"replay: {e.Message}"); }
-        }), 16);
-        Appear(b, Math.Max(2.4, done));
-    }
-
-    // ---------------------------------------------------------------- the split results (Victory Lab row 1/2: A)
-
-    /// You in the light (the word, the numbers, the cards), the rival in the dark, standing beaten (or smug).
-    void Split()
-    {
-        Rift(0.66f, 0.6f);
-        var head = T(this, Headline, Title, 110, new Vector2(90, 70), new Vector2(1100, 130));
-        if (Won) head.Mat().P("lit", 1f);
-        Appear(head, 0.1, new Vector2(-60, 0));
-        string who = rival.Name.ToUpperInvariant();
-        string sub = outcome switch { 1 => Lang.F("{0} DEFEATED", who), 0 => Lang.F("{0} WINS", who), _ => "NO ONE WINS" };
-        if (Session.Mode != GameMode.Regular && Session.Tour == null) sub += "  ·  " + Modes.Of(Session.Mode).Name;
-        if (Session.Tour is { } tour) sub += "  ·  " + Lang.Tr(tour.Place is int pl ? Tournament.PlaceNames[pl] : Tournament.RoundNames[Math.Min(2, tour.Round - 1)]);
-        Appear(T(this, sub, Thin, 26, new Vector2(96, 210), new Vector2(1000, 34), HorizontalAlignment.Left, 0.8f), 0.4);
-        Hair(this, new Vector2(98, 256), 200, GoldC); Pip(this, new Vector2(310, 257), 10);
-        // the numbers
-        var stats = new List<string>();
-        if (Session.LastDp > 0) stats.Add(Lang.F("+{0} DP", Session.LastDp));
-        if (match) stats.Add(Lang.F("MATCH  {0} – {1}", scoreYou, scoreThem));
-        if (Session.Run is { } run && !run.Over) stats.Add(Lang.F("{0} LP CARRIED", run.Lp));
-        if (Session.LastStarter is { } st) stats.Add(Lang.F("{0} UNLOCKED", st.Name.ToUpperInvariant()));
-        for (int i = 0; i < stats.Count; i++) Appear(T(this, stats[i], Title, 30, new Vector2(98 + i * 330, 290), new Vector2(320, 40)), 0.6 + i * 0.12);
-        // the cards (a match not yet over: dim backs for the cards still to win)
-        int n = Math.Max(cards.Count, MatchOn ? prize : 0);
-        // fit the row into the light side
-        float gap = 34, ch = Math.Min(380, ((W * 0.56f + gap) / Math.Max(1, n) - gap) / 0.686f);
-        if (n > 0) Deal(this, n, new Vector2(W * 0.31f, H * 0.6f), ch, gap, 0.8);
-        else if (offer.Count > 0)
-        {
-            Control b = null!;
-            b = Button(this, "CHOOSE YOUR PRIZE", new Vector2(W * 0.31f, H * 0.6f), () => ChooseOffer(b), 30);
-            Appear(b, 0.8);
+            MapResult(z);   // Results.Map.cs
+            if (Milestone(z)) { Burst(0.9); Confetti(1.0); }
+            return;
         }
-        else Appear(T(this, MatchOn ? Lang.F("WIN THE MATCH TO EARN {0} CARDS", prize) : "NO CARDS THIS TIME", Thin, 28, new Vector2(98, H * 0.55f), new Vector2(1100, 36), HorizontalAlignment.Left, 0.7f), 0.8);
-        // the rival on the dark side: sad when you win, happy when you lose
-        string mood = outcome switch { 1 => "_sad", 0 => "_happy", _ => "" };
-        Standing(rival, mood, H * 0.9f, new Vector2(W * 0.82f, H + 10), 0.2);
-        Buttons(new Vector2(W * 0.14f, H - 80), Items.Length > 2 ? W * 0.2f : W * 0.26f);
-    }
-
-    // ---------------------------------------------------------------- tournament champion: the podium
-
-    /// Menu Lab pick B (2026-11-17): the podium rises, then steps back and the prizes take the stage: the finalist's ace
-    /// in the middle on a beam of light, the other cards either side, each turned over in turn (NewMark for new ones);
-    /// then the DP. The buttons and any achievement pop-ups wait until every card is open.
-    void Podium(Tournament t)
-    {
-        Rift(0.5f, 0.5f);
-        // runner-up: the other finalist; third: the one you beat in the semifinal
-        int si = Array.IndexOf(t.Winners[1], Tournament.You), qi = Array.IndexOf(t.Winners[0], Tournament.You);
-        RivalPanels.Rival? second = si >= 0 && t.Winners[1][si ^ 1] is { } a ? RivalPanels.Of(Tournament.Get(a)) : rival;
-        RivalPanels.Rival? third = qi >= 0 && t.Winners[0][qi ^ 1] is { } b ? RivalPanels.Of(Tournament.Get(b)) : null;
-        bool ph = TouchInput.Phone;
-        float fs = ph ? 0.75f : 1f;   // phone: faces, cards and the beam a quarter smaller (720-tall canvas)
-        var head = T(this, "CHAMPION", Title, ph ? 72 : 90, new Vector2(0, ph ? 30 : 40), new Vector2(W, ph ? 90 : 110), HorizontalAlignment.Center);
-        head.Mat().P("lit", 1f);
-        head.PivotOffset = new Vector2(W / 2, 0);
-        Appear(head, 1.6);
-        var podium = new List<Control>();
-        (RivalPanels.Rival? who, string place, float x, float h, double at)[] steps =
-            { (second, "2", W * 0.27f, H * 0.2f, 0.3), (null, "1", W * 0.5f, H * 0.32f, 1.0), (third, "3", W * 0.73f, H * 0.13f, 0.6) };
-        foreach (var (who, place, x, h, at) in steps)
-        {
-            if (place == "3" && who == null) continue;
-            float bw = W * 0.2f, top = H - 40 - h;
-            var block = new Panel { Position = new Vector2(x - bw / 2, top), Size = new Vector2(bw, h + 60), MouseFilter = MouseFilterEnum.Ignore };
-            var sb = new StyleBoxFlat { BgColor = new Color(0.05f, 0.05f, 0.07f, 0.95f), BorderColor = place == "1" ? GoldLight : GoldC with { A = 0.5f } };
-            sb.SetBorderWidthAll(3); sb.SetCornerRadiusAll(8);
-            block.AddThemeStyleboxOverride("panel", sb);
-            AddChild(block);
-            Put(block, place, Title, place == "1" ? 90 : 64, place == "1" ? GoldLight : Silver, new Vector2(0, 20), new Vector2(bw, 110), HorizontalAlignment.Center);
-            float d = (place == "1" ? 240 : 170) * fs;
-            var f = Face(who, d); f.Position = new Vector2(x - d / 2, top - d - 16); AddChild(f);
-            var name = Put(this, who?.Name.ToUpperInvariant() ?? Settings.PlayerName.ToUpperInvariant(), Title, ph ? 20 : 24, place == "1" ? GoldLight : Mist, new Vector2(x - bw / 2, top - d - (ph ? 48 : 56)), new Vector2(bw, 32), HorizontalAlignment.Center);
-            foreach (var c in new Control[] { block, f, name }) { Appear(c, at, new Vector2(0, 260)); podium.Add(c); }
-        }
-        Burst(1.2);
-        Confetti(1.3);
-
-        // beat 2: the podium sinks away, the headline moves up
-        double t0 = 3.4;
-        var back = CreateTween().SetParallel();
-        foreach (var c in podium)
-        {
-            back.TweenProperty(c, "modulate:a", 0f, 0.6).SetDelay(t0);
-            back.TweenProperty(c, "position:y", c.Position.Y + 120, 0.6).SetDelay(t0).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
-        }
-        back.TweenProperty(head, "position:y", 10f, 0.5).SetDelay(t0);
-        back.TweenProperty(head, "scale", new Vector2(0.7f, 0.7f), 0.5).SetDelay(t0);
-        t0 += 0.6;
-
-        // the prizes: the ace (the last card) in the middle on a beam, the rest either side; turned over in turn, the ace last
-        double cue = t0 + 0.8;
-        float y = H * 0.42f, ch = ph ? 230 : 250, step = ch * 0.686f + 22;
-        var rest = cards.Take(Math.Max(0, cards.Count - 1)).ToList();
-        int left = (rest.Count + 1) / 2;
-        for (int i = 0; i < rest.Count; i++)
-        {
-            int side = i < left ? -1 : 1, k = i < left ? left - 1 - i : i - left;
-            cue = Reveal(this, rest[i], new Vector2(W / 2 + side * (200 * fs + step / 2 + k * step), y + 20), ch, t0 + 0.3 + i * 0.12, cue);
-        }
-        if (cards.Count > 0)
-        {
-            Appear(Shadow(this, new Vector2(W / 2 - 130 * fs, -100), new Vector2(260 * fs, H * 0.8f), 0.5f, new Color(1, 0.85f, 0.5f)), t0);
-            cue = Reveal(this, cards[^1], new Vector2(W / 2, y), ph ? 330 : 400, t0, cue + 0.2);
-
-        }
-
-        // the DP under the cards; achievements this win finished slide in as the usual pop-up once it's all open (PopupAt)
-        double end = cue + 0.4;
-        var dp = T(this, Lang.F("+{0:N0} DP", 0), Title, 40, new Vector2(0, H * 0.7f), new Vector2(W, 50), HorizontalAlignment.Center);
-        dp.Mat().P("lit", 1f);
-        Appear(dp, end);
-        CreateTween().TweenMethod(Callable.From<int>(n => dp.Text = Lang.F("+{0:N0} DP", n)), 0, Session.LastDp, 1.0).SetDelay(end).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-        done = end + 1.2;
-        if (ph) PButtons(new Rect2(W / 2 - 330, H - M - CH, 660, CH), false, done);
-        else Buttons(new Vector2(W * 0.5f - 170, H - 50), 340, at2: done);
+        PlaceResult();   // Results.Place.cs
     }
 
     /// One prize card: rises face down at `rise`, turns over at `cue` (a new one with the NEW reveal, NewMark);
@@ -313,6 +195,7 @@ public partial class Results : RiftMenu
         tw.TweenProperty(card, "rotation", 0f, 0.55).SetDelay(rise).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
         Click(card, () => Preview(rw.Card));
         var flip = CreateTween();
+        turning?.Add(tw); turning?.Add(flip);
         flip.TweenInterval(cue);
         if (rw.New) { flip.TweenCallback(Callable.From(() => NewMark.Reveal(card, face, CardArt.Large(rw.Card)))); return cue + 0.9; }
         flip.TweenProperty(card, "scale:x", 0f, 0.1);
@@ -321,194 +204,118 @@ public partial class Results : RiftMenu
         return cue + 0.3;
     }
 
-    // ---------------------------------------------------------------- gauntlet cleared: the road
+    // ---------------------------------------------------------------- a challenge's words
 
-    void Road(Gauntlet run)
+    /// Under the headline: which challenge it was.
+    string ChallengeSub(Puzzles.Puzzle z) => $"{Array.IndexOf(Puzzles.All, z) + 1:00}  ·  {Lang.Tr(z.Name)}";
+
+    /// Where a card prize would be: how far its rival's stretch is, or what this solve finished.
+    string ChallengeLine(Puzzles.Puzzle z)
     {
-        Rift(0.5f, 0.5f);
-        bool ph = TouchInput.Phone;
-        float y = H * (ph ? 0.42f : 0.48f), x0 = W * 0.08f, x1 = W * 0.92f, fd = ph ? 100 : 130, md = ph ? 116 : 150;
-        var road = new DrawBox { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
-        float k = 0;
-        road.Paint = b =>
-        {
-            b.DrawLine(new Vector2(x0, y), new Vector2(x1, y), Mist with { A = 0.3f }, 4);
-            b.DrawLine(new Vector2(x0, y), new Vector2(Mathf.Lerp(x0, x1, k), y), GoldLight, 7);
-        };
-        AddChild(road);
-        var me = Face(null, md); me.Position = new Vector2(x0 - md / 2, y - md / 2); AddChild(me);
-        var lp = Put(this, "8000", Title, ph ? 32 : 40, GoldLight, new Vector2(x0 - 100, y + md / 2 + 14), new Vector2(200, 50), HorizontalAlignment.Center);
-        Put(this, "LP", Thin, 18, Mist, new Vector2(x0 - 100, y + md / 2 + (ph ? 56 : 64)), new Vector2(200, 24), HorizontalAlignment.Center);
-        int n = run.Order.Length;
-        float slot = (x1 - x0) / n;   // phone: each name fits its own slot on the road
-        for (int i = 0; i < n; i++)
-        {
-            var r = RivalPanels.Of(Tournament.Get(run.Order[i].Rival));
-            float x = Mathf.Lerp(x0, x1, (i + 1f) / n) - (i == n - 1 ? 40 : 0);
-            var f = Face(r, fd); f.Position = new Vector2(x - fd / 2, y - fd / 2); f.Modulate = new Color(0.45f, 0.45f, 0.5f); AddChild(f);
-            if (ph) T(this, r.Name.ToUpperInvariant(), Title, 15, new Vector2(x - slot / 2, y + fd / 2 + 14), new Vector2(slot, 26), HorizontalAlignment.Center);   // its slot on the road; T inks it by side
-            else T(this, r.Name.ToUpperInvariant(), Title, 16, new Vector2(x - 100, y + 80), new Vector2(200, 26), HorizontalAlignment.Center);
-            int left = 8000 - (8000 - run.Lp) * (i + 1) / n;   // ponytail: only the final LP is kept; the steps between are drawn evenly
-            GetTree().CreateTimer(0.85 + i * 0.55).Timeout += () =>
-            {
-                CreateTween().TweenProperty(f, "modulate", Colors.White, 0.2);
-                var p = Pip(this, new Vector2(x, y - fd / 2 - 25), 22);
-                p.Scale = new Vector2(2, 2);
-                CreateTween().TweenProperty(p, "scale", Vector2.One, 0.25).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-                lp.Text = left.ToString();
-                Sfx("card_open");
-            };
-        }
-        CreateTween().TweenMethod(Callable.From<float>(v => { k = v; road.QueueRedraw(); }), 0f, 1f, 0.55 * n).SetDelay(0.4);
-        var head = T(this, "GAUNTLET CLEARED", Title, ph ? 56 : 76, new Vector2(0, H * (ph ? 0.06f : 0.1f)), new Vector2(W, ph ? 72 : 96), HorizontalAlignment.Center);
-        head.Mat().P("lit", 1f);
-        Appear(head, 0.5 + 0.55 * n);
-        Burst(0.5 + 0.55 * n);
-        Appear(T(this, Lang.F("EIGHT RIVALS, ONE DECK  ·  +{0:N0} DP  ·  {1} CARDS", Session.LastDp, cards.Count), Thin, ph ? 20 : 24, new Vector2(0, ph ? H * 0.06f + 78 : H * 0.1f + 100), new Vector2(W, 32), HorizontalAlignment.Center), 0.7 + 0.55 * n);
-        if (ph)
-        {
-            if (cards.Count > 0) Appear(PButton(this, new Rect2(W / 2 - 220, H - M - 2 * CH - 16, 440, CH), "SEE YOUR PRIZE", false, ShowPrize), 2.2);
-            if (OS.GetCmdlineUserArgs().Contains("--seeprize")) GetTree().CreateTimer(1.0).Timeout += ShowPrize;   // dev: the prize layer
-
-            PButtons(new Rect2(W / 2 - 330, H - M - CH, 660, CH), false);
-            return;
-        }
-        PrizeButton(new Vector2(W / 2, H - 160));
-        Buttons(new Vector2(W / 2 - 230, H - 70), 460);
+        int c = Puzzles.Stretch(Array.IndexOf(Puzzles.All, z));
+        var all = Puzzles.InStretch(c);
+        string who = ChallengeSelect.RivalOf(z).Name.ToUpperInvariant();
+        int done = all.Count(i => P.Solved.Contains(Puzzles.All[i].Id));
+        if (Milestone(z)) return Puzzles.Next(z, P.Solved) == null ? "EVERY CHALLENGE SOLVED" : Lang.F("{0} DEFEATED", who);
+        return Lang.F("{0}  ·  {1} OF {2} SOLVED", who, done, all.Length);
     }
 
-    // ---------------------------------------------------------------- first challenge solve: the tiles
-
-    void Tiles(Puzzles.Puzzle z)
-    {
-        Rift(0.5f, 0.5f);
-        bool ph = TouchInput.Phone;
-        var head = T(this, "CHALLENGE SOLVED", Title, ph ? 52 : 70, new Vector2(0, ph ? 26 : 60), new Vector2(W, ph ? 70 : 90), HorizontalAlignment.Center);
-        head.Mat().P("lit", 1f);
-        Appear(head, 1.2);
-        int count = Puzzles.All.Length, cols = Math.Min(ph ? 6 : 4, count), rows = (count + cols - 1) / cols;
-        // phone: rows of six, as tall as the room between the headline and the two lines + buttons under them
-        float gap = ph ? 20 : 34, th = ph ? Math.Min(250, (H - M - CH - 24 - 100 - 112 - (rows - 1) * gap) / rows) : 250, tw0 = ph ? th * 0.72f : 180;
-        float x0 = W / 2 - (cols * tw0 + (cols - 1) * gap) / 2, y0 = ph ? 112 : H * 0.24f;
-        for (int i = 0; i < count; i++)
-        {
-            var pz = Puzzles.All[i];
-            bool now = pz == z, solved = P.Solved.Contains(pz.Id);
-            var at = new Vector2(x0 + (i % cols) * (tw0 + gap), y0 + (i / cols) * (th + gap));
-            var tile = new Panel { Position = at, Size = new Vector2(tw0, th), PivotOffset = new Vector2(tw0, th) / 2, MouseFilter = MouseFilterEnum.Ignore };
-            var sb = new StyleBoxFlat { BgColor = solved && !now ? new Color(0.22f, 0.17f, 0.08f) : new Color(0.06f, 0.06f, 0.08f), BorderColor = solved ? GoldC : Mist with { A = 0.3f } };
-            sb.SetBorderWidthAll(3); sb.SetCornerRadiusAll(12);
-            tile.AddThemeStyleboxOverride("panel", sb);
-            AddChild(tile);
-            int nf = (int)(70 * th / 250);
-            var num = Put(tile, $"{i + 1:00}", Title, nf, solved && !now ? GoldLight : Mist with { A = 0.5f }, new Vector2(0, th * 0.28f), new Vector2(tw0, nf * 1.3f), HorizontalAlignment.Center);
-            if (solved && !now) Pip(tile, new Vector2(tw0 / 2, th * 0.8f), 14);
-            if (!now) continue;
-            var flip = CreateTween();
-            flip.TweenInterval(0.6);
-            flip.TweenProperty(tile, "scale:x", 0f, 0.15);
-            flip.TweenCallback(Callable.From(() =>
-            {
-                sb.BgColor = GoldC; sb.BorderColor = GoldLight;
-                num.AddThemeColorOverride("font_color", Ink);
-                Pip(tile, new Vector2(tw0 / 2, th * 0.8f), 18);
-                Sfx("reborn");
-            }));
-            flip.TweenProperty(tile, "scale", new Vector2(1.12f, 1.12f), 0.15);
-            flip.TweenProperty(tile, "scale", Vector2.One, 0.3).SetTrans(Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
-            Burst(0.9);
-        }
-        int idx = Array.IndexOf(Puzzles.All, z) + 1;
-        float below = y0 + rows * (th + gap) + (ph ? 4 : 20);
-        Appear(T(this, $"{idx:00}  ·  {Lang.Tr(z.Name)}", Title, ph ? 28 : 34, new Vector2(0, below), new Vector2(W, 44), HorizontalAlignment.Center), 1.1);
-        Appear(T(this, Lang.F("FIRST SOLVE  ·  +{0} DP  ·  {1} OF {2}", Session.LastDp, P.Solved.Count, count), Thin, ph ? 20 : 24, new Vector2(0, below + (ph ? 44 : 54)), new Vector2(W, 32), HorizontalAlignment.Center, 0.8f), 1.3);
-        if (ph) PButtons(new Rect2(W / 2 - 330, H - M - CH, 660, CH), false);
-        else Buttons(new Vector2(W / 2 - 230, H - 70), 460);
-    }
+    /// This first solve finished its stretch.
+    bool Milestone(Puzzles.Puzzle z) => Won && Session.LastDp > 0
+        && Puzzles.InStretch(Puzzles.Stretch(Array.IndexOf(Puzzles.All, z))).All(i => P.Solved.Contains(Puzzles.All[i].Id));
 
     // ---------------------------------------------------------------- shared pieces
 
     (string Label, string Target)[] Items => MatchOn
         ? new[] { ("NEXT DUEL", "res://ui/field/DuelField.tscn") }
         : Session.Tour != null ? new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), ("BRACKET", "res://ui/Tournament.tscn") }
-        : Session.Puzzle != null ? new[] { ("CHALLENGES", "res://ui/ChallengeSelect.tscn"), ("TRY AGAIN", "res://ui/field/DuelField.tscn") }
-        : Session.Run is { Over: false } ? new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), ("NEXT FLOOR", "res://ui/Gauntlet.tscn") }
+        : Session.Puzzle is { } z ? (!Won ? new[] { ("CHALLENGES", "res://ui/ChallengeSelect.tscn"), ("TRY AGAIN", "res://ui/field/DuelField.tscn") }
+            : Puzzles.Next(z, P.Solved) != null ? new[] { ("CHALLENGES", "res://ui/ChallengeSelect.tscn"), ("NEXT CHALLENGE", "res://ui/field/DuelField.tscn") }
+            : new[] { ("CHALLENGES", "res://ui/ChallengeSelect.tscn") })
+        : Session.Run is { } run ? new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), (run.Over ? "NEW CLIMB" : "NEXT FLOOR", "res://ui/Gauntlet.tscn") }
         : Session.Draft != null ? new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), ("MODES", "res://ui/DuelModes.tscn"), ("REMATCH", "res://ui/PackDraft.tscn") }
         : Session.Mode == GameMode.RivalDecks ? new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), ("MODES", "res://ui/DuelModes.tscn"), ("CONTINUE", "res://ui/RivalDecks.tscn") }
         : Session.Mode != GameMode.Regular ? new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), ("MODES", "res://ui/DuelModes.tscn") }
         : new[] { ("MAIN MENU", "res://ui/MainMenu.tscn"), ("CONTINUE", "res://ui/RivalSelect.tscn") };
 
-    /// The way on: diamond buttons, left to right (or top to bottom), the last one the main one.
-    void Buttons(Vector2 at, float step, bool vertical = false, double? at2 = null)
-    {
-        var items = Items;
-        for (int i = 0; i < items.Length; i++)
-        {
-            int k = i;
-            var pos = vertical ? at + new Vector2(0, i * 110) : at + new Vector2(i * step, 0);
-            var b = Button(this, items[i].Label, pos, () => Choose(k), i == items.Length - 1 ? 30 : 24);
-            Appear(b, at2 ?? Math.Min(3.0, Math.Max(1.4, RevealEnd - 0.3)));
-            buttons.Add(b);
-            targets.Add(items[i].Target);
-        }
-    }
-
-    void PrizeButton(Vector2 at)
-    {
-        if (cards.Count == 0) return;
-        Appear(Button(this, "SEE YOUR PRIZE", at, ShowPrize, 26), 2.2);
-    }
-
-    /// Pack Duel prize: pick `prize` of the offered cards from your drafted deck; KEEP adds them and deals them here.
+    /// Pack Duel prize: pick `prize` of the offered cards from your drafted deck; KEEP adds them and deals them here. It stands in
+    /// the draft's observatory, over this screen, which is hidden meanwhile: the cards by day, the touched one by night.
     void ChooseOffer(Control button)
     {
-        var layer = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Stop, ZIndex = 20 };
-        layer.SetMeta("dark", true);
-        AddChild(layer);
-        layer.AddChild(new ColorRect { Size = new Vector2(W, H), Color = new Color(0.02f, 0.02f, 0.03f, 0.9f), MouseFilter = MouseFilterEnum.Ignore });
         bool ph = TouchInput.Phone;
-        Put(layer, "CHOOSE YOUR PRIZE", Title, ph ? 40 : 56, GoldLight, new Vector2(0, ph ? 30 : 90), new Vector2(W, 70), HorizontalAlignment.Center);
-        Put(layer, Lang.F("KEEP {0} OF {1}  ·  FROM YOUR DRAFTED DECK", prize, offer.Count), Thin, ph ? 18 : 22, Mist, new Vector2(0, ph ? 92 : 170), new Vector2(W, 30), HorizontalAlignment.Center);
+        var under = GetChildren().OfType<CanvasItem>().Where(c => c.Visible && c.ZIndex < 20).ToList();   // an achievement's pop-up stays
+        foreach (var c in under) c.Visible = false;
+        var (top, bottom) = (Top, Bottom);
+        (Top, Bottom) = ObservatoryRift;   // this screen's own rift comes back with it
+        var layer = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Stop, ZIndex = 14 };
+        AddChild(layer);
+        Observatory(layer);
+        var night = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
+        var page = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
+        layer.AddChild(night); layer.AddChild(page);
+        night.SetMeta("dark", true);
+        int need = Math.Min(prize, offer.Count);
         var picked = new List<CardData>();
-        var row = new Control { MouseFilter = MouseFilterEnum.Ignore };
-        layer.AddChild(row);
+        CardData shown = offer[0];
         void Draw()
         {
-            foreach (var c in row.GetChildren()) c.QueueFree();
-            float h = ph ? Math.Min(H - 160 - M - CH - 70, ((W - 2 * M + 30) / offer.Count - 30) / 0.686f) : offer.Count > 3 ? 300 : 380, w = h * 0.686f, gap = 30, x0 = W / 2 - (offer.Count * (w + gap) - gap) / 2;
-            foreach (var c in offer)
+            foreach (var c in page.GetChildren()) { page.RemoveChild(c); c.QueueFree(); }
+            float x0 = ph ? M + 4 : 84 * Sx, x1 = ph ? CrackX(H) - 36 : CrackX(LedgeY) - 70 * Sx;
+            if (ph) Edged(Exact(page, "CHOOSE YOUR PRIZE", Title, 36, Ink, new Rect2(x0, 34, (x1 - x0) * 0.56f, 56), HorizontalAlignment.Left), Sheet);
+            else { Edged(Put(page, "CHOOSE YOUR PRIZE", Title, 40, Ink, new Vector2(80, 58)), Sheet); Hair(page, new Vector2(82, 108), 140, GoldC); }
+            string keep = Lang.F("KEEP {0} OF {1}", need, offer.Count);
+            float y0;
+            if (ph)
             {
-                bool on = picked.Contains(c);
-                var at = new Vector2(x0 + w / 2, (ph ? 160 + h / 2 + 10 : H * 0.52f) - (on ? 22 : 0));   // phone: the lifted card's diamond clears the line above
-                x0 += w + gap;
-                var card = Card(row, c, at, h, 0, on ? 1.3f : 0.7f, large: ph);
-                if (!on && picked.Count == prize) card.Modulate = new Color(1, 1, 1, 0.45f);
-                if (on) Pip(row, at - new Vector2(0, h / 2 + 18), 10);
-                if (Session.Profile.Count(c.Idx) == 0) Put(row, "NOT OWNED", Title, 16, GoldLight, at + new Vector2(-w / 2, h / 2 + 10), new Vector2(w, 24), HorizontalAlignment.Center);
-                void Pick()
-                {
-                    if (!picked.Remove(c)) { if (picked.Count >= prize) picked.RemoveAt(0); picked.Add(c); }
-                    UiSound(false);
-                    Draw();
-                }
-                if (ph) TapHold(card, Pick, () => Preview(c), this);   // phone: tap = pick, hold = read it
-                else Click(card, Pick);
+                var side = new Rect2(x0 + (x1 - x0) * 0.58f, 26, (x1 - x0) * 0.42f, 36);
+                Edged(Exact(page, keep, Title, 21, Bark, side, HorizontalAlignment.Right), Sheet);
+                Edged(Exact(page, "FROM YOUR DRAFTED DECK", Title, 21, GoldDeep, side with { Position = side.Position + new Vector2(0, 36) }, HorizontalAlignment.Right), Sheet);
+                y0 = 114;
             }
+            else y0 = Prompts(page, keep, "FROM YOUR DRAFTED DECK", x0, x1, "");
+            float tag = ph ? 30 : 28, foot = (ph ? H - 14 : LedgeY - 10) - tag;
+            var at = Places(new Rect2(x0, y0, x1 - x0, foot - y0), offer.Count, 3, ph ? 26 : 34 * Sx, tag + 14);
+            for (int i = 0; i < offer.Count; i++)
+            {
+                var c = offer[i];
+                bool on = picked.Contains(c);
+                var r = on ? new Rect2(at[i].Position - new Vector2(0, 5), at[i].Size) : at[i];
+                var card = Card(page, c, r.GetCenter(), r.Size.Y, 0, 0.5f, large: ph);
+                if (!on && picked.Count == need) card.Modulate = Passed;
+                if (on) Chosen(page, r, card);
+                if (Session.Profile.Count(c.Idx) == 0)
+                {
+                    float tw = Math.Min(r.Size.X, ph ? 150 : 160);
+                    var t = new Rect2(r.GetCenter().X - tw / 2, r.End.Y + (on ? 3 : -2), tw, tag);
+                    Plate(page, t, Box(new Color(0.08f, 0.063f, 0.12f), new Color(0.88f, 0.71f, 0.32f), 1.5f, 99));
+                    Exact(page, "NOT OWNED", Title, 15, GoldLight, t.GrowIndividual(-8, 0, -8, 0));
+                }
+                var hit = new Control { Position = at[i].Position, Size = at[i].Size };
+                page.AddChild(hit);
+                Click(hit, () =>
+                {
+                    if (!picked.Remove(c)) { if (picked.Count >= need) picked.RemoveAt(0); picked.Add(c); }
+                    UiSound(false);
+                    ShowCard(night, shown = c);
+                    Draw();
+                }, ph ? null : hv => { if (hv && shown != c) ShowCard(night, shown = c); });
+            }
+            NightButtons(page, null, $"{Lang.Tr("KEEP")}  {Ltr($"{picked.Count}/{need}")}", Keep);
         }
         if (OS.GetCmdlineUserArgs().Contains("--chooseprize")) picked.Add(offer[0]);   // dev: one already picked
+        ShowCard(night, shown);
         Draw();
 
         void Keep()
         {
-            if (picked.Count != Math.Min(prize, offer.Count)) { Flash(Lang.F("Keep {0} cards", prize)); return; }
+            if (picked.Count != need) { Flash(Lang.F("Keep {0} cards", need)); return; }
             Grant(picked);
             layer.QueueFree();
+            (Top, Bottom) = (top, bottom);
+            foreach (var c in under) if (IsInstanceValid(c)) c.Visible = true;
             button.Visible = false;
-            float ch = Math.Min(380, ((W * 0.56f + 34) / cards.Count - 34) / 0.686f);
-            if (ph) PDeal(0); else Deal(this, cards.Count, new Vector2(W * 0.31f, H * 0.6f), ch, 34, 0);
+            PDeal(0);
         }
-        if (ph) PButton(layer, new Rect2(W / 2 - 180, H - M - CH, 360, CH), "KEEP", false, Keep, main: true);
-        else Button(layer, "KEEP", new Vector2(W / 2, H - 90), Keep, 28);
     }
 
     void Grant(IEnumerable<CardData> keep)
@@ -526,27 +333,6 @@ public partial class Results : RiftMenu
     }
 
     /// The reward cards dealt over the screen; click one to see it large.
-    void ShowPrize()
-    {
-        var layer = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Stop, ZIndex = 20 };
-        layer.SetMeta("dark", true);
-        AddChild(layer);
-        layer.AddChild(new ColorRect { Size = new Vector2(W, H), Color = new Color(0.02f, 0.02f, 0.03f, 0.9f), MouseFilter = MouseFilterEnum.Ignore });
-        if (TouchInput.Phone)
-        {
-            Put(layer, "YOUR PRIZE", Title, 40, GoldLight, new Vector2(0, 30), new Vector2(W, 60), HorizontalAlignment.Center);
-            Put(layer, Lang.F("{0} CARDS  ·  TAP ONE TO SEE IT", cards.Count), Thin, 18, Mist, new Vector2(0, 92), new Vector2(W, 30), HorizontalAlignment.Center);
-            float top = 140, bottom = H - M - CH - 24, h = Math.Min(bottom - top, ((W - 2 * M + 24) / cards.Count - 24) / 0.686f);
-            Deal(layer, cards.Count, new Vector2(W / 2, (top + bottom) / 2), h, 24, 0.1);
-            PButton(layer, new Rect2(W / 2 - 180, H - M - CH, 360, CH), "CLOSE", false, () => layer.QueueFree());
-            return;
-        }
-        Put(layer, "YOUR PRIZE", Title, 56, GoldLight, new Vector2(0, 90), new Vector2(W, 70), HorizontalAlignment.Center);
-        Put(layer, Lang.F("{0} CARDS  ·  CLICK ONE TO SEE IT", cards.Count), Thin, 22, Mist, new Vector2(0, 170), new Vector2(W, 30), HorizontalAlignment.Center);
-        Deal(layer, cards.Count, new Vector2(W / 2, H * 0.5f), cards.Count > 4 ? 330 : 400, 40, 0.1);
-        Button(layer, "CLOSE", new Vector2(W / 2, H - 90), () => layer.QueueFree(), 26);
-    }
-
     /// `n` cards dealt face down along a row, then flipped one by one (cards beyond the rewards stay dim backs);
     /// the new ones get the NEW reveal (NewMark); click a card to see it large.
     void Deal(Control host, int n, Vector2 centre, float h, float gap, double start)
@@ -623,6 +409,7 @@ void fragment() { float m = 1.0 - smoothstep(0.49, 0.5, length(UV - 0.5)); vec4 
         c.Modulate = new Color(1, 1, 1, 0);
         var tw = CreateTween().SetParallel();
         tw.TweenProperty(c, "modulate:a", 1f, 0.4).SetDelay(delay);
+        turning?.Add(tw);
         if (from is { } f) { var home = c.Position; c.Position += f; tw.TweenProperty(c, "position", home, 0.6).SetDelay(delay).SetTrans(Tween.TransitionType.Expo).SetEase(Tween.EaseType.Out); }
     }
 
@@ -643,9 +430,8 @@ void fragment() { float m = 1.0 - smoothstep(0.49, 0.5, length(UV - 0.5)); vec4 
         if (i < 0 || i >= targets.Count) return;
         if (offer.Count > 0) Grant(offer.Take(prize).ToList());   // left without choosing: the first ones (not owned first)
         if (MatchOn && outcome != 2) Session.YouFirst = outcome == 0; // the loser of a match duel goes first
-        // A rival's deck was won: its reveal comes after the rewards, then on to where this button points.
         string to = targets[i];
-        if (Session.LastStarter != null) { Session.AfterUnlock = to; to = "res://ui/DeckUnlock.tscn"; }
+        if (Won && Session.Puzzle is { } z && to.EndsWith("DuelField.tscn")) ChallengeSelect.Ready(ChallengeSelect.NextOpen(z, P.Solved)!);   // NEXT CHALLENGE
         GetTree().CreateTimer(0.2).Timeout += () => Transition.Go(this, to);
     }
 }

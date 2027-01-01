@@ -19,15 +19,18 @@ public abstract partial class RiftMenu
 	};
 
 	/// An 84 u search capsule (light side): ⌕, the text field (phone keyboard), `changed` on every key.
-	protected void SearchCap(Rect2 r, string text, Action<string> changed)
+	/// `stone`: it lies on a stone plate already (Deck Builder).
+	protected void SearchCap(Rect2 r, string text, Action<string> changed, bool stone = false)
 	{
 		var cap = new Control { Position = r.Position, Size = r.Size };
 		AddChild(cap);
-		cap.Draw += () => cap.DrawStyleBox(Box(new Color(1, 1, 1, 0.7f), Ink with { A = 0.25f }, 1.5f, (int)(CH / 2)), new Rect2(Vector2.Zero, cap.Size));
-		Put(cap, "⌕", Body, 30, Ink * new Color(1, 1, 1, 0.5f), new Vector2(26, 16));
+		if (!stone) cap.Draw += () => cap.DrawStyleBox(Box(new Color(1, 1, 1, 0.7f), Ink with { A = 0.25f }, 1.5f, (int)(CH / 2)), new Rect2(Vector2.Zero, cap.Size));
+		if (stone) Lens(cap, new Vector2(42, CH / 2 - 3), 1.35f);
+		else Put(cap, "⌕", Body, 30, Ink * new Color(1, 1, 1, 0.5f), new Vector2(26, 16));
 		var search = new LineEdit { Text = text, Position = new Vector2(66, 8), Size = new Vector2(r.Size.X - 66 - 30, CH - 16), Flat = true, PlaceholderText = "SEARCH", ClearButtonEnabled = true, VirtualKeyboardEnabled = true };
 		search.AddThemeFontOverride("font", Body); search.AddThemeFontSizeOverride("font_size", 24);
 		search.AddThemeColorOverride("font_color", Ink); search.AddThemeColorOverride("font_placeholder_color", Ink * new Color(1, 1, 1, 0.5f)); search.AddThemeColorOverride("caret_color", Ink);
+		if (stone) Bare(search, false);
 		search.TextSubmitted += _ => search.ReleaseFocus();
 		search.TextChanged += t => changed(t.Trim());
 		cap.AddChild(search);
@@ -62,8 +65,10 @@ public abstract partial class RiftMenu
 				var back = Pic(box, UI.Cosmetics.Back(P.Back, 256), at + new Vector2(b * cw * 0.05f, -b * cw * 0.04f), new Vector2(cw, ch));
 				back.PivotOffset = new Vector2(cw, ch) / 2; back.Rotation = b * 0.04f;
 			}
-			if (d.CoverCard() >= 0) Card(box, Db.Get(d.CoverCard()), at + new Vector2(cw, ch) / 2, ch, -0.02f, on ? 1.3f : 0.6f, large: true);   // HD: a phone shows it at about twice the pixels
-			Fit(box, d.Name.ToUpperInvariant(), BodyBold, 16, 15, on ? GoldDeep : Ink, new Rect2(4, ch + 30, cell - 8, 26));
+			if (d.CoverCard() >= 0) Card(box, Db.Get(d.CoverCard()), at + new Vector2(cw, ch) / 2, ch, -0.02f, on ? 1.3f : 0.6f, large: true).GetChildren().OfType<TextureRect>().Last().Material = UI.Cosmetics.RoundCard();   // HD: a phone shows it at about twice the pixels
+			string nm = d.Name.ToUpperInvariant();
+			if (BodyBold.GetStringSize(nm, HorizontalAlignment.Left, -1, 14).X <= cell - 8) Edged(Fit(box, nm, BodyBold, 16, 15, on ? GoldDeep : Ink, new Rect2(4, ch + 30, cell - 8, 26)), Sheet, 7);
+			else Edged(Kit.Put(box, nm, BodyBold, 14, on ? GoldDeep : Ink, new Vector2(4, ch + 24), new Vector2(cell - 8, 36), HorizontalAlignment.Center, wrap: true), Sheet, 7).MouseFilter = MouseFilterEnum.Ignore;   // a long name in two lines
 			if (on) Pip(box, new Vector2(12 + cw / 2, ch + 66), 8);
 			if (!locked) Click(box, () => { UiSound(false); pick(d); });
 		}
@@ -78,7 +83,7 @@ public abstract partial class RiftMenu
 		readonly RiftMenu m;
 		readonly Control content;
 		public readonly ScrollContainer Scroll;
-		readonly float w;
+		readonly float w, pad;
 		readonly Dictionary<int, Control> rows = new();
 		List<CardData> list = new();
 		int cols;
@@ -93,9 +98,10 @@ public abstract partial class RiftMenu
 		public Action<Control, CardData, Vector2>? Decorate;
 		public IReadOnlyList<CardData> List => list;
 
-		public TouchCards(RiftMenu menu, Control host, Rect2 r, float minCell = 170)
+		/// `pad`: air inside the list's edges, for what reaches past a card (the picked one's ring).
+		public TouchCards(RiftMenu menu, Control host, Rect2 r, float minCell = 170, float pad = 0)
 		{
-			m = menu; w = r.Size.X;
+			m = menu; this.pad = pad; w = r.Size.X - 2 * pad;
 			content = m.TouchScroll(host, r, out Scroll);
 			Scroll.GetVScrollBar().ValueChanged += _ => Rows();
 			cols = Math.Max(3, (int)((w + Gx) / minCell));
@@ -108,9 +114,9 @@ public abstract partial class RiftMenu
 		{
 			list = l;
 			float at = Scroll.ScrollVertical;
-			foreach (var r in rows.Values) r.QueueFree();
+			foreach (var r in rows.Values) Drop(r);
 			rows.Clear();
-			content.CustomMinimumSize = new Vector2(w, (list.Count + cols - 1) / cols * step + 30);
+			content.CustomMinimumSize = new Vector2(w + 2 * pad, (list.Count + cols - 1) / cols * step + 30);
 			if (list.Count == 0) { var none = new Control(); content.AddChild(none); rows[-1] = none; Put(none, "NO CARDS MATCH", Title, 24, Graphite, new Vector2(4, 30)); return; }
 			Scroll.ScrollVertical = keepScroll ? (int)at : 0;
 			Rows();
@@ -120,12 +126,27 @@ public abstract partial class RiftMenu
 		/// Rebuild the rows on screen (marks changed), keeping the place.
 		public void Refresh() => Set(list, true);
 
+		/// The marks on the cards on screen again (copies in the deck, pale when no more fit); the cards themselves stay.
+		public void Marks()
+		{
+			foreach (var (d, card, hit) in tiles.Values.SelectMany(x => x))
+			{
+				foreach (var c in hit.GetChildren()) { hit.RemoveChild(c); c.QueueFree(); }
+				Mark(d, card, hit); Behind?.Invoke(d, card, true);
+			}
+		}
+		/// Marks behind a card (copies in the deck): (card, its picture, whether it is on screen already).
+		public Action<CardData, Control, bool>? Behind;
+		void Mark(CardData d, Control card, Control hit) { if (m.theatre) Dull(card, Faded?.Invoke(d) == true); else Pale(card, Faded?.Invoke(d) == true, Behind != null); Decorate?.Invoke(hit, d, hit.Size); }
+		readonly Dictionary<Control, List<(CardData, Control, Control)>> tiles = new();   // by row
+		void Drop(Control row) { tiles.Remove(row); row.QueueFree(); }
+
 		/// Rebuild the row a card sits in (the chosen one moved).
 		public void Redraw(CardData? d)
 		{
 			int i = d == null ? -1 : list.IndexOf(d);
 			if (i < 0 || !rows.Remove(i / cols, out var row)) return;
-			row.QueueFree();
+			Drop(row);
 			rows[i / cols] = Row(i / cols);
 		}
 
@@ -141,25 +162,26 @@ public abstract partial class RiftMenu
 		{
 			if (list.Count == 0) return;
 			int first = Math.Max(0, (int)(Scroll.ScrollVertical / step) - 1), last = Math.Min((list.Count - 1) / cols, (int)((Scroll.ScrollVertical + Scroll.Size.Y) / step) + 1);
-			foreach (var k in rows.Keys.Where(k => k < first || k > last).ToList()) { rows[k].QueueFree(); rows.Remove(k); }
+			foreach (var k in rows.Keys.Where(k => k < first || k > last).ToList()) { Drop(rows[k]); rows.Remove(k); }
 			for (int r = first; r <= last; r++) if (!rows.ContainsKey(r)) rows[r] = Row(r);
 		}
 
 		Control Row(int r)
 		{
-			var row = new Control { Position = new Vector2(0, r * step + 14), Size = new Vector2(w, step), MouseFilter = MouseFilterEnum.Pass };
+			var row = new Control { Position = new Vector2(pad, r * step + 14), Size = new Vector2(w, step), MouseFilter = MouseFilterEnum.Pass };
 			content.AddChild(row);
+			var mine = tiles[row] = new();
 			float th = tileW * 1.458f;
+			if (m.theatre) Hang(row, Enumerable.Range(0, Math.Min(cols, list.Count - r * cols)).Select(c => new Rect2(c * (tileW + Gx), 0, tileW, th)).ToArray());
 			for (int c = 0; c < cols && r * cols + c < list.Count; c++)
 			{
 				var d = list[r * cols + c];
 				var at = new Vector2(c * (tileW + Gx), 0);
-				var card = m.Card(row, d, at + new Vector2(tileW, th) / 2, th, 0, d == Selected ? 0.6f : 0.15f);   // soft shadows: big ones grey the clipped list
-				if (Faded?.Invoke(d) == true) card.Modulate = new Color(1, 1, 1, 0.42f);
+				var card = m.Card(row, d, at + new Vector2(tileW, th) / 2, th, 0, m.theatre ? 0 : d == Selected ? 0.6f : 0.15f, late: true);   // soft shadows: big ones grey the clipped list
 				var hit = new Control { Position = at, Size = new Vector2(tileW, th), MouseFilter = MouseFilterEnum.Pass };
 				row.AddChild(hit);
-				Decorate?.Invoke(hit, d, hit.Size);
-				if (d == Selected) Pip(row, at + new Vector2(tileW / 2, th + 14), 10);
+				mine.Add((d, card, hit)); Mark(d, card, hit); Behind?.Invoke(d, card, false);
+				if (d == Selected && !m.theatre) Pip(row, at + new Vector2(tileW / 2, th + 14), 10);
 				float gw = tileW;
 				TapHold(hit, () => Tap?.Invoke(d), Hold == null ? null : () => Hold(d), m,
 					Dropped == null ? null : () => Ghost(d, gw), Dropped == null ? null : p => Dropped(d, p));
@@ -234,11 +256,23 @@ public abstract partial class RiftMenu
 		};
 	}
 
+	static readonly StyleBoxFlat StoneBed = Box(new Color(0.79f, 0.64f, 0.41f, 0.24f), new Color(0.54f, 0.4f, 0.22f), 1.4f, 11);
+	/// Seg() on the stone: one bed, the picked choice a gold plate.
+	void StoneRow(Control host, Rect2 r, PRow row)
+	{
+		var bed = Plate(host, r, StoneBed); bed.MouseFilter = MouseFilterEnum.Pass;
+		float w = r.Size.X / row.Ch!.Length;
+		for (int i = 0; i < row.Ch.Length; i++) { int k = i; StoneChoice(bed, new Rect2(i * w + 5, 5, w - 10, r.Size.Y - 10), row.Ch[i], row.Get!() == i, () => row.Set!(k), 21); }
+	}
+
 	/// FILTERS: one bottom sheet, each group a name over 84 u controls; every tap applies at once (the grid behind
 	/// updates on close). Foot: CLEAR + SHOW n CARDS.
-	protected void FilterSheet(CardQuery q, string[] sorts, Func<int> getSort, Action<int> setSort, Func<int> count, Action closed)
+	/// `stone`: cut from the Deck Builder's stone, light, the picked choices gold.
+	protected void FilterSheet(CardQuery q, string[] sorts, Func<int> getSort, Action<int> setSort, Func<int> count, Action closed, bool stone = false)
 	{
-		var panel = BottomSheet("FILTERS", H - 40, closed);
+		var was = (q.Kind, q.Attribute, q.Frame, q.Race, getSort());
+		// nothing changed: no rebuild, the list stays where it was
+		var panel = BottomSheet("FILTERS", H - 40, () => { if ((q.Kind, q.Attribute, q.Frame, q.Race, getSort()) != was) closed(); }, stone ? Stuff.Day : Stuff.Plain);
 		float pw = panel.Size.X, w = pw - 80;
 		var content = TouchScroll(panel, new Rect2(40, 110, w, panel.Size.Y - 110 - 30 - CH - 30), out _);
 		Label footer = null!;
@@ -246,15 +280,16 @@ public abstract partial class RiftMenu
 		{
 			foreach (var c in content.GetChildren()) c.QueueFree();
 			float y = 0;
-			void Name(string s) { Put(content, s, Title, 20, Mist, new Vector2(6, y)); y += 36; }
+			void Name(string s) { Put(content, s, Title, 20, stone ? StoneGold : Mist, new Vector2(6, y)); y += 36; }
+			void Row(Rect2 r, PRow row) { if (stone) StoneRow(content, r, row); else Seg(content, r, row, false); }
 			var kinds = new Kind?[] { null, Kind.Monster, Kind.Spell, Kind.Trap };
 			Name("CARD KIND");
-			Seg(content, new Rect2(0, y, w, CH), new PRow("", new[] { "ALL", "MONSTER", "SPELL", "TRAP" }, () => Array.IndexOf(kinds, q.Kind), i =>
+			Row(new Rect2(0, y, w, CH), new PRow("", new[] { "ALL", "MONSTER", "SPELL", "TRAP" }, () => Array.IndexOf(kinds, q.Kind), i =>
 			{
 				q.Kind = kinds[i]; q.Frame = null;
 				if (q.Kind is not null and not Kind.Monster) { q.Attribute = null; q.Race = null; }
 				Callable.From(Fill).CallDeferred();
-			}), false);
+			}));
 			y += CH + 24;
 			if (q.Kind is null or Kind.Monster)
 			{
@@ -267,13 +302,21 @@ public abstract partial class RiftMenu
 					var b = new Control { Position = new Vector2(i == 0 ? 0 : (i + 1) * bw + i * 14, y), Size = new Vector2(i == 0 ? 2 * bw : bw, CH) };
 					content.AddChild(b);
 					bool on = q.Attribute == a;
+					void Take() { UiSound(true); q.Attribute = a; if (a != null) q.Kind ??= Kind.Monster; Fill(); }
+					if (stone)
+					{
+						b.Draw += () => b.DrawStyleBox(StoneBed, new Rect2(Vector2.Zero, b.Size));
+						if (a == null) StoneChoice(b, new Rect2(5, 5, b.Size.X - 10, b.Size.Y - 10), "ANY", on, null, 22); else Sign(b, b.Size / 2, 29, a, on, q.Attribute != null && !on, Take);
+						Click(b, Take);
+						continue;
+					}
 					b.Draw += () =>
 					{
 						b.DrawStyleBox(Box(on ? GoldC with { A = 0.22f } : new Color(0, 0, 0, 0.45f), on ? GoldC : Silver with { A = 0.25f }, on ? 2.5f : 1.5f, (int)(CH / 2)), new Rect2(Vector2.Zero, b.Size));
 						if (a != null) Kit.Orb(b, b.Size / 2, 26, a, q.Attribute == null || on ? 1f : 0.4f);
 					};
 					if (a == null) Fit(b, "ANY", Title, 18, 15, on ? GoldLight : Silver, new Rect2(Vector2.Zero, b.Size));
-					Click(b, () => { UiSound(true); q.Attribute = a; if (a != null) q.Kind ??= Kind.Monster; Fill(); });
+					Click(b, Take);
 				}
 				y += CH + 24;
 			}
@@ -290,7 +333,7 @@ public abstract partial class RiftMenu
 			// Spells / Traps: no ATK, DEF or LEVEL to sort by (2026-12-11)
 			var shown = q.Kind is Kind.Spell or Kind.Trap ? sorts.Where(x => x is not ("ATK" or "DEF" or "LEVEL")).ToArray() : sorts;
 			if (Array.IndexOf(shown, sorts[getSort()]) < 0) setSort(0);
-			Seg(content, new Rect2(0, y, w, CH), new PRow("", shown, () => Array.IndexOf(shown, sorts[getSort()]), i => setSort(Array.IndexOf(sorts, shown[i]))), false);
+			Row(new Rect2(0, y, w, CH), new PRow("", shown, () => Array.IndexOf(shown, sorts[getSort()]), i => { setSort(Array.IndexOf(sorts, shown[i])); if (stone) Callable.From(Fill).CallDeferred(); }));
 			y += CH + 24;
 			content.CustomMinimumSize = new Vector2(w, y);
 			footer.Text = Lang.F("SHOW {0:N0} CARDS", count());
@@ -302,15 +345,24 @@ public abstract partial class RiftMenu
 				for (int i = 0; i < labels.Length; i++)
 				{
 					int k = i;
+					if (stone)
+					{
+						var r = new Rect2(i % per * (bw + 14), y + i / per * (CH + 12), bw, CH);
+						var bed = Plate(content, r, StoneBed); bed.MouseFilter = MouseFilterEnum.Pass;
+						StoneChoice(bed, new Rect2(5, 5, bw - 10, CH - 10), labels[i], i == on, () => pick(k), 21);
+						continue;
+					}
 					PButton(content, new Rect2(i % per * (bw + 14), y + i / per * (CH + 12), bw, CH), labels[i], false, () => pick(k), main: i == on);
 				}
 				y += (labels.Length + per - 1) / per * (CH + 12) + 12;
 			}
 		}
 		float fy = panel.Size.Y - 30 - CH - 24, half = (w - 16) / 2;
-		PButton(panel, new Rect2(40, fy, half * 0.7f, CH), "CLEAR", false, () => { q.Kind = null; q.Attribute = q.Frame = q.Race = null; setSort(0); Fill(); });
-		var show = PButton(panel, new Rect2(40 + half * 0.7f + 16, fy, w - half * 0.7f - 16, CH), "", false, () => CloseSheet?.Invoke(), main: true);
-		footer = show.GetChild<Label>(0);
+		void Clear() { q.Kind = null; q.Attribute = q.Frame = q.Race = null; setSort(0); Fill(); }
+		var (left, right) = (new Rect2(40, fy, half * 0.7f, CH), new Rect2(40 + half * 0.7f + 16, fy, w - half * 0.7f - 16, CH));
+		if (stone) Solid(panel, left, "CLEAR", Clear, false, 0.3f); else PButton(panel, left, "CLEAR", false, Clear);
+		var show = stone ? Solid(panel, right, "SHOW 9,999 CARDS", () => CloseSheet?.Invoke(), true, 0.3f) : PButton(panel, right, "", false, () => CloseSheet?.Invoke(), main: true);
+		footer = show.GetChildren().OfType<Label>().First();
 		Fill();
 	}
 }

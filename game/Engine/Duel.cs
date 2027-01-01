@@ -26,6 +26,21 @@ public sealed partial class Duel
     public Card? Attacker, AttackTarget;
     public Card? Querying;         // attacker whose targets are being listed (Toon rules)
     public bool AttackNegated;
+    int attackStint;   // the attacker's stay on the field (Card.Stint) when it attacked, or took the attack over
+    /// The attack going on still stands: its monster never left the field, and no one negated it. Asked by effects that do something
+    /// to "that attack" (2026-12-31: Ordeal of a Traveler returned the attacker, then Dark Sanctuary tossed its coin and dealt damage).
+    /// A monster turned face-down, to Defense Position or over to the other side stopped attacking (as BattleValid has it), so there is
+    /// no attack left to negate either.
+    public bool AttackStands => !AttackNegated && AttackerStays && Attacker is { FaceUp: true } a && (!a.Defense || Allowed(Q.AttackFromDefense, a))
+        && (a.Controller == TurnPlayer || BattleFlags.Contains("swapped"));
+    /// The declared attacker (or the one that took over) is still there, negated or not.
+    public bool AttackerStays => Attacker is { Loc: Loc.Monster } a && a.Stint == attackStint;
+    /// `a` is the attacking monster from here on. One that leaves and comes back isn't any more (2026-12-31: Dark Spirit of the
+    /// Silent's attacker, destroyed by Mirror Force and revived, went on with the attack).
+    public void SetAttacker(Card a) { Attacker = a; attackStint = a.Stint; }
+    /// Negate the attack going on. False: there is none left to negate, so "and if you do" / "then" doesn't follow.
+    /// `of`: the monster the card answered; another one may attack in its place by now (Dark Spirit of the Silent).
+    public bool NegateAttack(Card? of = null) { if (of != null && of != Attacker) return false;  if (!AttackStands) return false; AttackNegated = true; return true; }
     public readonly HashSet<string> TurnFlags = new();   // cleared at end of turn
     public readonly Dictionary<string, int> Flags = new(); // duel-long flags/counters
     public readonly int[] TurnsTaken = new int[2];
@@ -75,6 +90,15 @@ public sealed partial class Duel
         return n;
     }
 
+    /// Does this face-up card count as `name`? The card of that name also while its effects are negated ("Toon World" under Imperial Order, OCG
+    /// rulings); one that takes the name by its own effect (Toon Kingdom) not while negated, nor before its activation has resolved (2026-12-24).
+    public bool Called(Card c, string name) => c.OnField && c.FaceUp && (c.Name == name || Scripts.NameOf(c) == name && !Negated(c) && !ActivatedOnChain(c));
+
+    /// This player's hand is kept revealed by a card on the field: Mind on Air, Thousand-Eyes Jellyfish, Clear World's LIGHT (not for a
+    /// player whose Clear monster is unaffected; Clear Wall brings it without a LIGHT monster, 2026-12-23). Presentation only: the field shows it.
+    public bool HandOpen(int p) => CountActive("Mind on Air", 1 - p) > 0 || CountActive("Thousand-Eyes Jellyfish", 1 - p) > 0
+        || CountActive("Clear World") > 0 && Scripts.ClearHits(this, p, "LIGHT");
+
     /// Maiden of the Aqua: the field is treated as "Umi" while no Field Spell is active.
     bool MaidenUmi(Card c) => c.Name == "Maiden of the Aqua" && c.Loc == Loc.Monster && !Players.Any(p => p.FieldZone is { FaceUp: true } f && !Negated(f));
 
@@ -94,7 +118,7 @@ public sealed partial class Duel
         Db = db ?? CardDb.Shared;
         Setup = setup;
         Rng = new Rng(setup.Seed);
-        for (int i = 0; i < 2; i++) Players[i].Lp = setup.Lp?[i] ?? setup.StartingLp;
+        for (int i = 0; i < 2; i++) { int p = i; Players[i].Lp = setup.Lp?[i] ?? setup.StartingLp; Players[i].LockedSpells = () => LockedSpellZones(p); }
         root = Run();
         Rethrow();
         if (replay != null) foreach (var c in replay) Submit(c);
@@ -303,31 +327,63 @@ public sealed partial class Duel
     /// `src`'s own card activation is on the open chain. Its own method: as a lambda in NegatedCore's loop it captured the
     /// loop variable, so its closure was allocated for every source looked at, ~800 million times in a look-ahead workload,
     /// though it is reached only when a lock applies (PLAN_AI_SEER_PERF.md T-NegatedClosure).
-    bool ActivatedOnChain(Card src) => Chain.Any(l => l.Card == src && l.IsCardActivation);
+    internal bool ActivatedOnChain(Card src) => Chain.Any(l => l.Card == src && l.IsCardActivation);
 
+    public int QueryField = -1;  // Special Summon queries: whose field it goes to (QueryPlayer: who Summons it)
     public int QueryPlayer = -1; // player argument for player-level queries (TakeDamage)
 
-    public bool Forbidden(Q q, Card? c, int player = -1)
+    public bool Forbidden(Q q, Card? c, int player = -1, int field = -1)
     {
-        QueryPlayer = player;
+        QueryPlayer = player; QueryField = field < 0 ? player : field;
         foreach (var (until, rule) in lingering)
             if (Turn <= until && rule(q, c, player)) return true;
         foreach (var (src, s) in new SourceWalk(this, true))
-            if (s.Forbid != null && s.Forbid(X(src), q, c)) return true;
+            if (s.Forbid != null && s.Forbid(X(src), q, c) && !(q is Q.Attack or Q.ChangePos && !s.OnPlayer && PastLock(c, src, player))) return true;
         return false;
     }
 
+    /// Wildheart attacks through Gravity Bind, Horus LV6 through Swords of Revealing Light (2026-12-23). Leaves no trace: it is asked inside other queries.
+    bool PastLock(Card? c, Card src, int player)
+    {
+        if (c == null) return false;
+        var (was, field) = (Affecting, QueryField);
+        bool r = Unaffected(c, src);
+        (Affecting, QueryPlayer, QueryField) = (was, player, field);
+        return r;
+    }
+
+    Card? allower;   // the card that said yes to the last Allowed
     public bool Allowed(Q q, Card? c, int player = -1)
     {
-        QueryPlayer = player;
+        QueryPlayer = player; allower = null;
         foreach (var (until, rule) in lingeringAllow)
             if (Turn <= until && rule(q, c, player)) return true;
         foreach (var (src, s) in new SourceWalk(this, true))
-            if (s.Allow != null && s.Allow(X(src), q, c)) return true;
+            if (s.Allow != null && s.Allow(X(src), q, c)) { allower = src; return true; }
         return false;
     }
 
-    readonly HashSet<Card> computing = new();
+    HashSet<Card> computing = new();
+
+    public Card? ReversedBy;   // the Reverse Trap of TurnFlags "reverse"
+    bool? wards;   // some card of this duel can make a monster "unaffected": only then is it asked while stats are counted
+    /// The continuous effect of `by` doesn't count for `c`, which is unaffected by it (2026-12-23: Horus LV6 took Field and Equip Spells).
+    /// Asked in the middle of other questions: what they had set stays.
+    bool Bars(Card c, Card by)
+    {
+        if (by == c || !(wards ??= cards.Any(k => k.Data.Desc.Contains("affected", StringComparison.OrdinalIgnoreCase)))) return false;
+        var (a, p, f) = (Affecting, QueryPlayer, QueryField);
+        try { return Unaffected(c, by); } finally { (Affecting, QueryPlayer, QueryField) = (a, p, f); }
+    }
+
+    bool spellsOff;
+    /// Its ATK with or without what the Spells on the field do to it (Pole Position), also asked while its stats are being counted.
+    public int AtkWith(Card c, bool spells)
+    {
+        var (was, off) = (computing, spellsOff);
+        (computing, spellsOff) = (new(), !spells);
+        try { return Atk(c); } finally { (computing, spellsOff) = (was, off); }
+    }
 
     public string? RebirthRace;
     public Stat StatOf(Card c)
@@ -335,26 +391,56 @@ public sealed partial class Duel
         var st = new Stat(c);
         if (c.Loc == Loc.Grave && RebirthRace != null && Flags.GetValueOrDefault("rebirthturn") == Turn && !Necrovalley()) st.Race = RebirthRace;   // Rebirth Judgment
         if (c.Loc != Loc.Monster || !c.FaceUp) { st.Atk = 0; return st; }
+        if (c.IsToken && S(c)?.StatsOf?.Invoke(X(c)) is { } like && !computing.Contains(like)) return StatOf(like);
         // A modifier that asks about the card being computed (Insect Queen counting Insects) sees its printed stats.
         if (!computing.Add(c)) return st;
         try { return StatCore(c, st); } finally { computing.Remove(c); }
     }
 
+    /// Eucalyptus Mole destroyed: that player's non-Effect Beasts gain their original DEF as ATK until this turn, wherever the Mole went.
+    internal static readonly string[] MoleGift = { "eucalyptus0", "eucalyptus1" };
+    public Script? Activating;   // the effect Q.Activate asks about; null: the card itself
+    List<Card>? afar;   // the cards of this duel with Script.Afar
+    bool? equipOnly;    // some card of this duel has Script.EquipOnly
+    bool? graveStats;   // some card of this duel has a Script.GraveStats: only then the GYs are looked through
     Stat StatCore(Card c, Stat st)
     {
+        if (c.Var("swapped") == 1) (st.BaseAtk, st.BaseDef) = (st.BaseDef, st.BaseAtk);   // while it stays (Sand Moth)
         if (c.Var("swapturn") == Turn) (st.BaseAtk, st.BaseDef) = (st.BaseDef, st.BaseAtk);
         // "its original ATK becomes X" until the end of the turn; int.MaxValue = while it stays (Sphere Mode's 4000 ATK Ra)
         if (c.Var("baseatkturn") is var bt && (bt == Turn || bt == int.MaxValue)) st.BaseAtk = c.Var("baseatk") - 1;
         if (c.Var("basedefturn") is var dt && (dt == Turn || dt == int.MaxValue)) st.BaseDef = c.Var("basedef") - 1;
         if (c.Var("hat") == 1) { st.BaseAtk = 0; st.BaseDef = 0; }
         st.Add(c.Var("modatk"), c.Var("moddef"));
+        if (S(c)?.AlsoAttrs is { } also && !Negated(c)) st.AlsoAttrs = also;
+        if (c.Var("dtribe") == Turn) st.Race = "Dragon";   // D. Tribe, itself in the GY by then
         var src = Sources().ToList();
-        foreach (var (sc, s) in src) s.Base?.Invoke(X(sc), c, st);
-        foreach (var (sc, s) in src) s.Stats?.Invoke(X(sc), c, st);
+        foreach (var (sc, s) in src) Count(s.Base, sc);
+        foreach (var (sc, s) in src) Count(s.Stats, sc);
+        if (graveStats ??= cards.Any(g => Scripts.Get(g.Data)?.GraveStats != null))
+            foreach (var pl in Players) foreach (var g in pl.Grave) if (S(g)?.GraveStats is { } gs && !Flags.ContainsKey(g.NegKey)) Count(gs, g);
+        if (Flags.GetValueOrDefault(MoleGift[c.Controller]) >= Turn && st.Race == "Beast" && !c.IsEffectMonster()) st.Add(Math.Max(0, st.BaseDef), 0);
         st.Add(c.TempAtk, c.TempDef);
         if (c.Var("setatkturn") == Turn) st.Atk = c.Var("setatk") - 1 - st.BaseAtk;   // "its ATK becomes X until the end of this turn" (stored +1)
-        if (TurnFlags.Contains("reverse")) { st.Atk = -st.Atk; st.Def = -st.Def; }
+        if (TurnFlags.Contains("reverse") && !(ReversedBy is { } rt && Bars(c, rt))) { st.Atk = -st.Atk; st.Def = -st.Def; }
+        // Dreadroot halves the result: no decrease that Reverse Trap could turn round, and not an ATK that "becomes X"
+        if (c.Loc == Loc.Monster && !(S(c)?.StatsLast == true && !Negated(c)))
+            foreach (var (sc, s) in src)
+                if (s.HalvesOthers && sc != c && sc.Loc == Loc.Monster && !Bars(c, sc))
+                {
+                    if (c.Var("setatkturn") != Turn) st.Atk = (st.BaseAtk + st.Atk) / 2 - st.BaseAtk;
+                    st.Def = (st.BaseDef + st.Def) / 2 - st.BaseDef;
+                }
         return st;
+
+        void Count(Action<Ctx, Card, Stat>? f, Card by)
+        {
+            if (f == null || spellsOff && by.Data.IsSpell) return;
+            if (wards == false) { f(X(by), c, st); return; }
+            var was = st.Copy();
+            f(X(by), c, st);
+            if (!st.Same(was) && Bars(c, by)) st = was;   // asked only of what changes it
+        }
     }
 
     /// Monsters whose ATK/DEF a face-up card's continuous effect is changing right now (Field Spells, Bladefly,
@@ -362,10 +448,11 @@ public sealed partial class Duel
     public List<Card> AffectedBy(Card src)
     {
         var s = S(src);
-        if (!src.OnField || !src.FaceUp || s == null || (s.Stats == null && s.Base == null) || Negated(src)) return new();
-        return FaceUpMonsters.Where(m => m != src && Changes(m)).ToList();
+        if (!src.OnField || !src.FaceUp || s == null || (s.Stats == null && s.Base == null && !s.HalvesOthers) || Negated(src)) return new();
+        return FaceUpMonsters.Where(m => m != src && Changes(m) && !Bars(m, src)).ToList();
         bool Changes(Card m)
         {
+            if (s.HalvesOthers) return src.Loc == Loc.Monster && S(m)?.StatsLast != true;
             var st = new Stat(m);
             s.Base?.Invoke(X(src), m, st);
             s.Stats?.Invoke(X(src), m, st);
@@ -388,30 +475,32 @@ public sealed partial class Duel
     public int Def(Card c) { var s = StatOf(c); return Math.Max(0, s.BaseDef + s.Def); }
     public string Race(Card c) => StatOf(c).Race;
     public string Attr(Card c) => StatOf(c).Attr;
+    public bool IsAttr(Card c, string a) => StatOf(c).IsAttr(a);
     /// Level with continuous changes (A Legendary Ocean in the hand and on the field) and its own changes on the field.
     public int Level(Card c)
     {
         if (!c.Data.IsMonster && c.AsMonster == null) return 0;
-        int lv = (c.AsMonster ?? c.Data).Level + (c.Loc == Loc.Monster ? c.Var("modlevel") : 0) - (c.Var("lvdownturn") == Turn && c.Loc is Loc.Hand or Loc.Monster ? c.Var("lvdown") : 0);
-        if (c.Loc is Loc.Hand or Loc.Monster && c.Data.Level > 0) foreach (var (sc, s) in new SourceWalk(this, true)) if (s.LevelMod != null) lv += s.LevelMod(X(sc), c);
-        if (c.Var("lvsetturn") == Turn && c.Var("lvset") > 0 && c.Loc is Loc.Hand or Loc.Monster) lv = c.Var("lvset");   // "its Level becomes N until the end of this turn" (Level Conversion Lab)
+        // "Its Level becomes N until the end of this turn" (Level Conversion Lab) replaces the printed Level; continuous and later changes apply on top
+        bool set = c.Var("lvsetturn") == Turn && c.Var("lvset") > 0 && c.Loc is Loc.Hand or Loc.Monster;
+        int lv = (set ? c.Var("lvset") : (c.AsMonster ?? c.Data).Level) + (c.Loc == Loc.Monster ? c.Var("modlevel") : 0) - (c.Var("lvdownturn") == Turn && c.Loc is Loc.Hand or Loc.Monster ? c.Var("lvdown") : 0);
+        if (c.Loc is Loc.Hand or Loc.Monster && c.Data.Level > 0) foreach (var (sc, s) in new SourceWalk(this, true)) if (s.LevelMod != null && s.LevelMod(X(sc), c) is not 0 and var by && !Bars(c, sc)) lv += by;
         return c.Data.Level > 0 ? Math.Max(1, lv) : lv;
     }
 
     // ---------------------------------------------------------------- run
 
-    async Flow Run()
+    async Flow Run(bool resume = false)   // resume: a copy (Duel.Copy) goes on in the phase it was copied in
     {
         try
         {
-            await Start();
+            if (!resume) await Start();
             while (true)
             {
-                Turn++;
-                TurnsTaken[TurnPlayer]++;
-                if (Flags.GetValueOrDefault($"skipturn{TurnPlayer}") > 0) Flags[$"skipturn{TurnPlayer}"] = 0; // Gamble
+                if (!resume) { Turn++; TurnsTaken[TurnPlayer]++; }
+                if (resume) { resume = false; await PlayTurn(true); }
+                else if (Flags.GetValueOrDefault($"skipturn{TurnPlayer}") > 0) Flags[$"skipturn{TurnPlayer}"] = 0; // Gamble
                 else await PlayTurn();
-                if (Setup.TurnLimit > 0 && Turn >= Setup.TurnLimit) throw new DuelOver(1, "Puzzle not solved");
+                if (Setup.TurnLimit > 0 && Turn >= Setup.TurnLimit) throw Puzzles.TimeUp(this);
                 TurnPlayer ^= 1;
             }
         }
@@ -436,6 +525,7 @@ public sealed partial class Duel
             if (Setup.Shuffle) Rng.Shuffle(pl.Deck);
         }
         TurnPlayer = Setup.FirstPlayer;
+        if (Setup.Board != null) { Turn = 2; TurnsTaken[0] = TurnsTaken[1] = 1; return; }   // a Challenge opens on your turn 3 (PlayTurn lays the board)
         await Draw(TurnPlayer, 5);
         await Draw(1 - TurnPlayer, 5);
     }
@@ -448,6 +538,11 @@ public sealed partial class Duel
     }
 
     // ---------------------------------------------------------------- events
+
+    /// A Set card, or a monster in the hand, that waits for just this event (Script.Answers).
+    bool Answered(EvKind k) => (answers ??= cards.Select(c => Scripts.Get(c.Data)?.Answers).OfType<EvKind>().ToHashSet()).Contains(k)
+        && (FieldCards.Any(f => !f.FaceUp && S(f)?.Answers == k) || Players.Any(p => p.Hand.Any(c => S(c)?.Answers == k && (c.Data.IsMonster || c.Data.Is("Quick-Play") && p.Index == TurnPlayer))));
+    HashSet<EvKind>? answers;
 
     static readonly HashSet<EvKind> Respondable = new()
     {
@@ -470,41 +565,127 @@ public sealed partial class Duel
     /// their reactions ("when this card is sent to the GY") run after the summon (playtest 2026-11-13: a tributed Sangan
     /// searched before the summon landed, so the card hopped about before reaching the GY).
     List<Ev>? held;
+    Card? proc;   // the monster whose own Summoning procedure (Script.ProcFrees) is holding them
+
+    async Flow ReleaseHeld()
+    {
+        var late = held; held = null; proc = null;
+        if (late != null) foreach (var e in late) await RaiseCore(e, replay: true);
+    }
+
+    /// "Equip only to ..." has to stay true.
+    async Flow DropWrongEquips()
+    {
+        if (equipOnly ??= cards.Any(g => Scripts.Get(g.Data)?.EquipOnly == true))
+            foreach (var q in FieldCards.ToList())
+                if (q.EquippedTo is { Loc: Loc.Monster, FaceUp: true } host && q.FaceUp && S(q) is { EquipOnly: true, EquipOk: { } ok } && !ok(X(q), host)) await MoveTo(q, Loc.Grave);   // by the rules, not by an effect
+    }
+
+    /// How often each player Summoned this turn (Summon Limit): the monsters one effect brings are one Summon.
+    readonly Link?[] summoning = new Link?[2];
+    public bool SummonGoesOn(int p) => resolving > 0 && Resolving == summoning[p];
+    public int SummonsThisTurn(int p) => Flags.GetValueOrDefault($"summons{p}:{Turn}");
+    void CountSummon(int p, bool special)
+    {
+        if (special)
+        {
+            if (!(resolving > 0 && Resolving == specialLink[p]) && specialBatch[p] != SummonBatch) (specials[p], specialsTurn[p]) = (SpecialsThisTurn(p) + 1, Turn);
+            (specialBatch[p], specialLink[p]) = (SummonBatch, resolving > 0 ? Resolving : null);
+        }
+        if (SummonGoesOn(p)) return;
+        summoning[p] = resolving > 0 ? Resolving : null;
+        Flags[$"summons{p}:{Turn}"] = SummonsThisTurn(p) + 1;
+    }
+    /// How often each player Special Summoned this turn (Yowie). What one effect brings is one Special Summon, also outside a chain:
+    /// a Flip effect (Cyber Jar), a monster destroyed by battle (Dandylion).
+    public int SpecialsThisTurn(int p) => specialsTurn[p] == Turn ? specials[p] : 0;
+    /// Asked by a Forbid of Q.SpecialSummon: this one belongs to the player's latest Special Summon.
+    public bool SpecialGoesOn(int p) => specialsTurn[p] == Turn && (resolving > 0 && Resolving == specialLink[p] || specialBatch[p] == SummonBatch && BatchGoesOn(QueryBy));
+    readonly int[] specials = new int[2], specialsTurn = new int[2], specialBatch = new int[2];
+    readonly Link?[] specialLink = new Link?[2];
+
+    /// A monster's effect in the Standby or End Phase, not a cost to keep it (the Archfiends' LP, Gaia Plate).
+    static readonly System.Text.RegularExpressions.Regex phaseTrigger = new(@"\b(during|in|at|each)\b[^.,:;]*\b(Standby|End) Phases?\b", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase),
+        phaseCost = new(@"pays? \d+ (Life Points|LP)( during|\b.*(not optional|or destroy))|must pay|remove from play 1 Rock|either Tribute 1|Offer 1 of your monsters|remove 1 Spell Counter|attack.*will be destroyed at the End Phase", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    bool Mirrored(Card c) => c.Loc is Loc.Monster or Loc.Grave && FieldCards.Any(f => f.FaceUp && S(f)?.Mirror is { } a && (c.Loc == Loc.Monster ? IsAttr(c, a) : c.Data.Attribute == a) && !Negated(f));
 
     async Flow RaiseCore(Ev e, bool replay = false)
     {
         if (!replay)
         {
             Seq++;
+            if (e.Kind == EvKind.ControlChanged && IsResolving) e.Link ??= Resolving;   // whose effect did it (Trojan Blast)
+            if (e.Kind == EvKind.Summoned || e.Kind == EvKind.Set && e.Summoner >= 0) CountSummon(e.Summoner >= 0 ? e.Summoner : e.Player, e.Kind == EvKind.Set || (SummonKind)e.Arg is SummonKind.Special or SummonKind.Fusion or SummonKind.Ritual);
             OnEvent?.Invoke(e);
             if (OnTrace != null) Trace(e.ToString());   // the text only for a listener (PLAN_AI_SEER_PERF.md T-RaiseStrings)
-            if (held != null) { held.Add(e); return; }
+            if (held != null)
+            {
+                held.Add(e);
+                if (e.Kind != EvKind.LeftField) return;
+                e.Ran = new();   // Spells/Traps tied to it let go now: by the replay it may be back, held by a new Call Of The Haunted
+            }
         }
         // Automatic (triggered/continuous) reactions. Turn player's cards first.
         // A card just banished also sees its own Banished event ("If this card is banished": Kaitoptera), and its own
         // Flipped event: a flip effect still resolves after the battle that banished it (Banisher of the Light, Macro Cosmos).
         var reactors = Reactors();
-        if (e.Kind is EvKind.Banished or EvKind.Flipped && e.Card is { Loc: Loc.Banished } bc && !reactors.Contains(bc)) reactors.Add(bc);
+        // The same for its own Destroyed event: "if this card is destroyed" also when it is banished instead of going to the GY.
+        // ...and every card sees itself leave the field, wherever it goes (2026-12-22: Serpentine Princess back in the Deck;
+        // Call of the Haunted returned to the hand or banished left its monster behind).
+        if ((e.Kind is EvKind.Banished or EvKind.Flipped or EvKind.Destroyed && e.Card!.Loc == Loc.Banished || e.Kind == EvKind.LeftField) && e.Card is { } bc && !reactors.Contains(bc)) reactors.Add(bc);
+        foreach (var a in afar ??= cards.Where(g => Scripts.Get(g.Data)?.Afar == true).ToList()) if (a.Loc is Loc.Banished or Loc.Deck && !reactors.Contains(a)) reactors.Add(a);
+        if (e.Kind == EvKind.AttackDeclared && reactors.Any(c => S(c)?.MovesAttack == true)) reactors = reactors.OrderBy(c => S(c)?.MovesAttack == true ? 0 : 1).ToList();
+        int cost = paying, sent = sending; paying = sending = 0; bool procedure = ForProcedure; ForProcedure = false;   // what a card does in answer to a cost (Night Assailant discarded for one, a Trap chained to it) is not part of the cost
+        // Pulling the Rug / By Order of the Emperor could answer what this Normal Summon triggers
+        bool answered = e.Kind == EvKind.Summoned && (SummonKind)e.Arg is SummonKind.Normal or SummonKind.Tribute && !replay && Chain.Count == 0 && resolving == 0 && flipping == 0
+            && S(e.Card!)?.SummonLock != true && FieldCards.Any(f => S(f)?.AnswersSummons == true && (f.Data.Is("Continuous") ? f.FaceUp && !Negated(f) : !f.FaceUp));
+        try
+        {
         foreach (var c in reactors)
         {
+            if (e.Ran is { } ran && (replay ? ran.Contains(c) || c.Loc is Loc.Spell or Loc.Field : c.Loc is not (Loc.Spell or Loc.Field) || !ran.Add(c))) continue;
             var s = S(c);
-            if (s?.On == null) continue;
-            if (c.Loc == Loc.Hand && !c.Data.IsMonster) continue;   // a Spell/Trap in the hand never reacts (Dragon Capture Jar)
+            if (s?.On == null && s?.Track == null) continue;
+            if (e.Card == c) s.Track?.Invoke(X(c, e), e);   // also while it is negated: it only remembers
+            if (c.Loc == Loc.Hand && !c.Data.IsMonster && !(e.Kind == EvKind.LeftField && e.Card == c)) continue;   // a Spell/Trap in the hand never reacts (Dragon Capture Jar)
             if (c.OnField && ((!c.FaceUp && !s.AlwaysActive) || Negated(c))) continue;
-            if (!c.OnField && Flags.ContainsKey(c.NegKey)) continue;
+            // A muted loser (BattleNegate) still ends what it held as it leaves (Ojama King's zones, Alien Hypno's monster).
+            if (!c.OnField && Flags.ContainsKey(c.NegKey) && !(e.Kind == EvKind.LeftField && e.Card == c && muted.Contains(c))) continue;
+            if (e.Card == c && c.Data.IsMonster && Hushed(c, e)) continue;
+            if (e.Kind is EvKind.Standby or EvKind.EndPhase && c.Data.IsMonster && phaseTrigger.IsMatch(c.Data.Desc) && c.Name != "Jinzo - Returner" && !phaseCost.IsMatch(c.Data.Desc) && (Mirrored(c) || TurnFlags.Contains($"nomonster{c.Controller}"))) continue;
             int before = Seq;
-            await s.On(X(c, e), e);
+            if (s.On != null && answered && Scripts.OnNormalSummon(X(c, e), e)) { if (!await TriggerChain(c, s, e)) continue; }
+            else if (s.On != null) await s.On(X(c, e), e);
+            await LuckyDraw();
             // announced by this very run (Announce at or after `before`); a reaction to an event raised inside it is not
             bool announced = announcedFx.TryGetValue(c.Uid, out int at) && at >= before && announcedFx.Remove(c.Uid);
             if (Seq != before && !announced) OnTriggered?.Invoke(c, before, e);
         }
+        if (e.Ran != null && !replay) return;
+        await DropWrongEquips();
         foreach (var (until, f) in watchers.ToList()) if (Turn <= until) await f(e);
         watchers.RemoveAll(w => w.until < Turn);
         CheckWin();
-        if (!Respondable.Contains(e.Kind)) return;
+        if (!Respondable.Contains(e.Kind))
+        {
+            // Not in the middle of what is going on (Sangan's own trigger comes after it left the field): once that is over (OpenQueued)
+            if (cost == 0 && Answered(e.Kind)) queued.Add(e);
+            return;
+        }
         if (Chain.Count > 0 || resolving > 0 || flipping > 0) queued.Add(e);
-        else await OpenWindow(e);
+        else if (e.Kind != EvKind.AttackDeclared || AttackerStays) await OpenWindow(e);   // the attacker is gone (Ordeal of a Traveler): no attack left to answer
+        }
+        finally { paying = cost; sending = sent; ForProcedure = procedure; }
     }
+
+    static readonly System.Text.RegularExpressions.Regex ownTrigger = new(@"\b((If|When|Each time) this (face-up |attacking )?(card|monster)\b[^.:;●]*\b(Summoned|flipped|sent|destroyed|destroys|inflicts|battles)\b(?![^.]*\bit gains\b)|(If|When) you Tribute Summon this (card|monster))", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    /// Angel O7: "The effects of Effect Monsters cannot be activated": what triggers on the monster itself (its Summon, its
+    /// Flip effect, its battle, its way to the GY) doesn't activate either.
+    IReadOnlyCollection<Card> Leaving = Array.Empty<Card>();   // destroyed together: an Angel O7 among them no longer stops the others
+    /// Light- / Shadow-Imprisoning Mirror: the same for the LIGHT / DARK ones on the field or in the GY. Judgment of the Pharaoh: for the opponent's.
+    bool Hushed(Card c, Ev e) => e.Kind is EvKind.Summoned or EvKind.Flipped or EvKind.ToGrave or EvKind.Destroyed or EvKind.BattleDamage or EvKind.BattleDestroyedMonster
+        && c.IsEffectMonster() && (FaceUpMonsters.Any(m => m.Name == "Angel O7" && !Leaving.Contains(m) && !Dying.Contains(m) && m.Var("o7") == 1 && !Negated(m)) || Mirrored(c) || TurnFlags.Contains($"nomonster{c.Controller}"))
+        && (e.Kind == EvKind.Flipped ? c.Data.Desc.StartsWith("FLIP", StringComparison.OrdinalIgnoreCase) || c.Data.Desc.Contains("this card is flipped", StringComparison.OrdinalIgnoreCase) : ownTrigger.IsMatch(c.Data.Desc));
 
     /// A Flip effect runs outside a chain, but no one may respond in the middle of it: its events wait until it is done
     /// (playtest 2026-12-04: Morphing Jar's discards opened a window per card, so the hands burned one by one).
@@ -517,10 +698,22 @@ public sealed partial class Duel
         await OpenQueued();
     }
 
+    /// `c` reacts to `e` once the chain or Flip effect going on is over, before anyone may respond (at once when nothing is going on):
+    /// "if this card is Summoned (and no other cards)" has to see all the effect brings. A cost or a Special Summon procedure
+    /// counts too (`procs`; `paying` is 0 while a card reacts): one monster paid for a cost and for Axe of Despair (2026-12-27).
+    public async Flow Afterwards(Card c, Ev e, Func<Flow> f)
+    {
+        if (Chain.Count == 0 && resolving == 0 && flipping == 0 && procs == 0) { await f(); return; }   // RaiseCore announces it
+        after.Add(async () => { int before = Seq; await f(); if (Seq != before) OnTriggered?.Invoke(c, before, e); });
+    }
+    readonly List<Func<Flow>> after = new();
+    int procs;   // inside a cost or a Special Summon procedure
+
     async Flow OpenQueued()
     {
-        while (queued.Count > 0 && Chain.Count == 0 && resolving == 0 && flipping == 0)
+        while ((queued.Count > 0 || after.Count > 0 && procs == 0) && Chain.Count == 0 && resolving == 0 && flipping == 0)
         {
+            if (after.Count > 0 && procs == 0) { var f = after[0]; after.RemoveAt(0); await f(); continue; }
             var e = queued[0];
             queued.RemoveAt(0);
             await OpenWindow(e);
@@ -573,8 +766,6 @@ public sealed partial class Duel
             foreach (var p in new[] { 1 - TurnPlayer, TurnPlayer })
             {
                 var opts = WindowOptions(p);
-                if (e is { Kind: EvKind.Summoned, Card: { } ns } && (SummonKind)e.Arg is SummonKind.Normal or SummonKind.Tribute && S(ns)?.NoTrapsOnSummon == true)
-                    opts = opts.Where(o => o.Card?.Data.IsTrap != true).ToList();   // "When this card is Normal Summoned, no Traps can be activated" (Eagle Eye)
                 if (opts.Count == 0) continue;
                 Asked();
                 opts.Add(new Opt(Act.Pass));
@@ -716,6 +907,10 @@ public sealed partial class Duel
         int n = ++windows;
         if (replayAsked != null && n <= replayKnown && !replayAsked.Contains(n)) return new();
         var o = ResponseOptions(p);
+        if (Chain.Count == 0 && Window is { Kind: not EvKind.Activated } w && !Respondable.Contains(w.Kind)) o = o.Where(k => k.Card is { } a && S(a)?.Answers == w.Kind).ToList();   // a window only for the card that waits for it
+        // "When this card is Normal Summoned, no Traps can be activated" (Eagle Eye): nor chained to what answers that Summon
+        if ((ChainBase ?? Window) is { Kind: EvKind.Summoned, Card: { } ns } e && (SummonKind)e.Arg is SummonKind.Normal or SummonKind.Tribute && S(ns)?.NoTrapsOnSummon == true && !Negated(ns))
+            o = o.Where(k => k.Card?.Data.IsTrap != true).ToList();
         return o;
     }
 

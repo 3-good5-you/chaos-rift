@@ -12,7 +12,7 @@ namespace PoC.Game.UI;
 /// (the PoC rounds' picks are kept in game/card_picks_round2.txt).
 public partial class DuelField
 {
-    bool fxLab, cardLab, r3Lab, backToLab;
+    bool fxLab, cardLab, r3Lab, worldLab, backToLab;
     static string? labLaunch;        // a bug scenario to start live on the next load of this scene
     static string? labReturn;        // the lab row to come back to, by name (rows marked OK drop off on reload, so indexes shift)
     readonly Dictionary<string, Action> labShow = new();       // shown when the row is selected (scenario / effect pages)
@@ -104,6 +104,7 @@ public partial class DuelField
     {
         void Add(string group, string name, params (string, Func<Task>)[] vars) => labEvents.Add((group, name, vars));
         if (cardLab) { CardLabEvents(); return; }
+        if (worldLab) { WorldLabEvents(); return; }   // only the Field Spell worlds
         if (r3Lab) { Round3Rows((g, n, v) => Add(g, n, v)); return; }   // its own lab: phase jump, who goes first, Field Spells
 
         // Only rows still waiting on a pick are listed (user rule 2026-11-12): a row leaves the lab once it is built.
@@ -111,11 +112,27 @@ public partial class DuelField
 
     }
 
+    /// `--worldlab` (game/fieldlab.bat): only the Field Spells' 3D worlds, the 3.0 expansion's first.
+    void WorldLabEvents()
+    {
+        var rows = new List<(string Name, (string, Func<Task>)[] Vars)>();
+        CityRows((_, n, v) => rows.Add((n.Split(" · ")[0], v)));
+        foreach (var (name, vars) in rows.OrderBy(r => int.Parse(r.Name.Split(' ')[0]) < 738))
+        {
+            Of(0, name.Split("  ", 2)[1]);   // the lab's deck must hold the card, or its button would do nothing
+            labVerdicts[name] = new[] { "OK", "WRONG", "UNSURE" };
+            labEvents.Add((int.Parse(name.Split(' ')[0]) < 738 ? "MAIN GAME" : "3.0 EXPANSION", name, vars));
+        }
+        var none = CardDb.Shared.ByIdx.Values.Where(d => d.IsSpell && d.Is("Field") && !FieldWorlds().ContainsKey(d.Name)).Select(d => d.Name).Distinct().ToList();
+        GD.Print($"worldlab: {rows.Count} worlds, Field Spells without one: {(none.Count == 0 ? "none" : string.Join(", ", none))}");
+    }
+
     /// `--cardlab` (game/cardlab.bat): the card testing lab. The sandbox, then every scripted official card, A to Z;
     /// a card marked OK drops off the list.
     void CardLabEvents()
     {
         void Add(string group, string name, params (string, Func<Task>)[] vars) => labEvents.Add((group, name, vars));
+        if (labGroup is FieldLab or ComplexLab) { FieldLabEvents(); return; }   // the effects added on 2026-12-23 (DuelField.FieldLab.cs)
         if (labGroup != null) { GroupLabEvents(labGroup); return; }   // one 3.0 test group's own lab
 
         // ---- the sandbox: any card anywhere, either side
@@ -318,7 +335,7 @@ public partial class DuelField
 
     /// One staged duel (the sandbox, the try duels): your deck top / theirs (hands = first 5, plus the turn-1/turn-2 draws),
     /// what to put on the field before play (Lay), and whether the rival's turn plays live (otherwise you start on turn 3).
-    sealed record Stage(string Title, string Todo, string Expect, string[] You, string[] Them, Action<DuelField> Lay, bool CpuLive = false, string[]? Extra = null);
+    sealed record Stage(string Title, string Todo, string Expect, string[] You, string[] Them, Action<DuelField> Lay, bool CpuLive = false, string[]? Extra = null, Action<DuelField>? Then = null);   // Then: cards for the board once your turn stands (both hands emptied first)
 
     static readonly string[] F5 = { "Mystical Elf", "Silver Fang", "Battle Ox", "Mystical Elf", "Silver Fang" };
     static string[] Hand(params string[] top) => top.Concat(F5).Take(Math.Max(6, top.Length)).ToArray();
@@ -474,6 +491,7 @@ public partial class DuelField
     }
 
     static Stage? StageFor(string? key) => key == null ? null : key.StartsWith("try:") ? TryStage(key)
+        : key.StartsWith("new:") ? FieldStage(key[4..])
         : key.StartsWith("sandbox") ? new Stage("SANDBOX", "", "", Hand("Mystical Elf"), Hand("Mystical Elf"), f => { })
         : null;
 

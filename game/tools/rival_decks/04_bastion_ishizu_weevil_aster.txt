@@ -1,0 +1,76 @@
+// Bastion
+# bastion 2 | Periodic Table | Oxygeddon | Hydrogeddon and Oxygeddon, before the bond was found.
+3 Hydrogeddon; 3 Oxygeddon; 2 Carboneddon; 3 Mad Sword Beast; 3 Sabersaurus; 2 Kabazauls; 2 Black Veloci; 2 Aqua Madoor; 2 Bonding - H2O; 2 Water Dragon; 1 Jurassic World; 2 Uraby
+C 42
+# bastion 3 | Magnet Equation | Valkyrion the Magna Warrior | The proof against Kaiser's school: Magnet Warriors solved in three steps.
+3 Alpha The Magnet Warrior; 3 Beta The Magnet Warrior; 3 Gamma The Magnet Warrior; 2 Valkyrion the Magna Warrior; 2 Giant Rat; 2 Goggle Golem; 2 Gigantes; 1 Mathematician; 1 Fossil Tusker; 2 Canyon; 1 Ayers Rock Sunrise; 1 Release from Stone
+# bastion 4 | Spirit Charmers | Familiar-Possessed - Eria | Four charmers, four elements, one formula.
+2 Familiar-Possessed - Aussa; 2 Familiar-Possessed - Eria; 2 Familiar-Possessed - Hiita; 2 Familiar-Possessed - Wynn; 1 Aussa the Earth Charmer; 1 Eria the Water Charmer; 1 Hiita the Fire Charmer; 1 Wynn the Wind Charmer; 1 Spiritual Earth Art - Kurogane; 1 Spiritual Water Art - Aoi; 1 Spiritual Fire Art - Kurenai; 1 Spiritual Wind Art - Miyabi; 2 Magician's Valkyria; 1 Mathematician; 1 Breaker the Magical Warrior; 1 Magical Dimension; 1 Sangan
+# bastion 6 | Wave-Motion Cannon | Wave-Motion Cannon | Every turn it charges, the answer gets bigger
+3 Wave-Motion Cannon; 1 Gravity Bind; 1 Level Limit - Area B; 2 Messenger of Peace; 2 Spirit Reaper; 1 Marshmallon; 2 Des Koala; 2 Lava Golem; 1 Morphing Jar; 2 Nightmare Wheel; 1 Coffin Seller; 2 Solar Flare Dragon; 1 Dark Room of Nightmare; 1 Secret Barrel; 1 Cannon Soldier; 2 Blast Sphere; 2 Blazing Inpachi; 1 Backfire
+# bastion 6 | Helios Duo Megistus | Helios Duo Megistus | The heavier the banished pile, the brighter the sun
+1 Helios - The Primordial Sun; 2 Helios Duo Megistus; 2 Macro Cosmos; 1 Dimensional Fissure; 3 D.D. Survivor; 3 Banisher of the Radiance; 2 D.D. Scout Plane; 2 Gren Maju Da Eiza; 1 D.D.R. - Different Dimension Reincarnation; 2 D.D. Assailant; 1 D.D. Warrior Lady; 2 Kycoo the Ghost Destroyer; 1 Caius the Shadow Monarch
+# bastion 7 | Proof Complete | Raiza the Storm Monarch | Bastion's final answer: the Monarchs, one Tribute at a time.
+2 Mathematician; 2 Gravekeeper's Spy; 2 Mobius the Frost Monarch; 2 Raiza the Storm Monarch; 2 Zaborg the Thunder Monarch; 1 Caius the Shadow Monarch; 1 Granmarg the Rock Monarch; 1 Treeborn Frog; 2 Giant Rat; 1 Card Trooper; 1 Sangan; 2 Hydrogeddon; 1 Spirit Reaper; 1 Brain Control; 1 Soul Exchange; 1 Gravekeeper's Guard
+C 41
+# bastion 7 | Fossil Dyna Pachycephalo | Fossil Dyna Pachycephalo | Control the variables: no Special Summons, no tricks
+1 Barrier Statue of the Drought; 1 Berserk Gorilla; 1 Legendary Jujitsu Master; 2 Fossil Dyna Pachycephalo; 3 Doomcaliber Knight; 2 D.D. Assailant; 1 D.D. Warrior Lady; 2 Kycoo the Ghost Destroyer; 1 Breaker the Magical Warrior; 2 Royal Oppression; 1 Solemn Judgment; 2 Banisher of the Radiance; 2 Dimensional Prison; 1 Exiled Force; 2 Giant Rat; 1 Dark Bribe; 1 Trap Dustshoot; 1 Mind Crush
+
+// Ishizu
+# ishizu 2 | Keeper of Balance | Mudora | Mudora, Kelbek and Keldo, the stone guardians of the Nile.
+3 Mudora; 3 Kelbek; 2 Keldo; 2 Agido; 2 Zolga; 3 Shining Angel; 1 Dunames Dark Witch; 2 Petit Angel; 2 Skelengel; 2 Winged Egg of New Life; 1 Blast Held by a Tribute; 1 Soul of Purity and Light; 1 Luminous Spark; 1 Mystical Elf
+# ishizu 3 | Fire Princess | Fire Princess | Every Life Point she gains burns you
+3 Fire Princess; 2 Solemn Wishes; 2 Cure Mermaid; 2 Dancing Fairy; 2 Darklord Nurse Reficule; 2 Gift of The Mystical Elf; 2 Spirit of the Breeze; 2 Rainbow Life; 1 Draining Shield; 2 The Forgiving Maiden; 2 Marie the Fallen One; 1 Cestus of Dagla; 2 Marshmallon
+# ishizu 4 | Nephthys Reborn | Sacred Phoenix of Nephthys | The phoenix comes back and burns away every Spell and Trap.
+2 Sacred Phoenix of Nephthys; 3 Hand of Nephthys; 3 UFO Turtle; 2 Flame Ruler; 3 Shining Angel; 2 Mudora; 2 Marshmallon; 1 Soul Exchange; 2 Giant Rat; 1 Sangan; 1 Magician of Faith; 1 Royal Firestorm Guards; 1 Fushi No Tori
+# ishizu 5 | Sanctuary in the Sky | Airknight Parshath | The agents gather under the Sanctuary; battle damage no longer reaches her.
+2 The Sanctuary in the Sky; 2 Airknight Parshath; 1 Neo-Parshath, the Sky Paladin; 2 The Agent of Creation - Venus; 3 Mystical Shine Ball; 1 The Agent of Judgment - Saturn; 2 Nova Summoner; 2 Shining Angel; 1 Marshmallon; 2 Zeradias, Herald of Heaven; 1 Honest; 1 Layard the Liberator; 2 Harvest Angel of Wisdom
+# ishizu 5 | Ruin, Queen of Oblivion | Ruin, Queen of Oblivion | She foretold the end of the world and now performs it
+2 Ruin, Queen of Oblivion; 2 End of the World; 1 Advanced Ritual Art; 3 Manju of the Ten Thousand Hands; 2 Senju of the Thousand Hands; 2 Sonic Bird; 3 Shining Angel; 1 Luminous Spark; 2 Asura Priest; 1 Ritual Raven; 1 Axe of Despair; 2 Dunames Dark Witch; 1 Beckoning Light; 1 Megamorph
+# ishizu 7 | Vision of the Future | Bountiful Artemis | She has already seen your next card: counter traps and Artemis.
+3 Bountiful Artemis; 2 Harvest Angel of Wisdom; 1 Meltiel, Sage of the Sky; 2 Layard the Liberator; 1 Honest; 2 Shining Angel; 1 Voltanis the Adjudicator; 1 Dark Bribe; 2 Divine Wrath; 1 Seven Tools of the Bandit; 1 Magic Jammer; 1 Trap Jammer; 1 The Sanctuary in the Sky; 1 Airknight Parshath
+# ishizu 7 | Athena's Judgment | Athena | Athena exchanges fairies every turn, and every arrival burns.
+3 Athena; 2 Trade-In; 2 Nova Summoner; 2 Shining Angel; 2 Hecatrice; 1 Valhalla, Hall of the Fallen; 1 Airknight Parshath; 1 Marshmallon; 1 Honest; 1 Angel O7; 1 Darklord Zerato; 1 The Sanctuary in the Sky; 2 Zeradias, Herald of Heaven
+C 41
+
+// Weevil
+# weevil 1 | Hunter Spider | Hunter Spider | Spiders wait in the web for whatever walks in
+3 Hunter Spider; 2 Jirai Gumo; 2 Spider Web; 3 Giant Flea; 3 Dungeon Worm; 2 Killer Needle; 2 Eatgaboon; 2 House of Adhesive Tape; 2 Big Insect; 2 Laser Cannon Armor; 1 Forest
+# weevil 5 | Ultimate Metamorphosis | Ultimate Insect LV7 | Ultimate Insect sheds its skin level by level.
+3 Ultimate Insect LV3; 3 Ultimate Insect LV5; 2 Ultimate Insect LV7; 2 Level Up!; 2 Howling Insect; 2 Pinch Hopper; 3 Insect Knight; 2 Aztekipede, the Worm Warrior; 1 Sangan; 1 Forest; 1 Man-Eater Bug; 1 Insect Barrier
+# weevil 4 | Insect Barrier | Insect Barrier | DNA Surgery turns you into bugs, and bugs can't attack him
+2 Insect Barrier; 2 DNA Surgery; 2 Parasite Paracide; 2 Howling Insect; 3 Insect Princess; 3 Neo Bug; 3 Insect Knight; 2 Flying Kamakiri #1; 2 Gokipon; 1 Acid Trap Hole; 2 Cockroach Knight; 1 Pinch Hopper; 1 Insect Queen
+# weevil 3 | Locust Plague | Swarm of Locusts | Flip them, break a backrow card, hide again.
+3 Swarm of Locusts; 2 Des Mosquito; 2 Swarm of Scarabs; 2 Man-Eater Bug; 2 Howling Insect; 2 Pinch Hopper; 1 Doom Dozer; 1 Insect Queen; 2 Aztekipede, the Worm Warrior; 1 Needle Worm; 1 Nobleman-Eater Bug; 1 Gravity Bind; 1 Sangan; 1 Insect Barrier
+# weevil 6 | Insect Queen | Insect Queen | Ant Tokens feed the Queen
+2 Insect Queen; 2 Multiplication of Ants; 2 Brain Crusher; 3 Gokipon; 1 Insect Imitation; 3 Insect Knight; 1 Scapegoat; 2 Millennium Scorpion; 3 Chainsaw Insect; 1 Ultimate Offering; 1 Forest; 1 Mausoleum of the Emperor; 2 Howling Insect
+# weevil 7 | Insect Knight | Insect Knight | One armored bug and every weapon in the drawer
+3 Insect Knight; 3 Neo Bug; 2 Insect Armor with Laser Cannon; 1 United We Stand; 1 Mage Power; 1 Axe of Despair; 1 Black Pendant; 2 Big Bang Shot; 2 Flying Kamakiri #1; 2 Aztekipede, the Worm Warrior; 2 Gokipon; 1 Royal Decree; 1 Rush Recklessly; 1 Malevolent Nuzzler; 2 Howling Insect
+# weevil 7 | Pinch Hopper | Pinch Hopper | A grasshopper dies and a giant drops from the hand
+3 Pinch Hopper; 2 Metal Armored Bug; 2 Saber Beetle; 1 Last Will; 2 Creature Swap; 2 Doom Dozer; 2 Flying Kamakiri #1; 2 Grasschopper; 2 Insect Soldiers of the Sky; 1 Offerings to the Doomed; 1 Brain Crusher; 2 Howling Insect; 2 Insect Knight
+
+// Aster
+# aster 2 | Destiny HERO - Captain Tenacious | Destiny HERO - Captain Tenacious | The Captain never lets a fallen hero stay down
+3 Destiny HERO - Captain Tenacious; 2 Destiny HERO - Blade Master; 2 D - Formation; 1 D - Shield; 1 D - Spirit; 2 Destiny HERO - Dark Angel; 3 Dark Blade; 1 Destiny Signal; 2 Command Knight; 2 Warrior Dai Grepher; 2 Axe Raider; 1 Destiny HERO - Celestial; 3 Destiny HERO - Defender
+# aster 1 | Elemental HERO Phoenix Enforcer | Elemental HERO Phoenix Enforcer | The heroes Aster borrowed before his own appeared
+3 Elemental HERO Avian; 3 Elemental HERO Burstinatrix; 2 Polymerization; 2 Feather Shot; 1 Burst Return; 2 Fusion Sage; 3 Warrior Dai Grepher; 2 Celtic Guardian; 3 Harpie's Brother; 3 Battle Warrior; 1 Backup Soldier
+F 2 Elemental HERO Phoenix Enforcer; 1 Elemental HERO Shining Phoenix Enforcer
+# aster 3 | Dark Blade the Dragon Knight | Dark Blade the Dragon Knight | A dark knight rides, or fuses with, his dragon
+3 Dark Blade; 2 Pitch-Dark Dragon; 3 Kiryu; 2 Polymerization; 1 King of the Swamp; 1 Frontline Base; 2 Formation Union; 1 Dark Grepher; 2 Chaosrider Gustaph; 2 Zombyra the Dark; 1 Armageddon Knight; 1 Sword of Dark Destruction; 2 Archfiend Soldier
+F 2 Dark Blade the Dragon Knight
+# aster 5 | Destiny End Dragoon | Destiny End Dragoon | Dogma and Plasma, the end of destiny in one card
+2 Destiny HERO - Dogma; 2 Destiny HERO - Plasma; 2 Polymerization; 1 Future Fusion; 1 Fusion Sage; 1 Destiny HERO - Malicious; 2 Destiny HERO - Fear Monger; 1 Trade-In; 2 Destiny Draw; 1 Fusion Gate; 2 King of the Swamp; 2 Destiny HERO - Diamond Dude; 1 Destiny HERO - Disk Commander; 1 Elemental HERO Stratos; 1 Destiny HERO - Dasher; 1 Reinforcement of the Army
+C 42
+F 2 Destiny End Dragoon
+# aster 5 | Dark City Watch | Destiny HERO - Dasher | Small heroes under Dark City hit above their weight.
+2 Dark City; 1 Destiny HERO - Dasher; 2 Destiny HERO - Diamond Dude; 2 Destiny HERO - Dunker; 1 Destiny HERO - Malicious; 2 Destiny HERO - Doom Lord; 2 Destiny HERO - Celestial; 1 Elemental HERO Stratos; 2 Destiny Draw; 1 Reinforcement of the Army; 1 D.D. Assailant; 1 Exiled Force; 1 Destiny Signal; 1 Destiny Mirage; 2 Destiny HERO - Defender
+# aster 6 | Destiny HERO - Dreadmaster | Destiny HERO - Dreadmaster | The clock tower strikes, and Dreadmaster walks out
+3 Clock Tower Prison; 2 Destiny HERO - Dreadmaster; 3 Eternal Dread; 2 Destiny HERO - Defender; 1 Terraforming; 2 Destiny HERO - Blade Master; 1 Destiny HERO - Dogma; 1 Mystical Space Typhoon; 2 Spirit Reaper; 1 Destiny Signal; 2 Destiny HERO - Doom Lord; 1 Demise of the Land; 2 Destiny HERO - Diamond Dude; 1 Destiny HERO - Malicious; 1 Destiny HERO - Fear Monger; 1 Elemental HERO Stratos; 1 Destiny Draw
+C 42
+# aster 6 | Father's Card | Destiny HERO - Malicious | The card his father died for, played at last.
+1 Destiny HERO - Plasma; 1 Destiny HERO - Dogma; 1 Destiny HERO - Malicious; 1 Destiny HERO - Disk Commander; 2 Destiny HERO - Fear Monger; 1 Destiny HERO - Defender; 2 Destiny HERO - Diamond Dude; 1 Elemental HERO Stratos; 2 Destiny Draw; 1 Reinforcement of the Army; 1 Allure of Darkness; 1 Sangan; 1 Card Trooper; 1 Caius the Shadow Monarch; 2 Mystic Tomato
+# aster 7 | Destiny HERO - Diamond Dude | Destiny HERO - Diamond Dude | He looks at the top card, and next turn it's free
+3 Destiny HERO - Diamond Dude; 1 Dimension Fusion; 1 Dark Eruption; 1 Giant Trunade; 1 Monster Gate; 1 Hand Destruction; 1 Reasoning; 2 Magical Stone Excavation; 1 Card Destruction; 1 Destiny HERO - Disk Commander; 1 Destiny HERO - Dogma; 2 Elemental HERO Stratos; 2 Reinforcement of the Army; 1 Dark Magician of Chaos; 1 Brain Control; 1 Confiscation; 1 Delinquent Duo; 1 Monster Reincarnation; 1 Trade-In; 1 Destiny HERO - Fear Monger
+# aster 7 | Destiny HERO - Malicious | Destiny HERO - Malicious | Malicious copies himself; the Shadow Monarch takes the copies
+1 Destiny HERO - Malicious; 1 Destiny HERO - Dasher; 3 Caius the Shadow Monarch; 1 Thestalos the Firestorm Monarch; 1 Treeborn Frog; 2 Destiny Draw; 1 Allure of Darkness; 1 Destiny HERO - Fear Monger; 2 Mystic Tomato; 2 Soul Exchange; 1 Brain Control; 1 Sangan; 2 Vanity's Fiend; 1 Foolish Burial; 1 Escape from the Dark Dimension; 1 Spirit Reaper; 1 Enemy Controller; 2 Destiny HERO - Diamond Dude
+C 42

@@ -5,10 +5,10 @@ namespace PoC.Game.UI;
 
 /// Duel, step 1: choose the rival. PC and phone share one layout (2.6, user 2026-12-11: "do android exact copy"), built in
 /// RivalSelect.Phone.cs: the rival cards on the light side, the picked rival on the dark side, NEXT.
-/// All 21 tournament duelists are here (Session.Roster); LEGEND lists everyone with a level-7 deck (Modes.HasLegend).
+/// All tournament duelists are here (Session.Roster); LEGEND lists everyone with a level-7 deck (Modes.HasLegend).
 public partial class RivalSelect : RiftMenu
 {
-    static readonly string[] DmEra = { "yugi", "kaiba", "joey", "mai", "pegasus", "marik", "bakura", "ishizu", "odion", "weevil", "rex", "mako", "keith" };
+    static readonly string[] DmEra = { "yugi", "kaiba", "joey", "mai", "pegasus", "marik", "bakura", "ishizu", "odion", "weevil", "rex", "mako", "keith", "rafael", "arkana", "paradox", "noah", "espa" };
     bool leaving;
 
     protected override string? MusicPath => Md("solo_gate");
@@ -35,5 +35,5 @@ public partial class RivalSelect : RiftMenu
         Transition.Go(this, "res://ui/DuelSetup.tscn");
     }
 
-    protected override void OnBack() => Transition.Go(this, Session.ModeDeck != null ? "res://ui/DeckBuilder.tscn" : "res://ui/DuelModes.tscn");
+    protected override void OnBack() => Transition.Go(this, Session.Mode == GameMode.Limited ? "res://ui/LimitedHall.tscn" : "res://ui/DuelModes.tscn");
 }

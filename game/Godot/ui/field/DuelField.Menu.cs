@@ -23,7 +23,7 @@ public partial class DuelField
         var dim = new ColorRect { Size = duelMenu.Size, Color = new Color(0, 0, 0, 0.6f), MouseFilter = MouseFilterEnum.Stop };
         dim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) CloseDuelMenu(); };
         duelMenu.AddChild(dim);
-        float w = 460, h = (menuAudio > 0 ? 476 : 380) + (Phone ? 76 : 0);
+        float w = 460, h = (menuAudio > 0 ? 476 : 380) + (Phone ? 76 : 0) + (Challenge ? 76 : 0);
         var panel = Box(duelMenu, new Rect2(W / 2 - w / 2, H / 2 - h / 2, w, h), Glass(RivalPanels.Gold * new Color(1, 1, 1, 0.8f), 0.25f));
         panel.MouseFilter = MouseFilterEnum.Stop;
         Put(panel, "DUEL MENU", Impact, 44, RivalPanels.Gold, new Vector2(0, 22), new Vector2(w, 56), HorizontalAlignment.Center, 8);
@@ -49,13 +49,14 @@ public partial class DuelField
         Panel? mute = null;
         string MuteText() => AudioServer.IsBusMute(0) ? "SOUND ON" : "MUTE";
         if (Phone) mute = Chip(MuteText(), () => { AudioServer.SetBusMute(0, !AudioServer.IsBusMute(0)); mute!.GetNode<Label>("Text").Text = MuteText(); });
+        if (Challenge) Chip("RESTART", () => LeaveChallenge("res://ui/field/DuelField.tscn"));
         bool sure = false;
         Panel? quit = null;
-        quit = Chip(Watch != null ? "LEAVE REPLAY" : "SURRENDER", () =>
+        quit = Chip(Watch != null ? "LEAVE REPLAY" : Challenge ? "EXIT CHALLENGE" : "SURRENDER", () =>
         {
             if (Watch != null) { LeaveReplay(); return; }
             if (!sure) { sure = true; quit!.GetNode<Label>("Text").Text = Phone ? "TAP AGAIN TO CONFIRM" : "CLICK AGAIN TO CONFIRM"; return; }
-            Surrender();
+            if (Challenge) LeaveChallenge("res://ui/ChallengeSelect.tscn"); else Surrender();
         });
         hud.AddChild(duelMenu);
         duelMenu.Modulate = new Color(1, 1, 1, 0);
@@ -65,7 +66,7 @@ public partial class DuelField
     /// A volume row: drag or click the slider (menuAudio 1) or click one of ten steps (2); the left step also mutes.
     void Level(Control panel, ref float y, float w, string name, float v, Action<float> set)
     {
-        var row = new Control { Position = new Vector2(50, y), Size = new Vector2(w - 100, 48), MouseFilter = MouseFilterEnum.Stop };
+        var row = new Control { Position = new Vector2(50, y), Size = new Vector2(w - 100, 48), MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
         panel.AddChild(row);
         y += 62;
         Put(row, name, Cond, 22, new Color(1, 1, 1, 0.8f), new Vector2(0, 10), new Vector2(100, 28));
@@ -123,12 +124,25 @@ public partial class DuelField
         if (audioChanged) { audioChanged = false; Session.Save(); }
     }
 
+    bool Challenge => Session.Puzzle != null && Watch == null && scenario == null && !Lan.On;
+    bool leaving;   // out of a Challenge from the menu: no defeat, no results
+
+    /// RESTART / EXIT CHALLENGE: straight to `scene`. The duel loop stops at its next step, as for a surrender.
+    void LeaveChallenge(string scene)
+    {
+        CloseDuelMenu();
+        if (surrendered || D == null || D.Over) return;   // already won or lost: that result stands
+        surrendered = leaving = true;
+        Transition.Go(this, scene);
+        answer?.TrySetCanceled();
+    }
+
     /// Give up the duel: the rival wins it (a LAN opponent is told you left). Ends whatever the duel loop was waiting on.
     void Surrender()
     {
         if (surrendered) return;
         surrendered = true;
-        if (Watch == null && !Lan.On) Session.GauntletResult(false, 0);   // a surrender is a loss, saved now
+        if (Watch == null && !Lan.On && D is not { Over: true }) { Session.GauntletResult(false, 0, quit: true); Session.MatchResult(1, quit: true); }   // a surrender is a loss, saved now
         KeepReplay(1, "Surrender");   // before a LAN hang-up below forgets who the opponent was
         (surrenderLan, surrenderThem) = (Lan.On, ThemName);   // hanging up below clears both
         CloseDuelMenu();
@@ -144,6 +158,7 @@ public partial class DuelField
 
     async Task EndBySurrender()
     {
+        if (leaving) return;
         bool lan = surrenderLan;
         if (lan)
         {

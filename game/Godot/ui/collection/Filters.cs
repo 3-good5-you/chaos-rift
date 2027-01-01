@@ -81,7 +81,7 @@ public sealed class Filters
         foreach (var a in Kit.Attributes)
         {
             var at = a;
-            var o = new Control { Position = new Vector2(x, y + (h - 4 - orb) / 2), Size = new Vector2(orb, orb), MouseFilter = Control.MouseFilterEnum.Stop, PivotOffset = new Vector2(orb, orb) / 2, TooltipText = a };
+            var o = new Control { Position = new Vector2(x, y + (h - 4 - orb) / 2), Size = new Vector2(orb, orb), MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.PointingHand, PivotOffset = new Vector2(orb, orb) / 2, TooltipText = a };
             o.Draw += () => Kit.Orb(o, o.Size / 2, o.Size.X * 0.4f, at, Attribute == null || Attribute == at ? 1f : 0.3f);
             o.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) SetAttr(Attribute == at ? null : at); };
             o.MouseEntered += () => o.CreateTween().TweenProperty(o, "scale", new Vector2(1.15f, 1.15f), 0.12);

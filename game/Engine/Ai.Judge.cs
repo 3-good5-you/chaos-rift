@@ -32,6 +32,10 @@ public sealed partial class Ai
             case Ask.Main: return JudgeMain(d, p);
             // Ra's LP payment pays off in the Battle Phase, past what a judged world plays out: the rule decides.
             case Ask.YesNo when IsRaPay(p): return Rule(d, p);
+            // Goryu for 1 Tribute leaves in the End Phase, also past where those worlds stop.
+            case Ask.YesNo when p.Text.StartsWith("Tribute only"): return Rule(d, p);
+            // The card put back on the Deck is drawn next turn, past those worlds too.
+            case Ask.YesNo when IsRetop(p): return Rule(d, p);
             // An upkeep ("Pay 100 LP to keep Messenger of Peace?") is felt in the Battle Phases to come, past the next Main
             // prompt a judged world stops at: those worlds play on through the opponent's next turn, so a lock that holds
             // back the CPU's own attackers is weighed against the attacks it stops (user 2026-12-11: Yugi kept paying while
@@ -109,7 +113,8 @@ public sealed partial class Ai
         // user 2026-12-04). The hold value still steers which play the Judge prefers above.
         double Raw(int i) => Gain(i) + (p.Options[i] is { Act: Act.Activate, Card: { } hc } && (hc.Loc == Loc.Hand || !hc.FaceUp) ? Board?.Hold(hc) ?? 0 : 0);
         int first = rule; var preVeto = tried.ToList();
-        for (int guard = 0; IsPlay(p.Options[rule]) && Raw(rule) < -JudgeMargin && !(p.Options[rule] is { Act: Act.Summon, Card: { } g } && IsGod(g)) && guard < 20; guard++)
+        for (int guard = 0; IsPlay(p.Options[rule]) && Raw(rule) < -JudgeMargin && !(p.Options[rule] is { Act: Act.Summon, Card: { } g } && IsGod(g))
+            && !(p.Options[rule] is { Act: Act.Activate, Card: { } peek } && TakesFromHand(d, peek)) && guard < 20; guard++)
         {
             int uid = p.Options[rule].Card!.Uid;
             Overruled?.Invoke($"Main veto {p.Options[rule]} {Gain(rule):0}");

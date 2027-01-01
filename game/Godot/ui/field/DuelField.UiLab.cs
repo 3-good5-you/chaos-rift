@@ -12,6 +12,7 @@ public partial class DuelField
 
     T Tmp<T>(T n, Node? parent = null) where T : Node
     {
+        if (parent == world && parts != null) { parts.Root.AddChild(n); return n; }   // built ahead on a worker (DuelField.Baked.cs)
         if (parent == world && fwUp is { } up && IsInstanceValid(up.Root)) { up.Root.AddChild(n); return n; }   // a Field Spell world's part: freed with it (FieldWorldOff)
         (parent ?? hud).AddChild(n); uiTemp.Add(n); return n;
     }

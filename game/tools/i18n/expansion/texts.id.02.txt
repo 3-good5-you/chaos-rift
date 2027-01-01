@@ -1,0 +1,130 @@
+200|Aktifkan kartu ini dengan menargetkan monster lawan; pasangkan kartu ini padanya. Ambil kendali atasnya. Hancurkan kartu ini kecuali kamu mengendalikan kartu "Archfiend". Selama setiap Fase Siaga lawan: Kamu menerima 800 kerusakan.
+201|Kamu bisa Memanggil Ritual kartu ini dengan "Contract with the Dark Master". Sekali per giliran: Kamu bisa melempar dadu bersisi enam, lalu hancurkan semua monster yang dikendalikan lawan jika hasilnya 1 atau 2, hancurkan 1 monster yang dikendalikan lawan jika hasilnya 3, 4 atau 5, atau hancurkan semua monster yang kamu kendalikan jika hasilnya 6.
+202|Anjing Ninja yang menguasai Ninjutsu tingkat tinggi. Lewat latihan keras, ia mempelajari teknik untuk berubah menjadi manusia.
+203|Semua monster terbuka, kecuali Monster Efek, tidak terpengaruh oleh efek Sihir lain.
+204|Tidak bisa Dipanggil kecuali kamu mengendalikan "Wicked-Breaking Flamberge - Baou" terbuka. Saat kartu ini menghancurkan monster lawan dalam pertempuran dan mengirimnya ke Kuburan: Kartu ini mendapat 1000 ATK. Batalkan efek monster yang dihancurkan dalam pertempuran dengan kartu ini.
+205|Kartu ini dipakai untuk Memanggil Ritual "Dark Master - Zorc". Kamu juga harus Menumbalkan monster dari tangan atau arenamu yang total Level-nya 8 atau lebih.
+206|Pilih 1 monster di sisi arenamu dan kirim ke Kuburan. Tingkatkan Poin Nyawamu sebesar ATK asli monster itu.
+207|Hancurkan 1 monster terbuka yang dikendalikan lawan dengan DEF tertinggi (pilihanmu, jika seri).
+208|Prajurit yang membela dunia Laut Kegelapan. Ia bangga akan kemampuan bertarungnya, baik di darat maupun, tentu saja, di air.
+209|Jika kartu ini bertempur dengan monster Tipe Iblis atau Zombi, hancurkan monster itu di akhir Langkah Kerusakan.
+210|BALIK: Targetkan 1 monster yang dikendalikan lawan; kembalikan target itu ke tangan.
+211|Kartu ini bisa dipakai untuk Memanggil Ritual Monster Ritual BUMI apa pun. Kamu juga harus Menumbalkan monster dari tangan atau arenamu yang total Level-nya tepat sama dengan Level Monster Ritual yang kamu Panggil Ritual.
+212|Setiap kali Kartu Sihir diaktifkan, letakkan 1 Penanda Sihir pada kartu ini saat Kartu Sihir itu diselesaikan. Jika Penanda Sihir ke-4 diletakkan pada kartu ini: Hancurkan kartu ini, dan jika berhasil, pemain yang mengaktifkan Kartu Sihir saat itu menerima 3000 kerusakan.
+213|Jika monster memberikan kerusakan tempur pada pemain: Kembalikan monster itu ke tangan.
+214|Kartu ini bisa melakukan serangan kedua selama setiap Fase Tempur. Kendali kartu terbuka ini di arena tidak bisa berpindah.
+215|Saat kartu ini Dipanggil Balik, kamu bisa memasangkan 1 Kartu Sihir Perlengkapan di Kuburanmu pada kartu ini.
+216|Monster raksasa mirip serangga yang konon datang dari planet lain. Mereka berkumpul dalam kawanan.
+217|Jika monstermu memberikan kerusakan tempur pada lawan: Kirim kartu teratas Deknya ke Kuburan.
+218|Tidak bisa Dipanggil Normal/Dipasang. Pertama kali harus Dipanggil Khusus (dari tanganmu) dengan menyingkirkan 1 monster API dari Kuburanmu. Jika kartu ini menghancurkan monster lawan dalam pertempuran dan mengirimnya ke Kuburan: Berikan 1500 kerusakan pada lawan.
+219|Tidak bisa Dipanggil Normal/Dipasang. Pertama kali harus Dipanggil Khusus (dari tanganmu) dengan menyingkirkan 1 monster CAHAYA dan 1 monster KEGELAPAN dari Kuburanmu. Sekali per giliran: Kamu bisa menargetkan 1 monster terbuka di arena; singkirkan target itu. Kartu ini tidak bisa menyerang pada giliran kamu mengaktifkan efek ini.
+220|Saat kartu ini dihancurkan dan dikirim dari arena ke Kuburan, kamu bisa Memanggil Khusus 1 Monster Tipe Piro dari tanganmu.
+221|Kamu hanya bisa mengaktifkan kartu ini jika ada 30 kartu atau lebih di Kuburanmu. Berikan 3000 poin kerusakan pada Poin Nyawa lawan.
+222|Saat kartu ini memberikan Kerusakan Tempur pada Poin Nyawa lawan, lawan mengambil kartu hingga tangannya berisi 7 kartu.
+223|Salmon yang ditakuti, penguasa Laut Kegelapan. Telurnya adalah hidangan terlezat di Dunia Gelap.
+224|Selama kartu ini terbuka di sisi arenamu, kamu bisa mengembalikan 1 Kartu Monster Normal di tanganmu ke dasar Dekmu selama Fase Akhirmu untuk mengambil 1 kartu dari Dekmu. Kamu hanya bisa memakai efek ini sekali per giliran.
+225|Sekali per giliran: Kamu bisa mengubah kartu ini ke Posisi Bertahan tertutup. Saat kartu ini Dipanggil Balik: Berikan 1000 kerusakan pada lawan.
+226|Saat tidak ada Kartu Sihir di Kuburanmu, tidak ada pemain yang bisa menjalankan Fase Tempurnya.
+227|Kamu hanya bisa mengaktifkan kartu ini jika kamu dan lawan masing-masing memiliki 5 kartu atau kurang di arena. Jumlah kartu maksimum yang bisa dimiliki setiap pemain di arena adalah 5.
+228|Aktifkan dengan menyebutkan 1 Atribut monster. Semua monster terbuka menjadi Atribut itu.
+229|BALIK: Targetkan 1 Kartu Jebakan di arena; hancurkan target itu. (Jika targetnya Dipasang, tunjukkan, dan hancurkan jika itu Kartu Jebakan. Jika bukan, kembalikan ke posisi semula.)
+230|Jika kartu ini Dipanggil Khusus: Ambil 1 kartu.
+231|Roh kayu jahat yang kini terbakar api. Serangan apinya kuat, tapi sebentar lagi ia hanya akan menjadi abu.
+232|ATK/DEF kartu ini masing-masing sama dengan jumlah kartumu yang disingkirkan x 400.
+233|Setiap monster yang Dipanggil Normal, Dipanggil Balik, atau Dipanggil Khusus diubah ke Posisi Bertahan.
+234|Selama "Umi" terbuka di arena, kartu ini bisa menyerang langsung Poin Nyawa lawan.
+235|Lawan memilih 1 Monster Tipe Serangga dari Deknya. Setelah mengocok Dek, letakkan kartu itu di atas Dek.
+236|Setiap kali Kartu Sihir diaktifkan, segera setelah kartu itu diselesaikan, pemain yang mengaktifkannya menerima 1000 kerusakan.
+237|Tidak bisa Dipanggil Normal/Dipasang. Pertama kali harus Dipanggil Khusus (dari tanganmu) dengan menyingkirkan 1 monster BUMI dari Kuburanmu. Jika kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan: Hancurkan semua Sihir dan Jebakan di arena.
+238|Kartu ini tidak bisa Dipanggil Normal atau Dipasang. Kartu ini hanya bisa Dipanggil Khusus dengan menyingkirkan 1 monster ANGIN di Kuburanmu. Saat kartu ini dihancurkan akibat pertempuran dan dikirim ke Kuburan, lawan membuang 1 kartu acak dari tangannya.
+239|Jika "Black Luster Soldier - Envoy of the Beginning" atau "Chaos Emperor Dragon - Envoy of the End" ada di arena: Targetkan 2 kartumu yang disingkirkan; tambahkan kedua target itu ke tanganmu.
+240|Alihkan efek Kartu Sihir lawan yang menargetkan 1 Kartu Sihir atau Jebakan ke target lain yang benar.
+241|BALIK: Pilih 1 Kartu Monster dari Kuburanmu atau Kuburan lawan. Singkirkan kartu itu.
+242|Kamu hanya bisa mengaktifkan kartu ini selama Poin Nyawamu lebih rendah dari Poin Nyawa lawan dan selisihnya 7000 poin atau lebih. Poin Nyawa kedua pemain menjadi 0.
+243|Batalkan efek Kartu Sihir dan Jebakan yang dikendalikan lawan yang menargetkan kartu terbuka ini di arena.
+244|Hancurkan 1 monster terbuka di sisi arenamu untuk memberikan 1000 poin kerusakan pada Poin Nyawa kedua pemain.
+245|Selama Fase Akhir giliran saat kartu ini dikirim ke Kuburan: Kamu bisa mengirim ke Kuburan 1 monster Tipe Binatang, Prajurit Binatang, atau Binatang Bersayap dari tangan atau sisi arenamu; Panggil Khusus kartu ini dari Kuburanmu.
+246|Saat monster ini Dipanggil Normal, Dipanggil Balik, atau Dipanggil Khusus, tingkatkan Poin Nyawamu sebesar 1000 poin. Saat kartu ini dihancurkan dan dikirim ke Kuburan, kamu menerima 2000 poin kerusakan.
+247|Tingkatkan DEF semua monster di sisi arenamu sebesar 300 poin.
+248|Lawan tidak bisa mengaktifkan Kartu Sihir Cepat.
+249|Pasangkan hanya pada monster "Ninja". Monster itu mendapat 700 ATK. Saat kartu ini dikirim dari arena ke Kuburan: Berikan 700 kerusakan pada lawan.
+250|Saat kartu ini Dipanggil Normal atau Dipanggil Balik, kamu bisa Memanggil Khusus "Don Turtle" sebanyak apa pun dari tanganmu.
+251|Kembalikan 1 Monster Efek Balik dari Kuburanmu ke atas Dekmu.
+252|Kamu hanya bisa memasangkan kartu ini pada Monster Normal Level 3 atau lebih rendah di sisi arenamu. Saat kamu mengaktifkan kartu ini, Tumbalkan semua Monster Normal (kecuali Token) di sisi arenamu, kecuali monster yang dipasangi. Tingkatkan ATK monster yang dipasangi sebesar 1000 poin untuk setiap Monster Normal yang kamu Tumbalkan.
+253|Kamu hanya bisa mengaktifkan kartu ini selama ada "Sealmaster Meisei" terbuka di sisi arenamu. Selama kartu ini terbuka di arena, Kartu Jebakan tidak bisa diaktifkan dan efek Kartu Jebakan terbuka di arena dibatalkan. Saat "Sealmaster Meisei" disingkirkan dari arena, hancurkan kartu ini.
+254|Jika kamu mengendalikan "Dark Magician": Hancurkan semua Sihir dan Jebakan yang dikendalikan lawan.
+255|Kamu hanya bisa mengaktifkan kartu ini selama giliran lawan. Pilih 1 monster terbuka di sisi arena lawan. Saat kamu Memanggil Normal monster yang 1 Level lebih rendah dari monster yang dipilih selama giliranmu berikutnya, berikan kerusakan pada Poin Nyawa lawan sebesar Level monster yang dipilih x 500 poin.
+256|Berikan 600 poin kerusakan pada Poin Nyawa lawan untuk setiap monster CAHAYA terbuka di sisi arenamu.
+257|Batalkan aktivasi Kartu Sihir Perlengkapan dan hancurkan kartu itu.
+258|BALIK: Targetkan 1 monster yang dikendalikan lawan; hancurkan target itu.\nSaat kartu ini dikirim dari tangan ke Kuburan: Targetkan 1 Monster Efek Balik di Kuburanmu, kecuali kartu ini; kembalikan target itu ke tangan.
+259|Dengan mengirim 1 "Pot of Greed" dari tanganmu ke Kuburan, ambil 3 kartu dari Dekmu.
+260|Semua monster di sisi arenamu diubah ke Posisi Bertahan terbuka.
+261|Saat kartu ini dikirim dari tanganmu ke Kuburanmu oleh efek kartu lawan: Berikan 2000 kerusakan pada lawan.
+262|Sekali per giliran, selama Fase Akhir setiap pemain: Ubah posisi tempur semua monster terbuka yang dikendalikan pemain yang sedang giliran.
+263|Jika kartu Posisi Bertahan ini bertempur dengan monster, di akhir Langkah Kerusakan: Letakkan monster itu di atas Dek.
+264|Iblis gila kerja yang mencurahkan segalanya untuk meneliti bahasa-bahasa Dunia Gelap. Pikirannya runtuh karena bekerja terlalu keras.
+265|Jika kartu ini memberikan Kerusakan Tempur pada Poin Nyawa lawan, kamu bisa mengembalikan 1 Kartu Jebakan dari Kuburanmu ke atas Dekmu.
+266|Kartu ini tidak bisa Dipanggil Normal atau Dipasang. Kartu ini tidak bisa Dipanggil Khusus kecuali dengan Menumbalkan 1 "Warrior of Zera" terbuka di sisi arenamu selama "Pandemonium" ada di arena. Jika "Pandemonium" ada di sisi arenamu saat kamu Memanggil Khusus kartu ini, lawan membuang 3 kartu acak dari tangannya. Jika "Pandemonium" tidak ada di sisi arenamu, efek ini tidak berlaku.
+267|Dengan Menumbalkan 1 Monster Normal (kecuali Token) di sisi arenamu, berikan 800 poin kerusakan pada Poin Nyawa lawan.
+268|BALIK: Lawan tidak bisa mengaktifkan Kartu Sihir apa pun hingga akhir Fase Akhir giliran berikutnya.
+269|Jika "The Sanctuary in the Sky" ada di arena: Buang 1 monster CAHAYA ke Kuburan; terapkan 1 dari efek berikut.\n● Lihat tangan lawan dan buang 1 kartu dari tangannya.\n● Kirim 1 kartu yang dikendalikan lawan ke Kuburan.
+270|BALIK: Balik 1 monster terbuka di arena ke Posisi Bertahan tertutup. Kamu tidak bisa memilih "Desertapir".
+271|Lawan tidak bisa mengambil kartu kecuali selama Fase Ambil.
+272|Jika kamu mengendalikan monster Tipe Zombi lain, lawan tidak bisa menargetkan kartu ini untuk serangan. Setiap kali monster Tipe Zombi Dipanggil Khusus: Kirim 2 kartu teratas Dek lawan ke Kuburan.
+273|Berikan 500 poin kerusakan pada Poin Nyawa lawan dan tingkatkan Poin Nyawamu sebesar 500 poin.
+274|Setiap monster yang dihancurkan dalam pertempuran dikocok ke dalam Dek, bukan pergi ke Kuburan.
+275|Selama ada Monster Normal Level 3 atau lebih rendah yang terbuka di sisi arenamu, lawan tidak bisa memilih kartu ini sebagai target serangan. Selama kartu ini terbuka di sisi arenamu, setiap Kerusakan Tempur pada pengendali kartu ini dari pertempuran yang melibatkan Monster Normal Level 3 atau lebih rendah menjadi 0.
+276|Targetkan 1 Monster Normal bukan Token yang kamu kendalikan; Tumbalkan Monster Normal itu, dan jika berhasil, hancurkan 1 monster yang dikendalikan lawan.
+277|Aktifkan kartu ini dengan Menumbalkan 1 monster "Ninja" terbuka; Panggil Khusus 1 monster Binatang, Binatang Bersayap, atau Serangga dari tangan atau Dekmu yang Level-nya kurang dari atau sama dengan Level monster yang Ditumbalkan saat di arena +3. Saat kartu ini meninggalkan arena, hancurkan monster itu.
+278|Kamu hanya bisa mengaktifkan kartu ini selama ada 3 Monster Normal dengan nama yang sama (kecuali Token) di sisi arenamu. 3 Monster Normal dengan nama yang sama itu bisa menyerang langsung Poin Nyawa lawan pada giliran saat kartu ini diaktifkan.
+279|Kartu ini tidak terpengaruh oleh Kartu Sihir apa pun. Selama kamu mengendalikan "The Sanctuary in the Sky" terbuka dan Poin Nyawamu lebih tinggi dari lawan, kartu ini mendapat ATK dan DEF sebesar selisih antara Poin Nyawamu dan Poin Nyawa lawan.
+280|Setiap kali kartu dibuang dari tanganmu ke Kuburan oleh efek kartu yang dikendalikan lawan, tingkatkan Poin Nyawamu sebesar 1000 poin.
+281|Kamu bisa membayar 500 LP; Panggil Khusus 1 "Mystical Shine Ball" dari tangan atau Dekmu.
+282|Saat kartu Posisi Bertahan ini diserang dan ATK monster penyerang lebih rendah dari DEF kartu ini, hancurkan monster penyerang di akhir Langkah Kerusakan.
+283|Selama kamu mengendalikan monster Tipe Piro lain, kartu ini tidak bisa diserang. Selama setiap Fase Akhirmu: Berikan 500 kerusakan pada lawan.
+284|Saat kartu ini menghancurkan monster dan mengirimnya ke Kuburan akibat pertempuran, berikan kerusakan pada Poin Nyawa lawan sebesar Level monster yang dihancurkan x 500 poin.
+285|Kerusakan Tempur yang diberikan kartu ini dengan menyerang langsung Poin Nyawa lawan digandakan.
+286|Aktifkan dengan membayar kelipatan 1000 Poin Nyawa berapa pun. Monster yang dikendalikan lawan tidak bisa menyerang jika ATK-nya kurang dari atau sama dengan jumlah yang kamu bayar.
+287|Jika ada 3 kartu "3-Hump Lacooda" terbuka di sisi arenamu, Tumbalkan 2 di antaranya untuk mengambil 3 kartu.
+288|Selama Poin Nyawamu lebih tinggi dari lawan, kamu bisa Menumbalkan kartu ini untuk memberikan kerusakan pada lawan sebesar selisihnya. Jika kamu tidak mengendalikan "The Sanctuary in the Sky" terbuka, efek ini tidak berlaku. Kamu tidak bisa menjalankan Fase Tempurmu pada giliran kamu mengaktifkan efek ini.
+289|Selama kartu ini dalam Posisi Serang terbuka di arena, kartu ini tidak dihancurkan akibat pertempuran. (Perhitungan kerusakan berlaku seperti biasa.) Monster yang bertempur dengan kartu ini tidak bisa mengubah posisi tempurnya, kecuali dengan efek kartu, atau menyerang selama kartu ini dalam Posisi Serang terbuka di arena.
+290|Saat ada 3 kartu "7" terbuka di sisi arenamu, ambil 3 kartu dari Dekmu. Lalu hancurkan semua kartu "7". Saat kartu ini dikirim langsung dari arena ke Kuburanmu, tingkatkan Poin Nyawamu sebesar 700 poin.
+291|Targetkan 1 Monster Normal bukan Token Level 2 atau lebih rendah yang kamu kendalikan; Tumbalkan Monster Normal itu, dan jika berhasil, hancurkan hingga 2 Sihir/Jebakan yang dikendalikan lawan.
+292|Sekali per giliran: Kamu bisa menargetkan 1 kartu yang dikendalikan lawan; lempar koin 3 kali dan hancurkan target itu jika setidaknya 2 hasilnya adalah gambar.
+293|Jika satu-satunya kartu di sisi arena lawan adalah monster Posisi Bertahan, kartu ini bisa menyerang langsung Poin Nyawa lawan.
+294|Saat kartu ini menghancurkan monster dan mengirimnya ke Kuburan akibat pertempuran, tingkatkan Poin Nyawamu sebesar Level monster yang dihancurkan x 300 poin.
+295|Ubah semua monster terbuka Level 4 atau lebih tinggi ke Posisi Bertahan.
+296|Kamu hanya bisa mengaktifkan kartu ini selama ada 5 Monster Normal Level 2 atau lebih rendah yang terbuka di sisi arenamu. Kedua pemain membuang semua kartu di tangannya, dan hancurkan semua kartu di arena kecuali Monster Normal Level 2 atau lebih rendah.
+297|Monster Normal terbuka di arena tidak terpengaruh oleh Kartu Sihir lawan. Kartu ini dihancurkan selama Fase Siagamu yang kedua setelah aktivasi.
+298|Tingkatkan ATK dan DEF asli semua Monster Normal Level 1 terbuka (kecuali Token) di sisi arenamu sebesar 2000 poin hingga Fase Akhir. Hancurkan semua Monster Normal Level 1 di sisi arenamu selama Fase Akhir.
+299|Selama ada monster Tipe Tumbuhan di sisi arenamu, kartu ini tidak bisa diserang. Dengan Menumbalkan 1 monster Tipe Tumbuhan di sisi arenamu, hancurkan 1 Kartu Sihir atau Jebakan di arena.
+300|Saat kartu ini dikirim dari tanganmu ke Kuburanmu oleh efek kartu lawan: Kembalikan kartu ini ke tangan.
+301|Saat kartu ini dikirim dari tanganmu ke Kuburanmu oleh efek kartu lawan: Kamu mendapat 2000 Poin Nyawa.
+302|Posisi Tempur monster yang dibalik menjadi terbuka setelah kartu ini diaktifkan tidak bisa diubah, kecuali dengan efek kartu.
+303|Kamu hanya bisa mengaktifkan kartu ini selama ada "Sealmaster Meisei" terbuka di sisi arenamu. Selama kartu ini terbuka di arena, Kartu Sihir tidak bisa diaktifkan dan efek Kartu Sihir terbuka di arena dibatalkan. Saat "Sealmaster Meisei" disingkirkan dari arena, hancurkan kartu ini.
+304|Kartu ini tidak bisa Dipanggil Normal atau Dipasang. Kartu ini tidak bisa Dipanggil Khusus kecuali dengan membayar 500 Poin Nyawa saat "Andro Sphinx" dan "Sphinx Teleia" di sisi arenamu dihancurkan bersamaan; lalu kamu bisa Memanggil Khusus monster ini dari tangan atau Dekmu. Saat kartu ini Dipanggil Khusus, dengan membayar 500 Poin Nyawa, tingkatkan ATK kartu ini sebesar 3000 poin hingga akhir Fase Akhir.
+305|Kamu bisa membayar 500 Poin Nyawa untuk Memanggil Khusus kartu ini saat "Pyramid of Light" ada di arena. Kartu ini tidak bisa menyerang pada giliran saat ia Dipanggil Normal atau Dipanggil Khusus. Kartu ini tidak bisa Dipanggil Khusus dari Kuburan. Jika kartu ini menghancurkan monster Posisi Bertahan akibat pertempuran, berikan kerusakan pada Poin Nyawa lawan sebesar separuh ATK monster yang dihancurkan.
+306|Kamu bisa membayar 500 Poin Nyawa untuk Memanggil Khusus kartu ini saat "Pyramid of Light" ada di arena. Kartu ini tidak bisa menyerang pada giliran saat ia Dipanggil Normal atau Dipanggil Khusus. Kartu ini tidak bisa Dipanggil Khusus dari Kuburan. Jika kartu ini menghancurkan monster Posisi Bertahan akibat pertempuran, berikan kerusakan pada Poin Nyawa lawan sebesar separuh DEF monster yang dihancurkan.
+307|Saat kartu ini dikirim ke Kuburanmu: Kamu bisa menyingkirkan kartu ini dari Kuburanmu; Panggil Khusus 1 "Peten the Dark Clown" dari tangan atau Dekmu.
+308|Tidak bisa Dipanggil Normal/Dipasang. Harus Dipanggil Khusus (dari tanganmu) dengan Menumbalkan 1 "Blue-Eyes Ultimate Dragon". Mendapat 300 ATK untuk setiap monster Naga di Kuburanmu. Saat kartu atau efek yang menargetkan kartu ini diaktifkan (Efek Cepat): Kamu bisa membatalkan efek itu.
+309|Jika kartu terbuka ini disingkirkan dari sisi arenamu, hancurkan "Andro Sphinx" dan "Sphinx Teleia" di sisi arenamu dan singkirkan keduanya dari permainan.
+310|Tidak bisa Dipanggil Normal/Dipasang. Harus Dipanggil Khusus (dari tanganmu) dengan Menumbalkan 2 monster Tipe Penyihir Level 6 atau lebih tinggi, dan tidak bisa Dipanggil Khusus dengan cara lain. Selama giliran pemain mana pun, saat Kartu Jebakan diaktifkan: Kamu bisa membatalkan aktivasinya, dan jika berhasil, hancurkan kartu itu. Kartu ini harus terbuka di arena untuk mengaktifkan dan menyelesaikan efek ini.
+311|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan: Kamu bisa Memanggil Khusus 1 monster Tipe Serangga dengan ATK 1500 atau kurang dari Dekmu.
+312|Targetkan 1 monster "Ninja" terbuka yang kamu kendalikan; monster itu tidak bisa dihancurkan dalam pertempuran.
+313|BALIK: Kamu bisa mengembalikan hingga 3 monster di arena ke tangan pemiliknya.
+314|BALIK: Hancurkan 2 monster di arena.
+315|Aktifkan hanya jika lawan memiliki 3 kartu atau kurang di tangannya. Lawan menambahkan tangannya ke Dek dan mengocoknya, lalu mengambil kartu sebanyak yang ia tambahkan ke Dek.
+316|Tidak bisa Dipanggil Normal (tapi bisa Dipasang Normal). Di awal Langkah Kerusakan, jika kartu ini menyerang monster Posisi Bertahan tertutup: Hancurkan monster itu. Selama Fase Akhir, jika kartu ini menghancurkan monster dalam pertempuran giliran ini: Kamu bisa mengirim kartu terbuka ini ke Kuburan; Panggil Khusus 1 "Mystic Swordsman LV6" dari tangan atau Dekmu.
+317|BALIK: Ambil kendali 1 monster terbuka di sisi arena lawan hingga akhir giliran ini.
+318|Kartu ini mendapat 1000 ATK untuk setiap monster API terbuka di arena, kecuali kartu ini. Kamu bisa mengirim 1 monster API terbuka lain yang kamu kendalikan ke Kuburan; berikan 500 kerusakan pada lawan.
+319|Selama Fase Akhir setiap pemain, pemain yang sedang giliran bisa Memanggil Khusus 1 Monster Normal Level 4 dari tangannya.
+320|Kamu bisa mengirim kartu terbuka yang kamu kendalikan ini ke Kuburan; Panggil Khusus 1 "Red-Eyes B. Dragon" dari tanganmu.
+321|BALIK: Ambil 1 kartu.\nSekali per giliran, selama Fase Siagamu: Kamu bisa mengirim kartu ini ke Kuburan; Panggil Khusus 1 "Dark Mimic LV3" dari tangan atau Dekmu.
+322|Jika kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan: Ambil 1 kartu, tapi jika kartu ini Dipanggil Khusus oleh efek "Dark Mimic LV1", ambil 2 kartu sebagai gantinya.
+323|Wujud sejati penyihir ini, yang menguasai segala air. Ia melindungi diri dengan dinding es luas yang tak tertembus.
+324|Aktifkan hanya selama giliran lawan. Giliran ini, serangan dari monster lawan menjadi serangan langsung.
+325|"Sangan" + "Witch of the Black Forest"
+326|Anjing hilang yang tersesat 1000 tahun lalu. Ia masih menunggu tuannya datang menjemput.
+327|Selama kartu ini di arena, kartu ini tidak terpengaruh oleh efek Kartu Sihir. Selama Fase Siagamu, dengan mengirim kartu terbuka ini ke Kuburan, Panggil Khusus 1 "Ultimate Insect LV3" dari tangan atau Dekmu. (Kamu tidak bisa mengaktifkan efek ini pada giliran kartu ini Dipanggil Normal, Dipanggil Khusus, atau dibalik menjadi terbuka.)
+328|Jika lawan memiliki 8 kartu atau lebih di tangannya: Ia mengocok seluruh tangannya ke dalam Dek, lalu mengambil 2 kartu.
+329|Jika kartu ini bertempur dengan monster CAHAYA, kartu ini mendapat 1000 ATK hanya selama Langkah Kerusakan.

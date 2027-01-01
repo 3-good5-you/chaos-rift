@@ -33,10 +33,13 @@ public static class Session
 
     /// Who you are dueling: the tournament foe, or the rival picked on the rival select screen.
     public static RivalPanels.Rival Rival => Tour?.Foe is { } f ? RivalPanels.Of(f)
-        : Run?.Current is { } g ? RivalPanels.Of(Tournament.Get(g.Rival)) : Roster[Selected < 0 ? 0 : Selected];
+        : Floor is { } g ? RivalPanels.Of(Tournament.Get(g.Rival)) : Roster[Selected < 0 ? 0 : Selected];
+    /// The Gauntlet rival being played, or just played: a won duel is in the run at once (GauntletResult), so until Results
+    /// has shown it the run's Current is already the next one (it was named, and credited in the achievements, up to 2.7.1).
+    static OpponentPick? Floor => Run is not { } r ? null : RunRecorded ? r.Order[r.Lost ? r.Index : r.Index - 1] : r.Current;
     /// Their deck and CPU level.
     public static OpponentPick Pick => Tour?.Foe is { } f ? new OpponentPick(f.Key, f.Deck, f.Level)
-        : Run?.Current is { } g ? g
+        : Floor is { } g ? g
         : Mode == GameMode.Legend ? Modes.Legend(Roster[Selected < 0 ? 0 : Selected].File)
         : Mode is GameMode.Pack or GameMode.RivalDecks && ModePick != null ? ModePick
         : Picks[Selected < 0 ? 0 : Selected];
@@ -49,8 +52,6 @@ public static class Session
     public static Replay? LastReplay;    // the duel that just ended, until SAVE REPLAY or the next duel
     public static Replay? Watch;         // the replay the field is playing back (Replays screen)
     public static string ReplayDir => ProjectSettings.GlobalizePath("user://replays");
-    public static string? AfterUnlock;
-    public static Deck? LastStarter;     // the rival's starter deck the last duel won you (first win against them)
     public static int LastDp;            // Duelist Points the last duel paid (Results shows them)
     public static bool Classic = true;   // PoC quirks on (the default; no toggle in the UI)
 
@@ -58,6 +59,7 @@ public static class Session
     public static Deck? Playing;          // the deck chosen in DuelSetup
     public static Deck? MatchDeck;        // a match plays a copy of Playing; side-decking changes only the copy
     public static bool MatchOver => MatchWins >= 2 || MatchLosses >= 2;
+    public static string Borrowed = "";   // RIVAL DECKS: whose deck you play with (an achievement counts them)
     public static Deck? RivalDeck;        // in a match: the rival's deck after its side-decking (null = as listed)
     public static CpuSide.Seen RivalSeen = new();   // what you revealed so far this match
 
@@ -73,6 +75,80 @@ public static class Session
         }
         CpuSide.Observe(RivalSeen, d, 0);
         CpuSide.Swap(RivalDeck, RivalSeen);
+        if (Tour?.Now is { } m) { m.Theirs = RivalDeck; Save(); }
+    }
+
+    /// A tournament duel's result goes into the save the moment it is known, like a Gauntlet floor's (GauntletResult):
+    /// closing the game then can't bring a lost duel back. A draw (-1) is played again. FinishDuel counts it for the screens.
+    public static void MatchResult(int winner, bool quit = false)
+    {
+        if (Tour is not { Foe: not null } t || !Match || MatchDeck == null) return;
+        t.Open = false;
+        t.Now = Standing(winner); t.Now.Quit = quit;
+        Save();
+    }
+    static Tournament.Match Standing(int winner) => new()
+    {
+        Wins = MatchWins + (winner == 0 ? 1 : 0), Losses = MatchLosses + (winner == 1 ? 1 : 0), YouFirst = winner < 0 ? YouFirst : winner == 1,
+        Mine = MatchDeck!, Theirs = RivalDeck, Seen = RivalSeen,
+    };
+
+    /// A Gauntlet or tournament duel starts to play: noted in the save before the first card is seen, so closing the game
+    /// in the middle of it is known afterwards (Unfinished). A tournament match keeps its decks and who begins from here on.
+    public static void DuelBegins()
+    {
+        if (Run is { Over: false } r) (r.Open, r.Call) = (true, 0);
+        else if (Tour is { Foe: not null } t && Match && MatchDeck != null) { t.Now = Standing(-1); (t.Open, t.Call) = (true, 0); }
+        else return;
+        Save();
+    }
+
+    /// Back in a run or tournament (Run / Tour set) whose last duel was never finished: the game was closed in the middle of
+    /// it, so it is lost, saved at once. `Notice` tells the player on the next screen. Returns Results when that ended a
+    /// Gauntlet run; a tournament match it decided is found by ResumeMatch.
+    public static string? Unfinished()
+    {
+        const string lost = "The game was closed during your duel, so it counts as a loss.";
+        if (Run is { Over: false, Open: true })
+        {
+            Notice = lost;
+            GauntletResult(false, 0, quit: true);
+            (LastDuel, LastDp, LastLp, LastReplay) = (new DuelResult(1, ""), 0, 0, null);
+            return "res://ui/Results.tscn";
+        }
+        if (Run == null && Tour is { Foe: not null, Open: true } t)
+        {
+            t.Open = false;
+            if (t.Now is { } m) { Notice = lost; m.Losses++; m.YouFirst = m.Quit = true; }
+            Save();
+        }
+        return null;
+    }
+    public const string GaveUpFirst = "You left your duel in the first round: no prize, and the same rivals wait for you.";
+
+    /// Rock-paper-scissors before a Gauntlet floor or a tournament round, as it was decided (Gauntlet.Call); 0 in every other duel.
+    public static int Call => Run is { Over: false } r ? r.Call : Run == null && Tour is { Foe: not null } t ? t.Call : 0;
+    public static void Called(int call)
+    {
+        if (Run is { Over: false } r) r.Call = call;
+        else if (Run == null && Tour is { Foe: not null } t) t.Call = call;
+        else return;
+        Save();
+    }
+
+    public static string? Notice;   // told once by the next Gauntlet, Tournament or Results screen (RiftMenu.AfterBuild)
+
+    /// The match the saved tournament was left in is the current one again, for the Side Deck screen; one that was already
+    /// decided goes to Results, which moves the bracket on and pays. Returns the scene, null when no match was begun.
+    public static string? ResumeMatch()
+    {
+        if (Tour?.Now is not { } m) return null;
+        Match = true; (MatchWins, MatchLosses, YouFirst) = (m.Wins, m.Losses, m.YouFirst);
+        (MatchDeck, RivalDeck, RivalSeen) = (m.Mine, m.Theirs, m.Seen);
+        RpsCall = false; LastReplay = null;
+        if (!m.Over) return "res://ui/SideDeck.tscn";
+        LastDuel = new DuelResult(m.Wins >= 2 ? 0 : 1, ""); LastDp = 0;
+        return "res://ui/Results.tscn";
     }
 
     /// Record a finished duel: streak / Joey level, the match score, and (in a match) the loser goes first
@@ -83,19 +159,28 @@ public static class Session
     /// A Gauntlet duel's result goes into the run and the save the moment it is known (the duel is over, or SURRENDER
     /// was pressed), before the end animations and Results: closing the game then can't bring a lost floor back
     /// (user 2026-12-17: a surrender counts as a loss; a run left by a crash still carries on).
-    public static void GauntletResult(bool won, int lp)
+    /// `quit`: surrendered, or closed in the middle; on the first floor the same rivals wait then.
+    public static void GauntletResult(bool won, int lp, bool quit = false)
     {
         if (Run is not { Over: false } r) return;
+        r.Open = false; r.Call = 0;
         r.Record(won, lp);
         RunRecorded = true;
-        if (r.Over) Profile.Gauntlet = null;   // the prize is paid in Results; the saved run is gone either way
+        Profile.Stats[Gauntlet.Best] = Math.Max(Profile.Stats.GetValueOrDefault(Gauntlet.Best), r.Index);
+        if (r.Over) Profile.Gauntlet = quit && r.Index == 0 ? r.Same() : null;   // the prize is paid in Results; the saved run is gone either way
+        if (r.Over && quit && r.Index == 0) Notice = GaveUpFirst;
         Save();
     }
 
     public static bool FinishDuel(int winner, string reason)
     {
         LastDuel = new DuelResult(winner, reason);
-        LastStarter = null;
+        if (!Match || MatchWins + (winner == 0 ? 1 : 0) >= 2 || MatchLosses + (winner == 1 ? 1 : 0) >= 2)
+        {
+            // played to its end: the next Pack Duel is a new draft. Giving up keeps it, or that would be the way to better packs.
+            if (Mode == GameMode.Pack && reason != "Surrender") Profile.Draft = null;
+            if (Tour == null && Run == null && Mode is GameMode.Regular or GameMode.Legend or GameMode.Chaos or GameMode.Limited && Profile.Rolled?.Rival == Roster[Math.Max(0, Selected)].File) Profile.Rolled = null;
+        }
         if (Tour != null) LastDp = 0;   // tournament prizes are paid once, by finishing place, in Results
         else if (Run != null) LastDp = 0;   // the run pays once, when it ends (Results)
         else if (Puzzle is { } z) { LastDp = winner == 0 && Profile.Solved.Add(z.Id) ? z.Dp : 0; }   // paid the first time only   // the Gauntlet's prize comes in Results
@@ -113,6 +198,7 @@ public static class Session
         }
         Profile.Dp += LastDp;
         if (winner == 0 && Puzzle == null) Count(reason);
+        if (winner is 0 or 1 && Puzzle == null) Achievements.Run(Profile, winner == 0);
         if (Match && winner == 0 && MatchWins + 1 >= 2) { Achievements.Bump(Profile, "matches"); if (Mode == GameMode.Pack) Achievements.Bump(Profile, "pack"); }
         Save();
         if (!Match) return false;
@@ -132,16 +218,19 @@ public static class Session
         if (LastLp >= (Rule?.Lp ?? 8000)) Achievements.Bump(p, "untouched");
         if (LastLp > 0 && LastLp < 1000) Achievements.Bump(p, "comeback");
         if (reason == "Exodia") Achievements.Bump(p, "exodia");
-        string who = Tour?.Foe?.Key ?? Run?.Current?.Rival ?? Roster[Selected < 0 ? 0 : Selected].File;
+        string who = Tour?.Foe?.Key ?? Floor?.Rival ?? Roster[Selected < 0 ? 0 : Selected].File;
         Achievements.Mark(p, "beat:" + who);
         if (Mode == GameMode.Legend) Achievements.Mark(p, "legend:" + who);
         if (Mode == GameMode.Chaos) Achievements.Bump(p, "chaos");
+        if (Mode == GameMode.Limited) Achievements.Bump(p, "limited");
+        if (Mode == GameMode.RivalDecks) { Achievements.Bump(p, "borrowed"); if (Borrowed != "") Achievements.Mark(p, "deckof:" + Borrowed); }
+        if (Achievements.AnotherWay(reason)) Achievements.Bump(p, "another_way");
         if (who == "yugi" && Pick.Level >= 6) Achievements.Mark(p, "expert:yugi");
     }
 
     public static bool NeedsStarter => Profile.Owned.Count == 0;
     public static bool YouFirst;         // coin flip result -> DuelSetup.FirstPlayer
-    public static bool RpsCall;          // the next duel opens with rock-paper-scissors for who goes first (DuelField.CallFirst)
+    public static bool RpsCall = Demo.Arg("rps") != "";          // the next duel opens with rock-paper-scissors for who goes first (DuelField.CallFirst)
 
     /// RANDOM RIVAL (2.6): one of `pool` (roster indexes) at your average rival level (Progression.RandomLevel) for this
     /// duel only; RandomOn makes the next rival screen roll the real picks back.
@@ -149,9 +238,15 @@ public static class Session
     public static int RandomLevel => Progression.RandomLevel(Profile, Roster.Select(r => r.File));
     public static int ChooseRandom(IReadOnlyList<int> pool)
     {
-        int i = pool[Rng.Int(pool.Count)];
-        var file = Roster[i].File;
-        if (Mode != GameMode.Legend && Progression.HasLadder(file)) { Picks[i] = Progression.Pick(file, Profile, Rng, RandomLevel); RandomOn = true; }
+        // rolled once, kept until you duel them: going back and pressing NEXT again finds the same one (user 2026-12-27)
+        int i = Profile.Rolled is { } k ? pool.FirstOrDefault(j => Roster[j].File == k.Rival, -1) : -1;
+        if (i < 0)
+        {
+            i = pool[Rng.Int(pool.Count)];
+            Profile.Rolled = Progression.HasLadder(Roster[i].File) ? Progression.Pick(Roster[i].File, Profile, Rng, RandomLevel) : null;
+            Save();
+        }
+        if (Mode != GameMode.Legend && Profile.Rolled is { } pick) { Picks[i] = pick; RandomOn = true; }
         return i;
     }
 
@@ -250,7 +345,7 @@ public static class Session
         Profile = s.Profile;
         Decks.Clear(); Decks.AddRange(s.Decks);
         Playing = s.Playing >= 0 ? Decks[s.Playing] : null;
-        MatchDeck = null;
+        MatchDeck = null; Tour = null; Run = null; Draft = null; Notice = null;   // the imported save's tournament, if it has one
         Picks = Array.Empty<OpponentPick>();   // the imported rivals' picks (or new rolls) on the next rival screen
         Settings.Saved = s.Options;
         if (UnlockAll) Unlock();

@@ -1,0 +1,53 @@
+// Marik
+# marik 1 | Slime Token | Humanoid Slime | A Rare Hunter's first deck: slimes, worms and a few torture traps.
+3 Humanoid Slime; 3 Worm Drake; 3 Drooling Lizard; 3 Grand Tiki Elder; 2 Melchid the Four-Face Beast; 3 The Gross Ghost of Fled Dreams; 2 Mystic Clown; 1 Revival Jam; 1 Polymerization; 2 Trial of Nightmare; 2 Earthbound Spirit; 1 Yami; 1 Nightmare Wheel
+F 1 Humanoid Worm Drake
+# marik 3 | Masked Beast Des Gardius | Masked Beast Des Gardius | Lumis and Umbra's masks become one beast
+2 Masked Beast Des Gardius; 3 Grand Tiki Elder; 3 Melchid the Four-Face Beast; 1 The Masked Beast; 1 Curse of the Masked Beast; 1 The Mask of Remnants; 2 Mask of the Accursed; 2 Mask of Brutality; 1 Mask of Dispel; 1 Mask of Restrict; 3 Mask of Darkness; 2 Opticlops; 2 Rogue Doll; 1 Mask of Weakness
+# marik 4 | Punishing Game | Bowganian | Coffin Seller, Bowganian and Lava Golem drain the opponent turn after turn.
+2 Lava Golem; 3 Bowganian; 2 Coffin Seller; 1 Nightmare Wheel; 3 Newdoria; 2 Gil Garth; 2 Giant Germ; 2 Mystic Tomato; 1 Sangan; 1 Gravity Bind; 2 Des Koala; 1 Marshmallon; 1 Messenger of Peace; 1 Dark Jeroid
+# marik 5 | Rod of Domination | Mind Control | Brain Control, Mind Control and Creature Swap: your monsters fight for him.
+1 Brain Control; 1 Mind Control; 1 Creature Swap; 1 Enemy Controller; 3 Newdoria; 2 Gil Garth; 2 Archfiend Soldier; 2 Mystic Tomato; 1 Sangan; 2 Caius the Shadow Monarch; 1 Juragedo; 2 Giant Germ; 1 Doomcaliber Knight; 1 Snatch Steal; 1 Cannon Soldier
+# marik 5 | Rare Hunter | Exodia the Forbidden One | The Rare Hunter stalls until five copied pieces meet
+1 Exodia the Forbidden One; 1 Left Arm of the Forbidden One; 1 Right Arm of the Forbidden One; 1 Left Leg of the Forbidden One; 1 Right Leg of the Forbidden One; 1 Sangan; 1 Witch of the Black Forest; 1 Gravity Bind; 1 Level Limit - Area B; 2 Messenger of Peace; 2 Backup Soldier; 2 Stone Statue of the Aztecs; 3 Mystical Elf; 2 Wall of Illusion; 3 Skelengel; 2 Jar of Greed; 1 Upstart Goblin; 1 Card Destruction; 2 Hiro's Shadow Scout; 1 Emissary of the Afterlife; 1 Threatening Roar
+# marik 6 | Pandemonium | Pandemonium | Archfiends pay their price in a burning palace
+3 Pandemonium; 3 Terrorking Archfiend; 3 Shadowknight Archfiend; 2 Skull Archfiend of Lightning; 3 Archfiend Soldier; 1 Desrook Archfiend; 2 Vilepawn Archfiend; 1 Infernalqueen Archfiend; 1 Checkmate; 1 Archfiend General; 1 Archfiend's Roar; 1 Falling Down; 1 Terraforming; 1 Imprisoned Queen Archfiend
+# marik 7 | Trap Dustshoot | Trap Dustshoot | Your hand is read, broken and stolen before you can use it
+1 Trap Dustshoot; 2 Mind Crush; 1 Delinquent Duo; 1 Confiscation; 2 Don Zaloog; 3 Spirit Reaper; 2 Drillago; 1 Drop Off; 2 The Bistro Butcher; 2 Robbin' Goblin; 1 Card Destruction; 1 Morphing Jar; 2 Mystic Tomato; 1 Jinzo; 2 Newdoria; 2 Giant Orc; 1 Slate Warrior
+# marik 7 | Demise, King of Armageddon | Demise, King of Armageddon | Pay 2000 Life Points and the field ends
+3 Demise, King of Armageddon; 3 Advanced Ritual Art; 2 End of the World; 3 Manju of the Ten Thousand Hands; 2 Senju of the Thousand Hands; 2 Sonic Bird; 2 Archfiend Soldier; 2 Gil Garth; 1 Ritual Raven; 1 Summoned Skull; 1 Trade-In; 2 Contract with the Abyss; 1 Sangan; 1 Mystic Tomato; 1 Slate Warrior
+
+// Bakura
+# bakura 1 | Monster World | Dark Chimera | The role-playing game villain: Zorc's dungeon full of Normal fiends.
+3 Dark Chimera; 3 Horn Imp; 2 King of Yamimakai; 3 The Portrait's Secret; 3 Headless Knight; 3 The Gross Ghost of Fled Dreams; 2 Earthbound Spirit; 2 Lord of Zemia; 2 Dark Titan of Terror; 1 Yami; 1 Sword of Dark Destruction; 1 Whiptail Crow; 1 Summoned Skull
+# bakura 4 | Spirit Reapers | Spirit Reaper | Ghosts that battle cannot destroy pick the hand apart.
+3 Spirit Reaper; 2 Pyramid Turtle; 3 Goblin Zombie; 2 Regenerating Mummy; 2 The Earl of Demise; 2 Headless Knight; 2 Double Coston; 1 Vampire Lady; 1 Sangan; 2 Mystic Tomato; 1 Call of the Mummy; 1 Book of Life; 1 Dark Spirit of the Silent; 1 Patrician of Darkness
+# bakura 5 | Vampire Genesis | Vampire Genesis | An immortal family that feeds on the Deck
+2 Vampire Genesis; 2 Vampire Lord; 2 Vampire's Curse; 3 Vampire Lady; 2 Patrician of Darkness; 2 Red-Moon Baby; 3 Pyramid Turtle; 1 Malice Ascendant; 1 Ectoplasmer; 2 Zombie Tiger; 1 Decayed Commander; 1 Bark of Dark Ruler; 2 Tutan Mask; 1 Call of the Mummy
+# bakura 5 | Occult Fiends | Dark Jeroid | Dark Necrofear returns to steal the monster that beat her.
+2 Dark Necrofear; 2 Dark Jeroid; 2 Newdoria; 2 Giant Germ; 2 Mystic Tomato; 1 Sangan; 2 Archfiend Soldier; 2 Doomcaliber Knight; 1 Possessed Dark Soul; 1 Headless Knight; 1 Snipe Hunter; 1 Creature Swap; 2 Caius the Shadow Monarch; 1 Allure of Darkness
+# bakura 6 | Gateway to Dark World | Gateway to Dark World | Discarding is the point: the warlords rise from the hand
+1 Gateway to Dark World; 3 Dark World Dealings; 2 Dark World Lightning; 3 Goldd, Wu-Lord of Dark World; 3 Sillva, Warlord of Dark World; 2 Beiige, Vanguard of Dark World; 2 Broww, Huntsman of Dark World; 1 Reign-Beaux, Overlord of Dark World; 1 Brron, Mad King of Dark World; 1 Card Destruction; 1 Morphing Jar; 1 Hand Destruction; 1 Deck Devastation Virus; 1 Dark World Grimoire; 1 Dark Deal; 1 Sangan
+# bakura 6 | Army of the Dead | Il Blud | Il Blud leads zombies out of both Graveyards.
+2 Il Blud; 3 Zombie Master; 2 Mezuki; 2 Goblin Zombie; 2 Pyramid Turtle; 2 Ryu Kokki; 1 Vampire Lord; 1 Spirit Reaper; 1 Sangan; 2 Book of Life; 1 Card Trooper; 1 Plague Wolf
+# bakura 7 | Dark Master - Zorc | Dark Master - Zorc | The game master's last boss rolls one die for everything
+3 Dark Master - Zorc; 3 Contract with the Dark Master; 2 Contract with the Abyss; 3 Manju of the Ten Thousand Hands; 2 Senju of the Thousand Hands; 2 Sonic Bird; 2 Dice Re-Roll; 1 Dice Jar; 2 Dark Ruler Ha Des; 1 Ritual Raven; 2 Snipe Hunter; 1 Dark Jeroid; 1 Trade-In; 1 Ritual Foregone
+
+// Bandit Keith
+# keith 1 | Pegasus's Challenger | Giga-Tech Wolf | Keith's early machines: wolves, soldiers and a hidden trap or two.
+3 Giga-Tech Wolf; 3 Cyber Soldier of Darkworld; 3 Oni Tank T-34; 2 Overdrive; 3 Inpachi; 2 Cyber Falcon; 2 Machine Attacker; 2 Steel Ogre Grotto #2; 2 Ground Attacker Bugroth; 2 Machine Conversion Factory; 1 Metalmorph; 1 Robotic Knight
+# keith 2 | Zoa's Upgrade | Metalzoa | Zoa becomes Metalzoa through Metalmorph.
+2 Zoa; 1 Metalzoa; 2 Metalmorph; 3 Mechanicalchaser; 3 Overdrive; 3 Robotic Knight; 2 Pendulum Machine; 2 Machine Attacker; 2 Cyber Soldier; 1 Slot Machine; 1 7 Completed; 1 Machine Conversion Factory; 2 Blast Sphere
+# keith 3 | Adhesive Explosive | Adhesive Explosive | Every machine is a bomb with a fuse
+3 Adhesive Explosive; 3 Blast Sphere; 2 Mine Golem; 2 Blast Juggler; 2 Blast Asmodian; 1 Pineapple Blast; 2 Cyber Raider; 1 Blast with Chain; 2 Ancient Gear Knight; 2 Overdrive; 2 Steamroid; 2 Robotic Knight
+# keith 5 | Gatling Fire | Gatling Dragon | Barrel Dragon and Blowback Dragon fuse into Gatling Dragon.
+2 Barrel Dragon; 2 Blowback Dragon; 2 Polymerization; 3 Mechanicalchaser; 3 Cyber Dragon; 2 Reflect Bounder; 2 Dekoichi the Battlechanted Locomotive; 1 Sangan; 1 Cannon Soldier; 1 Limiter Removal; 1 Second Coin Toss; 1 Jinzo; 1 Fusion Sage
+F 2 Gatling Dragon
+# keith 4 | Roulette Barrel | Roulette Barrel | A casino of slots, sevens and loaded barrels
+3 Roulette Barrel; 3 Slot Machine; 3 7 Completed; 3 7; 2 Roulette Spider; 2 Barrel Dragon; 2 Blowback Dragon; 2 Mechanicalchaser; 2 Robotic Knight; 2 Ancient Gear Knight; 1 Reflect Bounder; 1 Limiter Removal
+# keith 6 | Machine King Prototype | Machine King Prototype | Every machine on the field makes the King stronger
+2 Machine King; 3 Machine King Prototype; 1 Perfect Machine King; 3 Mechanicalchaser; 3 Robotic Knight; 2 Cyber Dragon; 2 Machine Duplication; 1 Limiter Removal; 1 Machine Conversion Factory; 2 X-Head Cannon; 2 UFO Turtle; 2 Patrol Robo; 1 Card Trooper
+# keith 7 | Intercontinental Champion | Cyber Dragon | The champion's list, before Pegasus took everything.
+3 Cyber Dragon; 1 Jinzo; 2 Mechanicalchaser; 2 Green Gadget; 2 Red Gadget; 2 Yellow Gadget; 1 Card Trooper; 1 Sangan; 1 Limiter Removal; 1 Reflect Bounder; 1 Barrel Dragon; 1 Cannon Soldier; 1 Brain Control; 1 Machine Duplication
+# keith 7 | Fusilier Dragon, the Dual-Mode Beast | Fusilier Dragon, the Dual-Mode Beast | 2800 ATK without a Tribute, once Skill Drain is up
+3 Fusilier Dragon, the Dual-Mode Beast; 3 Skill Drain; 2 Goblin Attack Force; 3 Giant Orc; 2 Cyber Dragon; 1 Indomitable Fighter Lei Lei; 1 Goblin Elite Attack Force; 1 Royal Decree; 2 Overdrive; 2 Chainsaw Insect; 1 Megamorph; 2 Boar Soldier; 1 Zombyra the Dark; 1 Big Bang Shot

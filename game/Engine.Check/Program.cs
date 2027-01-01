@@ -32,8 +32,22 @@ static class Program
             return 0;
         }
         if (args.Length >= 1 && args[0] == "scenarios") { RemasteredChecks(); OpeningDrawCheck(); ScHelpers.SelfCheck(Check); Scenarios.Run(Check); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
+        if (args.Length >= 1 && args[0] == "rivaldecks") { RemasteredChecks(); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }   // the deck checks alone (tools/rival_decks)
+        if (args.Length >= 1 && args[0] == "release")   // the build without the 3.0 cards (Boot.cs): no 3.0 deck, no newcomer, every old deck whole
+        {
+            CardDb.WithExpansion = false; var rdb = CardDb.Shared; var rk = rdb.RemasteredDeckNames();
+            Check(rdb.ByIdx.Keys.All(i => i < 6000), "release: no 3.0 card");
+            Check(Tournament.Roster.Length == 21 && !Tournament.Roster.Any(d => Tournament.Newcomer(d.Key)), $"release: 21 duelists ({Tournament.Roster.Length})");
+            Check(rk.All(k => !k.Contains("/x_b_lv") && !k.Contains("/x_c_lv")) && Enumerable.Range(1, 7).All(l => Progression.LadderDecks("rex", l).Count == 1), "release: one deck per level");
+            Check(rk.All(k => rdb.Deck(k).Main.Count >= 40 && rdb.Deck(k).Main.All(rdb.ByIdx.ContainsKey)), "release: every deck is complete");
+            Check(Progression.LadderLevel("mai", 1) == 2 && Progression.LadderLevel("mai", 3) == 4 && Progression.LadderLevel("mai", 5) == 6 && Progression.LadderLevel("rex", 3) == 3, "release: a missing level uses the nearest deck");
+            Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1;
+        }
         if (args.Length >= 1 && args[0] == "godduels") return GodDuels.Run(args.Length > 1 ? int.Parse(args[1]) : 50, args.Contains("seer"));
-        if (args.Length >= 1 && args[0] == "puzzles") { PuzzleChecks(); return 0; }
+        if (args.Length >= 1 && args[0] == "puzzles") { PuzzleChecks(); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
+        if (args.Length >= 1 && args[0] == "copies") return Solve.Copies(args.Length > 1 ? int.Parse(args[1]) : 200);
+        if (args.Length >= 1 && args[0] == "rival") return Solve.Rival(args.Length > 1 ? args[1] : "", args.Length > 2 ? int.Parse(args[2]) : 6);
+        if (args.Length >= 1 && args[0] == "solve") return Solve.Run(args.Skip(1).FirstOrDefault(a => a != "nocache" && !a.Contains('=')) ?? "", !args.Contains("nocache"), int.Parse(args.FirstOrDefault(a => a.StartsWith("s="))?[2..] ?? "45"), int.Parse(args.FirstOrDefault(a => a.StartsWith("lp="))?[3..] ?? "0"));
         if (args.Length >= 1 && args[0] == "ctxtargets") { CtxTargetChecks(); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
         if (args.Length >= 1 && args[0] == "menus") { MenuChecks(); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
         if (args.Length >= 1 && args[0] == "draft") { DraftChecks(args.Length > 1 ? int.Parse(args[1]) : 300); Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED"); return failures == 0 ? 0 : 1; }
@@ -44,6 +58,7 @@ static class Program
         if (args.Length >= 1 && args[0] == "summons") return Sweep.Summons(args.Length > 1 ? args[1] : "");
         if (args.Length >= 1 && args[0] == "proper") { foreach (var d in CardDb.Shared.ByIdx.Values.Where(Duel.NeedsProper).GroupBy(c => c.Name).Select(g => g.First()).OrderBy(c => c.Name)) Console.WriteLine($"{d.Name} | {(d.IsRitual ? "RITUAL" : "")} | {System.Text.RegularExpressions.Regex.Replace(d.Desc, @"s+", " ")}"); return 0; }
         if (args.Length >= 1 && args[0] == "sweep") return Sweep.Run(args.Length > 1 ? int.Parse(args[1]) : 20, args.Length > 2 ? args[2] : "J2");
+        if (args.Length >= 1 && args[0] == "mix") return Mix.Run(args.Length > 1 ? int.Parse(args[1]) : 2000, args.Length > 2 ? int.Parse(args[2]) : 0);
         if (args.Length >= 1 && args[0] == "poolcheck") return PoolCheck.Run(args.Length > 1 ? args[1] : "");
         if (args.Length >= 1 && args[0] == "families")
         {
@@ -205,21 +220,26 @@ static class Program
         Check(evs.Count == 300 && evs.Select(e => e.Amount).SequenceEqual(rolls) && evs.All(e => e.Player == 0 && e.Other == src), "dice: one Die event per roll with result and source");
     }
 
-    /// Menu Lab build (2026-11-16): the 8-floor gauntlet pays the top floor's prize; achievements claim once and
+    /// Menu Lab build (2026-11-16): the 16-floor gauntlet pays the top floor's prize; achievements claim once and
     /// survive a save round trip; an old save tells its done achievements quietly.
     static void MenuChecks()
     {
         var g = Gauntlet.Climb(Tournament.Roster, new Rng(9));
-        Check(g.Order.Length == 8 && g.Order.Select(o => o.Rival).Distinct().Count() == 8, "gauntlet: eight different rivals");
+        Check(g.Order.Length == 16 && g.Order.Select(o => o.Rival).Distinct().Count() == 16 && g.Pays.Length == 16, "gauntlet: sixteen different rivals");
         Check(g.Order.Zip(g.Order.Skip(1)).All(x => x.First.Level <= x.Second.Level), "gauntlet: easiest first");
         Check(g.Order.All(o => CardDb.Shared.Deck(o.DeckKey).Main.Count >= 40), "gauntlet: every floor's deck exists");
         Check(g.Prize == (0, 0), "gauntlet: nothing before floor 1");
         g.Record(true, 7000); g.Record(true, 6000); g.Record(true, 5000);
-        Check(g.Prize == (400, 1), "gauntlet: beat 3 = 400 DP + 1 card");
+        Check(g.Prize == (200, 1), "gauntlet: beat 3 = 200 DP + 1 card");
         g.Record(true, 4000); g.Record(true, 3000);
-        Check(g.Prize == (900, 2), "gauntlet: beat 5 = 900 DP + 2 cards");
+        Check(g.Prize == (400, 2) && g.Left.SequenceEqual(new[] { 7000, 6000, 5000, 4000, 3000 }), "gauntlet: beat 5 = 400 DP + 2 cards, the LP left after each");
         g.Record(false, 0);
-        Check(g.Over && g.Prize == (900, 2), "gauntlet: losing keeps the highest floor's prize");
+        Check(g.Over && g.Prize == (400, 2), "gauntlet: losing keeps the highest floor's prize");
+        var mixes = Enumerable.Range(1, 40).Select(i => Gauntlet.Climb(Tournament.Roster, new Rng((ulong)i)).Order.Select(o => o.Rival).ToArray()).ToList();
+        Check(mixes.SelectMany(m => m).Distinct().Count() == Tournament.Roster.Length && mixes.Select(m => string.Join(",", m)).Distinct().Count() == 40, "gauntlet: a new mix every run, everyone turns up");
+        Check(Gauntlet.Floors.Zip(Gauntlet.Floors.Skip(1)).All(x => x.First.Dp < x.Second.Dp && x.First.Cards <= x.Second.Cards), "gauntlet: every floor pays more");
+        for (int i = 0; i < 16; i++) Beat(i);
+        void Beat(int beaten) { var r = Gauntlet.Climb(Tournament.Roster, new Rng(5)); for (int k = 0; k <= beaten; k++) r.Record(true, 8000 - 400 * k); if (r.Prize != Gauntlet.Floors[beaten] || r.Cleared != (beaten == 15)) Check(false, $"gauntlet: {beaten + 1} floors beaten pay {r.Prize}"); }
         var p = new Profile();
         var first = Achievements.All.First(a => a.Id == "first_blood");
         Check(!Achievements.Done(first, p, 0) && !Achievements.Claim(first, p, 0), "achievement: not claimable before it's done");
@@ -243,13 +263,71 @@ static class Program
         // Gauntlet run saved mid-climb (2.6.5): same floors, floor and LP come back; a finished run isn't saved.
         var gs = new SaveData.State(); var run = gs.Profile.Gauntlet = Gauntlet.Climb(Tournament.Roster, new Rng(7)); run.Record(true, 5100); run.Record(true, 2300);
         var gb = SaveData.FromJson(SaveData.ToJson(gs)).Profile.Gauntlet;
-        Check(gb is { Index: 2, Lp: 2300 } && gb.Order.SequenceEqual(run.Order), "gauntlet: an unfinished run survives the save");
+        Check(gb is { Index: 2, Lp: 2300 } && gb.Order.SequenceEqual(run.Order) && gb.Left.SequenceEqual(new[] { 5100, 2300 }), "gauntlet: an unfinished run survives the save");
+        // a run of eight floors saved before 3.0: carries on with its own floors and prizes
+        var g8 = new SaveData.State(); g8.Profile.Gauntlet = new Gauntlet(run.Order.Take(8)) { Index = 5, Lp = 1234 };
+        var j8 = System.Text.Json.Nodes.JsonNode.Parse(SaveData.ToJson(g8))!; j8["Profile"]!["Gauntlet"]!.AsObject().Remove("Left");
+        var b8 = SaveData.FromJson(j8.ToJsonString()).Profile.Gauntlet;
+        Check(b8 is { Index: 5, Lp: 1234 } && b8.Left.Count == 0 && b8.Order.Length == 8 && b8.Prize == (900, 2), "gauntlet: an eight-floor run from before keeps its prizes");
         Check(SaveData.FromJson(SaveData.ToJson(s)).Profile.Gauntlet == null, "gauntlet: no run, none loaded");
+        run.Open = true; Check(SaveData.FromJson(SaveData.ToJson(gs)).Profile.Gauntlet is { Open: true }, "gauntlet: a duel under way is remembered");
         run.Record(false, 0);
         Check(SaveData.FromJson(SaveData.ToJson(gs)).Profile.Gauntlet == null, "gauntlet: a lost run isn't saved");
         var bad = System.Text.Json.Nodes.JsonNode.Parse(SaveData.ToJson(new SaveData.State { Profile = { Gauntlet = Gauntlet.Climb(Tournament.Roster, new Rng(7)) } }))!;
         bad["Profile"]!["Gauntlet"]!["Decks"]![0] = "nobody/x_lv9";
         Check(SaveData.FromJson(bad.ToJsonString()).Profile.Gauntlet == null, "gauntlet: a run with an unknown deck is dropped");
+        TourSaveChecks();
+    }
+
+    /// A tournament left in the middle (3.0) comes back the same: bracket, God decks, the match's score and side-decked decks,
+    /// and the other matches still to be played; a finished one isn't saved, a changed one is dropped without the rest of the save.
+    static void TourSaveChecks()
+    {
+        var run = Gauntlet.Climb(Tournament.Roster, new Rng(7));
+        static Tournament? Again(Tournament t) => SaveData.FromJson(SaveData.ToJson(new SaveData.State { Profile = { Tour = t } })).Profile.Tour;
+        static bool Same(Deck a, Deck b) => a.Name == b.Name && a.Main.SequenceEqual(b.Main) && a.Extra.SequenceEqual(b.Extra) && a.Side.SequenceEqual(b.Side);
+        var seed = Enumerable.Range(1, 200).First(i => new Tournament(new Rng((ulong)i)).Gods.Count > 0);   // one with a God deck in it
+        var t = new Tournament(new Rng((ulong)seed));
+        Check(Again(t) is { Round: 0, Now: null } n && n.Seats.SequenceEqual(t.Seats) && t.Seats.Skip(1).All(k => n.Seat(k) == t.Seat(k)), "tournament: a new one survives the save, God decks too");
+        t.PlayOthers(); t.Record(true);
+        var (main, extra) = CardDb.Shared.Deck("yugi/x_lv6");
+        var mine = new Deck("Mine", main, extra); mine.Side.AddRange(main.Take(3));
+        t.Now = new Tournament.Match { Wins = 1, Losses = 1, YouFirst = true, Mine = mine, Theirs = new Deck("kaiba/x_lv6", main.Reverse<int>(), extra), Seen = new CpuSide.Seen { Traps = 4, Duels = 2 } };
+        var b = Again(t);
+        Check(b is { Round: 1, YouOut: false, Now: { Wins: 1, Losses: 1, YouFirst: true, Over: false, Seen: { Traps: 4, Duels: 2 } } } && b.Foe == t.Foe && b.Log.SequenceEqual(t.Log)
+            && Same(b.Now.Mine, mine) && Same(b.Now.Theirs!, t.Now.Theirs!), "tournament: left at 1 - 1 in the semifinal, back at 1 - 1 with both decks");
+        t.Open = true; Check(Again(t) is { Open: true }, "tournament: a duel under way is remembered"); t.Open = false;
+        t.PlayOthers(); t.Record(true); b!.PlayOthers(); b.Record(true);
+        Check(b.Now == null && b.Winners.SelectMany(w => w).SequenceEqual(t.Winners.SelectMany(w => w)) && b.Log.SequenceEqual(t.Log), "tournament: the others' matches come out the same after a restart");
+        var text = SaveData.ToJson(new SaveData.State { Profile = { Tour = t, Dp = 777 } });
+        void Bad(string what, Action<System.Text.Json.Nodes.JsonNode> harm)
+        {
+            var j = System.Text.Json.Nodes.JsonNode.Parse(text)!; harm(j["Profile"]!["Tour"]!);
+            var p = SaveData.FromJson(j.ToJsonString()).Profile; Check(p.Tour == null && p.Dp == 777, "tournament: " + what + " is dropped, the rest of the save stays");
+        }
+        Bad("one with an unknown duelist", j => j["Seats"]![3] = "nobody");
+        Bad("one with an unknown God deck", j => j["Gods"]![t.Seats[1]] = "god/none");
+        Bad("one with a winner who didn't play", j => j["Winners"]![1]![1] = "you");
+        Bad("one without its winners", j => j["Winners"] = null);
+        t.Now = new Tournament.Match { Wins = 1, Mine = mine };
+        var gone = System.Text.Json.Nodes.JsonNode.Parse(SaveData.ToJson(new SaveData.State { Profile = { Tour = t } }))!; gone["Profile"]!["Tour"]!["Match"]!["Mine"]!["Main"]![0] = 999999;
+        Check(SaveData.FromJson(gone.ToJsonString()).Profile.Tour is { Round: 2, Now: null }, "tournament: a match with an unknown card starts over, the bracket stays");
+        t.Record(true); Check(t.Place == 0 && Again(t) == null, "tournament: a finished one isn't saved");
+        // leaving never deals better: a draft comes back pick for pick, RANDOM's rival and rock-paper-scissors too
+        for (int i = 1; i <= 12; i++)
+        {
+            var d = Draft.Random(new Rng((ulong)i));
+            for (int r = 0; ; r++)
+            {
+                var ds = new SaveData.State { Profile = { Draft = d, Rolled = new OpponentPick("kaiba", "kaiba/x_lv6", 6), Gauntlet = new Gauntlet(run.Order) { Call = 3 } } }; var bp = SaveData.FromJson(SaveData.ToJson(ds)).Profile;
+                if (bp.Draft is not { } e || e.Round != d.Round || !e.Cards(0).SequenceEqual(d.Cards(0)) || !e.Cards(1).SequenceEqual(d.Cards(1)) || !d.Done && !d.Bonus && !e.Pack(0).SequenceEqual(d.Pack(0)) || bp.Rolled != ds.Profile.Rolled || bp.Gauntlet!.Call != 3) Check(false, $"draft {i}, round {r}: comes back the same");
+                if (d.Done) break;
+                if (d.Bonus) d.PickKit(d.AutoKit(0), d.AutoKit(1)); else d.Pick(d.Auto(0), d.Auto(1));
+            }
+        }
+        var gd = System.Text.Json.Nodes.JsonNode.Parse(SaveData.ToJson(new SaveData.State { Profile = { Draft = Draft.Random(new Rng(3)), Rolled = new OpponentPick("kaiba", "kaiba/x_lv6", 6) } }))!; gd["Profile"]!["Draft"]!["A"] = "nobody/x"; gd["Profile"]!["Rolled"]!["Deck"] = "nobody/x";
+        Check(SaveData.FromJson(gd.ToJsonString()).Profile is { Draft: null, Rolled: null }, "a draft or a rolled rival with an unknown deck is dropped");
+        var o = new Tournament(new Rng(6)); o.PlayOthers(); o.Record(false); Check(Again(o) == null, "tournament: once you're out it isn't saved");
     }
 
     /// The hand-built EXPERT decks: 40 cards, legal under the 2004 list, every Fusion has its materials, effects scripted.
@@ -309,7 +387,10 @@ static class Program
         Check(got.Count == 5 && got.All(g => g.New), "tournament: final prize draws 5 new cards");
     }
 
-    static readonly HashSet<string> CoreCards = new() { "Proto-Cyber Dragon", "Unshaven Angler", "Maiden of the Aqua", "Gyroid", "The Sanctuary in the Sky" };
+    static readonly HashSet<string> CoreCards = new() { "Proto-Cyber Dragon", "Unshaven Angler", "Maiden of the Aqua", "Gyroid", "The Sanctuary in the Sky",
+        "Kaiser Sea Horse", "Double Coston", "Flame Ruler", "Canyon", "Abyssal Kingshark", "Amazoness Swords Woman", "Mermaid Knight", "Ritual Raven" };   // 2026-12-23: each has a lab test
+    // a rule written on the card's script (two Tributes in one, no Traps on its Summon...) is an effect too, activated or not
+    static bool HasRule(Script s) => s.GetType().GetFields().Any(f => f.Name != "Sure" && f.GetValue(s) is Delegate or true);
 
     static void RemasteredChecks()
     {
@@ -325,10 +406,16 @@ static class Program
           Check(!Directory.Exists(hd) || td.Cards.Where(c => c.IsToken).All(c => File.Exists($"{hd}/{c.Data.Idx}.jpg")), "tokens: every token picture is in cards/hd"); }
         var keys = db.RemasteredDeckNames().ToList();
         Check(new[] { "yugi", "kaiba", "joey", "jaden" }.All(r => Enumerable.Range(1, 7).All(l => keys.Contains($"{r}/x_lv{l}"))) && keys.Contains("yugi/x_exodia_insta") && keys.Contains("yugi/x_exodia_gy"), "rival decks: one per rival per level 1-7, plus Yugi's Exodia decks");
-        string[] four = { "mai", "alexis", "odion" };   // 2026-11-16: levels 2, 4, 6 and 7
-        Check(Tournament.Roster.All(d => (four.Contains(d.Key) ? new[] { 2, 4, 6, 7 } : Enumerable.Range(1, 7)).All(l => keys.Contains($"{d.Key}/x_lv{l}"))), "tournament duelists: a ladder deck per level");
-        Check(Progression.LadderLevel("mai", 1) == 2 && Progression.LadderLevel("mai", 3) == 4 && Progression.LadderLevel("mai", 7) == 7 && Progression.LadderLevel("mai", 5) == 6 && Progression.LadderLevel("rex", 3) == 3, "ladder: a missing level uses the nearest deck");
-        Check(Tournament.Roster.All(d => Modes.HasLegend(d.Key)) && (Modes.Legend("rex", new DateTime(2026, 11, 17)).DeckKey is var lg && (lg == "rex/x_lv7" || Progression.GodDecks.Contains(lg))), "Legend: everyone with a level-7 deck");
+        // 2026-12-31: at least one deck at every level, three at most: fewer, but each with a plan (`release` checks a build without the 3.0 cards)
+        var thin = Tournament.Roster.SelectMany(d => Enumerable.Range(1, 7).Where(l => Progression.LadderDecks(d.Key, l).Count is < 1 or > 3).Select(l => $"{d.Key} {l}")).ToList();
+        Check(Tournament.Roster.Length == 33 && thin.Count == 0, $"33 duelists: 1 to 3 decks per level ({string.Join(", ", thin)})");
+        { var q = new Profile(); q.Of("rex").Level = 5; var rr = new Rng(6); string last = ""; bool twice = false; var met = new HashSet<string>();
+          for (int i = 0; i < 60; i++) { q.Of("rex").Level = 5; q.Of("rex").Streak = 0; var k = Progression.Next("rex", q, rr).DeckKey; if (k.EndsWith("_lv5")) { twice |= k == last; met.Add(k); } last = k; Progression.Record(q, "rex", i % 2 == 0); }
+          Check(met.Count == 3 && !twice, $"a rival rotates the level's three decks, never the same twice in a row ({string.Join(",", met)})"); }
+        { var q = new Profile(); var all33 = Tournament.Roster.Select(d => d.Key).ToList(); foreach (var k in all33) if (!Tournament.Newcomer(k)) q.Of(k).Level = 6;
+          int before = Progression.RandomLevel(q, all33); foreach (var k in all33.Where(Tournament.Newcomer)) q.Of(k).Streak = 1; int after = Progression.RandomLevel(q, all33);
+          Check(before == 6 && after == 5, $"RANDOM rival: a newcomer counts once dueled ({before} -> {after})"); }
+        Check(Tournament.Roster.All(d => Modes.HasLegend(d.Key)) && (Modes.Legend("rex", new DateTime(2026, 11, 17)).DeckKey is var lg && (Progression.LadderDecks("rex", 7).Contains(lg) || Progression.GodDecks.Contains(lg))), "Legend: everyone with a level-7 deck");
         { var q = new Profile(); q.Of("marik").Level = 7; var rr = new Rng(4); var gods = Enumerable.Range(0, 2000).Select(_ => Progression.Pick("marik", q, rr).DeckKey).Where(k => k.Contains("god")).Distinct().ToList();
           Check(gods.SequenceEqual(new[] { "marik/x_god" }) && Progression.OwnGod("bakura") == "bakura/x_god" && Progression.OwnGod("rex") == null, $"Marik and Bakura bring their own God deck ({string.Join(",", gods)})"); }
         // 2026-12-04: one streak rule for every rival, nothing from the collection. A level moves at most one step per
@@ -340,24 +427,24 @@ static class Program
               return seen; }).ToList();
           Check(bad == "" && lv[0].SequenceEqual(lv[1]) && lv[0].Max() > 1, $"{rv}: one level at a time, collection ignored, climbs ({bad})"); }
         { var q = new Profile(); q.Of("mai").Level = 5; var mp = Progression.Pick("mai", q, new Rng(2));
-          Check(mp.Tier == "HARD" && (mp.DeckKey == "mai/x_lv6" || mp.DeckKey.Contains("god")), $"mai at level 5: HARD, level-6 deck ({mp.Tier} {mp.DeckKey})"); }
+          Check(mp.Tier == "HARD" && (Progression.LadderDecks("mai", 5).Contains(mp.DeckKey) || mp.DeckKey.Contains("god")), $"mai at level 5: HARD, a level-5 deck ({mp.Tier} {mp.DeckKey})"); }
         { var q = new Profile(); q.Of("rex").Level = 5; var rp = Progression.Pick("rex", q, new Rng(1));
-          Check(rp.DeckKey is "rex/x_lv5" || Progression.GodDecks.Contains(rp.DeckKey), $"rex at level 5 brings his level-5 deck ({rp.DeckKey})");
+          Check(Progression.LadderDecks("rex", 5).Contains(rp.DeckKey) || Progression.GodDecks.Contains(rp.DeckKey), $"rex at level 5 brings his level-5 deck ({rp.DeckKey})");
           for (int i = 0; i < 16; i++) Progression.Progress(q, "rex", true, 1);
           Check(q.Of("rex").Level == 6, $"rex climbs the ladder ({q.Of("rex").Level})"); }
         foreach (var k in keys)
         {
             var (main, extra) = db.Deck(k);
             var deck = new Deck(k, main, extra);
-            Check(main.Count == 40, $"{k}: 40 cards (got {main.Count})");
+            Check(main.Count is >= 40 and <= 60, $"{k}: 40 to 60 cards (got {main.Count})");
             Check(DeckRules.Problem(deck, all, "joey") is null, $"{k}: legal under 2004 ({DeckRules.Problem(deck, all, "joey")})");
-            Check(DeckRules.FusionsMissingMaterials(deck).All(f => f.Modern), $"{k}: Fusion materials in the deck");   // CPU decks: the original fusion table only (newer Fusions are prompted in the deck builder)
+            Check(DeckRules.FusionsMissingMaterials(deck).All(f => f.Modern) || main.Any(i => db.Get(i).Name is "Metamorphosis" or "Instant Fusion" or "Cyber-Stein"), $"{k}: Fusion materials in the deck");   // CPU decks: the original fusion table only (newer Fusions are prompted in the deck builder)
             var unscripted = main.Select(db.Get).Where(c => db.Effects.ContainsKey(c.KonamiId) && Scripts.Get(c) is not { Implemented: true }).Select(c => c.Name).Distinct().ToList();
             Check(unscripted.Count == 0, $"{k}: every effect scripted ({string.Join(", ", unscripted)})");
             // A card with an effect but no script at all is a blank (2026-11-16: Shadow Spell sat in Kaiba's decks, never able to activate).
             // Rituals and the few cards the engine core plays by name (Duel.cs: Proto-Cyber Dragon, Unshaven Angler...) have no script of their own.
             var blank = main.Concat(db.DeckSide(k)).Select(db.Get).Where(c => !c.IsNormalMonster && !c.Is("Ritual") && !CoreCards.Contains(c.Name)
-                && Scripts.Get(c) is not ({ Implemented: true } or { TreatedAs: not null })).Select(c => c.Name).Distinct().ToList();
+                && !(Scripts.Get(c) is { } sc && (sc.Implemented || sc.TreatedAs != null || HasRule(sc)))).Select(c => c.Name).Distinct().ToList();
             Check(blank.Count == 0, $"{k}: no blank effect cards ({string.Join(", ", blank)})");
             deck.Side.AddRange(db.DeckSide(k));
             Check(deck.Side.Count is > 0 and <= 15 && DeckRules.Problem(deck, all, "joey") is null, $"{k}: side deck legal ({DeckRules.Problem(deck, all, "joey")})");
@@ -819,7 +906,7 @@ static class Program
     /// Play `steps` on puzzle z; the rival answers by `path` (index per decision with a real choice, 0 past its end).
     static (bool Won, List<int> Counts, string? Stuck) PlayPuzzle(Puzzles.Puzzle z, string[] steps, List<int> path)
     {
-        var d = new Duel(Puzzles.Setup(z)); Puzzles.Prepare(d, z);
+        var d = new Duel(Puzzles.Setup(z));
         var q = new Queue<string>(steps); var counts = new List<int>(); string? stuck = null;
         for (int guard = 0; !d.Over && guard < 400; guard++)
         {
@@ -924,22 +1011,73 @@ static class Program
         foreach (var k in s.Kits) Console.WriteLine("  kit: " + string.Join(" + ", k.Select(i => db.Get(i).Name)));
     }
 
+    /// A puzzle is its setup + log: a copy made at any point of a random game (undo, saved replays, the CPU's look-ahead)
+    /// is the same duel, also after the setup went through JSON.
+    static void BoardReplays(Puzzles.Puzzle z)
+    {
+        var json = new System.Text.Json.JsonSerializerOptions { IncludeFields = true };
+        var saved = System.Text.Json.JsonSerializer.Deserialize<DuelSetup>(System.Text.Json.JsonSerializer.Serialize(Puzzles.Setup(z), json), json)!;
+        int bad = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            var d = new Duel(Puzzles.Setup(z)); var bot = new Rng((ulong)(700 + seed));
+            string At(Duel x) => x.StateHash() + x.Pending;
+            var seen = new List<string> { At(d) };
+            while (!d.Over && d.Log.Count < 300) { d.Submit(Bots.Decide(d, bot)); seen.Add(At(d)); if (At(d.Replay()) != seen[^1]) bad++; }
+            for (int k = 0; k < seen.Count; k++) if (At(d.Replay(k)) != seen[k]) bad++;
+            if (At(new Duel(saved, d.Log)) != seen[^1]) bad++;
+        }
+        Check(bad == 0, $"{z.Id}: setup + log rebuild the puzzle at every step ({bad} wrong)");
+    }
+
+    /// SURVIVE and CLEAR: met and missed.
+    static void AimChecks()
+    {
+        Puzzles.Puzzle Z(Puzzles.Aim aim, Puzzles.On[] theirs, int lp) => new("t", "T", "", 8000, new[] { "Raigeki" }, Array.Empty<Puzzles.On>(), theirs, YourLp: lp, Aim: aim);
+        var skull = new Puzzles.On("Summoned Skull"); var trap = new Puzzles.On("Mirror Force", Set: true);
+        (int Winner, string Reason, int Turn) End(Puzzles.Puzzle z, bool raigeki)
+        {
+            var d = new Duel(Puzzles.Setup(z));
+            if (raigeki) d.Submit(new Command(0, new[] { d.Pending!.Options.FindIndex(o => o.Act == Act.Activate) }));
+            for (int k = 0; k < 200 && !d.Over; k++)
+            {
+                var p = d.Pending!;
+                int i = p.Player == 1 ? p.Options.FindIndex(o => o.Act is Act.Attack or Act.ToBattle) : -1;
+                if (i < 0) i = p.Options.FindIndex(o => o.Act is Act.EndTurn or Act.Pass);
+                d.Submit(new Command(p.Player, new[] { Math.Max(0, i) }));
+            }
+            return (d.Winner, d.EndReason, d.Turn);
+        }
+        var s1 = End(Z(Puzzles.Aim.Survive, new[] { skull }, 2600), false); Check(s1 is (0, "Survived", 4), $"SURVIVE: alive after the rival's turn wins ({s1})");
+        var s2 = End(Z(Puzzles.Aim.Survive, new[] { skull }, 2500), false); Check(s2.Winner == 1 && s2.Turn == 4, $"SURVIVE: LP 0 on the rival's turn loses ({s2})");
+        var c1 = End(Z(Puzzles.Aim.Clear, new[] { skull }, 8000), true); Check(c1 is (0, "Field cleared", 3), $"CLEAR: an empty field wins ({c1})");
+        var c2 = End(Z(Puzzles.Aim.Clear, new[] { skull }, 8000), false); Check(c2 is (1, "Puzzle not solved", 3), $"CLEAR: a monster left loses ({c2})");
+        var c3 = End(Z(Puzzles.Aim.Clear, new[] { skull, trap }, 8000), true); Check(c3.Winner == 1, $"CLEAR: a Set card left loses ({c3})");
+    }
+
     static void PuzzleChecks()
     {
-        Check(Puzzles.All.Select(z => z.Id).Distinct().Count() == Puzzles.All.Length && Puzzles.All.All(z => Solutions.ContainsKey(z.Id) && Fails.ContainsKey(z.Id)), "every puzzle has a solution and a tempting wrong line");
-        foreach (var z in Puzzles.All)
+        Check(Puzzles.All.Select(z => z.Id).Distinct().Count() == Puzzles.All.Length && Solutions.Keys.All(k => Puzzles.Get(k) != null && Fails.ContainsKey(k)), "every scripted puzzle has a solution and a tempting wrong line");
+        _ = new Duel(Puzzles.Setup(Puzzles.All[0]));   // card scripts loaded before the threads start
+        void Check(bool ok, string what) { lock (Solutions) Program.Check(ok, what); }
+        Parallel.ForEach(Puzzles.All, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 2) }, z =>
         {
-            var d = new Duel(Puzzles.Setup(z)); Puzzles.Prepare(d, z);
+            var d = new Duel(Puzzles.Setup(z));
             Check(d.Turn == 3 && d.Pending is { Player: 0, Kind: Ask.Main } && d.P(1).Lp == z.TheirLp && d.P(0).Lp == z.YourLp && d.P(0).Hand.Count == z.Hand.Length, $"{z.Id} board laid");
+            var (er, ew, _) = AllAnswers(z, Array.Empty<string>());
+            Check(ew == 0, $"{z.Id}: ending the turn loses");
+            BoardReplays(z);
+            if (!Solutions.ContainsKey(z.Id)) return;   // proven by the solver below
             var (runs, wins, stuck) = AllAnswers(z, Solutions[z.Id]);
             Check(runs < 20000, $"{z.Id}: every rival answer walked ({runs} lines)");
             if (z.Turns > 1) Console.WriteLine($"puzzle {z.Id} ({z.Turns} turns): solution won {wins} of {runs} rival lines");
             Check(stuck == null && wins == runs, $"{z.Id} {z.Name}: the solution wins against every answer ({wins}/{runs}{(stuck != null ? ", stuck " + stuck : "")})");
             var (fr, fw, fs) = AllAnswers(z, Fails[z.Id]);
             Check(fw < fr, $"{z.Id}: the tempting line loses to some answer ({fw}/{fr} won{(fs != null ? ", stuck " + fs : "")})");
-            var (er, ew, _) = AllAnswers(z, Array.Empty<string>());
-            Check(ew == 0, $"{z.Id}: ending the turn loses");
-        }
+        });
+        AimChecks();
+        Solve.Prove(Puzzles.All.Where(z => !Solutions.ContainsKey(z.Id)), (ok, what) => Check(ok, what));
+        Solve.SelfCheck((ok, what) => Check(ok, what));
     }
 
     static void ProgressionChecks()
@@ -958,7 +1096,7 @@ static class Program
                 var pick = Progression.Pick(r, prof, rng);
                 levels.Add(pick.Level);
                 if (!decks.Contains(pick.DeckKey)) { Check(false, $"progression picked unknown deck {pick.DeckKey}"); return; }
-                if (pick.DeckKey == $"{r}/x_lv{pick.Level}" || (r == "yugi" && pick.DeckKey.StartsWith("yugi/x_exodia") && pick.Level is 1 or 2)) expertDecks++;
+                if (Progression.LadderDecks(r, pick.Level).Contains(pick.DeckKey) || (r == "yugi" && pick.DeckKey.StartsWith("yugi/x_exodia") && pick.Level is 1 or 2)) expertDecks++;
                 else if (Progression.GodDecks.Contains(pick.DeckKey) && pick.Level >= 5) godDecks++;
             }
         }

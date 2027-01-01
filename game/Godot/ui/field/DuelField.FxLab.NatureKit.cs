@@ -334,11 +334,11 @@ void fragment() {
     }
 
     /// A grass blade: height 1, tapering to a point, curved; UV.y 0 at the root.
-    static ArrayMesh NBladeMesh()
+    static ArrayMesh NBladeMesh() => parts != null ? nBladeFar ??= NBlade(2) : nBlade ??= NBlade(4);   // a baked world on a phone: half the triangles, 9,000-15,000 blades in some
+    static ArrayMesh? nBladeFar;
+    static ArrayMesh NBlade(int N)
     {
-        if (nBlade != null) return nBlade;
         var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
-        const int N = 4;
         for (int i = 0; i <= N; i++)
         {
             float t = i / (float)N, w = 0.035f * (1 - t), z = 0.12f * t * t;
@@ -346,7 +346,7 @@ void fragment() {
             st.SetNormal(Vector3.Back); st.SetUV(new Vector2(1, t)); st.AddVertex(new Vector3(w, t, z));
         }
         for (int i = 0; i < N; i++) { int a = i * 2; st.AddIndex(a); st.AddIndex(a + 2); st.AddIndex(a + 1); st.AddIndex(a + 1); st.AddIndex(a + 2); st.AddIndex(a + 3); }
-        return nBlade = st.Commit();
+        return st.Commit();
     }
 
     /// Grass over the land where `free`, blade heights from `hgt`.
@@ -403,9 +403,9 @@ void fragment() {
             var h = new Node3D(); piv.AddChild(h);
             var q = DAdd(h, new QuadMesh { Size = new Vector2(0.09f, 0.09f) }, wm, false);
             q.Transform = new Transform3D(new Basis(Vector3.Right, -Mathf.Pi / 2) * Basis.FromScale(new Vector3(sd, 1, 1)), new Vector3(sd * 0.046f, 0, 0));
-            var f = h.CreateTween().SetLoops(); f.TweenProperty(h, "rotation:z", sd * 1.2f, 0.09); f.TweenProperty(h, "rotation:z", -sd * 0.2f, 0.09);
+            var f = Twn(h).SetLoops(); f.TweenProperty(h, "rotation:z", sd * 1.2f, 0.09); f.TweenProperty(h, "rotation:z", -sd * 0.2f, 0.09);
         }
-        var w = piv.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine);
+        var w = Twn(piv).SetLoops().SetTrans(Tween.TransitionType.Sine);
         for (int i = 0; i < 6; i++) w.TweenProperty(piv, "position", c + new Vector3(Rf(r, -range, range), Rf(r, 0.15f, 0.8f), Rf(r, -range, range)), Rf(r, 1.4f, 2.6f));
     }
 
@@ -436,7 +436,7 @@ void fragment() {
             var pf = new List<Transform3D>();
             for (int i = 0; i < n / 8; i++) { float a = Rf(r, -Mathf.Pi, Mathf.Pi); var q = rim(a) * Rf(r, 1.05f, 2.2f); NCloud(pf, new Vector3(q.X, Rf(r, y0, y1), q.Y), Rf(r, 0.6f, 1.3f), r); }
             W3Many(swirl, ball, m, pf, false);
-            var turn = swirl.CreateTween().SetLoops(); turn.TweenProperty(swirl, "rotation:y", Mathf.Tau, period).From(0f);
+            var turn = Twn(swirl).SetLoops(); turn.TweenProperty(swirl, "rotation:y", Mathf.Tau, period).From(0f);
             return;
         }
         // three layers, each a strip of puffs 32 wide drawn twice end to end and slid along by its own width, so the
@@ -456,7 +456,7 @@ void fragment() {
             {
                 var node = new Node3D { Position = new Vector3(off, 0, 0) }; grp.AddChild(node);
                 W3Many(node, ball, m, pf, false);
-                var tw = node.CreateTween().SetLoops(); tw.TweenProperty(node, "position:x", off + 32f, per).From(off);
+                var tw = Twn(node).SetLoops(); tw.TweenProperty(node, "position:x", off + 32f, per).From(off);
             }
         }
     }
@@ -521,12 +521,12 @@ void fragment() {
         var tail = new Node3D { Position = new Vector3(0, by + 0.06f, bodyL * 0.5f) }; root.AddChild(tail);
         DAdd(tail, DTube(DBez(Vector3.Zero, new Vector3(0, -0.03f, 0.06f), new Vector3(0, -0.12f, 0.1f), new Vector3(0, kind == 1 ? -0.45f : -0.12f, kind == 1 ? 0.12f : 0.1f), 8), t => (kind == 1 ? 0.05f : 0.03f) * (1 - t * 0.5f), 6), kind == 1 ? W3M(Hx("#2a1a10"), 0.8f) : skin, false);
         // idling: graze, lift the head to look round, flick the tail
-        var g = neck.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        var g = Twn(neck).SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         g.TweenInterval(Rf(r, 0.5f, 3f));
         g.TweenProperty(neck, "rotation", new Vector3(-1.05f, 0, 0), 1.4); g.TweenInterval(Rf(r, 3f, 6f));
         g.TweenProperty(neck, "rotation", new Vector3(0.05f, Rf(r, -0.5f, 0.5f), 0), 1.2); g.TweenInterval(Rf(r, 2f, 4f));
         g.TweenProperty(neck, "rotation", new Vector3(0, 0, 0), 0.8);
-        var f = tail.CreateTween().SetLoops(); f.TweenInterval(Rf(r, 1f, 3f)); f.TweenProperty(tail, "rotation:y", 0.5f, 0.15); f.TweenProperty(tail, "rotation:y", -0.4f, 0.2); f.TweenProperty(tail, "rotation:y", 0f, 0.15);
+        var f = Twn(tail).SetLoops(); f.TweenInterval(Rf(r, 1f, 3f)); f.TweenProperty(tail, "rotation:y", 0.5f, 0.15); f.TweenProperty(tail, "rotation:y", -0.4f, 0.2); f.TweenProperty(tail, "rotation:y", 0f, 0.15);
     }
 
     /// A cloud: a cluster of puffs round c, flat-bottomed, bigger in the middle.
@@ -884,8 +884,8 @@ void fragment() {
     /// A pterosaur gliding in circles: a slim body, a long beak and crest, membrane wings that flap now and then.
     void NPteros(Node3D grp, Vector3 c, int n, float rad, Random r)
     {
-        var skin = W3M(Hx("#5a4a3a"), 0.6f); skin.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
-        var memb = W3M(new Color(0.55f, 0.38f, 0.28f, 0.92f), 0.6f, 0, null, 1, true); memb.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        var skin = Plain((StandardMaterial3D)W3MNow(Hx("#5a4a3a"), 0.6f, 0, null, 1, false));
+        var memb = (StandardMaterial3D)W3MNow(new Color(0.55f, 0.38f, 0.28f, 0.92f), 0.6f, 0, null, 1, true); memb.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
         for (int i = 0; i < n; i++)
         {
             var piv = new Node3D { Position = c + Vector3.Up * Rf(r, -0.3f, 0.3f), RotationDegrees = new Vector3(0, i * 360f / n, 0) }; grp.AddChild(piv);
@@ -903,11 +903,11 @@ void fragment() {
                 foreach (var v in new[] { A, B, D, B, C, D }) { st.SetNormal(Vector3.Up); st.SetUV(new Vector2(v.X * sd / 0.62f, v.Z / 0.22f)); st.AddVertex(v); }
                 DAdd(sh, st.Commit(), Shade("shader_type spatial;\nrender_mode cull_disabled;\n" + W3Noise + "\nvoid fragment() { vec2 q = UV; float vein = smoothstep(0.02, 0.0, abs(fract(q.x * 7.0 + q.y * 1.5) - 0.5) - 0.47); vec3 c = vec3(0.5, 0.34, 0.24) * (0.8 + 0.25 * w3n(q * 20.0)); c = mix(c, vec3(0.28, 0.18, 0.12), vein * 0.7); ALBEDO = c; ROUGHNESS = 0.55; BACKLIGHT = vec3(0.6, 0.35, 0.2); }"), false);
                 DAdd(sh, DTube(new List<Vector3> { A, B, C }, t => 0.012f * (1 - t * 0.6f), 6), hide, false);   // the arm and the long wing finger
-                var f = sh.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine); f.TweenInterval(Rf(r, 1, 3));
+                var f = Twn(sh).SetLoops().SetTrans(Tween.TransitionType.Sine); f.TweenInterval(Rf(r, 1, 3));
                 for (int j = 0; j < 2; j++) { f.TweenProperty(sh, "rotation:z", sd * 0.6f, 0.35); f.TweenProperty(sh, "rotation:z", -sd * 0.3f, 0.4); }
                 f.TweenProperty(sh, "rotation:z", 0f, 0.3);
             }
-            var circ = piv.CreateTween().SetLoops(); circ.TweenProperty(piv, "rotation:y", piv.Rotation.Y + Mathf.Tau, Rf(r, 16, 22));
+            var circ = Twn(piv).SetLoops(); circ.TweenProperty(piv, "rotation:y", piv.Rotation.Y + Mathf.Tau, Rf(r, 16, 22));
         }
     }
 
@@ -971,14 +971,14 @@ void fragment() {
         NGrassField(k, 2500, r, (x, z) => SEd(x, z, ell.X + 0.1f, ell.Y + 0.1f) > 1 && new Vector2((x - lc.X) / 1.4f, (z - lc.Z) / 1.1f).Length() > 1, (x, z) => 0.18f);
         NCommit(k, grp, "#4a7a2a", "#3a6824", fern: "#4a8a2c", bark: "#5a4632", rock: "#7a6a52", moss: "#3a5a22", grassRoot: "#24360e", grassTip: "#8aaa40", wind: 0.6f);
         // dragonflies over the water
-        var dm = W3M(new Color(0.7f, 0.85f, 1f, 0.6f), 0.2f, 0.3f, null, 1, true); dm.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        var dm = (StandardMaterial3D)W3MNow(new Color(0.7f, 0.85f, 1f, 0.6f), 0.2f, 0.3f, null, 1, true); dm.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
         for (int i = 0; i < 4; i++)
         {
             var d = new Node3D { Position = lc + new Vector3(Rf(r, -0.8f, 0.8f), 0.35f, Rf(r, -0.6f, 0.6f)) }; grp.AddChild(d);
             DAdd(d, new CapsuleMesh { Radius = 0.008f, Height = 0.1f }, W3M(Hx("#2a7a8a"), 0.3f, 0.5f), false).RotationDegrees = new Vector3(90, 0, 0);
             DAdd(d, new BoxMesh { Size = new Vector3(0.14f, 0.002f, 0.025f) }, dm, false).Position = new Vector3(0, 0.005f, -0.01f);
             DAdd(d, new BoxMesh { Size = new Vector3(0.12f, 0.002f, 0.022f) }, dm, false).Position = new Vector3(0, 0.005f, 0.015f);
-            var tw = d.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Expo).SetEase(Tween.EaseType.Out);
+            var tw = Twn(d).SetLoops().SetTrans(Tween.TransitionType.Expo).SetEase(Tween.EaseType.Out);
             for (int j = 0; j < 6; j++) { tw.TweenProperty(d, "position", lc + new Vector3(Rf(r, -1.1f, 1.1f), Rf(r, 0.2f, 0.5f), Rf(r, -0.8f, 0.8f)), 0.35); tw.TweenInterval(Rf(r, 0.4f, 1.2f)); }
         }
         NPteros(grp, new Vector3(-0.5f, 2.6f, -3.2f), 3, 1.8f, r);
@@ -1039,11 +1039,11 @@ void fragment() {
                 var fl = new Node3D { Position = line[i] }; grp.AddChild(fl);
                 var d = (line[i + 1] - line[i - 1]).Normalized();
                 fl.Basis = Basis.LookingAt(d.Cross(Vector3.Up).Normalized(), Vector3.Up);
-                var fm = W3M(Hx(pal[i % 5]), 0.8f); fm.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+                var fm = Plain((StandardMaterial3D)W3MNow(Hx(pal[i % 5]), 0.8f, 0, null, 1, false));
                 var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
                 foreach (var v in new[] { new Vector3(-0.07f, 0, 0), new Vector3(0.07f, 0, 0), new Vector3(0, -0.13f, 0.0f) }) { st.SetNormal(Vector3.Back); st.AddVertex(v); }
                 DAdd(fl, st.Commit(), fm, false);
-                var tw = fl.CreateTween().SetLoops(); float ph = Rf(r, 0.12f, 0.22f);
+                var tw = Twn(fl).SetLoops(); float ph = Rf(r, 0.12f, 0.22f);
                 tw.TweenProperty(fl, "rotation:x", 0.9f, ph); tw.TweenProperty(fl, "rotation:x", 0.3f, ph);
             }
         }

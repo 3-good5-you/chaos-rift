@@ -66,6 +66,9 @@ public partial class DuelField
         ["rays_trap"] = "SE_DUEL_ACTIVE_POSSIBLE",
         ["flip_st"] = "SE_CARD_MOVE_03",
         ["cutin_in"] = "SE_DUEL_ACTIVE_POSSIBLE",                             // 35 (the same moment as the rays: plays once)
+        // Wave-Motion Cannon (UI Lab round 12, tools/cannonsfx.py): a step higher per Standby Phase; the shot is 0.45 s in.
+        ["cannon_charge"] = "G_cannon_charge^0.09",
+        ["cannon_fire"] = "G_cannon_fire",
         // Card moves.
         ["card_slide"] = "SE_CARD_MOVE_04",                                   // 20
         ["card_place"] = "SE_CF_CARDIN_A + SE_LAND_MT_SET*0.7",

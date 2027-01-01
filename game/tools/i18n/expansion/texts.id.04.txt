@@ -1,0 +1,130 @@
+460|Kembalikan 2 kartu dari tanganmu ke Dekmu. Lalu kocok Dekmu.
+461|Kamu bisa membuang 1 kartu untuk menargetkan 1 monster terbuka di arena; ATK target itu menjadi 2000 hingga Fase Akhir.
+462|Aktifkan hanya selama kamu tidak memiliki kartu di tanganmu. Lempar dadu bersisi enam 3 kali, dan berikan kerusakan pada lawan sebesar jumlah hasil lemparan × 100.
+463|Selama kamu tidak memiliki kartu di tanganmu, kartu ini mendapat 1000 ATK.
+464|Di awal Fase Ambilmu, jika kamu tidak memiliki kartu di tanganmu, ambil 1 kartu lagi selain pengambilan normalmu. Selama Fase Akhirmu, jika kamu memiliki 1 kartu atau lebih di tanganmu, hancurkan kartu ini.
+465|Tampaknya sama sekali tidak bisa diandalkan, ia bertanya-tanya apakah dirinya punya potensi luar biasa.
+466|Tumbalkan 1 monster API; berikan kerusakan pada lawan sebesar ATK asli monster itu.
+467|Jika tidak ada "Kozaky" terbuka di arena, hancurkan kartu ini. Jika kartu terbuka ini dihancurkan, berikan kerusakan sebesar ATK asli kartu ini pada pengendalinya saat ini.
+468|Aktifkan hanya saat monster lawan menyatakan serangan. Sebagai gantimu, lawan menerima Kerusakan Tempur yang seharusnya kamu terima dari pertempuran ini.
+469|Aktifkan hanya selama kamu tidak memiliki kartu di tanganmu. Berikan 200 kerusakan pada lawan untuk setiap Kartu Sihir di Kuburanmu.
+470|Buang 1 kartu, lalu targetkan 1 monster terbuka di arena; target itu mendapat 1500 ATK hingga Fase Akhir.
+471|Gali kartu teratas Dek lawan, dan jika itu monster yang bisa Dipanggil Normal/Dipasang, Panggil Khusus monster itu ke arenamu. Jika tidak, tambahkan kartu itu ke tangan lawan.
+472|Saat lawan Memasang tepat 1 monster (dan tidak ada kartu lain): Targetkan monster yang Dipasang itu dan 1 monster yang kamu kendalikan; hancurkan target-target itu, dan jika berhasil, singkirkan keduanya.
+473|Setiap kali lawan mengambil kartu, letakkan 1 Penanda Sihir pada kartu ini (maks. 5). Kartu ini mendapat 500 ATK untuk setiap Penanda Sihir padanya. Selama Fase Siaga giliranmu berikutnya setelah Penanda Sihir ke-5 diletakkan pada kartu ini: Kamu bisa mengirim kartu terbuka ini dengan 5 Penanda Sihir padanya ke Kuburan; Panggil Khusus 1 "Silent Magician LV8" dari tangan atau Dekmu.
+474|Tidak bisa Dipanggil Normal/Dipasang. Harus Dipanggil Khusus oleh "Silent Magician LV4" dan tidak bisa Dipanggil Khusus dengan cara lain. Tidak terpengaruh oleh efek Sihir lawan.
+475|Selama Langkah Tempurmu, jika kartu ini menyerang monster Posisi Bertahan: Kamu bisa membuat kartu ini kehilangan tepat 400 ATK, dan jika berhasil, kartu ini akan memberikan kerusakan tembus. Efek-efek ini berlaku hingga akhir giliran ini.
+476|Pilih 1 Monster Normal Level 2 atau lebih rendah terbuka yang kamu kendalikan untuk mengaktifkan kartu ini. Panggil Khusus sebanyak mungkin kartu dari Dekmu dengan nama yang sama dengan monster yang dipilih.
+477|Kamu bisa Memanggil Khusus kartu ini (dari tangan atau Dekmu) dengan mengirim 1 "Aussa the Earth Charmer" terbuka dan 1 monster BUMI terbuka yang kamu kendalikan ke Kuburan. Jika kartu yang Dipanggil Khusus oleh efeknya sendiri ini menyerang monster Posisi Bertahan, berikan kerusakan tembus.
+478|Saat Monster Fusi di arena dihancurkan dalam pertempuran atau oleh efek kartu dan dikirim ke Kuburan: Kamu bisa menargetkan 1 Material Fusi di Kuburanmu yang dipakai untuk Pemanggilan Fusinya; Panggil Khusus kartu itu.
+479|Bayar 500 Poin Nyawa. Hancurkan semua monster Level 3 Posisi Serang terbuka.
+480|Jika kartu ini dibuang ke Kuburan oleh efek kartu: Panggil Khusus kartu ini dari Kuburan, lalu, jika kartu ini dibuang dari tanganmu ke Kuburanmu oleh efek kartu lawan, lawan mengembalikan tepat 2 kartu dari tangannya ke dasar Deknya, dengan urutan apa pun.
+481|Jika kartu ini menyerang monster terbuka Level 3 atau lebih rendah, segera hancurkan monster itu dengan efek kartu ini tanpa perhitungan kerusakan.
+482|Targetkan 1 monster "Dark World" di Kuburanmu; Panggil Khusus target itu. Kamu tidak bisa Memanggil monster lain pada giliran kamu mengaktifkan kartu ini (tapi kamu bisa Memasang).
+483|Kamu bisa Memanggil Khusus kartu ini (dari tangan atau Dekmu) dengan mengirim 1 "Wynn the Wind Charmer" terbuka dan 1 monster ANGIN terbuka yang kamu kendalikan ke Kuburan. Jika kartu yang Dipanggil Khusus oleh efeknya sendiri ini menyerang monster Posisi Bertahan, berikan kerusakan tembus.
+484|Saat kartu ini memberikan kerusakan tempur pada lawan: Kamu bisa membuang 1 kartu.
+485|Jika kartu ini dibuang ke Kuburan oleh efek kartu: Jika kartu ini dibuang dari tanganmu ke Kuburanmu oleh efek kartu lawan, kamu bisa menargetkan hingga 2 kartu yang dikendalikan lawan; Panggil Khusus kartu ini dari Kuburan, lalu hancurkan target-target itu (jika ada).
+486|Ubah semua monster terbuka Level 3 atau lebih rendah ke Posisi Serang.
+487|Kamu bisa Memanggil Khusus kartu ini (dari tangan atau Dekmu) dengan mengirim 1 "Eria the Water Charmer" terbuka dan 1 monster AIR terbuka yang kamu kendalikan ke Kuburan. Jika kartu yang Dipanggil Khusus oleh efeknya sendiri ini menyerang monster Posisi Bertahan, berikan kerusakan tembus.
+488|Berikan 400 kerusakan pada lawan setiap kali kamu mengaktifkan Kartu Sihir Normal.
+489|Saat lawan mengaktifkan Kartu Sihir Normal: Bayar 1000 Poin Nyawa; efek Kartu Sihir Normal itu menjadi "Lawanmu membuang 1 kartu acak".
+490|Setiap pemain mengirim kartu teratas Deknya ke Kuburan.
+491|Tidak bisa Dipanggil Normal/Dipasang. Harus Dipanggil Khusus (dari tanganmu) dengan Menumbalkan 1 "Dark Magician", dan tidak bisa Dipanggil Khusus dengan cara lain. Setiap kali Kartu Sihir Normal diaktifkan, berikan 1000 kerusakan pada lawan segera setelah kartu itu diselesaikan.
+492|Setiap kali Kartu Sihir diaktifkan, letakkan 1 Penanda Sihir pada kartu ini saat Sihir itu diselesaikan. Mendapat 500 ATK untuk setiap Penanda Sihir padanya. Di akhir Fase Tempur, jika kartu ini bertempur, ambil semua Penanda Sihir darinya.
+493|Kartu ini tidak bisa Dipanggil Normal atau Dipasang. Kartu ini tidak bisa Dipanggil Khusus kecuali dengan mengirim 2 Kartu Sihir atau Jebakan yang kamu kendalikan ke Kuburan. Kamu bisa menghancurkan 1 Kartu Sihir atau Jebakan yang dikendalikan lawan. Jika kamu mengaktifkan efek ini, kartu ini tidak bisa menyerang giliran ini.
+494|Targetkan 1 monster terbuka yang kamu kendalikan; hancurkan target itu, lalu tambahkan 1 kartu dengan nama yang sama dengan kartu yang dihancurkan dari Dek ke tanganmu.
+495|Aktifkan hanya selama ada 3 Kartu Monster dengan nama yang sama di Kuburanmu. Pilih 1 dari monster itu, Panggil Khusus, dan pasangkan kartu ini padanya. Saat kartu ini dihancurkan, hancurkan monster yang dipasangi.
+496|Sebelum perhitungan kerusakan, jika kartu ini diserang monster lawan dan berada dalam Posisi Bertahan tertutup di awal Langkah Kerusakan: Pasangkan kartu ini pada monster penyerang. Lalu, selama Fase Siaga lawan berikutnya, hancurkan monster yang dipasangi kartu ini.
+497|Jika kartu ini berhasil menyerang secara langsung, berikan 100 kerusakan pada lawan untuk setiap kartu di Dek Fusinya.
+498|Kartu ini bisa menyerang 1 kali tambahan selama Fase Tempur yang sama untuk setiap "Chain Thrasher" di Kuburanmu.
+499|Tidak bisa Dipanggil Normal atau Dipasang. Harus Dipanggil Khusus (dari tanganmu) dengan menyingkirkan 2 monster Tipe Serangga dari Kuburanmu, dan tidak bisa Dipanggil Khusus dengan cara lain. Saat kartu ini memberikan Kerusakan Tempur pada lawan: Kirim kartu teratas Deknya ke Kuburan.
+500|Saat kartu ini diselesaikan, kirim seluruh tanganmu ke Kuburan. Berikan 200 kerusakan pada lawan untuk setiap kartu yang kamu kirim ke Kuburan dengan efek ini.
+501|Pilih 1 monster terbuka yang kamu kendalikan. Kirim 1 kartu dari Dekmu ke Kuburan dengan nama yang sama dengan kartu yang dipilih.
+502|Saat kartu ini Dipanggil, sebutkan Atribut Kartu Monster yang berbeda-beda sebanyak jumlah "Disciple of the Forbidden Spell" di Kuburanmu. Jika kartu ini menyerang monster dengan Atribut yang disebutkan, hancurkan monster itu dengan efek kartu ini tanpa perhitungan kerusakan.
+503|Kartu ini tidak terpengaruh oleh efek Kartu Jebakan.
+504|Kartu ini mendapat 500 ATK untuk setiap "Grass Phantom" di Kuburanmu.
+505|Kartu Monster yang Ditumbalkan untuk Pemanggilan Ritual dikembalikan ke Dek pemiliknya, bukan dikirim ke Kuburan.
+506|Selama pertempuran antara kartu penyerang ini dan monster Posisi Bertahan yang DEF-nya lebih rendah dari ATK kartu ini, berikan selisihnya sebagai Kerusakan Tempur pada lawan.
+507|Kartu ini diubah ke Posisi Bertahan saat Dipanggil Normal atau Dipanggil Balik. Batalkan efek semua Kartu Sihir Berkelanjutan dan Kartu Jebakan Berkelanjutan.
+508|Saat kartu Posisi Bertahan tertutup ini dihancurkan dan dikirim ke Kuburan, selain oleh pertempuran, tukar ATK dan DEF asli kartu ini dan Panggil Khusus kartu ini.
+509|ATK dan DEF kartu ini masing-masing sama dengan jumlah token di arena x 500.
+510|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan: Kamu bisa menambahkan 1 monster Serangga dengan ATK 1500 atau kurang dari Dek ke tanganmu.
+511|Saat kartu ini Dipanggil Normal, berikan kendalinya pada lawan. Selama Fase Akhir setiap pemain, lawan memilih 1 kartu dari Kuburan pengendali kartu ini dan menyingkirkannya.
+512|Kartu ini mendapat 300 ATK untuk setiap "T.A.D.P.O.L.E." di Kuburanmu.
+513|Buang 1 kartu, lalu targetkan 1 monster terbuka yang dikendalikan lawan; singkirkan target itu, lalu singkirkan semua kartu dengan nama yang sama dengan monster itu dari Kuburan lawan.
+514|Kartu ini tidak bisa Dipanggil Normal atau Dipasang. Kartu ini tidak bisa Dipanggil Khusus kecuali dengan "Trial of the Princesses". Selama Fase Siagamu, dapatkan 800 Poin Nyawa untuk setiap monster yang kamu kendalikan.
+515|Kartu ini mendapat 100 ATK dan DEF untuk setiap monster Tipe Mesin di arena, kecuali kartu ini.
+516|Saat kartu ini Dipanggil Normal, letakkan 2 penanda padanya. Kartu ini tidak bisa dihancurkan dalam pertempuran. Jika kartu ini menyerang atau diserang, di akhir Langkah Kerusakan lempar koin dan tebak hasilnya. Jika tebakanmu salah, ambil 1 penanda. Jika kartu ini bertempur tanpa penanda, hancurkan di akhir Langkah Kerusakan.
+517|Pasangkan hanya pada "White Magician Pikeru" atau "Ebon Magician Curran"; monster itu mendapat 800 ATK. Pada giliran saat monster yang dipasangi menghancurkan monster Level 5 atau lebih tinggi dalam pertempuran, kamu bisa Menumbalkan monster yang dipasangi dan kartu ini untuk Memanggil Khusus dari tangan atau Dekmu: 1 "Princess Pikeru" jika kamu Menumbalkan "White Magician Pikeru", atau 1 "Princess Curran" jika kamu Menumbalkan "Ebon Magician Curran".
+518|Saat kartu ini Dipanggil Normal, ia mendapat 1 dari efek berikut untuk setiap "Divine Dragon - Excelion" di Kuburanmu saat efek ini diselesaikan (pilihanmu). Efek-efek ini tidak bisa menumpuk. ● Kartu ini mendapat 1000 ATK. ● Jika kartu ini menghancurkan monster lawan dalam pertempuran, ia bisa menyerang sekali lagi berturut-turut. ● Saat kartu ini menghancurkan monster dalam pertempuran dan mengirimnya ke Kuburan, berikan kerusakan pada lawan sebesar ATK monster yang dihancurkan.
+519|Kartu ini tidak bisa Dipanggil Normal atau Dipasang. Kartu ini tidak bisa Dipanggil Khusus kecuali dengan "Trial of the Princesses". Selama Fase Siagamu, berikan 600 kerusakan pada lawan untuk setiap monster yang ia kendalikan.
+520|Selama Fase Siaga lawan, kirim 1 kartu dari atas Deknya ke Kuburan untuk setiap "Malice Ascendant" di Kuburanmu.
+521|Kirim 2 Monster Fusi acak dari Dek Fusi lawan ke Kuburan.
+522|Aktifkan hanya saat monster yang kamu kendalikan dihancurkan dalam pertempuran dan dikirim ke Kuburan. Dapatkan Poin Nyawa sebesar ATK asli monster yang dihancurkan.
+523|Kamu bisa Memanggil Ritual kartu ini dengan "End of the World". Saat kartu penyerang ini menghancurkan monster lawan dalam pertempuran: Kamu bisa mengaktifkan efek ini; kartu ini bisa melakukan serangan kedua berturut-turut.
+524|Bayar 500 Poin Nyawa. Batalkan aktivasi Kartu Sihir dan kembalikan ke tangan pemiliknya.
+525|Di akhir Langkah Kerusakan, jika kartu ini menyerang atau diserang: Lawan mengambil 1 kartu.
+526|Aktifkan kartu ini dengan menargetkan 1 monster terbuka di arena. Selama setiap Fase Siagamu: Monster itu kehilangan 500 ATK. Saat target itu dihancurkan, hancurkan kartu ini.
+527|Setelah 1 Kartu Jebakan Balasanmu diaktifkan dan diselesaikan, kamu bisa Menumbalkan semua monster yang kamu kendalikan untuk Memanggil Khusus kartu ini. Jika kartu ini Dipanggil Khusus dengan cara ini, kamu bisa menghancurkan kartu yang dikendalikan lawan hingga sebanyak jumlah monster Tipe Peri yang kamu Tumbalkan.
+528|Batalkan Pemanggilan Normal atau Pemanggilan Balik monster dan kembalikan ke tangan pemiliknya.
+529|Sekali per giliran, kamu bisa Menumbalkan 1 monster API (kecuali kartu ini) untuk Memanggil Khusus 1 monster API dari tanganmu. Monster yang Dipanggil Khusus oleh efek ini dihancurkan jika "Blazing Hiita" disingkirkan dari sisi arenamu.
+530|Sekali per giliran, kamu bisa Menumbalkan 1 monster BUMI (kecuali kartu ini) untuk Memanggil Khusus 1 monster BUMI dari tanganmu. Monster yang Dipanggil Khusus oleh efek ini dihancurkan jika "Avalanching Aussa" disingkirkan dari sisi arenamu.
+531|Sekali per giliran, kamu bisa Menumbalkan 1 monster ANGIN (kecuali kartu ini) untuk Memanggil Khusus 1 monster ANGIN dari tanganmu. Monster yang Dipanggil Khusus oleh efek ini dihancurkan jika "Storming Wynn" disingkirkan dari sisi arenamu.
+532|Sekali per giliran, kamu bisa Menumbalkan 1 monster AIR (kecuali kartu ini) untuk Memanggil Khusus 1 monster AIR dari tanganmu. Monster yang Dipanggil Khusus oleh efek ini dihancurkan jika "Raging Eria" disingkirkan dari sisi arenamu.
+533|Kamu bisa Memanggil Normal kartu ini tanpa Menumbalkan. Jika begitu, selama Fase Akhir: Kirim kartu ini ke Kuburan.
+534|Panggil Khusus 1 monster Peri dari tanganmu. ATK monster itu menjadi separuhnya, dan monster itu dihancurkan selama Fase Akhir.
+535|BALIK: Lawan tidak bisa Memanggil Khusus selama sisa giliran ini.
+536|Jika kamu Memanggil Tumbal kartu ini dengan Menumbalkan 1 dari monster berikut, kartu ini mendapat efek yang sesuai:\n● Batteryman D: Batalkan efek Kartu Sihir atau Jebakan yang menargetkan 1 kartu ini saja.\n● Batteryman C: Selama pertempuran antara kartu penyerang ini dan monster Posisi Bertahan yang DEF-nya lebih rendah dari ATK kartu ini, berikan selisihnya sebagai Kerusakan Tempur pada lawan.\n● Batteryman AA: Kartu ini mendapat 1000 ATK.
+537|Aktifkan hanya saat selisih Poin Nyawa kedua pemain 8000 atau lebih. Poin Nyawa kedua pemain menjadi 3000.
+538|Lawan tidak bisa memilih monster Tipe Petir yang kamu kendalikan sebagai target serangan (kecuali "Batteryman D").
+539|BALIK: Lawan tidak bisa Memasang (atau membalik menjadi tertutup) kartu apa pun selama sisa giliran ini.
+540|BALIK: Lawan tidak bisa mengaktifkan Kartu Sihir atau Jebakan apa pun selama sisa giliran ini.
+541|Targetkan 1 monster Perimu yang disingkirkan; Panggil Khusus monster itu. Saat kartu ini meninggalkan arena, hancurkan monster itu. Saat monster itu dihancurkan, hancurkan kartu ini.
+542|Saat kartu ini memberikan Kerusakan Tempur pada lawan lewat serangan langsung: Ambil 1 kartu. Selama Fase Akhir giliran saat kartu ini Dipanggil: Kirim kartu ini ke Kuburan.
+543|Setiap kali Kartu Jebakan Balasan diaktifkan, segera setelah kartu itu diselesaikan, ambil 1 kartu.
+544|Saat lawan mengaktifkan Kartu Jebakan (Efek Cepat): Kamu bisa mengirim kartu ini dan 1 monster Peri lain dari tanganmu ke Kuburan; batalkan aktivasinya, dan jika berhasil, hancurkan kartu itu.
+545|Kartu ini mendapat efek berdasarkan jumlah monster "Harpie" yang kamu kendalikan, kecuali "Harpie's Pet Baby Dragon".\n● 1 atau lebih: Lawan tidak bisa menargetkan monster "Harpie" yang kamu kendalikan untuk serangan, kecuali "Harpie's Pet Baby Dragon".\n● 2 atau lebih: Gandakan ATK dan DEF asli kartu ini.\n● 3 atau lebih: Sekali per giliran: Kamu bisa menargetkan 1 kartu yang dikendalikan lawan; hancurkan target itu.
+546|Setiap kali Kartu Jebakan Balasan diaktifkan, segera setelah kartu itu diselesaikan, tambahkan 2 monster Perimu yang disingkirkan ke tanganmu.
+547|Setiap kartu yang dikirim ke Kuburan disingkirkan sebagai gantinya.
+548|Jika kamu Memanggil Tumbal kartu ini dengan Menumbalkan monster ANGIN, kembalikan semua Kartu Sihir dan Jebakan di arena ke tangan pemiliknya.
+549|Saat kartu ini menghancurkan monster dalam pertempuran dan mengirimnya ke Kuburan, dapatkan Poin Nyawa sebesar DEF monster yang dihancurkan.
+550|Kamu bisa Memanggil Tumbal (tapi tidak Memasang) kartu ini dengan 1 Tumbal. Jika Dipanggil dengan cara ini, selama Fase Akhir: Kirim kartu ini ke Kuburan. Jika kartu ini menyerang monster Posisi Bertahan, berikan kerusakan tembus pada lawan.
+551|Saat lawan mengaktifkan Kartu Sihir (Efek Cepat): Kamu bisa mengirim kartu ini dan 1 monster Peri lain dari tanganmu ke Kuburan; batalkan aktivasinya, dan jika berhasil, hancurkan kartu itu.
+552|Kartu ini tidak bisa Dipanggil Normal atau Dipasang. Kartu ini tidak bisa Dipanggil Khusus kecuali dengan Menumbalkan 1 monster "sphinx". Setiap kali monster BUMI Dipanggil Balik selama kartu ini tetap terbuka di arena, berikan 1000 kerusakan pada lawan.
+553|Jika monster Tipe Batu dalam Posisi Bertahan diserang, gandakan setiap Kerusakan Tempur pada pengendali monster penyerang.
+554|Sekali per giliran, selama Fase Utamamu, kamu bisa membalik kartu ini ke Posisi Bertahan tertutup. Saat kartu ini Dipanggil Balik, kamu bisa menukar ATK dan DEF asli 1 monster BUMI terbuka di arena hingga akhir giliran ini.
+555|Aktifkan kartu ini dengan membuang 1 kartu; Panggil Khusus sebanyak mungkin salinan "Harpie Lady" dari Kuburanmu. Saat kartu terbuka ini meninggalkan arena, hancurkan monster-monster itu.
+556|Jika tidak ada kartu di Zona Sihir & Jebakan lawan, kartu ini bisa menyerang lawan secara langsung. Jika begitu, kerusakan tempur yang diberikan pada lawan adalah ATK asli kartu ini.
+557|Bayar separuh Poin Nyawamu. Pilih dan aktifkan efek sesuai yang bisa diterapkan:\n● Jika "Yu-Jo Friendship" ada di Kuburanmu, hingga akhir giliran ini: lawan tidak bisa Memanggil Normal, Memasang, Memanggil Balik, atau Memanggil Khusus monster, atau mengaktifkan efek Monster Efek.\n● Jika "Unity" ada di Kuburanmu, hingga akhir giliran ini: batalkan efek semua Kartu Sihir dan Jebakan di sisi arena lawan, dan lawan tidak bisa mengaktifkan atau Memasang Kartu Sihir atau Jebakan.
+558|Tawarkan jabat tangan pada lawan. Jika ia menerima jabat tanganmu, Poin Nyawa setiap pemain menjadi separuh dari gabungan Poin Nyawa kedua pemain. Jika kamu memiliki "Unity" di tanganmu dan menunjukkannya pada lawan, ia harus menerima jabat tangan itu.
+559|Pilih 1 monster di sisi arenamu. DEF monster yang dipilih menjadi sama dengan gabungan DEF asli semua monster terbuka di sisi arenamu, hingga akhir giliran ini.
+560|Pilih 1 "Victory Viper XX03" terbuka yang kamu kendalikan untuk mengaktifkan kartu ini. Pilih 1 efek "Victory Viper XX03", dan terapkan sebagai efek kartu ini.
+561|Jika kartu ini menghancurkan monster lawan dalam pertempuran: Aktifkan 1 dari efek ini.\n● Kartu ini mendapat 400 ATK.\n● Targetkan 1 Kartu Sihir/Jebakan terbuka di arena; hancurkan target itu.\n● Panggil Khusus 1 "Option Token". Tipe, Atribut, Level, ATK dan DEF-nya selalu sama dengan kartu ini, tapi token itu meninggalkan arena jika kartu ini tidak lagi terbuka di arena.
+562|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan, letakkan 2 Penanda A pada monster yang menghancurkannya. (Jika monster dengan Penanda A bertempur dengan monster "Alien", ia kehilangan 300 ATK dan DEF untuk setiap Penanda A hanya selama perhitungan kerusakan.)
+563|Pilih 1 monster dengan setidaknya 1 Penanda A di sisi arena lawan dan ambil kendali monster itu. Selama setiap Fase Akhirmu, ambil 1 Penanda A dari monster yang dikendalikan itu. Jika semua Penanda A diambil dari monster itu, atau monster itu dihancurkan, hancurkan kartu ini.
+564|Aktifkan hanya selama Fase Siaga lawan. Pilih 1 kartu acak dari tangan lawan dan lihat kartu itu. Kecuali kartu yang dipilih atau kartu dengan nama yang sama Dipanggil Normal atau diaktifkan sebelum akhir giliranmu berikutnya, berikan 1000 kerusakan pada lawan. Jika kartu yang dipilih atau kartu dengan nama yang sama Dipanggil Normal atau diaktifkan sebelum akhir giliranmu berikutnya, kamu menerima 1000 kerusakan.
+565|Kedua pemain melempar koin sekali. Jika hasil seorang pemain Gambar, ia mendapat 2000 Poin Nyawa, dan jika hasilnya Angka, ia menerima 2000 kerusakan.
+566|Jika kartu ini menghancurkan monster dengan Penanda A dalam pertempuran, ia bisa menyerang sekali lagi berturut-turut.
+567|Jika kartu ini dikirim dari arena ke Kuburan, kecuali karena dihancurkan dalam pertempuran: Kembalikan ke tangan.
+568|Selama kartu ini terbuka di arena, kamu bisa memilih dan menambahkan 1 kartu "Alien" dari Dek ke tanganmu sebagai ganti pengambilan normalmu selama Fase Ambilmu.
+569|Jika kartu ini menghancurkan monster dengan Penanda A dalam pertempuran dan mengirimnya ke Kuburan, Panggil Khusus monster yang dihancurkan itu ke sisi arenamu di akhir Fase Tempur. Saat kartu ini disingkirkan dari arena, semua monster yang Dipanggil Khusus oleh efek kartu ini dihancurkan.
+570|Kirim monster sebanyak apa pun dari sisi arenamu ke Kuburan untuk mengaktifkan kartu ini. Pilih dari Dekmu 1 monster "Alien" yang Level-nya sama dengan total Level monster yang dikirim, dan Panggil Khusus monster itu. Jika kamu gagal menemukan monster untuk Dipanggil Khusus, kamu menerima 2000 kerusakan.
+571|Selama terbuka di arena, kartu ini tidak bisa disingkirkan. Setiap kali monster Tipe Dinosaurus dikirim ke Kuburanmu, letakkan 2 penanda pada kartu ini. Kamu bisa Menumbalkan kartu ini; Panggil Khusus 1 monster Tipe Dinosaurus dari Dekmu yang Level-nya kurang dari atau sama dengan jumlah penanda yang ada pada kartu ini.
+572|Pasangkan hanya pada monster "Destiny HERO". Di akhir Langkah Kerusakan, jika monster yang dipasangi menyerang: Targetkan 1 Kartu Sihir/Jebakan di arena; hancurkan target itu.
+573|Jika kamu Menumbalkan monster di sisi arenamu yang dimiliki lawan, kartu ini bisa Dipanggil Normal dengan 1 Tumbal. Sekali per giliran, kamu bisa meletakkan 1 Penanda A pada monster di sisi arena lawan. (Jika monster dengan Penanda A bertempur dengan monster "Alien", ia kehilangan 300 ATK dan DEF untuk setiap Penanda A hanya selama perhitungan kerusakan.)
+574|BALIK: Letakkan 1 Penanda A pada 1 monster terbuka di sisi arena lawan. (Jika monster dengan Penanda A bertempur dengan monster "Alien", ia kehilangan 300 ATK dan DEF untuk setiap Penanda A hanya selama perhitungan kerusakan.) Setelah kartu ini dibalik menjadi terbuka, saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan, ambil 1 kartu.
+575|Saat lawan menyatakan serangan ketika satu-satunya monster yang kamu kendalikan adalah monster "roid" Tipe Mesin: Ambil 2 kartu.
+576|Kirim 1 monster "Alien" dari sisi arenamu ke Kuburan untuk mengaktifkan kartu ini. Hancurkan 1 Kartu Sihir atau Jebakan di arena.
+577|Kamu bisa Menumbalkan 1 monster terbuka Level 3 atau lebih rendah di sisi arena lawan untuk Memanggil Khusus kartu ini ke sisi arena lawan. Jika kamu Memanggil Khusus monster ini dengan cara ini, letakkan 1 Penanda A pada kartu ini, dan kamu tidak bisa Memanggil Normal atau Memasang pada giliran yang sama. (Jika monster dengan Penanda A bertempur dengan monster "Alien", ia kehilangan 300 ATK dan DEF untuk setiap Penanda A hanya selama perhitungan kerusakan.)
+578|Aktifkan hanya sebagai Mata Rantai 4 atau lebih tinggi. Bayar separuh Poin Nyawamu. Batalkan aktivasi dan efek semua kartu lain dalam Rantai yang sama, dan hancurkan semuanya.
+579|Sekali per giliran, selama Fase Utamamu, jika kartu ini Dipanggil Khusus oleh efek "Allure Queen LV5", kamu bisa memilih 1 monster di sisi arena lawan dan memasangkannya pada kartu ini. (Hanya 1 kartu pada satu waktu yang bisa dipasangkan karena efek ini.) Jika kartu ini akan dihancurkan dalam pertempuran, monster yang dipasangkan dihancurkan sebagai gantinya.
+580|Berikan 500 kerusakan pada lawan. Jika kartu ini diaktifkan sebagai Mata Rantai 2 atau 3, tambahkan kartu ini ke Dek dan kocok Dek itu. Jika kartu ini diaktifkan sebagai Mata Rantai 4 atau lebih tinggi, kembalikan kartu ini ke tangan.
+581|Aktifkan hanya sebagai Mata Rantai 4 atau lebih tinggi. Ambil 2 kartu. Kamu tidak bisa mengaktifkan kartu ini jika ada beberapa kartu/efek dengan nama yang sama dalam Rantai itu.
+582|Jika ada Kartu Sihir atau Jebakan yang Dirantaikan, berikan 500 kerusakan pada lawan.
+583|Letakkan 1 Penanda A pada 1 monster terbuka di sisi arena lawan.
+584|Setelah Rantai dengan 3 Mata Rantai atau lebih diselesaikan, hancurkan 1 kartu di sisi arena lawan. Efek ini tidak bisa aktif jika beberapa kartu/efek dengan nama yang sama diaktifkan dalam Rantai itu.
+585|Setelah Rantai dengan 3 Mata Rantai atau lebih diselesaikan, ambil 1 kartu. Efek ini tidak bisa aktif jika beberapa kartu/efek dengan nama yang sama diaktifkan dalam Rantai itu.
+586|Batalkan efek monster lawan yang dihancurkan dalam pertempuran dengan kartu ini. Sekali per giliran, selama Fase Siaga giliranmu berikutnya setelah kartu ini menghancurkan monster dalam pertempuran: Kamu bisa mengirim kartu ini ke Kuburan; Panggil Khusus 1 "Dark Lucius LV6" dari tangan atau Dekmu.
+587|Monster "Allure Queen" di sisi arenamu tidak bisa dipilih sebagai target serangan.
+588|Sekali per giliran, kartu ini bisa berpindah ke Zona Kartu Monster kosong di sebelahnya (horizontal). Jika kartu ini menyerang monster di kolom yang sama, kartu ini mendapat 500 ATK selama Langkah Kerusakan.
+589|Jika terjadi Rantai (2 Mata Rantai atau lebih) di Fase Utama 1-mu, kartu ini bisa menyerang dua kali selama Fase Tempur giliran ini.

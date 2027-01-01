@@ -314,9 +314,9 @@ public partial class MenuLab : RiftMenu
     /// Screen header used by most samples: back link, title, gold hairline.
     void Head(string title, bool light = true)
     {
-        Back();
-        Put(this, title, Title, 38, light ? Ink : Silver, new Vector2(80, 58));
-        Hair(this, new Vector2(82, 106), 140, GoldC);
+        TopBack(this);
+        Put(this, title, Title, 38, light ? Ink : Silver, new Vector2(HeadX, 58));
+        Hair(this, new Vector2(HeadX + 2, 106), 140, GoldC);
     }
 
     // ---------------------------------------------------------------- row 1: buttons

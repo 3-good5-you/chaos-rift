@@ -6,7 +6,7 @@ namespace PoC.Game.UI;
 /// 3D effects on the table: summon landings, attacks, destruction, activation glow, camera shake.
 public partial class DuelField
 {
-    void After(double s, Action a) { int gen = labGen; GetTree().CreateTimer(s).Timeout += () => { if (gen == labGen) a(); }; }   // a cut-short lab sample's leftovers never fire
+    void After(double s, Action a) { if (parts != null) { parts.Later.Add((s, a)); return; } int gen = labGen; GetTree().CreateTimer(s).Timeout += () => { if (gen == labGen && IsInstanceValid(this) && IsInsideTree()) a(); }; }   // the leftovers of a cut-short lab sample or of a duel you left never fire
 
     void Shockwave(Vector3 at, Color c, float size)
     {
@@ -21,7 +21,7 @@ public partial class DuelField
 
     void Flash(Vector3 at, Color c, float energy)
     {
-        var l = new OmniLight3D { Position = at + new Vector3(0, 0.7f, 0), LightColor = c, OmniRange = 3.2f, LightEnergy = 0 };
+        var l = new OmniLight3D { Position = at + new Vector3(0, 0.7f, 0), Layers = 1 | TableOnly, LightColor = c, OmniRange = 3.2f, LightEnergy = 0 };
         world.AddChild(l);
         var tw = CreateTween();
         tw.TweenProperty(l, "light_energy", energy, 0.05);

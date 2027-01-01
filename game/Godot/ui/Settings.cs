@@ -6,7 +6,7 @@ namespace PoC.Game.UI;
 /// Player options and profile (name + picture). Kept in the save file (Session.Save).
 public static class Settings
 {
-    public static readonly (string Name, double Pace)[] Speeds = { ("NORMAL", 1.4), ("FAST", 1.1), ("FASTER", 0.85) };
+    public static readonly (string Name, double Pace)[] Speeds = { ("NORMAL", 1.1), ("FAST", 0.85), ("FASTER", 0.65) };   // 2026-12-24: the old FAST is NORMAL (1.4 felt slow), the others a step up with it
 
     public static float Music = 0.8f, Sound = 0.9f;   // 0..1
     public static int Speed;                         // index into Speeds
@@ -38,34 +38,34 @@ public static class Settings
         Input.VibrateHandheld(Haptics == 2 ? ms : Math.Max(8, ms * 6 / 10), Haptics == 2 ? 1f : 0.45f);
     }
     public static bool Fullscreen = true;
+    public static string News = "";   // the update whose WHAT'S NEW pages were shown last (MainMenu.News.cs)
     public static string PlayerName = "Player";
     public static string LastAddress = "";   // LAN: the host you joined last
     public const int NameMax = 14;
 
-    /// Profile pictures: the picture window of iconic cards.
-    public static readonly string[] Pictures =
-    {
-        "Dark Magician", "Blue-Eyes White Dragon", "Red-Eyes B. Dragon", "Kuriboh", "Dark Magician Girl", "Summoned Skull",
-        "Time Wizard", "Baby Dragon", "Celtic Guardian", "Gaia The Fierce Knight", "Harpie Lady", "Jinzo",
-        "Exodia the Forbidden One", "Buster Blader", "Flame Swordsman", "Curse of Dragon", "Gearfried the Iron Knight", "Gemini Elf",
-        "Axe Raider", "Mystical Elf", "Witty Phantom", "La Jinn the Mystical Genie of the Lamp", "Thousand Dragon", "Alligator's Sword",
-    };
-    public static int Picture = 3;                    // index into Pictures (Kuriboh)
+    /// Profile pictures (user 2026-12-31: no monsters): every duelist, then a few emblems cut from Spell and Trap Cards. Saved as
+    /// 100 + place in the list; the monster pictures of before were 0-23 and fall back to the first.
+    static readonly string[] Emblems = { "Monster Reborn", "Swords of Revealing Light", "Magic Cylinder", "Polymerization", "Book of Moon", "Toon World", "The Seal of Orichalcos" };
+    public const int FirstPicture = 100;
+    public static int Picture = FirstPicture;
 
-    public static CardData? PictureCard(int i) =>
-        CardDb.Shared.ByName.TryGetValue(Pictures[i], out var l) ? l.OrderByDescending(c => c.PackMask != 0).First() : null; // the collectable printing
+    static Duelist? PictureDuelist(int i) => i - FirstPicture is >= 0 and var k && k < Tournament.Everyone.Length ? Tournament.Everyone[k] : null;
+    static CardData? PictureEmblem(int i) => i - FirstPicture - Tournament.Everyone.Length is >= 0 and var k && k < Emblems.Length && CardDb.Shared.ByName.TryGetValue(Emblems[k], out var l) ? l[0] : null;
 
-    /// The available pictures (names missing from the card data are skipped).
-    public static IEnumerable<int> PictureChoices => Enumerable.Range(0, Pictures.Length).Where(i => PictureCard(i) != null);
+    /// The available pictures (a 3.0 duelist or card is left out of a build without them).
+    public static IEnumerable<int> PictureChoices => Enumerable.Range(FirstPicture, Tournament.Everyone.Length + Emblems.Length)
+        .Where(i => PictureDuelist(i) is { } d ? Tournament.Roster.Contains(d) && RivalPanels.HasPortrait(RivalPanels.Of(d)) : PictureEmblem(i) != null);
+    public static string PictureName(int i) => PictureDuelist(i)?.Name ?? PictureEmblem(i)?.Name ?? "";
+    public static Texture2D? PictureOf(int i) => PictureDuelist(i) is { } d ? RivalPanels.Badge(RivalPanels.Of(d)) : PictureEmblem(i) is { } c ? CardArt.Picture(c) : null;
 
-    public static Texture2D? Avatar => PictureCard(Picture) is { } c ? CardArt.Picture(c) : null;
+    public static Texture2D? Avatar => PictureOf(Picture);
 
     public static double Pace => Speeds[Speed].Pace;
 
     /// The options as the save file holds them.
     public static SaveData.Options Saved
     {
-        get => new() { Name = PlayerName, Picture = Picture, Music = Music, Sound = Sound, Speed = Speed, Responses = Responses, Haptics = Haptics, Quality = Quality, FrameRate = FrameRate, ShowFps = ShowFps, FieldWorlds = FieldWorlds, Fullscreen = Fullscreen, BanList = DeckRules.LimitGame, Lang = Lang.Code, LastAddress = LastAddress };
+        get => new() { Name = PlayerName, Picture = Picture, Music = Music, Sound = Sound, Speed = Speed, Responses = Responses, Haptics = Haptics, Quality = Quality, FrameRate = FrameRate, ShowFps = ShowFps, FieldWorlds = FieldWorlds, Fullscreen = Fullscreen, News = News, BanList = DeckRules.LimitGame, Lang = Lang.Code, LastAddress = LastAddress };
         set
         {
             var n = value.Name.Trim();
@@ -82,8 +82,12 @@ public static class Settings
             Fullscreen = value.Fullscreen;
             Lang.Set(value.Lang ?? "en");   // older saves: null → English
             LastAddress = value.LastAddress ?? "";
+            News = value.News ?? "";
         }
     }
+
+    /// dev: `--nomusic`, a trailer recording (publish/trailer-3.0/record.py): sounds only, a 1920x1080 window whatever the screen, full 3D quality.
+    public static readonly bool Filming = OS.GetCmdlineUserArgs().Contains("--nomusic");
 
     static bool ready;
 
@@ -101,9 +105,9 @@ public static class Settings
                 AudioServer.SetBusSend(i, "Master");
             }
         }
-        Volume("Music", Music);
+        Volume("Music", Filming ? 0 : Music);
         Volume("Sound", Sound);
-        if (window && !OS.GetCmdlineUserArgs().Contains("--phone"))   // --phone: the phone-shaped preview window (TouchInput.cs)
+        if (window && !Filming && !OS.GetCmdlineUserArgs().Contains("--phone"))   // --phone: the phone-shaped preview window (TouchInput.cs)
         {
             var want = Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
             if (DisplayServer.WindowGetMode() != want)

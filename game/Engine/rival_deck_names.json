@@ -3,6 +3,10 @@
   "name": "Grandpa's Deck",
   "cover": "Gaia the Dragon Champion"
  },
+ "yugi/x_b_lv1": {
+  "name": "Kuriboh",
+  "cover": "Kuriboh"
+ },
  "yugi/x_exodia_gy": {
   "name": "Necross Rising",
   "cover": "Exodia Necross"
@@ -10,6 +14,10 @@
  "yugi/x_lv2": {
   "name": "Heart of the Cards",
   "cover": "Kuriboh"
+ },
+ "yugi/x_b_lv2": {
+  "name": "Valkyrion the Magna Warrior",
+  "cover": "Valkyrion the Magna Warrior"
  },
  "yugi/x_exodia_insta": {
   "name": "The Forbidden One",
@@ -19,81 +27,185 @@
   "name": "Chaos Rituals",
   "cover": "Black Luster Soldier"
  },
+ "yugi/x_b_lv3": {
+  "name": "Royal Court",
+  "cover": "King's Knight"
+ },
  "yugi/x_lv4": {
   "name": "Magnet Warriors",
   "cover": "Valkyrion the Magna Warrior"
+ },
+ "yugi/x_b_lv4": {
+  "name": "Gadget Fortress",
+  "cover": "Stronghold the Moving Fortress"
  },
  "yugi/x_lv5": {
   "name": "Master & Apprentice",
   "cover": "Dark Magician Girl"
  },
+ "yugi/x_b_lv5": {
+  "name": "Silent Swordsman",
+  "cover": "Silent Swordsman LV7"
+ },
+ "yugi/x_c_lv5": {
+  "name": "Silent Magician",
+  "cover": "Silent Magician LV8"
+ },
  "yugi/x_lv6": {
   "name": "Thousand Knives",
   "cover": "Dark Magician"
+ },
+ "yugi/x_b_lv6": {
+  "name": "Legend of Heart",
+  "cover": "Legendary Knight Timaeus"
+ },
+ "yugi/x_c_lv6": {
+  "name": "Magician's Circle",
+  "cover": "Magician's Circle"
  },
  "yugi/x_lv7": {
   "name": "Black Chaos Magic",
   "cover": "Magician of Black Chaos"
  },
+ "yugi/x_b_lv7": {
+  "name": "Dark Paladin",
+  "cover": "Dark Paladin"
+ },
+ "yugi/x_c_lv7": {
+  "name": "Envoy of the Beginning",
+  "cover": "Black Luster Soldier - Envoy of the Beginning"
+ },
  "kaiba/x_lv1": {
   "name": "Crush Card Virus",
   "cover": "Saggi the Dark Clown"
+ },
+ "kaiba/x_b_lv1": {
+  "name": "Judge Man",
+  "cover": "Judge Man"
  },
  "kaiba/x_lv2": {
   "name": "Lord of Dragons",
   "cover": "Lord of D."
  },
+ "kaiba/x_b_lv2": {
+  "name": "Crush Card",
+  "cover": "Crush Card"
+ },
  "kaiba/x_lv3": {
   "name": "Three White Dragons",
   "cover": "Blue-Eyes White Dragon"
+ },
+ "kaiba/x_b_lv3": {
+  "name": "Industrial Strength",
+  "cover": "Kaiser Sea Horse"
  },
  "kaiba/x_lv4": {
   "name": "Tri-Horned Fury",
   "cover": "Tri-Horned Dragon"
  },
+ "kaiba/x_b_lv4": {
+  "name": "XYZ Hangar",
+  "cover": "XYZ-Dragon Cannon"
+ },
  "kaiba/x_lv5": {
   "name": "Vorse Raider Assault",
   "cover": "Vorse Raider"
+ },
+ "kaiba/x_b_lv5": {
+  "name": "Spear Dragon",
+  "cover": "Spear Dragon"
  },
  "kaiba/x_lv6": {
   "name": "Twin-Headed Thunder",
   "cover": "Twin-Headed Thunder Dragon"
  },
+ "kaiba/x_b_lv6": {
+  "name": "Five-Headed Dragon",
+  "cover": "Five-Headed Dragon"
+ },
+ "kaiba/x_c_lv6": {
+  "name": "Deck Devastation Virus",
+  "cover": "Deck Devastation Virus"
+ },
  "kaiba/x_lv7": {
   "name": "Flute of Summoning",
   "cover": "Blue-Eyes Ultimate Dragon"
+ },
+ "kaiba/x_b_lv7": {
+  "name": "Chaos Emperor Dragon - Envoy of the End",
+  "cover": "Chaos Emperor Dragon - Envoy of the End"
+ },
+ "kaiba/x_c_lv7": {
+  "name": "Blue-Eyes Shining",
+  "cover": "Burst Stream of Destruction"
  },
  "joey/x_lv1": {
   "name": "Time Wizard's Gamble",
   "cover": "Time Wizard"
  },
+ "joey/x_b_lv1": {
+  "name": "Axe Raider",
+  "cover": "Axe Raider"
+ },
  "joey/x_lv2": {
   "name": "Flame Swordsman",
   "cover": "Flame Swordsman"
+ },
+ "joey/x_b_lv2": {
+  "name": "Battleguard Brawl",
+  "cover": "Swamp Battleguard"
  },
  "joey/x_lv3": {
   "name": "Panther's Pride",
   "cover": "Panther Warrior"
  },
+ "joey/x_b_lv3": {
+  "name": "Scapegoat Luck",
+  "cover": "Little-Winguard"
+ },
  "joey/x_lv4": {
   "name": "Meteor Black Dragon",
   "cover": "Meteor B. Dragon"
+ },
+ "joey/x_b_lv4": {
+  "name": "Red-Eyes Roar",
+  "cover": "Red-Eyes Wyvern"
  },
  "joey/x_lv5": {
   "name": "Thousand Dragon",
   "cover": "Thousand Dragon"
  },
+ "joey/x_b_lv5": {
+  "name": "Swordmaster",
+  "cover": "Gearfried the Swordmaster"
+ },
  "joey/x_lv6": {
   "name": "Roll of the Dice",
   "cover": "Red-Eyes B. Dragon"
+ },
+ "joey/x_b_lv6": {
+  "name": "Goblin Attack Force",
+  "cover": "Goblin Attack Force"
  },
  "joey/x_lv7": {
   "name": "Iron Knight Brigade",
   "cover": "Gearfried the Iron Knight"
  },
+ "joey/x_b_lv7": {
+  "name": "The Warrior Returning Alive",
+  "cover": "The Warrior Returning Alive"
+ },
+ "joey/x_c_lv7": {
+  "name": "Black Dragon Rising",
+  "cover": "Red-Eyes Darkness Metal Dragon"
+ },
  "jaden/x_lv1": {
   "name": "Slifer Red Rookie",
   "cover": "Elemental HERO Flame Wingman"
+ },
+ "jaden/x_b_lv1": {
+  "name": "Winged Kuriboh",
+  "cover": "Winged Kuriboh"
  },
  "jaden/x_lv2": {
   "name": "Skyscraper Heroes",
@@ -103,17 +215,33 @@
   "name": "Miracle Fusion",
   "cover": "Elemental HERO Shining Flare Wingman"
  },
+ "jaden/x_b_lv3": {
+  "name": "Neo-Spacian Arrival",
+  "cover": "Elemental HERO Aqua Neos"
+ },
  "jaden/x_lv4": {
   "name": "Rise of Neos",
   "cover": "Elemental HERO Neos"
+ },
+ "jaden/x_b_lv4": {
+  "name": "Bubble Illusion",
+  "cover": "Bubble Illusion"
  },
  "jaden/x_lv5": {
   "name": "Bladedge Strike",
   "cover": "Elemental HERO Bladedge"
  },
+ "jaden/x_b_lv5": {
+  "name": "Elements United",
+  "cover": "Elemental HERO Terra Firma"
+ },
  "jaden/x_lv6": {
   "name": "Supreme King",
   "cover": "Evil HERO Malicious Fiend"
+ },
+ "jaden/x_b_lv6": {
+  "name": "Hero Flash!!",
+  "cover": "Hero Flash!!"
  },
  "jaden/x_lv7": {
   "name": "Hero All-Stars",
@@ -123,6 +251,10 @@
   "name": "Rare Hunters",
   "cover": "Gil Garth"
  },
+ "marik/x_b_lv1": {
+  "name": "Slime Token",
+  "cover": "Humanoid Slime"
+ },
  "marik/x_lv2": {
   "name": "Nightmare Wheel",
   "cover": "Makyura the Destructor"
@@ -131,21 +263,49 @@
   "name": "Lava Golem's Gift",
   "cover": "Lava Golem"
  },
+ "marik/x_b_lv3": {
+  "name": "Masked Beast Des Gardius",
+  "cover": "Masked Beast Des Gardius"
+ },
  "marik/x_lv4": {
   "name": "Fiend Summoning",
   "cover": "Summoned Skull"
+ },
+ "marik/x_b_lv4": {
+  "name": "Punishing Game",
+  "cover": "Bowganian"
  },
  "marik/x_lv5": {
   "name": "Revival Jam Lock",
   "cover": "Revival Jam"
  },
+ "marik/x_b_lv5": {
+  "name": "Rod of Domination",
+  "cover": "Mind Control"
+ },
+ "marik/x_c_lv5": {
+  "name": "Rare Hunter",
+  "cover": "Exodia the Forbidden One"
+ },
  "marik/x_lv6": {
   "name": "Dark Marik's Inferno",
   "cover": "Skull Archfiend of Lightning"
  },
+ "marik/x_b_lv6": {
+  "name": "Pandemonium",
+  "cover": "Pandemonium"
+ },
  "marik/x_lv7": {
   "name": "Brain Control",
   "cover": "Legendary Fiend"
+ },
+ "marik/x_b_lv7": {
+  "name": "Trap Dustshoot",
+  "cover": "Trap Dustshoot"
+ },
+ "marik/x_c_lv7": {
+  "name": "Demise, King of Armageddon",
+  "cover": "Demise, King of Armageddon"
  },
  "marik/x_god": {
   "name": "The Winged Dragon of Ra",
@@ -154,6 +314,10 @@
  "bakura/x_lv1": {
   "name": "Graveyard Spirits",
   "cover": "Headless Knight"
+ },
+ "bakura/x_b_lv1": {
+  "name": "Monster World",
+  "cover": "Dark Chimera"
  },
  "bakura/x_lv2": {
   "name": "Pumpking's Court",
@@ -167,17 +331,41 @@
   "name": "Zorc's Servants",
   "cover": "Ryu Kokki"
  },
+ "bakura/x_b_lv4": {
+  "name": "Spirit Reapers",
+  "cover": "Spirit Reaper"
+ },
  "bakura/x_lv5": {
   "name": "Dark Necrofear",
   "cover": "Dark Necrofear"
+ },
+ "bakura/x_b_lv5": {
+  "name": "Vampire Genesis",
+  "cover": "Vampire Genesis"
+ },
+ "bakura/x_c_lv5": {
+  "name": "Occult Fiends",
+  "cover": "Dark Jeroid"
  },
  "bakura/x_lv6": {
   "name": "Night of the Undead",
   "cover": "Vampire Lord"
  },
+ "bakura/x_b_lv6": {
+  "name": "Gateway to Dark World",
+  "cover": "Gateway to Dark World"
+ },
+ "bakura/x_c_lv6": {
+  "name": "Army of the Dead",
+  "cover": "Il Blud"
+ },
  "bakura/x_lv7": {
   "name": "Thief King's Diabound",
   "cover": "Diabound Kernel"
+ },
+ "bakura/x_b_lv7": {
+  "name": "Dark Master - Zorc",
+  "cover": "Dark Master - Zorc"
  },
  "bakura/x_god": {
   "name": "Slifer the Sky Dragon",
@@ -187,29 +375,61 @@
   "name": "Loaded Barrels",
   "cover": "Barrel Dragon"
  },
+ "keith/x_b_lv1": {
+  "name": "Pegasus's Challenger",
+  "cover": "Giga-Tech Wolf"
+ },
  "keith/x_lv2": {
   "name": "Slot Machine Jackpot",
   "cover": "Slot Machine"
+ },
+ "keith/x_b_lv2": {
+  "name": "Zoa's Upgrade",
+  "cover": "Metalzoa"
  },
  "keith/x_lv3": {
   "name": "Cannon Fire",
   "cover": "Cannon Soldier"
  },
+ "keith/x_b_lv3": {
+  "name": "Adhesive Explosive",
+  "cover": "Adhesive Explosive"
+ },
  "keith/x_lv4": {
   "name": "Machine King",
   "cover": "Machine King"
+ },
+ "keith/x_b_lv4": {
+  "name": "Roulette Barrel",
+  "cover": "Roulette Barrel"
  },
  "keith/x_lv5": {
   "name": "Perfect Machines",
   "cover": "Perfect Machine King"
  },
+ "keith/x_b_lv5": {
+  "name": "Gatling Fire",
+  "cover": "Gatling Dragon"
+ },
  "keith/x_lv6": {
   "name": "Metalzoa",
   "cover": "Zoa"
  },
+ "keith/x_b_lv6": {
+  "name": "Machine King Prototype",
+  "cover": "Machine King Prototype"
+ },
  "keith/x_lv7": {
   "name": "XYZ Arsenal",
   "cover": "XYZ-Dragon Cannon"
+ },
+ "keith/x_b_lv7": {
+  "name": "Intercontinental Champion",
+  "cover": "Cyber Dragon"
+ },
+ "keith/x_c_lv7": {
+  "name": "Fusilier Dragon, the Dual-Mode Beast",
+  "cover": "Fusilier Dragon, the Dual-Mode Beast"
  },
  "bastion/x_lv1": {
   "name": "Earth Formula",
@@ -219,13 +439,25 @@
   "name": "Light Formula",
   "cover": "Shining Angel"
  },
+ "bastion/x_b_lv2": {
+  "name": "Periodic Table",
+  "cover": "Oxygeddon"
+ },
  "bastion/x_lv3": {
   "name": "Fire Formula",
   "cover": "Darkfire Soldier #1"
  },
+ "bastion/x_b_lv3": {
+  "name": "Magnet Equation",
+  "cover": "Valkyrion the Magna Warrior"
+ },
  "bastion/x_lv4": {
   "name": "Wind Formula",
   "cover": "Harpie's Brother"
+ },
+ "bastion/x_b_lv4": {
+  "name": "Spirit Charmers",
+  "cover": "Familiar-Possessed - Eria"
  },
  "bastion/x_lv5": {
   "name": "Water Formula",
@@ -235,9 +467,25 @@
   "name": "Bonding H2O",
   "cover": "Water Dragon"
  },
+ "bastion/x_b_lv6": {
+  "name": "Wave-Motion Cannon",
+  "cover": "Wave-Motion Cannon"
+ },
+ "bastion/x_c_lv6": {
+  "name": "Helios Duo Megistus",
+  "cover": "Helios Duo Megistus"
+ },
  "bastion/x_lv7": {
   "name": "Dark Formula",
   "cover": "Summoned Skull"
+ },
+ "bastion/x_b_lv7": {
+  "name": "Proof Complete",
+  "cover": "Raiza the Storm Monarch"
+ },
+ "bastion/x_c_lv7": {
+  "name": "Fossil Dyna Pachycephalo",
+  "cover": "Fossil Dyna Pachycephalo"
  },
  "ishizu/x_lv1": {
   "name": "Fairy Hymns",
@@ -247,17 +495,37 @@
   "name": "Millennium Necklace",
   "cover": "Agido"
  },
+ "ishizu/x_b_lv2": {
+  "name": "Keeper of Balance",
+  "cover": "Mudora"
+ },
  "ishizu/x_lv3": {
   "name": "Fairy Court",
   "cover": "Shining Angel"
+ },
+ "ishizu/x_b_lv3": {
+  "name": "Fire Princess",
+  "cover": "Fire Princess"
  },
  "ishizu/x_lv4": {
   "name": "Tomb Guards",
   "cover": "Gravekeeper's Guard"
  },
+ "ishizu/x_b_lv4": {
+  "name": "Nephthys Reborn",
+  "cover": "Sacred Phoenix of Nephthys"
+ },
  "ishizu/x_lv5": {
   "name": "Necrovalley",
   "cover": "Gravekeeper's Spear Soldier"
+ },
+ "ishizu/x_b_lv5": {
+  "name": "Sanctuary in the Sky",
+  "cover": "Airknight Parshath"
+ },
+ "ishizu/x_c_lv5": {
+  "name": "Ruin, Queen of Oblivion",
+  "cover": "Ruin, Queen of Oblivion"
  },
  "ishizu/x_lv6": {
   "name": "Royal Decree",
@@ -267,9 +535,21 @@
   "name": "Guardian Sphinx",
   "cover": "Guardian Sphinx"
  },
+ "ishizu/x_b_lv7": {
+  "name": "Vision of the Future",
+  "cover": "Bountiful Artemis"
+ },
+ "ishizu/x_c_lv7": {
+  "name": "Athena's Judgment",
+  "cover": "Athena"
+ },
  "weevil/x_lv1": {
   "name": "The Great Moth",
   "cover": "Great Moth"
+ },
+ "weevil/x_b_lv1": {
+  "name": "Hunter Spider",
+  "cover": "Hunter Spider"
  },
  "weevil/x_lv2": {
   "name": "Parasite Paracide",
@@ -279,33 +559,69 @@
   "name": "Kwagar Hercules",
   "cover": "Kwagar Hercules"
  },
+ "weevil/x_b_lv3": {
+  "name": "Locust Plague",
+  "cover": "Swarm of Locusts"
+ },
  "weevil/x_lv4": {
   "name": "Insect Queen's Swarm",
   "cover": "Insect Queen"
+ },
+ "weevil/x_b_lv4": {
+  "name": "Insect Barrier",
+  "cover": "Insect Barrier"
  },
  "weevil/x_lv5": {
   "name": "Bug Collector",
   "cover": "Hercules Beetle"
  },
+ "weevil/x_b_lv5": {
+  "name": "Ultimate Metamorphosis",
+  "cover": "Ultimate Insect LV7"
+ },
  "weevil/x_lv6": {
   "name": "The Perfect Moth",
   "cover": "Perfectly Ultimate Great Moth"
+ },
+ "weevil/x_b_lv6": {
+  "name": "Insect Queen",
+  "cover": "Insect Queen"
  },
  "weevil/x_lv7": {
   "name": "Ladybug of Doom",
   "cover": "4-Starred Ladybug of Doom"
  },
+ "weevil/x_b_lv7": {
+  "name": "Insect Knight",
+  "cover": "Insect Knight"
+ },
+ "weevil/x_c_lv7": {
+  "name": "Pinch Hopper",
+  "cover": "Pinch Hopper"
+ },
  "aster/x_lv1": {
   "name": "Destiny HEROes",
   "cover": "Destiny HERO - Diamond Dude"
+ },
+ "aster/x_b_lv1": {
+  "name": "Elemental HERO Phoenix Enforcer",
+  "cover": "Elemental HERO Phoenix Enforcer"
  },
  "aster/x_lv2": {
   "name": "Destiny Draw",
   "cover": "Destiny HERO - Double Dude"
  },
+ "aster/x_b_lv2": {
+  "name": "Destiny HERO - Captain Tenacious",
+  "cover": "Destiny HERO - Captain Tenacious"
+ },
  "aster/x_lv3": {
   "name": "Plasma & Dogma",
   "cover": "Destiny HERO - Plasma"
+ },
+ "aster/x_b_lv3": {
+  "name": "Dark Blade the Dragon Knight",
+  "cover": "Dark Blade the Dragon Knight"
  },
  "aster/x_lv4": {
   "name": "Clock Tower Prison",
@@ -315,25 +631,61 @@
   "name": "Defenders of Destiny",
   "cover": "Destiny HERO - Defender"
  },
+ "aster/x_b_lv5": {
+  "name": "Destiny End Dragoon",
+  "cover": "Destiny End Dragoon"
+ },
+ "aster/x_c_lv5": {
+  "name": "Dark City Watch",
+  "cover": "Destiny HERO - Dasher"
+ },
  "aster/x_lv6": {
   "name": "Heroes United",
   "cover": "Elemental HERO Flame Wingman"
+ },
+ "aster/x_b_lv6": {
+  "name": "Destiny HERO - Dreadmaster",
+  "cover": "Destiny HERO - Dreadmaster"
+ },
+ "aster/x_c_lv6": {
+  "name": "Father's Card",
+  "cover": "Destiny HERO - Malicious"
  },
  "aster/x_lv7": {
   "name": "Emergency Call",
   "cover": "Elemental HERO Bladedge"
  },
+ "aster/x_b_lv7": {
+  "name": "Destiny HERO - Diamond Dude",
+  "cover": "Destiny HERO - Diamond Dude"
+ },
+ "aster/x_c_lv7": {
+  "name": "Destiny HERO - Malicious",
+  "cover": "Destiny HERO - Malicious"
+ },
  "rex/x_lv1": {
   "name": "Dino Stampede",
   "cover": "Uraby"
+ },
+ "rex/x_b_lv1": {
+  "name": "Koumori Dragon",
+  "cover": "Koumori Dragon"
  },
  "rex/x_lv2": {
   "name": "Super Conductor",
   "cover": "Super Conductor Tyranno"
  },
+ "rex/x_b_lv2": {
+  "name": "Bracchio Stampede",
+  "cover": "Bracchio-raidus"
+ },
  "rex/x_lv3": {
   "name": "Big Evolution",
   "cover": "Gilasaurus"
+ },
+ "rex/x_b_lv3": {
+  "name": "Miracle Jurassic Egg",
+  "cover": "Miracle Jurassic Egg"
  },
  "rex/x_lv4": {
   "name": "Jurassic World",
@@ -343,61 +695,145 @@
   "name": "Two-Headed King Rex",
   "cover": "Two-Headed King Rex"
  },
+ "rex/x_b_lv5": {
+  "name": "Tyranno Infinity",
+  "cover": "Tyranno Infinity"
+ },
+ "rex/x_c_lv5": {
+  "name": "Super-Ancient Dinobeast",
+  "cover": "Super-Ancient Dinobeast"
+ },
  "rex/x_lv6": {
   "name": "Tyranno Rampage",
   "cover": "Black Tyranno"
+ },
+ "rex/x_b_lv6": {
+  "name": "Jurassic Impact",
+  "cover": "Jurassic Impact"
+ },
+ "rex/x_c_lv6": {
+  "name": "Hunting Instinct",
+  "cover": "Hunting Instinct"
  },
  "rex/x_lv7": {
   "name": "Hassleberry's Herd",
   "cover": "Dark Driceratops"
  },
+ "rex/x_b_lv7": {
+  "name": "Cyber Dinosaur",
+  "cover": "Cyber Dinosaur"
+ },
+ "rex/x_c_lv7": {
+  "name": "Heart of the Underdog",
+  "cover": "Heart of the Underdog"
+ },
  "syrus/x_lv1": {
   "name": "Training Wheels",
   "cover": "Cycroid"
+ },
+ "syrus/x_b_lv1": {
+  "name": "Toy Box",
+  "cover": "Gyroid"
  },
  "syrus/x_lv2": {
   "name": "Roid Squad",
   "cover": "Expressroid"
  },
+ "syrus/x_b_lv2": {
+  "name": "Emergency Services",
+  "cover": "Rescueroid"
+ },
  "syrus/x_lv3": {
   "name": "Rescue Squad",
   "cover": "Ambulance Rescueroid"
+ },
+ "syrus/x_b_lv3": {
+  "name": "Submarineroid",
+  "cover": "Submarineroid"
  },
  "syrus/x_lv4": {
   "name": "Vehicroid Connection",
   "cover": "Steam Gyroid"
  },
+ "syrus/x_b_lv4": {
+  "name": "UFOroid Fighter",
+  "cover": "UFOroid Fighter"
+ },
  "syrus/x_lv5": {
   "name": "Stealth Union",
   "cover": "Super Vehicroid - Stealth Union"
+ },
+ "syrus/x_b_lv5": {
+  "name": "Maiden in Love",
+  "cover": "Maiden in Love"
+ },
+ "syrus/x_c_lv5": {
+  "name": "Mokey Mokey King",
+  "cover": "Mokey Mokey King"
  },
  "syrus/x_lv6": {
   "name": "Jumbo Drill",
   "cover": "Super Vehicroid Jumbo Drill"
  },
+ "syrus/x_b_lv6": {
+  "name": "Supercharge",
+  "cover": "Supercharge"
+ },
+ "syrus/x_c_lv6": {
+  "name": "Truesdale Legacy",
+  "cover": "Cyber Dragon"
+ },
  "syrus/x_lv7": {
   "name": "Truesdale Brothers",
   "cover": "Cyber Twin Dragon"
+ },
+ "syrus/x_b_lv7": {
+  "name": "Cyber Valley",
+  "cover": "Cyber Valley"
+ },
+ "syrus/x_c_lv7": {
+  "name": "Cyberdark Heir",
+  "cover": "Cyberdark Dragon"
  },
  "pegasus/x_lv1": {
   "name": "Millennium Eye",
   "cover": "Thousand-Eyes Idol"
  },
+ "pegasus/x_b_lv1": {
+  "name": "Dream Clown",
+  "cover": "Dream Clown"
+ },
  "pegasus/x_lv2": {
   "name": "Thousand-Eyes Restrict",
   "cover": "Thousand-Eyes Restrict"
+ },
+ "pegasus/x_b_lv2": {
+  "name": "Illusion Ritual",
+  "cover": "Black Illusion Ritual"
  },
  "pegasus/x_lv3": {
   "name": "Toon World",
   "cover": "Toon Dark Magician Girl"
  },
+ "pegasus/x_b_lv3": {
+  "name": "Toon Briefcase",
+  "cover": "Toon Masked Sorcerer"
+ },
  "pegasus/x_lv4": {
   "name": "Black Illusion",
   "cover": "Relinquished"
  },
+ "pegasus/x_b_lv4": {
+  "name": "Thousand Eyes",
+  "cover": "Dark-Eyes Illusionist"
+ },
  "pegasus/x_lv5": {
   "name": "Industrial Illusions",
   "cover": "Bickuribox"
+ },
+ "pegasus/x_b_lv5": {
+  "name": "Toon Cannon Soldier",
+  "cover": "Toon Cannon Soldier"
  },
  "pegasus/x_lv6": {
   "name": "Toon Kingdom",
@@ -407,61 +843,137 @@
   "name": "The Creator's Hand",
   "cover": "Skilled Dark Magician"
  },
+ "pegasus/x_b_lv7": {
+  "name": "Creature Swap",
+  "cover": "Creature Swap"
+ },
  "crowler/x_lv1": {
   "name": "Entrance Exam",
   "cover": "Ancient Gear Soldier"
+ },
+ "crowler/x_b_lv1": {
+  "name": "Entrance Examiner",
+  "cover": "Steel Ogre Grotto #1"
  },
  "crowler/x_lv2": {
   "name": "Ultimate Gear Golem",
   "cover": "Ultimate Ancient Gear Golem"
  },
+ "crowler/x_b_lv2": {
+  "name": "The Trojan Horse",
+  "cover": "The Trojan Horse"
+ },
  "crowler/x_lv3": {
   "name": "Iron Giants",
   "cover": "Perfect Machine King"
+ },
+ "crowler/x_b_lv3": {
+  "name": "Golem Sentry",
+  "cover": "Golem Sentry"
  },
  "crowler/x_lv4": {
   "name": "Ancient Gear Castle",
   "cover": "Ancient Gear Golem"
  },
+ "crowler/x_b_lv4": {
+  "name": "Gadjiltron Assembly",
+  "cover": "Ancient Gear Gadjiltron Dragon"
+ },
  "crowler/x_lv5": {
   "name": "Obelisk Blue Professor",
   "cover": "Ancient Gear Cannon"
+ },
+ "crowler/x_b_lv5": {
+  "name": "Gear Golem the Moving Fortress",
+  "cover": "Gear Golem the Moving Fortress"
+ },
+ "crowler/x_c_lv5": {
+  "name": "Toon Ancient Gear Golem",
+  "cover": "Toon Ancient Gear Golem"
  },
  "crowler/x_lv6": {
   "name": "Golem Assembly",
   "cover": "Ancient Gear Beast"
  },
+ "crowler/x_b_lv6": {
+  "name": "Mausoleum of the Emperor",
+  "cover": "Mausoleum of the Emperor"
+ },
  "crowler/x_lv7": {
   "name": "Clockwork Legion",
   "cover": "Ancient Gear"
+ },
+ "crowler/x_b_lv7": {
+  "name": "Granmarg the Rock Monarch",
+  "cover": "Granmarg the Rock Monarch"
+ },
+ "crowler/x_c_lv7": {
+  "name": "Golem Unleashed",
+  "cover": "Ancient Gear Golem"
  },
  "zane/x_lv1": {
   "name": "Cyber End",
   "cover": "Cyber End Dragon"
  },
+ "zane/x_b_lv1": {
+  "name": "First-Year Zane",
+  "cover": "Cyber-Tech Alligator"
+ },
  "zane/x_lv2": {
   "name": "Overload Fusion",
   "cover": "Chimeratech Overdragon"
+ },
+ "zane/x_b_lv2": {
+  "name": "Cyber Style Dojo",
+  "cover": "Cyber Phoenix"
  },
  "zane/x_lv3": {
   "name": "Power Bond",
   "cover": "Cyber Dragon"
  },
+ "zane/x_b_lv3": {
+  "name": "Cyber Summon Blaster",
+  "cover": "Cyber Summon Blaster"
+ },
  "zane/x_lv4": {
   "name": "Cyber Prototypes",
   "cover": "Proto-Cyber Dragon"
+ },
+ "zane/x_b_lv4": {
+  "name": "Masked Dragon",
+  "cover": "Masked Dragon"
  },
  "zane/x_lv5": {
   "name": "Cyber Ogres",
   "cover": "Cyber Ogre 2"
  },
+ "zane/x_b_lv5": {
+  "name": "Hell Kaiser",
+  "cover": "Cyberdark Horn"
+ },
+ "zane/x_c_lv5": {
+  "name": "Chimeratech Overdragon",
+  "cover": "Chimeratech Overdragon"
+ },
  "zane/x_lv6": {
   "name": "Kaiser of the Academy",
   "cover": "Cyber Twin Dragon"
  },
+ "zane/x_b_lv6": {
+  "name": "Royal Oppression",
+  "cover": "Royal Oppression"
+ },
  "zane/x_lv7": {
   "name": "Fortress Dragon",
   "cover": "Chimeratech Fortress Dragon"
+ },
+ "zane/x_b_lv7": {
+  "name": "Limiter Removal",
+  "cover": "Limiter Removal"
+ },
+ "zane/x_c_lv7": {
+  "name": "Dark Horus",
+  "cover": "Dark Horus"
  },
  "chazz/x_lv1": {
   "name": "Ojama Brothers",
@@ -471,100 +983,800 @@
   "name": "Delta Hurricane",
   "cover": "Ojama King"
  },
+ "chazz/x_b_lv2": {
+  "name": "Three Ugly Brothers",
+  "cover": "Ojama Delta Hurricane!!"
+ },
  "chazz/x_lv3": {
   "name": "VWXYZ Catapult",
   "cover": "VWXYZ-Dragon Catapult Cannon"
+ },
+ "chazz/x_b_lv3": {
+  "name": "Hellfire Chthonian",
+  "cover": "Infernal Incinerator"
  },
  "chazz/x_lv4": {
   "name": "Level Up!",
   "cover": "Horus the Black Flame Dragon LV8"
  },
+ "chazz/x_b_lv4": {
+  "name": "Level Modulation",
+  "cover": "Level Modulation"
+ },
  "chazz/x_lv5": {
   "name": "Chazz It Up",
   "cover": "XYZ-Dragon Cannon"
+ },
+ "chazz/x_b_lv5": {
+  "name": "Ojama Trio",
+  "cover": "Ojama Trio"
+ },
+ "chazz/x_c_lv5": {
+  "name": "Light and Darkness",
+  "cover": "Light and Darkness Dragon"
  },
  "chazz/x_lv6": {
   "name": "North Academy",
   "cover": "Armed Dragon LV5"
  },
+ "chazz/x_b_lv6": {
+  "name": "Horus the Black Flame Dragon LV8",
+  "cover": "Horus the Black Flame Dragon LV8"
+ },
+ "chazz/x_c_lv6": {
+  "name": "Dark Ruler Ha Des",
+  "cover": "Dark Ruler Ha Des"
+ },
  "chazz/x_lv7": {
   "name": "Armed Dragon",
   "cover": "Armed Dragon LV7"
+ },
+ "chazz/x_b_lv7": {
+  "name": "Dark Armed Dragon",
+  "cover": "Dark Armed Dragon"
+ },
+ "chazz/x_c_lv7": {
+  "name": "VWXYZ-Dragon Catapult Cannon",
+  "cover": "VWXYZ-Dragon Catapult Cannon"
  },
  "mako/x_lv1": {
   "name": "Fortress Whale",
   "cover": "Fortress Whale"
  },
+ "mako/x_b_lv1": {
+  "name": "Morning Catch",
+  "cover": "7 Colored Fish"
+ },
  "mako/x_lv2": {
   "name": "Legendary Fisherman",
   "cover": "The Legendary Fisherman"
+ },
+ "mako/x_b_lv2": {
+  "name": "Penguin Soldier",
+  "cover": "Penguin Soldier"
  },
  "mako/x_lv3": {
   "name": "Fisherman's Son",
   "cover": "Great White"
  },
+ "mako/x_b_lv3": {
+  "name": "Ferry Island",
+  "cover": "Fortress Whale's Oath"
+ },
  "mako/x_lv4": {
   "name": "Levia-Dragon",
   "cover": "Levia-Dragon - Daedalus"
+ },
+ "mako/x_b_lv4": {
+  "name": "The Legendary Fisherman",
+  "cover": "A Legendary Ocean"
  },
  "mako/x_lv5": {
   "name": "Ocean's Fury",
   "cover": "Orca Mega-Fortress of Darkness"
  },
+ "mako/x_b_lv5": {
+  "name": "Ocean Dragon Lord - Neo-Daedalus",
+  "cover": "Ocean Dragon Lord - Neo-Daedalus"
+ },
+ "mako/x_c_lv5": {
+  "name": "Frog Pond",
+  "cover": "Des Frog"
+ },
  "mako/x_lv6": {
   "name": "The Deep",
   "cover": "Suijin"
+ },
+ "mako/x_b_lv6": {
+  "name": "Superancient Deepsea King Coelacanth",
+  "cover": "Superancient Deepsea King Coelacanth"
+ },
+ "mako/x_c_lv6": {
+  "name": "Abyss Soldier",
+  "cover": "Abyss Soldier"
  },
  "mako/x_lv7": {
   "name": "A Legendary Ocean",
   "cover": "Mobius the Frost Monarch"
  },
+ "mako/x_b_lv7": {
+  "name": "Warrior of Atlantis",
+  "cover": "Warrior of Atlantis"
+ },
+ "mako/x_c_lv7": {
+  "name": "Mobius the Frost Monarch",
+  "cover": "Mobius the Frost Monarch"
+ },
+ "mai/x_lv1": {
+  "name": "Beautiful Headhuntress",
+  "cover": "Beautiful Headhuntress"
+ },
+ "mai/x_b_lv1": {
+  "name": "Crimson Sunbird",
+  "cover": "Crimson Sunbird"
+ },
  "mai/x_lv2": {
   "name": "Harpie's Pet Dragon",
   "cover": "Harpie's Pet Dragon"
+ },
+ "mai/x_lv3": {
+  "name": "Amazon Alliance",
+  "cover": "Amazoness Swords Woman"
  },
  "mai/x_lv4": {
   "name": "Wind Riders",
   "cover": "Harpie's Brother"
  },
+ "mai/x_b_lv4": {
+  "name": "Harpie's Pet Baby Dragon",
+  "cover": "Harpie's Pet Baby Dragon"
+ },
+ "mai/x_lv5": {
+  "name": "Hysteric Party",
+  "cover": "Harpie Lady 3"
+ },
+ "mai/x_b_lv5": {
+  "name": "Ride of the Valkyries",
+  "cover": "Ride of the Valkyries"
+ },
  "mai/x_lv6": {
   "name": "Harpie Sisters",
   "cover": "Harpie Lady Sisters"
+ },
+ "mai/x_b_lv6": {
+  "name": "Icarus Attack",
+  "cover": "Icarus Attack"
  },
  "mai/x_lv7": {
   "name": "Elegant Egotist",
   "cover": "Cyber Harpie"
  },
+ "mai/x_b_lv7": {
+  "name": "Raiza the Storm Monarch",
+  "cover": "Raiza the Storm Monarch"
+ },
+ "alexis/x_lv1": {
+  "name": "Freshman Skaters",
+  "cover": "Blade Skater"
+ },
  "alexis/x_lv2": {
   "name": "Obelisk Blue Queen",
   "cover": "Etoile Cyber"
+ },
+ "alexis/x_b_lv2": {
+  "name": "White Magician Pikeru",
+  "cover": "White Magician Pikeru"
+ },
+ "alexis/x_lv3": {
+  "name": "Warrior Lady of the Wasteland",
+  "cover": "Warrior Lady of the Wasteland"
+ },
+ "alexis/x_b_lv3": {
+  "name": "Allure Queen LV3",
+  "cover": "Allure Queen LV3"
  },
  "alexis/x_lv4": {
   "name": "Cyber Angels",
   "cover": "Cyber Angel Benten"
  },
+ "alexis/x_lv5": {
+  "name": "Dakini's Judgment",
+  "cover": "Cyber Petit Angel"
+ },
+ "alexis/x_b_lv5": {
+  "name": "Majestic Mech - Goryu",
+  "cover": "Majestic Mech - Goryu"
+ },
  "alexis/x_lv6": {
   "name": "Machine Angel Ritual",
   "cover": "Cyber Angel Dakini"
+ },
+ "alexis/x_b_lv6": {
+  "name": "Prima Donna",
+  "cover": "Doble Passe"
  },
  "alexis/x_lv7": {
   "name": "Cyber Blader",
   "cover": "Cyber Blader"
  },
+ "alexis/x_b_lv7": {
+  "name": "White Night",
+  "cover": "White Night Queen"
+ },
+ "odion/x_lv1": {
+  "name": "Buried Treasure",
+  "cover": "Tutan Mask"
+ },
+ "odion/x_b_lv1": {
+  "name": "Statue Garden",
+  "cover": "Guardian Statue"
+ },
  "odion/x_lv2": {
   "name": "Trap Master",
   "cover": "Big Shield Gardna"
+ },
+ "odion/x_lv3": {
+  "name": "Swords of the Seal",
+  "cover": "Labyrinth Wall"
+ },
+ "odion/x_b_lv3": {
+  "name": "Mystical Knight of Jackal",
+  "cover": "Mystical Knight of Jackal"
  },
  "odion/x_lv4": {
   "name": "Ishtar Guard",
   "cover": "Gravekeeper's Guard"
  },
+ "odion/x_b_lv4": {
+  "name": "False Millennium Rod",
+  "cover": "Guardian Sphinx"
+ },
+ "odion/x_lv5": {
+  "name": "Sphinx Riddle",
+  "cover": "Andro Sphinx"
+ },
+ "odion/x_b_lv5": {
+  "name": "Curse of the Pharaoh",
+  "cover": "Spirit of the Pharaoh"
+ },
  "odion/x_lv6": {
   "name": "The Sealed Tomb",
   "cover": "Gravekeeper's Chief"
  },
+ "odion/x_b_lv6": {
+  "name": "Des Lacooda",
+  "cover": "Des Lacooda"
+ },
  "odion/x_lv7": {
   "name": "Judgment of Anubis",
   "cover": "Gravekeeper's Assailant"
+ },
+ "odion/x_b_lv7": {
+  "name": "Secret Barrel",
+  "cover": "Secret Barrel"
+ },
+ "jesse/x_lv1": {
+  "name": "North Academy Guest",
+  "cover": "Crystal Beast Topaz Tiger"
+ },
+ "jesse/x_lv2": {
+  "name": "Pegasus's Gift",
+  "cover": "Crystal Beast Sapphire Pegasus"
+ },
+ "jesse/x_lv3": {
+  "name": "Enraged Battle Ox",
+  "cover": "Enraged Battle Ox"
+ },
+ "jesse/x_b_lv3": {
+  "name": "The Big March of Animals",
+  "cover": "The Big March of Animals"
+ },
+ "jesse/x_lv4": {
+  "name": "Crystal Abundance",
+  "cover": "Crystal Abundance"
+ },
+ "jesse/x_lv5": {
+  "name": "Rainbow Dragon",
+  "cover": "Rainbow Dragon"
+ },
+ "jesse/x_b_lv5": {
+  "name": "Phantom Beast Cross-Wing",
+  "cover": "Phantom Beast Cross-Wing"
+ },
+ "jesse/x_lv6": {
+  "name": "Possessed Jesse",
+  "cover": "Advanced Crystal Beast Sapphire Pegasus"
+ },
+ "jesse/x_b_lv6": {
+  "name": "Behemoth the King of All Animals",
+  "cover": "Behemoth the King of All Animals"
+ },
+ "jesse/x_lv7": {
+  "name": "Green Baboon, Defender of the Forest",
+  "cover": "Green Baboon, Defender of the Forest"
+ },
+ "jesse/x_b_lv7": {
+  "name": "Prodigy of the North",
+  "cover": "Berserk Gorilla"
+ },
+ "sartorius/x_lv1": {
+  "name": "Fortune Teller",
+  "cover": "Arcana Force I - The Magician"
+ },
+ "sartorius/x_lv2": {
+  "name": "Fairy Box",
+  "cover": "Fairy Box"
+ },
+ "sartorius/x_b_lv2": {
+  "name": "The Fool's Journey",
+  "cover": "Arcana Force 0 - The Fool"
+ },
+ "sartorius/x_lv3": {
+  "name": "The Hangman",
+  "cover": "Arcana Force XII - The Hangman"
+ },
+ "sartorius/x_lv4": {
+  "name": "The Lovers",
+  "cover": "Arcana Force VI - The Lovers"
+ },
+ "sartorius/x_lv5": {
+  "name": "Clear World",
+  "cover": "Clear World"
+ },
+ "sartorius/x_b_lv5": {
+  "name": "White Robes",
+  "cover": "Zeradias, Herald of Heaven"
+ },
+ "sartorius/x_lv6": {
+  "name": "Archlord Zerato",
+  "cover": "Archlord Zerato"
+ },
+ "sartorius/x_b_lv6": {
+  "name": "Arcana Force EX - The Light Ruler",
+  "cover": "Arcana Force EX - The Light Ruler"
+ },
+ "sartorius/x_lv7": {
+  "name": "Judgment Dragon",
+  "cover": "Judgment Dragon"
+ },
+ "sartorius/x_b_lv7": {
+  "name": "Arcana Force XXI - The World",
+  "cover": "Arcana Force XXI - The World"
+ },
+ "axel/x_lv1": {
+  "name": "Survival Training",
+  "cover": "Charcoal Inpachi"
+ },
+ "axel/x_lv2": {
+  "name": "Volcanic Rounds",
+  "cover": "Volcanic Hammerer"
+ },
+ "axel/x_b_lv2": {
+  "name": "Slow Burn",
+  "cover": "Solar Flare Dragon"
+ },
+ "axel/x_lv3": {
+  "name": "Accelerator",
+  "cover": "Volcanic Shell"
+ },
+ "axel/x_b_lv3": {
+  "name": "Royal Firestorm Guards",
+  "cover": "Royal Firestorm Guards"
+ },
+ "axel/x_lv4": {
+  "name": "Raging Flame Sprite",
+  "cover": "Raging Flame Sprite"
+ },
+ "axel/x_lv5": {
+  "name": "Infernal Flame Emperor",
+  "cover": "Infernal Flame Emperor"
+ },
+ "axel/x_b_lv5": {
+  "name": "Gaia Soul the Combustible Collective",
+  "cover": "Gaia Soul the Combustible Collective"
+ },
+ "axel/x_lv6": {
+  "name": "Spiritual Fire Art - Kurenai",
+  "cover": "Spiritual Fire Art - Kurenai"
+ },
+ "axel/x_lv7": {
+  "name": "Blaze of Glory",
+  "cover": "Tri-Blaze Accelerator"
+ },
+ "jim/x_lv1": {
+  "name": "Outback Dig",
+  "cover": "Shell Knight"
+ },
+ "jim/x_lv2": {
+  "name": "First Fossil",
+  "cover": "Fossil Warrior Skull Bone"
+ },
+ "jim/x_lv3": {
+  "name": "Big Koala",
+  "cover": "Big Koala"
+ },
+ "jim/x_b_lv3": {
+  "name": "Fossil Dragon",
+  "cover": "Fossil Dragon Skullgar"
+ },
+ "jim/x_lv4": {
+  "name": "Time Stream",
+  "cover": "Fossil Warrior Skull King"
+ },
+ "jim/x_b_lv4": {
+  "name": "Enraged Muka Muka",
+  "cover": "Enraged Muka Muka"
+ },
+ "jim/x_lv5": {
+  "name": "Megarock",
+  "cover": "Megarock Dragon"
+ },
+ "jim/x_lv6": {
+  "name": "Gaia Plate the Earth Giant",
+  "cover": "Gaia Plate the Earth Giant"
+ },
+ "jim/x_b_lv6": {
+  "name": "Barrier Statue of the Drought",
+  "cover": "Barrier Statue of the Drought"
+ },
+ "jim/x_lv7": {
+  "name": "Neo-Spacian Grand Mole",
+  "cover": "Neo-Spacian Grand Mole"
+ },
+ "jim/x_b_lv7": {
+  "name": "Friend of the Earth",
+  "cover": "Gigantes"
+ },
+ "adrian/x_lv1": {
+  "name": "Overcast",
+  "cover": "Cloudian - Poison Cloud"
+ },
+ "adrian/x_b_lv1": {
+  "name": "Forbidden Scrap",
+  "cover": "Exodia the Forbidden One"
+ },
+ "adrian/x_lv2": {
+  "name": "Weather Balloon",
+  "cover": "Cloudian - Turbulence"
+ },
+ "adrian/x_lv3": {
+  "name": "Rain Storm",
+  "cover": "Cloudian - Storm Dragon"
+ },
+ "adrian/x_lv4": {
+  "name": "Eye of the Typhoon",
+  "cover": "Cloudian - Eye of the Typhoon"
+ },
+ "adrian/x_b_lv4": {
+  "name": "Fog King",
+  "cover": "Fog King"
+ },
+ "adrian/x_lv5": {
+  "name": "Garuda the Wind Spirit",
+  "cover": "Garuda the Wind Spirit"
+ },
+ "adrian/x_b_lv5": {
+  "name": "Obliteration",
+  "cover": "Exodius the Ultimate Forbidden Lord"
+ },
+ "adrian/x_lv6": {
+  "name": "Batteryman Industrial Strength",
+  "cover": "Batteryman Industrial Strength"
+ },
+ "adrian/x_b_lv6": {
+  "name": "Zaborg the Thunder Monarch",
+  "cover": "Zaborg the Thunder Monarch"
+ },
+ "adrian/x_lv7": {
+  "name": "The Dark Creator",
+  "cover": "The Dark Creator"
+ },
+ "viper/x_lv1": {
+  "name": "Boot Camp",
+  "cover": "Grappler"
+ },
+ "viper/x_lv2": {
+  "name": "Bio-Bands",
+  "cover": "Gagagigo"
+ },
+ "viper/x_lv3": {
+  "name": "Damage = Reptile",
+  "cover": "Damage = Reptile"
+ },
+ "viper/x_b_lv3": {
+  "name": "Snake Rain",
+  "cover": "Vennominon the King of Poisonous Snakes"
+ },
+ "viper/x_lv4": {
+  "name": "Alien Mother",
+  "cover": "Alien Mother"
+ },
+ "viper/x_lv5": {
+  "name": "Gogiga Gagagigo",
+  "cover": "Gogiga Gagagigo"
+ },
+ "viper/x_b_lv5": {
+  "name": "Ninja Grandmaster Sasuke",
+  "cover": "Ninja Grandmaster Sasuke"
+ },
+ "viper/x_lv6": {
+  "name": "Colonel's Orders",
+  "cover": "Alien Shocktrooper"
+ },
+ "viper/x_b_lv6": {
+  "name": "Evil Dragon Ananta",
+  "cover": "Evil Dragon Ananta"
+ },
+ "viper/x_lv7": {
+  "name": "Great Shogun Shien",
+  "cover": "Great Shogun Shien"
+ },
+ "viper/x_b_lv7": {
+  "name": "Gladiator Beast Heraklinos",
+  "cover": "Gladiator Beast Heraklinos"
+ },
+ "yubel/x_lv1": {
+  "name": "Childhood Promise",
+  "cover": "Winged Kuriboh"
+ },
+ "yubel/x_lv2": {
+  "name": "Haunted Dream",
+  "cover": "Dream Clown"
+ },
+ "yubel/x_lv3": {
+  "name": "Dark Room of Nightmare",
+  "cover": "Dark Room of Nightmare"
+ },
+ "yubel/x_lv4": {
+  "name": "Terror Incarnate",
+  "cover": "Yubel - Terror Incarnate"
+ },
+ "yubel/x_lv5": {
+  "name": "Raviel, Lord of Phantasms",
+  "cover": "Raviel, Lord of Phantasms"
+ },
+ "yubel/x_b_lv5": {
+  "name": "Dimension Wall",
+  "cover": "Dimension Wall"
+ },
+ "yubel/x_lv6": {
+  "name": "Phantom of Chaos",
+  "cover": "Phantom of Chaos"
+ },
+ "yubel/x_b_lv6": {
+  "name": "Evil HERO Dark Gaia",
+  "cover": "Evil HERO Dark Gaia"
+ },
+ "yubel/x_lv7": {
+  "name": "Darklord Zerato",
+  "cover": "Darklord Zerato"
+ },
+ "yubel/x_b_lv7": {
+  "name": "The Wicked Avatar",
+  "cover": "The Wicked Avatar"
+ },
+ "rafael/x_lv1": {
+  "name": "Tryce's Lightning",
+  "cover": "Guardian Tryce"
+ },
+ "rafael/x_lv2": {
+  "name": "Guardian Weapons",
+  "cover": "Guardian Kay'est"
+ },
+ "rafael/x_lv3": {
+  "name": "Backup Soldier",
+  "cover": "Guardian Ceal"
+ },
+ "rafael/x_b_lv3": {
+  "name": "Empty Graveyard",
+  "cover": "Guardian Eatos"
+ },
+ "rafael/x_lv4": {
+  "name": "Grarl's Axe",
+  "cover": "Guardian Grarl"
+ },
+ "rafael/x_b_lv4": {
+  "name": "Baou's Flame",
+  "cover": "Guardian Baou"
+ },
+ "rafael/x_lv5": {
+  "name": "United We Stand",
+  "cover": "United We Stand"
+ },
+ "rafael/x_b_lv5": {
+  "name": "Dreadscythe",
+  "cover": "Guardian Dreadscythe"
+ },
+ "rafael/x_lv6": {
+  "name": "Gilford the Legend",
+  "cover": "Gilford the Legend"
+ },
+ "rafael/x_b_lv6": {
+  "name": "The Seal of Orichalcos",
+  "cover": "The Seal of Orichalcos"
+ },
+ "rafael/x_c_lv6": {
+  "name": "Armed Samurai - Ben Kei",
+  "cover": "Armed Samurai - Ben Kei"
+ },
+ "rafael/x_lv7": {
+  "name": "Grandmaster of the Six Samurai",
+  "cover": "Grandmaster of the Six Samurai"
+ },
+ "rafael/x_b_lv7": {
+  "name": "Dimensional Fissure",
+  "cover": "Dimensional Fissure"
+ },
+ "arkana/x_lv1": {
+  "name": "Opening Act",
+  "cover": "Saggi the Dark Clown"
+ },
+ "arkana/x_lv2": {
+  "name": "Red Dark Magician",
+  "cover": "Dark Magician"
+ },
+ "arkana/x_lv3": {
+  "name": "Dark Magic Ritual",
+  "cover": "Dark Magic Ritual"
+ },
+ "arkana/x_b_lv3": {
+  "name": "The Tricky",
+  "cover": "The Tricky"
+ },
+ "arkana/x_lv4": {
+  "name": "Magical Marionette",
+  "cover": "Magical Marionette"
+ },
+ "arkana/x_lv5": {
+  "name": "Dark Red Enchanter",
+  "cover": "Dark Red Enchanter"
+ },
+ "arkana/x_b_lv5": {
+  "name": "Royal Straight",
+  "cover": "Royal Straight"
+ },
+ "arkana/x_lv6": {
+  "name": "Grand Illusion",
+  "cover": "Dark Magician of Chaos"
+ },
+ "arkana/x_b_lv6": {
+  "name": "Dark Eradicator Warlock",
+  "cover": "Dark Eradicator Warlock"
+ },
+ "arkana/x_lv7": {
+  "name": "Magical Explosion",
+  "cover": "Magical Explosion"
+ },
+ "arkana/x_b_lv7": {
+  "name": "Chaos Sorcerer",
+  "cover": "Chaos Sorcerer"
+ },
+ "paradox/x_lv1": {
+  "name": "Two Doors",
+  "cover": "Dungeon Worm"
+ },
+ "paradox/x_lv2": {
+  "name": "Labyrinth Tank",
+  "cover": "Labyrinth Tank"
+ },
+ "paradox/x_lv3": {
+  "name": "Labyrinth of Nightmare",
+  "cover": "Labyrinth of Nightmare"
+ },
+ "paradox/x_lv4": {
+  "name": "Elemental Trio",
+  "cover": "Sanga of the Thunder"
+ },
+ "paradox/x_b_lv4": {
+  "name": "Adhesion Trap Hole",
+  "cover": "Adhesion Trap Hole"
+ },
+ "paradox/x_lv5": {
+  "name": "Ordeal of a Traveler",
+  "cover": "Ordeal of a Traveler"
+ },
+ "paradox/x_b_lv5": {
+  "name": "Two on Two",
+  "cover": "Goblin Attack Force"
+ },
+ "paradox/x_lv6": {
+  "name": "Gemini Summoner",
+  "cover": "Gemini Summoner"
+ },
+ "paradox/x_b_lv6": {
+  "name": "The Dark Door",
+  "cover": "The Dark Door"
+ },
+ "paradox/x_lv7": {
+  "name": "Soul Exchange",
+  "cover": "Soul Exchange"
+ },
+ "paradox/x_b_lv7": {
+  "name": "Vanity's Ruler",
+  "cover": "Vanity's Ruler"
+ },
+ "paradox/x_c_lv7": {
+  "name": "Catapult Turtle",
+  "cover": "Catapult Turtle"
+ },
+ "noah/x_lv1": {
+  "name": "Huge Revolution",
+  "cover": "Huge Revolution"
+ },
+ "noah/x_lv2": {
+  "name": "Origin of Species",
+  "cover": "Trakadon"
+ },
+ "noah/x_b_lv2": {
+  "name": "Two-Man Cell Battle",
+  "cover": "Two-Man Cell Battle"
+ },
+ "noah/x_lv3": {
+  "name": "Spirits of Shinto",
+  "cover": "Asura Priest"
+ },
+ "noah/x_b_lv3": {
+  "name": "Yata Lock",
+  "cover": "Yata-Garasu"
+ },
+ "noah/x_lv4": {
+  "name": "Ultra Evolution Pill",
+  "cover": "Ultra Evolution Pill"
+ },
+ "noah/x_lv5": {
+  "name": "Digital Ark",
+  "cover": "Shinato, King of a Higher Plane"
+ },
+ "noah/x_b_lv5": {
+  "name": "Yamata Dragon",
+  "cover": "Yamata Dragon"
+ },
+ "noah/x_lv6": {
+  "name": "Evolution's End",
+  "cover": "Super Conductor Tyranno"
+ },
+ "noah/x_b_lv6": {
+  "name": "Dark Dust Spirit",
+  "cover": "Dark Dust Spirit"
+ },
+ "noah/x_lv7": {
+  "name": "Spell Canceller",
+  "cover": "Spell Canceller"
+ },
+ "espa/x_lv1": {
+  "name": "Psychic Duelist",
+  "cover": "Psychic Kappa"
+ },
+ "espa/x_lv2": {
+  "name": "Cyber Raid",
+  "cover": "Cyber Raider"
+ },
+ "espa/x_lv3": {
+  "name": "Victory Viper XX03",
+  "cover": "Victory Viper XX03"
+ },
+ "espa/x_b_lv3": {
+  "name": "Megacyber",
+  "cover": "The Fiend Megacyber"
+ },
+ "espa/x_lv4": {
+  "name": "Trap Search",
+  "cover": "Jinzo"
+ },
+ "espa/x_lv5": {
+  "name": "Mind on Air",
+  "cover": "Mind on Air"
+ },
+ "espa/x_lv6": {
+  "name": "Signal Boost",
+  "cover": "Red Gadget"
+ },
+ "espa/x_lv7": {
+  "name": "Overdrive",
+  "cover": "Overdrive"
+ },
+ "espa/x_b_lv7": {
+  "name": "Chimeratech Fortress Dragon",
+  "cover": "Chimeratech Fortress Dragon"
  }
 }

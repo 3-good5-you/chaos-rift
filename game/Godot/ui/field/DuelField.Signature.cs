@@ -96,6 +96,7 @@ public partial class DuelField
         ["Mystical Space Typhoon"] = (f, row, _) => f.MstOn(row[0]),
         ["Dark Hole"] = (f, row, _) => f.DarkHoleOn(row),
         ["Raigeki"] = (f, row, _) => f.RaigekiOn(row),
+        ["Judgment Dragon"] = (f, row, by) => f.JudgmentOn(row, f.views.TryGetValue(by.Uid, out var jd) && jd.Root.Visible ? jd.Root.GlobalPosition with { Y = 0 } : Vector3.Zero),
         ["Heavy Storm"] = (f, row, _) => f.HeavyStormOn(row),
         ["Trap Hole"] = (f, row, _) => f.TrapHoleOn(row[0]),
         ["Ring of Destruction"] = (f, row, _) => f.RingOn(row[0]),
@@ -294,6 +295,7 @@ public partial class DuelField
     {
         Ask.Respond when trapScenario != null && p.Options.FindIndex(o => o.Card?.Name == trapScenario) is >= 0 and var k => new[] { k },
         Ask.Respond => new[] { p.Options.Count - 1 },
+        Ask.Pick when reelOn => ReelPick(p),
         Ask.Pick => Enumerable.Range(0, Math.Max(1, p.Min)).ToArray(),
         _ => new[] { 0 },
     });

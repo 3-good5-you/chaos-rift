@@ -180,7 +180,7 @@ void fragment(){ vec2 uv = vec2(UV.x, 1.0-UV.y);   // a ColorRect's UV runs down
 
     static readonly Dictionary<string, Texture2D> mdTex = new();
     static Texture2D MdTex(string n) => mdTex.TryGetValue(n, out var t) ? t
-        : mdTex[n] = ImageTexture.CreateFromImage(ResImage($"{MdDir}tex/fxt_{n}.png"));
+        : mdTex[n] = ResTexture($"{MdDir}tex/fxt_{n}.png");
 
     (Vector3 c1, Vector3 c2) MdColors(JsonNode mats, string name)
     {
@@ -199,7 +199,7 @@ void fragment(){ vec2 uv = vec2(UV.x, 1.0-UV.y);   // a ColorRect's UV runs down
         string blend = k.kind == 4 ? "blend_mix" : k.kind == 5 ? "blend_premul_alpha" : "blend_add";
         var (c1, c2) = MdColors(mats, name);
         var f = mats[name]?["f"];
-        var m = new ShaderMaterial { Shader = new Shader { Code = $"shader_type canvas_item; render_mode {blend}, unshaded;\n" + MdParticleShader } };
+        var m = new ShaderMaterial { Shader = ShaderOf($"shader_type canvas_item; render_mode {blend}, unshaded;\n" + MdParticleShader) };
         m.SetShaderParameter("uMain", MdTex(k.main ?? "cmn_004")); m.SetShaderParameter("uMask", MdTex(k.mask ?? "cmn_004")); m.SetShaderParameter("uNoise", MdTex("nis_010"));
         m.SetShaderParameter("uC1", c1); m.SetShaderParameter("uC2", c2); m.SetShaderParameter("uKind", k.kind);
         m.SetShaderParameter("uP", new Vector4(0, 1, (float?)f?["_Tiling_X"] ?? 2, (float?)f?["_Tiling_Y"] ?? 1));
@@ -358,10 +358,18 @@ void fragment(){ vec2 uv = vec2(UV.x, 1.0-UV.y);   // a ColorRect's UV runs down
 
     // ---------------------------------------------------------------- the scene
 
-    async Task ExodiaNative(List<TextureRect> big, ColorRect dim, Func<Control, Control> addCtl)
+    /// The scene's files, read on a worker while the five cards still come together: all in its first frame, they were a freeze.
+    static Task<(JsonNode Data, JsonNode Bones, List<(string Name, Image Picture)> Pictures)> MdRead()
     {
-        var data = JsonNode.Parse(Godot.FileAccess.GetFileAsString(MdDir + "data.json"))!;
-        var bones = JsonNode.Parse(Godot.FileAccess.GetFileAsString(MdDir + "bones.json"))!;
+        var names = MdKind.Values.SelectMany(k => new[] { k.main, k.mask }).Concat(new[] { "cmn_004", "msk_004", "nis_010" }).OfType<string>().Distinct().Where(n => !mdTex.ContainsKey(n)).ToList();
+        return Task.Run(() => (JsonNode.Parse(Godot.FileAccess.GetFileAsString(MdDir + "data.json"))!, JsonNode.Parse(Godot.FileAccess.GetFileAsString(MdDir + "bones.json"))!,
+            names.Select(n => (n, ResImage($"{MdDir}tex/fxt_{n}.png"))).ToList()));
+    }
+
+    async Task ExodiaNative(List<TextureRect> big, ColorRect dim, Func<Control, Control> addCtl, Task<(JsonNode Data, JsonNode Bones, List<(string Name, Image Picture)> Pictures)> files)
+    {
+        var (data, bones, pictures) = await files;
+        foreach (var (n, img) in pictures) { mdTex[n] = ImageTexture.CreateFromImage(img); img.Dispose(); }
         var bf = bones["frames"]!.AsArray(); double bFps = (double)bones["fps"]!, bT0 = (double)bones["t0"]!;
         var cv = new MdCurves(data);
         var mats = data["mats"]!;
@@ -376,7 +384,7 @@ void fragment(){ vec2 uv = vec2(UV.x, 1.0-UV.y);   // a ColorRect's UV runs down
         ColorRect Wall(string mat, float hasMask, Vector2 til, float cover, Vector2 sizeU, float z)
         {
             var (c1, c2) = MdColors(mats, mat);
-            var m = new ShaderMaterial { Shader = new Shader { Code = MdWallShader } };
+            var m = new ShaderMaterial { Shader = ShaderOf(MdWallShader) };
             m.SetShaderParameter("uNoise", MdTex("nis_010")); m.SetShaderParameter("uMask", MdTex("msk_004"));
             m.SetShaderParameter("uC1", c1); m.SetShaderParameter("uC2", c2); m.SetShaderParameter("uHasMask", hasMask);
             m.SetShaderParameter("uCover", cover); m.SetShaderParameter("uTil", til);
@@ -389,8 +397,8 @@ void fragment(){ vec2 uv = vec2(UV.x, 1.0-UV.y);   // a ColorRect's UV runs down
         MdBuild(data, "back", 2.583, 7.067, _ => Transform3D.Identity, 2, backSys, N2);
 
         // Exodia: baked frames (transparent), silhouette and rise applied here.
-        var exTex = ImageTexture.CreateFromImage(ResImage($"{MdDir}x_000.webp"));
-        var exo = Ctl(new TextureRect { Texture = exTex, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, Size = new Vector2(fw, fh), Position = frameAt, MouseFilter = MouseFilterEnum.Ignore, Visible = false });
+        var exFilm = new PictureFilm(k => $"{MdDir}x_{k:000}.webp", bf.Count);
+        var exo = Ctl(new TextureRect { Texture = exFilm.Texture, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, Size = new Vector2(fw, fh), Position = frameAt, MouseFilter = MouseFilterEnum.Ignore, Visible = false });
 
         var frontWall = Wall("fxm_BK_flame_01_b", 1, new Vector2(1.6f, 0.7f), 0.3f, new Vector2(8, 4.5f), -3);
         Transform3D? Eye(double T)
@@ -413,11 +421,11 @@ void fragment(){ vec2 uv = vec2(UV.x, 1.0-UV.y);   // a ColorRect's UV runs down
         AddChild(snd);
         snd.Play((float)(MdT0 - 0.3));
 
-        ulong start = Time.GetTicksUsec(); int exShown = -1;
+        ulong start = SceneUsec();
         while (true)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            double T = MdT0 + (Time.GetTicksUsec() - start) / 1e6;
+            double T = MdT0 + (SceneUsec() - start) / 1e6;
             if (T >= MdEnd) break;
 
             // fire walls + backdrop (MD's Front / Back infinite clips run on timeline time)
@@ -440,7 +448,7 @@ void fragment(){ vec2 uv = vec2(UV.x, 1.0-UV.y);   // a ColorRect's UV runs down
             if (exOn)
             {
                 int i = Math.Clamp((int)Math.Round((T - bT0) * bFps), 0, bf.Count - 1);
-                if (i != exShown) { exTex.Update(ResImage($"{MdDir}x_{i:000}.webp")); exShown = i; }
+                exFilm.Show(i);
                 float cp = cv["spine", "0:_Colorpower", T, 0], sh = Mathf.SmoothStep(0.72f, 0.86f, cp);
                 exo.SelfModulate = new Color(Mathf.Lerp(1, 0.05f, sh), Mathf.Lerp(1, 0.03f, sh), Mathf.Lerp(1, 0.02f, sh));
                 float rise = Mathf.Clamp((float)(T - 2.9) / 0.9f, 0, 1);
@@ -450,6 +458,8 @@ void fragment(){ vec2 uv = vec2(UV.x, 1.0-UV.y);   // a ColorRect's UV runs down
             foreach (var s in systems) MdDraw(s, T);
             MdBall(T, cv, bf, bFps, bT0, L);
         }
+
+        exFilm.Close();
 
         // MD's Fade layer: white at WinStart, fading back to the field (as the film does).
         var white = (ColorRect)addCtl(new ColorRect { Size = new Vector2(W, H), Color = Colors.White, MouseFilter = MouseFilterEnum.Ignore });

@@ -137,6 +137,53 @@ public partial class DuelField
         await Wait(1.0);
     }
 
+    // ---------------------------------------------------------------- Judgment Dragon: a wave of light from it over the whole field
+
+    /// Light gathers into the dragon, a pillar of it breaks out, and a bright front races over the table: each card
+    /// flares and burns to gold as the front reaches it. No point lights (they box the glossy zones), no camera move.
+    async Task JudgmentOn(List<View> row, Vector3 from)
+    {
+        var gold = new Color(1f, 0.8f, 0.42f); var pale = new Color(1f, 0.96f, 0.84f);
+        const double gather = 0.75, cross = 0.6; const float reach = 8.5f;   // reach: from an end zone past the far corner
+        var up = from + Vector3.Up * 0.4f;
+        Snd("SE_ATTACK_A_DIVINE_SPECIAL_01");   // swells for 0.7 s
+        Snd("SE_ATTACK_A_DIVINE_SPECIAL_02", gather);
+        Vignette(new Color(0.2f, 0.13f, 0.03f), gather + 1.2);
+        for (int i = 0; i < 26; i++)
+        {
+            float a = R(0, 6.28), r = R(1.2, 2.6); double d = R(0, 0.4);
+            After(d, () =>
+            {
+                var q = FxQuad(SparkleFx, up + new Vector3(Mathf.Cos(a) * r, R(0, 0.5), Mathf.Sin(a) * r), Vector2.One * R(0.2, 0.36), gather - d, i % 2 == 0 ? pale : gold, Bill);
+                q.CreateTween().TweenProperty(q, "position", up, gather - d).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+            });
+        }
+        var core = FxQuad(CoreGlowFx, up, new Vector2(1.7f, 1.7f), gather + 0.5, gold, Bill); Grow(core, 0.25f, 1f, gather);
+        await Wait(gather);
+
+        SummonHit(from, gold, gold, 1.1f);   // gold and small on purpose: these add up, and on a bright world they whited the screen out
+        FxStand(PillarFx, from, new Vector2(1.2f, 5.5f), 0.9, gold, false, null, ("amt", 1f));
+        var rays = M4("rays", up, new Vector2(5f, 5f), 0.8, gold, Bill, boost: 0.7f, fin: 0.02f, fout: 0.7f); Grow(rays, 0.4f, 1.3f, 0.8);
+        // the front: two rings, at the same steady pace the cards are timed by (the texture's ring sits at 0.58 of its half width)
+        foreach (var (size, col) in new[] { (1f, gold), (0.9f, new Color(1f, 0.55f, 0.15f)) })
+            Grow(M4("shockring", from + Vector3.Up * 0.05f, Vector2.One * 2 * reach * size / 0.58f, cross + 0.15, col, Flat, boost: 1.5f, fin: 0.01f, fout: 0.3f), 0.03f, 1f, cross, Tween.TransitionType.Linear);
+
+        foreach (var (v, s) in row.Select(v => (v, CardSheet(v))).ToList())   // all sheets now: the real cards can move on unseen
+        {
+            var p = v.Root.GlobalPosition with { Y = 0 };
+            var away = p - from;
+            After(Math.Min(away.Length() / reach, 1) * cross, () =>
+            {
+                s.Set("glow_col", pale); Anim(s.M, "glow", 3f, 0.6f, 0.4);
+                FxStand(PillarFx, p, new Vector2(0.8f, 2.2f), 0.6, gold, false, null, ("amt", 0.8f));
+                FxQuad(CoreGlowFx, p + Vector3.Up * 0.2f, new Vector2(0.9f, 0.9f), 0.3, gold, Bill);
+                BurnAway(s, gold, 0.75, new Vector2(0.5f, 0.5f), 0.12, 1.3f, 6f, 1.1f);
+                for (int i = 0; i < 6; i++) Glitter(p + new Vector3(R(-0.3, 0.3), R(0.1, 0.4), R(-0.4, 0.4)), pale, away.Normalized() * R(0.4, 1.1) + Vector3.Up * R(0.4, 0.9), R(0.6, 1.0), R(0.08, 0.16));
+            });
+        }
+        await Wait(cross + 1.0);
+    }
+
     // ---------------------------------------------------------------- Heavy Storm: a twister along each back row
 
     async Task HeavyStormOn(List<View> rows)
@@ -416,8 +463,8 @@ void fragment() {
         c.Pop = new Node3D { Scale = Vector3.One * 0.01f }; c.Root.AddChild(c.Pop);
         c.Body = new Node3D(); c.Pop.AddChild(c.Body);
         var brass = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.76f, 0.32f), Metallic = 0.95f, Roughness = 0.18f };
-        var star = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.85f, 0.5f), EmissionEnabled = true, Emission = new Color(1f, 0.7f, 0.3f), EmissionEnergyMultiplier = 1.5f };
-        var inner = new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.02f, 0.09f), EmissionEnabled = true, Emission = new Color(0.25f, 0.08f, 0.45f), EmissionEnergyMultiplier = 0.6f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        var star = Plain(new() { AlbedoColor = new Color(1f, 0.85f, 0.5f), EmissionEnabled = true, Emission = new Color(1f, 0.7f, 0.3f), EmissionEnergyMultiplier = 1.5f });
+        var inner = Plain(new() { AlbedoColor = new Color(0.05f, 0.02f, 0.09f), EmissionEnabled = true, Emission = new Color(0.25f, 0.08f, 0.45f), EmissionEnergyMultiplier = 0.6f });
         c.Lac = Shade(CylLacCode);
         void Add(Mesh m, Material mat, float z, float rx = 90) => c.Body.AddChild(new MeshInstance3D { Mesh = m, MaterialOverride = mat, Position = new Vector3(0, 0, z), RotationDegrees = new Vector3(rx, 0, 0) });
         Add(new CylinderMesh { TopRadius = 0.3f, BottomRadius = 0.3f, Height = 0.6f, RadialSegments = 48, Rings = 4, CapTop = false, CapBottom = false }, c.Lac, 0);   // the barrel

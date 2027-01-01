@@ -328,12 +328,21 @@ static class League
         var db = CardDb.Shared;
         Scripts.Get(db.Named("Pot of Greed"));
         new Ai(0, 0);
-        var keys = db.RemasteredDeckNames().Where(k => Environment.GetEnvironmentVariable("RIVALS") is not { } f || k.Contains(f)).ToList();
+        var keys = db.RemasteredDeckNames().Where(k => Environment.GetEnvironmentVariable("RIVALS") is not { } f || f.Split(',').Any(k.Contains)).ToList();   // RIVALS=mai/,rex/x_b
         var use = Environment.GetEnvironmentVariable("RIVALS_USE") == "1" ? new Dictionary<string, int>() : null;   // what the rival's deck actually did
         var starters = DeckRules.Starters.Select(s => db.Deck(s.Key)).ToList();
         var wins = new int[keys.Count]; var games = new int[keys.Count];
+        // a duel that never ends would freeze the real game: name it while it runs (RIVALS_JOB=<number> replays only that one)
+        int only = int.TryParse(Environment.GetEnvironmentVariable("RIVALS_JOB"), out int oj) ? oj : -1;
+        var live = new System.Collections.Concurrent.ConcurrentDictionary<int, (DateTime Since, Duel D, int Step)>();
+        using var dog = new Timer(_ => { foreach (var (j, x) in live) if ((DateTime.Now - x.Since).TotalSeconds > 30) Console.WriteLine($"  STUCK job {j}: {keys[j / perDeck]} duel {j % perDeck}, one decision takes {(DateTime.Now - x.Since).TotalSeconds:0} s: turn {x.D.Turn}, step {x.Step}, player {x.D.Pending?.Player} {x.D.Pending?.Kind}"); }, null, 15000, 15000);
+        // RIVALS_CARDS=<file>: per deck and card, the duels in which the rival held it, could play it, and played it: a card
+        // that is often playable and hardly ever played is one the CPU doesn't know how to use (2026-12-23)
+        var cardsOut = Environment.GetEnvironmentVariable("RIVALS_CARDS");
+        var plays = new Dictionary<(int, string), int[]>(); int crashes = 0;
         Parallel.For(0, keys.Count * perDeck, Cores, job =>
         {
+            if (only >= 0 && job != only) return;
             int k = job / perDeck, i = job % perDeck;
             var rng = new Rng((ulong)(job * 104729 + 11));
             var you = starters[i % starters.Count];
@@ -344,6 +353,14 @@ static class League
             try
             {
                 var d = new Duel(setup);
+                if (only >= 0) { int n = 0; d.OnEvent += e => { if (n++ < 100000) File.AppendAllText("job.txt", $"{d.Turn} {e.Kind} {e.Card?.Name} {e.Arg} {e.Link?.Card.Name}\n"); }; }
+                HashSet<string> held = new(), able = new(), played = new();
+                if (cardsOut != null)
+                    d.OnEvent += e =>
+                    {
+                        var c = e.Kind switch { EvKind.Summoned or EvKind.Set or EvKind.Flipped => e.Card, EvKind.Activated when e.Link?.Player == 1 => e.Link.Card, _ => null };
+                        if (c?.Owner == 1) played.Add(c.Data.Name);
+                    };
                 if (use != null)
                     d.OnEvent += e =>
                     {
@@ -352,35 +369,52 @@ static class League
                     };
                 var ais = new[] { Make(Environment.GetEnvironmentVariable("RIVALS_VS") ?? spec, 0, rng.Next()), Make(spec, 1, rng.Next()) };   // RIVALS_VS: who plays the starter decks
                 int steps = 0;
-                for (; !d.Over && steps < 4000; steps++) d.Submit(ais[d.Pending!.Player].Decide(d));
+                for (; !d.Over && steps < 4000; steps++)
+                {
+                    live[job] = (DateTime.Now, d, steps);
+                    if (cardsOut != null && d.Pending is { Player: 1 } q)
+                    {
+                        if (q.Kind == Ask.Main) foreach (var c in d.P(1).Hand) held.Add(c.Data.Name);
+                        if (q.Kind is Ask.Main or Ask.Battle or Ask.Respond) foreach (var o in q.Options) if (o is { Act: Act.Summon or Act.FlipSummon or Act.Activate or Act.Special, Card: { Owner: 1 } c }) able.Add(c.Data.Name);
+                    }
+                    d.Submit(ais[d.Pending!.Player].Decide(d));
+                }
+                if (cardsOut != null) lock (plays)
+                    foreach (var n in held.Union(able).Union(played))
+                    {
+                        var v = plays.TryGetValue((k, n), out var had) ? had : plays[(k, n)] = new int[3];
+                        if (held.Contains(n)) v[0]++; if (able.Contains(n)) v[1]++; if (played.Contains(n)) v[2]++;
+                    }
                 if (steps > 600) Console.WriteLine($"  long duel: {keys[k]} vs starter {i % starters.Count}, {steps} decisions, turn {d.Turn}, over={d.Over}");
                 if (use != null) lock (use) { use["turns"] = use.GetValueOrDefault("turns") + d.Turn; use[$"won{d.Winner}"] = use.GetValueOrDefault($"won{d.Winner}") + 1; }
                 if (d.Winner < 0) return;
                 Interlocked.Increment(ref games[k]);
                 if (d.Winner == 1) Interlocked.Increment(ref wins[k]);
             }
-            catch (Exception) { }
+            catch (Exception ex) { if (Interlocked.Increment(ref crashes) <= 5) { var e = ex.InnerException ?? ex; Console.WriteLine($"  CRASH job {job} {keys[k]}: {e.GetType().Name} {e.Message} {string.Join(" ", (e.StackTrace ?? "").Split('\n').Take(4).Select(l => l.Trim()))}"); } }
+            finally { live.TryRemove(job, out var _gone); }
         });
-        Console.WriteLine("level   yugi   kaiba  joey   jaden  (% wins vs the starter decks)");
-        for (int l = 1; l <= 7; l++)
-            Console.WriteLine($"  {l}  " + string.Join("", new[] { "yugi", "kaiba", "joey", "jaden" }.Select(r => { int k = keys.IndexOf($"{r}/x_lv{l}"); return k < 0 ? "    -  " : $"{100.0 * wins[k] / Math.Max(1, games[k]),6:0.0} "; })));
-        if (use != null) foreach (var (k, v) in use.OrderByDescending(kv => kv.Value)) Console.WriteLine($"    {v,5} {k}");
-        foreach (var r in keys.Where(k => k.Contains("/x_lv")).Select(k => k.Split('/')[0]).Distinct().Except(new[] { "yugi", "kaiba", "joey", "jaden" }))
-            Console.WriteLine($"  {r,-8}" + string.Join("", Enumerable.Range(1, 7).Select(l => { int k = keys.IndexOf($"{r}/x_lv{l}"); return k < 0 ? "    -  " : $"{100.0 * wins[k] / Math.Max(1, games[k]),6:0.0} "; })));
-        foreach (var k in keys.Where(k => !k.Contains("/x_lv"))) Console.WriteLine($"  {k}: {100.0 * wins[keys.IndexOf(k)] / Math.Max(1, games[keys.IndexOf(k)]):0.0}%");
-        // 2026-12-04: a level must not be clearly easier than the one below it (5 points ~ 2 sigma at 600 duels a deck).
+        // 3.0: several decks per level (x_lvN, x_b_lvN, x_c_lvN). One row per rival, the decks of a level side by side.
+        if (crashes > 0) Console.WriteLine($"  CRASHES: {crashes}");
+        if (cardsOut != null) File.WriteAllLines(cardsOut, plays.OrderBy(v => v.Key).Select(v => $"{keys[v.Key.Item1]}\t{v.Key.Item2}\t{string.Join('\t', v.Value)}"));
         double Rate(string key) { int k = keys.IndexOf(key); return 100.0 * wins[k] / Math.Max(1, games[k]); }
-        foreach (var r in keys.Where(k => k.Contains("/x_lv")).Select(k => k.Split('/')[0]).Distinct())
+        static int LevelOf(string key) => key[^1] - '0';
+        if (use != null) foreach (var (k, v) in use.OrderByDescending(kv => kv.Value)) Console.WriteLine($"    {v,5} {k}");
+        Console.WriteLine("% wins vs the starter decks, by level");
+        foreach (var g in keys.Where(k => k.Contains("/x_") && k.Contains("lv")).GroupBy(k => k.Split('/')[0]))
         {
-            var lv = Enumerable.Range(1, 7).Where(l => keys.Contains($"{r}/x_lv{l}")).ToList();
+            var lv = g.GroupBy(LevelOf).OrderBy(x => x.Key).Select(x => (Level: x.Key, Decks: x.Order(StringComparer.Ordinal).ToList(), Mean: x.Average(Rate))).ToList();
+            Console.WriteLine($"  {g.Key,-9}" + string.Join(" | ", lv.Select(x => $"{x.Level}: " + string.Join(" ", x.Decks.Select(k => $"{Rate(k):0}")))));
+            // 2026-12-04: a level must not be clearly easier than the one below it (5 points ~ 2 sigma at 600 duels a deck);
+            // and the decks of one level play about as strong as each other.
             for (int i = 0; i + 1 < lv.Count; i++)
-                if (Rate($"{r}/x_lv{lv[i]}") > Rate($"{r}/x_lv{lv[i + 1]}") + 5) Console.WriteLine($"  OUT OF ORDER {r}: lv{lv[i]} {Rate($"{r}/x_lv{lv[i]}"):0.0}% > lv{lv[i + 1]} {Rate($"{r}/x_lv{lv[i + 1]}"):0.0}%");
+                if (lv[i].Mean > lv[i + 1].Mean + 5) Console.WriteLine($"  OUT OF ORDER {g.Key}: lv{lv[i].Level} {lv[i].Mean:0.0}% > lv{lv[i + 1].Level} {lv[i + 1].Mean:0.0}%");
+            foreach (var x in lv) foreach (var k in x.Decks) if (Math.Abs(Rate(k) - x.Mean) > 15) Console.WriteLine($"  UNEVEN {k}: {Rate(k):0.0}% in a level of {x.Mean:0.0}%");
         }
+        foreach (var k in keys.Where(k => !(k.Contains("/x_") && k.Contains("lv")))) Console.WriteLine($"  {k}: {Rate(k):0.0}%");
+        if (Environment.GetEnvironmentVariable("RIVALS_OUT") is { } outFile) File.WriteAllLines(outFile, keys.Select((k, i) => $"{k}\t{wins[i]}\t{games[i]}"));
     }
 
-    /// Train the board value (Value.cs) on CPU-vs-CPU duels: half CPU decks, half whole-pool decks. 10% of duels are
-    /// held out to report how often the model calls the eventual winner. Writes Engine/ai_value.json.
-    /// Run: ... -- train 3000 [spec]   (spec as in `levels`: who plays the training duels)
     static readonly ParallelOptions Cores = new() { MaxDegreeOfParallelism = Environment.ProcessorCount };   // more threads than cores starve on the CPU's shared locks
 
     public static Value Train(int duels, string spec = "Plus", bool write = true, int seedBase = 77000)

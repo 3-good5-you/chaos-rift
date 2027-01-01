@@ -1,0 +1,544 @@
+0|Lucky Chance: tebak sisi koin
+1|Tumbalkan hanya {0} untuk {1}? Kartu itu lalu masuk Kuburan di Fase Akhir.
+2|Posisi Bertahan
+3|Ground Collapse: blokir zona yang mana?
+4|Nyatakan 1 Atribut
+5|Nyatakan 1 Tipe
+6|Binatang Kristal Tingkat Lanjut
+7|Binatang Kristal
+8|Rescue-ACE
+9|Tambahkan monster yang mana ke tangan kamu?
+10|Kekuatan Arcana
+11|Nyatakan 1 nama kartu
+12|(kartu yang tidak ada di Dek kamu)
+13|PAHLAWAN Elemen
+14|Pakai Ritual Raven sebagai seluruh Tumbal?
+15|Tumbal untuk {0}: satu dari arena kamu dulu
+16|Neo-Spacian
+17|PAHLAWAN Takdir
+18|Dunia Gelap
+19|Mata Merah
+20|PAHLAWAN Takdir +800
+21|Binatang Bersayap
+22|
+23|Prajurit Magna
+24|Cepat
+25|Prajurit Binatang
+26|Kryuel: hancurkan monster yang mana?
+27|Roulette Barrel: hancurkan monster Level {0} atau Level {1}?
+28|Roulette Barrel: hancurkan monster Level {0} yang mana?
+29|Tunjukkan monster yang mana dari tangan kamu?
+30|Gambler of Legend: hancurkan 1 kartu yang kamu kendalikan
+31|Ambil kendali monster {0} yang mana?
+32|Ambil kendali Naga yang mana?
+33|Kembalikan juga 1 monster ke tangan?
+34|Pilih 1 {0} dari Dek kamu
+35|Necrovalley aktif: tambahkan {0} ke tangan kamu saja?
+36|Dimension Jar: singkirkan hingga 3 monster dari Kuburan lawan
+37|Kembalikan 2 monster lawan yang mana ke tangan?
+38|Kembalikan monster kamu yang mana ke tangan?
+39|Tambahkan 1 kartu Penjaga ke tangan kamu
+40|Tambahkan 1 Sihir Perlengkapan ke tangan kamu
+41|Targetkan Jebakan (atau kartu terpasang) yang mana?
+42|Singkirkan monster yang mana dari Kuburan?
+43|Night Assailant: kembalikan monster Balik yang mana ke tangan kamu?
+44|Kembalikan hingga 3 monster ke tangan
+45|Hancurkan 2 monster yang mana?
+46|Tambahkan kartu yang mana ke tangan kamu? (yang lain ke dasar Dek)
+47|Kembalikan monster tertutup yang mana ke atas Dek pemiliknya?
+48|Tambahkan monster Level 4 yang mana ke tangan kamu?
+49|Kirim 1 monster {0} terbuka lain ke Kuburan
+50|Tumbalkan Monk Fighter yang mana?
+51|Exarion Universe: kurangi 400 ATK untuk memberi kerusakan tembus giliran ini?
+52|Pindah ke zona yang mana?
+53|Tumbalkan Airknight Parshath yang mana?
+54|Monster KEGELAPAN yang mana menyerang langsung giliran ini?
+55|Unifrog: hancurkan 1 Sihir/Jebakan? (opsional)
+56|Tumbalkan Tumbuhan yang mana?
+57|Phantom Skyblaster: berapa Token Skyblaster?
+58|Token Skyblaster
+59|Phantom Skyblaster: beri {0} kerusakan (Skyblaster kamu tidak bisa menyerang giliran ini)?
+60|Panggil Khusus Ikan {0} yang mana?
+61|Batalkan (tumbalkan 1 Ikan)
+62|Tumbalkan Ikan yang mana?
+63|Tukar ATK dan DEF asli monster BUMI yang mana? (opsional)
+64|Pasangkan Sihir Perlengkapan yang mana dari Kuburan kamu? (opsional)
+65|D.D. Guide: singkirkan 1 kartu dari Kuburan pengendalinya
+66|Tambahkan 1 kartu Blaze Accelerator ke tangan kamu? (opsional)
+67|Kirim 1 monster KEGELAPAN dari Dek kamu ke Kuburan? (opsional)
+68|Gandakan ATK asli monster tumbal yang mana?
+69|Kirim monster API yang mana ke Kuburan?
+70|Blade Rabbit: hancurkan monster yang mana?
+71|Targetkan monster terbuka yang mana?
+72|Singkirkan 1 atau lebih monster KEGELAPAN dari Kuburan kamu
+73|Ubah monster penyerang yang mana ke Posisi Bertahan?
+74|Kirim monster KEGELAPAN yang mana dari tangan kamu ke Kuburan?
+75|Imprisoned Queen Archfiend: +1000 ATK untuk Iblis yang mana? (opsional)
+76|Jadikan ATK monster yang mana 0?
+77|Dimensional Alchemist: tambahkan 1 monster tersingkir ke tangan kamu? (opsional)
+78|Singkirkan Jebakan Normal yang mana?
+79|Maniacal Servant: singkirkan monster KEGELAPAN dari Kuburan kamu (masing-masing +500 DEF)?
+80|Dapatkan 1200 LP
+81|Destructive Draw: ambil 1 kartu lagi di Fase Ambil ini?
+82|Lepas Penanda Bisa dari monster yang mana?
+83|Tambahkan Gather Your Mind ke tangan kamu
+84|Pilih 1 kartu dari tangan lawan untuk dibuang
+85|Kocok 1 monster Level 7+, ambil 1
+86|Kocok monster Level 7+ yang mana ke Dek kamu?
+87|Tambahkan {0} dari Dek kamu ke tangan kamu
+88|Hancurkan monster kamu yang mana?
+89|Card Trader: kocok 1 kartu ke Dek kamu dan ambil 1? (opsional)
+90|Ambil 2 kartu (lawan punya Spirit)
+91|Tambahkan 1 Monster Normal Level 5+ ke tangan kamu
+92|Singkirkan 1 {0} dari tangan kamu
+93|Buang 1 monster Level 8
+94|Veil of Darkness: tunjukkan dan kirim monster KEGELAPAN yang kamu ambil ke Kuburan?
+95|Veil of Darkness: ambil 1 kartu?
+96|Singkirkan 5 monster KEGELAPAN dari Kuburan kamu
+97|Dark Spirit Art - Greed: tunjukkan 1 Kartu Sihir untuk membatalkan pengambilannya?
+98|Tunjukkan Kartu Sihir yang mana?
+99|Tumbalkan monster KEGELAPAN yang mana?
+100|Mystical Cards of Light: ambil 2 kartu, bukan 1?
+101|Targetkan monster yang mana di Kuburan lawan?
+102|Lepas Union dari monster yang mana?
+103|Panggil Khusus monster yang mana (3 bernama sama ada di Kuburan kamu)?
+104|Cyclone Blade: hancurkan Sihir/Jebakan yang mana?
+105|Amulet of Ambition: letakkan di atas Dek kamu?
+106|Flint Missile: kembalikan ke Dek kamu, bukan ke Kuburan?
+107|Hancurkan monster yang dipasangi Flint yang mana?
+108|Kirim Monster Normal yang mana ke Kuburan?
+109|Targetkan monster yang mana di Kuburan?
+110|Pilih monster yang dipasangi Pedang Bambu yang mana?
+111|Targetkan monster tersingkir yang mana?
+112|Hancurkan hingga 2 Sihir/Jebakan
+113|Tumbalkan Monster Normal yang mana?
+114|Kirim Alien yang mana ke Kuburan?
+115|Pasang tertutup Prajurit atau Penyihir yang mana?
+116|Senri Eye: bayar 100 LP untuk melihat kartu teratas Dek lawan?
+117|Pasangkan ke monster kamu yang mana?
+118|Blast with Chain: hancurkan kartu yang mana?
+119|Spirit's Invitation: kembalikan monster yang mana ke tangan?
+120|Bayar 500 LP untuk mempertahankan Spirit's Invitation?
+121|Dark Coffin: pilih
+122|Dark Coffin: hancurkan monster kamu yang mana?
+123|Pineapple Blast: hancurkan {0} monster kamu
+124|Singkirkan monster lawan yang mana?
+125|Tambahkan 2 kartu tersingkir yang mana ke tangan kamu?
+126|Hancurkan monster terbuka kamu yang mana?
+127|Hancurkan monster lawan yang mana?
+128|Tumbalkan Ninja yang mana?
+129|Ninja yang mana?
+130|Harpies' Hunting Ground: hancurkan Sihir/Jebakan yang mana?
+131|Tumbalkan 1 monster KEGELAPAN dengan ATK 2000 atau lebih
+132|Centrifugal Field: Panggil Khusus Bahan Fusi yang mana?
+133|Pilih monster kamu yang mana?
+134|Hancurkan dan singkirkan monster kamu yang mana?
+135|Branch!: Panggil Khusus Bahan Fusi yang mana? (opsional)
+136|Hancurkan Monster Fusi yang mana?
+137|Cloak and Dagger: nyatakan 1 nama monster
+138|Hancurkan Sihir/Jebakan terbuka yang mana?
+139|Tumbalkan 1 monster KEGELAPAN dengan ATK 2500 atau lebih
+140|Panggil Khusus Vennominaga
+141|Security Orb: hancurkan monster yang mana?
+142|Hancurkan Reptil kamu yang mana?
+143|Hancurkan 2 kartu lawan yang mana?
+144|Tambahkan monster CAHAYA tersingkir yang mana ke tangan kamu?
+145|Perkecil monster yang mana?
+146|Hancurkan Enam Samurai lain, bukan {0}?
+147|Hancurkan Enam Samurai yang mana sebagai gantinya?
+148|Lepas Penanda Sihir dari kartu yang mana? (sisa {0})
+149|Berikan monster yang mana kepada lawan?
+150|Tambahkan Enam Samurai yang mana dari Kuburan kamu ke tangan kamu?
+151|Shien's Footsoldier: Panggil Khusus 1 Enam Samurai Level 3 atau lebih rendah dari Dek kamu?
+152|Panggil Khusus Enam Samurai yang mana?
+153|Pilih Enam Samurai yang mana?
+154|Singkirkan 2 Enam Samurai dari Kuburan kamu
+155|Panggil Khusus 2 Enam Samurai yang mana?
+156|Swiftstrike Armor: tunjukkan {0} lalu Panggil Khusus?
+157|Kirim Enam Samurai yang mana ke Kuburan?
+158|Mystic Swordsman LV6: letakkan monster yang hancur di atas Dek lawan, bukan di Kuburan?
+159|Pasangkan monster yang mana ke kartu ini?
+160|Letakkan Penanda Sihir pada kartu yang mana?
+161|Apprentice Magician: Panggil Khusus tertutup 1 Penyihir Level 2 atau lebih rendah?
+162|Penyihir yang mana?
+163|Pindahkan 1 Penanda Sihir
+164|Pindahkan 1 Penanda Sihir ke kartu yang mana?
+165|Panggil Khusus Buster Blader
+166|Armor Exe: lepas 1 Penanda Sihir dari sisi arena kamu (atau kartu ini hancur)?
+167|Lepas berapa Penanda Sihir?
+168|{0} (ATK {1} atau kurang)
+169|Panggil Khusus 1 Penyihir Level {0}
+170|Letakkan 1 Penanda Sihir
+171|Lepas 1 Penanda Sihir: hancurkan
+172|Letakkan 3 Penanda Kabut pada monster yang mana?
+173|Tumbalkan Cloudian yang mana?
+174|Lepas 1 Penanda Kabut dari kartu yang mana?
+175|Panggil Khusus Cloudian - Smoke Ball yang mana?
+176|Singkirkan Cloudian yang mana dari Kuburan kamu?
+177|Letakkan 1 Penanda Kabut pada monster yang mana?
+178|Gemini Summoner: bayar 500 LP untuk Panggil Normal 1 monster Gemini?
+179|Panggil Normal monster Gemini yang mana?
+180|Panggil Normal
+181|Panggil Khusus Gemini yang mana?
+182|Bayar 1000: batalkan 1 Jebakan Normal
+183|Dark Balter: bayar 1000 LP untuk membatalkan {0}?
+184|Hancurkan {0} monster
+185|Tumbalkan PAHLAWAN Elemen yang mana?
+186|Ambil Monster Union yang mana?
+187|{0}: hancurkan Sihir/Jebakan {1} yang mana?
+188|Brain Jacker: pasangkan ke monster lawan yang mana?
+189|Toon Defense: jadikan serangan langsung saja?
+190|Buang 1 Kartu Sihir
+191|Panggil Khusus monster BUMI yang mana?
+192|Tumbalkan monster BUMI yang mana?
+193|Tumbalkan monster ANGIN yang mana?
+194|Letakkan kartu yang mana di dasar Dek?
+195|Tumbalkan monster API yang mana?
+196|Ruin: serang lagi?
+197|Hancurkan Monster Ritual yang mana?
+198|Singkirkan Monster Normal yang mana?
+199|{0}: tambahkan {1} dari Dek kamu, bukan mengambil kartu?
+200|Tambahkan {0} ke tangan kamu
+201|Singkirkan: lindungi 1 Binatang Hantu
+202|Pasangkan 1 Flint ke kartu ini
+203|Pasangkan Flint yang mana?
+204|Pindahkan Flint-nya ke monster lain
+205|Pasangkan Flint ke monster yang mana?
+206|Panggil Khusus Katak yang mana?
+207|Panggil Khusus Monster Fusi {0} yang mana?
+208|Lightning Punisher: hancurkan kartu yang mana?
+209|Panggil Khusus (semua monster kamu gugur)
+210|Tualatin: pilih 1 Atribut
+211|Kembalikan hingga {0} Binatang dari Kuburan kamu ke tangan kamu
+212|Raiza: letakkan kartu yang mana di atas Deknya?
+213|Caius: singkirkan kartu yang mana?
+214|Panggil Khusus 1 Piro dari tangan kamu? (opsional)
+215|Manticore of Darkness: kirim monster yang mana ke Kuburan untuk membangkitkannya? (opsional)
+216|Light and Darkness Dragon: Panggil Khusus monster yang mana?
+217|Winged Sage Falcos: letakkan monster yang hancur di atas Deknya?
+218|Tambahkan 1 Harpie Lady ke tangan kamu? (opsional)
+219|Kirim 1 Kartu Sihir dari Dek kamu ke Kuburan
+220|Kembalikan kartu yang mana ke dasar Dek kamu?
+221|Cliff sang Penjinak Jebakan
+222|Great Phantom Thief: nyatakan 1 nama kartu
+223|Pixie Knight: letakkan Sihir yang mana dari Kuburan mereka di atas Dek mereka?
+224|Panggil Khusus Zombie Tiger? (opsional)
+225|Singkirkan {0} {1} dari Kuburan kamu
+226|Kembalikan 1 Jebakan dari Kuburan kamu ke atas Dek kamu? (opsional)
+227|Panggil Khusus 1 Serangga dengan ATK 1500 atau kurang? (opsional)
+228|Panggil Khusus 1 Hyena? (jangan pilih apa pun untuk berhenti)
+229|Poison Draw Frog: ambil 1 kartu?
+230|Brron: buang 1 kartu? (opsional)
+231|Nyatakan 1 Atribut ({0}/{1})
+232|Tambahkan 1 Serangga dengan ATK 1500 atau kurang? (opsional)
+233|Excelion mendapat
+234|Brain Crusher: Panggil Khusus monster hancur yang mana? (opsional)
+235|Panggil Khusus dari Dek kamu? (opsional)
+236|Tambahkan 1 Jebakan Balasan dari Kuburan kamu ke tangan kamu? (opsional)
+237|Kembalikan ke tangan
+238|Bayar 1000: Panggil Khusus
+239|Tambahkan Thousand-Eyes Jellyfish atau Cranium Fish
+240|Decoy Dragon: Panggil Khusus Naga yang mana?
+241|Infinity Dark: ubah posisi monster yang mana? (opsional)
+242|Bekukan monster yang mana?
+243|Buang 1: Panggil Khusus
+244|Kirim 2 monster AIR dari Dek kamu ke Kuburan
+245|Singkirkan 1 monster KEGELAPAN untuk mengambil 1? (opsional)
+246|Token Opsi Petir
+247|Panggil Khusus 1 Nimble Musasabi ke arena lawan? (opsional)
+248|Goblin Recon Squad: lihat 1 kartu acak di tangan lawan?
+249|Panggil Khusus 1 PAHLAWAN Elemen tersingkir? (opsional)
+250|Panggil Khusus {0} yang mana?
+251|Panggil Khusus Des Dendle? (opsional)
+252|Tsukuyomi: pasang tertutup monster yang mana?
+253|monster CAHAYA
+254|monster KEGELAPAN
+255|Singkirkan monster terbuka yang mana?
+256|Panggil Khusus 1 Don Turtle? (jangan pilih apa pun untuk berhenti)
+257|Panggil Khusus Mystical Shine Ball
+258|Kedua Sphinx gugur bersama: bayar 500 LP untuk Panggil Khusus Theinen the Great Sphinx?
+259|Theinen: bayar 500 LP untuk +3000 ATK giliran ini?
+260|Singkirkan Peten the Dark Clown untuk Panggil Khusus satu lagi dari tangan atau Dek kamu?
+261|Panggil Khusus Peten yang mana?
+262|Kembalikan 2 kartu dari tangan kamu ke dasar Dek kamu
+263|Targetkan hingga 2 kartu yang dikendalikan lawan
+264|Kirim 2 Kartu Sihir/Jebakan yang kamu kendalikan ke Kuburan
+265|Tumbalkan semua monster kamu untuk Panggil Khusus Voltanis the Adjudicator?
+266|Hancurkan hingga {0} kartu lawan
+267|Singkirkan hingga 5 Sihir dari Kuburan lawan
+268|Hancurkan Sihir/Jebakan yang mana saja?
+269|Tambahkan PAHLAWAN yang mana?
+270|Peri CAHAYA
+271|Iblis KEGELAPAN
+272|Peri CAHAYA
+273|Iblis KEGELAPAN
+274|Diabolos: {0} tetap di atas, atau ke dasar?
+275|monster ANGIN
+276|monster BUMI
+277|monster API
+278|monster AIR
+279|Felgrand Dragon: dapatkan ATK dari Level monster yang mana?
+280|Buang 1 monster KEGELAPAN Level 5+
+281|Buang 1 monster KEGELAPAN
+282|Kirim monster KEGELAPAN yang mana dari Dek kamu ke Kuburan?
+283|Letakkan Prajurit yang mana di atas Dek kamu?
+284|Panggil Khusus Serangga atau Tumbuhan yang mana?
+285|The Immortal Bushi: Panggil Khusus dari Kuburan?
+286|Dark Horus: Panggil Khusus monster KEGELAPAN yang mana? (opsional)
+287|Singkirkan monster KEGELAPAN yang mana? (biaya)
+288|Panggil Khusus monster KEGELAPAN yang mana?
+289|Singkirkan monster KEGELAPAN yang mana?
+290|Panggil Khusus 1 Batteryman? (opsional)
+291|monster Batteryman
+292|Singkirkan monster Petir yang mana?
+293|Kuraz: hancurkan hingga 2 kartu
+294|Kuraz: ambil {0} kartu?
+295|Evil Dragon Ananta: hancurkan kartu yang mana?
+296|Kirim Peri yang mana ke Kuburan?
+297|Panggil Khusus (kirim kartu yang ditargetkan)
+298|Lihat kartu terpasang yang mana?
+299|Coach Goblin: letakkan 1 Monster Normal di dasar Dek kamu untuk mengambil 1? (opsional)
+300|Golden Ladybug: tunjukkan untuk mendapat 500 LP?
+301|Tambahkan Polymerization ke tangan kamu? (opsional)
+302|Kembalikan PAHLAWAN yang mana ke tangan kamu? (opsional)
+303|+700 ATK/DEF untuk Iblis yang mana?
+304|Ksatria Tengkorak #2
+305|Panggil Khusus Ksatria Tengkorak #2
+306|Tumbalkan Prajurit yang mana?
+307|Panggil Khusus Fushioh Richie
+308|Tumbalkan Penjaga Makam yang mana?
+309|Tumbalkan 2 3-Hump Lacooda
+310|Tumbalkan Blue-Eyes Ultimate Dragon
+311|Batalkan (kartu ini ditargetkan)
+312|Tumbalkan 2 Penyihir Level 6+
+313|Batalkan 1 Jebakan
+314|Panggil Khusus Red-Eyes B. Dragon
+315|Panggil Khusus The Creator
+316|Panggil Khusus Sacred Phoenix of Nephthys
+317|Tumbalkan Levia-Dragon - Daedalus
+318|Tumbalkan monster {0} yang mana?
+319|Panggil Khusus monster {0} yang mana?
+320|Kirim Peri yang mana dari tangan kamu ke Kuburan?
+321|Tumbalkan Sphinx yang mana?
+322|Hancurkan Sihir/Jebakan Berkelanjutan yang mana?
+323|Tumbalkan Ocean's Keeper
+324|Buang 1 monster AIR
+325|Singkirkan 2 monster KEGELAPAN dari Kuburan kamu
+326|Dark Nephthys: hancurkan Sihir/Jebakan yang mana?
+327|Kirim monster KEGELAPAN yang mana ke Kuburan?
+328|Kembalikan hingga 2 kartu lawan ke tangan
+329|Super-Ancient Dinobeast: ambil 1 kartu?
+330|Kirim Kartu Perlengkapan yang mana ke Kuburan?
+331|Patrician of Darkness: monster kamu yang mana diserang?
+332|Ubah Atributnya menjadi
+333|Criosphinx: kirim 1 kartu dari tangan kamu ke Kuburan
+334|Tambahkan 2 Peri tersingkir ke tangan kamu
+335|Kahkki: hancurkan monster yang mana?
+336|Gren: hancurkan Sihir/Jebakan yang mana?
+337|Meltiel: hancurkan kartu yang mana?
+338|Kirim Sihir Berkelanjutan yang mana ke Kuburan?
+339|Kirim Sihir/Jebakan Berkelanjutan yang mana ke Kuburan?
+340|Tambahkan monster Level 7+ yang mana ke tangan kamu?
+341|Kocok 4 monster Piro ke Dek kamu
+342|Kirim 1 dari tangan: batalkan efek penghancur
+343|Kirim kartu yang mana dari tangan kamu ke Kuburan?
+344|Buang 1: batalkan
+345|Bayar 800: batalkan Pemanggilan Khusus
+346|Trap of Board Eraser: buang 1 kartu
+347|By Order of the Emperor: batalkan efek {0}?
+348|Reasoning: nyatakan 1 Level
+349|Pasangkan Monster Union yang mana?
+350|Lepas Monster Union yang mana?
+351|Two-Man Cell Battle: Panggil Khusus 1 Monster Normal Level 4? (opsional)
+352|Panggil Khusus Batteryman yang mana?
+353|Pilih Monster Normal yang mana?
+354|Panggil Khusus monster Dunia Gelap yang mana?
+355|Panggil Khusus 1 Alien Level {0}
+356|Kirim monster yang mana saja ke Kuburan?
+357|Kirim 4 Binatang Kristal ke Kuburan
+358|Tumbalkan Chrysalis yang mana?
+359|Dark World Grimoire: Panggil Khusus 1 monster yang dibuang? (opsional)
+360|Panggil Khusus Elemental HERO Poison Rose
+361|Tumbalkan Elemental HERO Knospe
+362|Buang monster Spirit yang mana?
+363|Bubble Crash: kirim {0} kartu ke Kuburan
+364|Kocok 2 Sihir yang mana ke Dek kamu?
+365|Ante: tunjukkan kartu yang mana?
+366|Arsenal Robber: kirim 1 Sihir Perlengkapan dari Dek kamu ke Kuburan
+367|Kembalikan 2 monster CAHAYA ke Dek kamu
+368|Kembalikan monster Balik yang mana ke atas Dek kamu?
+369|Buang monster yang mana?
+370|Monster yang mana menyerang dua kali giliran ini?
+371|Letakkan Binatang Kristal yang mana saja?
+372|Kembalikan kartu yang mana dari Kuburan lawan ke dasar Dek mereka?
+373|Kembalikan hingga 3 monster Vulkanik ke Dek kamu
+374|Panggil Normal atau Pasang Monster Normal yang mana?
+375|Tambahkan 2 Batteryman ke tangan kamu
+376|Kartu yang mana ditaruh {0}?
+377|Ominous Fortunetelling: tebak jenis 1 kartu acak?
+378|Tebak jenisnya
+379|Pharaoh's Treasure: tambahkan kartu yang mana dari Kuburan kamu ke tangan kamu?
+380|Kembalikan Kartu Monster yang mana ke Dek?
+381|Pindahkan target ke Sihir/Jebakan yang mana?
+382|Lihat tangan mereka dan buang 1
+383|Kirim 1 kartu yang mereka kendalikan ke Kuburan
+384|Mind Crush: nyatakan 1 nama kartu
+385|Letakkan monster yang mana di atas Dek?
+386|Letakkan kartu yang mana di atas Dek?
+387|Kembalikan 2 kartu ke Dek kamu
+388|+1500 ATK untuk monster yang mana?
+389|Tunjukkan Unity agar lawan harus menerima?
+390|Yu-Jo Friendship: terima jabat tangan (LP keduanya menjadi setengah dari total)?
+391|Tambahkan 2 monster KEGELAPAN yang mana?
+392|Kembalikan Sihir/Jebakan yang mana ke tangan?
+393|Panggil Gemini monster yang mana?
+394|Drastic Drop Off: buang 1 dari kartu yang kamu tambahkan
+395|Tambahkan monster KEGELAPAN yang mana?
+396|Bayar berapa LP?
+397|Monster yang mana menyerang langsung giliran ini?
+398|Terrorking Archfiend yang mana menyerang langsung?
+399|Tumbalkan Iblis Agung yang mana?
+400|Astral Barrier: jadikan serangan langsung?
+401|Tambahkan ATK monster yang mana?
+402|Kocok 1 Dek
+403|Kocok Dek yang mana?
+404|Milik lawan
+405|Tumbalkan 1: 400 kerusakan
+406|Jade Insect Whistle: letakkan Serangga yang mana di atas Dek kamu?
+407|Pilih monster lawan yang mana?
+408|Pilih Victory Viper XX03 yang mana?
+409|Pindahkan 1 monster
+410|Pindahkan monster yang mana?
+411|Kocok 2 kartu yang mana ke Dek?
+412|Berikan Monster Normal kamu yang mana?
+413|Creature Seizure: berikan monster kamu yang mana?
+414|Monster yang mana mendapat 400 ATK/DEF?
+415|Pilih 2 kartu terpasang yang mana?
+416|{0}: kocok ke Dek untuk Panggil Khusus {1}?
+417|Panggil Khusus Binatang Gladiator yang mana?
+418|Kocok {0} yang mana ke Dek?
+419|Kocok {0} Binatang Gladiator ke Dek
+420|Kembalikan kartu Binatang Gladiator yang mana ke Dek?
+421|Hancurkan Sihir/Jebakan terpasang yang mana?
+422|Kocok ke Dek
+423|Buang 1: batalkan 1 Sihir/Jebakan
+424|Kocok 2 kartu Binatang Gladiator ke Dek
+425|Gladiator Beast Torax: kembalikan ke Dek untuk mengambil 1 kartu?
+426|Halberd Tempur: hancurkan Sihir/Jebakan yang mana?
+427|Buang 1 Koloseum untuk mempertahankan yang ini?
+428|Kocok 3 kartu Binatang Gladiator yang mana ke Dek?
+429|Tambahkan 1 Sihir Perlengkapan Binatang Gladiator
+430|Panggil Khusus 1 Binatang Gladiator Level 4 atau lebih rendah? (opsional)
+431|Kocok Binatang Gladiator yang mana ke Dek?
+432|Panggil Khusus 1 Binatang Gladiator Level 4 atau lebih rendah
+433|Tambahkan 1 Binatang Gladiator Level 4 atau lebih rendah
+434|Darius: Panggil Khusus Binatang Gladiator yang mana dari Kuburan kamu? (opsional)
+435|Gyzarus: hancurkan hingga 2 kartu
+436|Gladiator Lash: buang 1 kartu
+437|Buang 1 monster Lightsworn
+438|Celestia: kirim 4 kartu teratas Dek kamu ke Kuburan untuk menghancurkan hingga 2 kartu lawan?
+439|Hancurkan hingga 2 kartu lawan
+440|Panggil Khusus Lightsworn yang mana?
+441|Ryko: hancurkan 1 kartu? (opsional)
+442|Tumbalkan Lightsworn yang mana?
+443|Letakkan 1 Penanda-A pada monster yang mana?
+444|Tumbalkan monster lawan yang mana?
+445|Letakkan 1 Penanda-A ({0}/{1}) pada monster yang mana?
+446|Hancurkan Alien kamu yang mana?
+447|Ambil kendali hingga 3 monster dengan Penanda-A
+448|Hancurkan monster dengan Penanda-A yang mana?
+449|Berikan monster kamu yang mana?
+450|Ambil monster dengan Penanda-A yang mana?
+451|Lepas 1 Penanda-A dari monster yang mana?
+452|Mutant Mindmaster: ambil kendali monster yang mana untuk menyerang? (opsional)
+453|{0} menyerang monster yang mana?
+454|Pilih rival. Satu duel atau terbaik dari tiga.
+455|Kartu dan DP sesuai level rival
+456|{0} kerusakan
+457|Ambil kartu
+458|Ambil 2
+459|Batalkan Sihir
+460|+{0} ATK
+461|+{0} DEF
+462|ATK ({0})
+463|DEF ({0})
+464|Tambahkan PAHLAWAN dari Dekmu
+465|Serang lagi setelah menghancurkan
+466|Bawah
+467|Kerusakan sebesar ATK monster yang dihancurkan
+468|Hancurkan 1 Sihir/Jebakan
+469|Hancurkan Sihir/Jebakan terbuka
+470|Hancurkan hingga {0} Sihir/Jebakan
+471|Dapatkan {0} ATK
+472|Monster itu mendapat {0} ATK
+473|Kiri
+474|Kanan
+475|Level {0}
+476|Kirim 2 kartu teratas Deknya ke Kuburan
+477|Pindah ke zona sebelahnya
+478|Tidak ada
+479|Psikis
+480|Kembalikan kartu di kolomnya
+481|Pasang
+482|Berhenti
+483|Atas
+484|Persatuan: lawan tidak bisa memakai Sihir/Jebakan
+485|Persahabatan Yu-Jo: lawan tidak bisa Memanggil atau memakai efek monster
+486|Milikmu
+487|Kesatria Mistis Jakal: kembalikan ke atas Dek lawan?
+488|Target
+489|Tumbalkan Alpha The Magnet Warrior
+490|Tumbalkan Beta The Magnet Warrior
+491|Tumbalkan Gamma The Magnet Warrior
+492|Token Kiamat
+493|Token Penggiling
+494|Token Metabo
+495|Token Fatamorgana
+496|Token Opsi
+497|Token Ular Berbisa
+498|Token Tanaman Keji
+499|Tumbal untuk {0} (kurang {1} Level)
+500|Kirim Monster Normal dari Dek kamu untuk {0} (kurang {1} Level)
+501|Singkirkan monster dengan total Level {0} (kurang {1} Level)
+502|Panggil Khusus 1 Penjaga Makam dengan ATK 1500 atau kurang
+503|Panggil Khusus 1 Batteryman Level 4 atau lebih rendah
+504|Panggil Khusus 1 Token Opsi
+505|Panggil Khusus para Nona Harpie
+506|Panggil Khusus 2 Batteryman yang mana?
+507|Panggil Khusus Binatang, Binatang Bersayap, atau Serangga yang mana?
+508|Panggil Khusus Peri tersingkir yang mana?
+509|Panggil Khusus Batu tersingkir yang mana?
+510|Panggil Khusus monster KEGELAPAN tersingkir yang mana?
+511|Panggil Khusus monster Lightsworn yang mana?
+512|1 monster KEGELAPAN Level 4
+513|1 Prajurit Level 4 atau lebih rendah
+514|1 kartu Alien
+515|monster Serangga
+516|monster Serangga
+517|monster ANGIN
+518|Singkirkan 1 Monster Normal dari tangan kamu
+519|Pilih 1 Sihir Arena dari Dek kamu
+520|{0}: hancurkan Sihir/Jebakan terbuka yang mana?
+521|{0}: hancurkan Sihir/Jebakan tertutup yang mana?
+522|{0}: kocok ke Dek untuk Panggil Khusus 1 Binatang Gladiator?
+523|{0}: kocok ke Dek untuk Panggil Khusus {1} Binatang Gladiator?
+524|Kartu yang mana ditaruh paling atas?
+525|Kartu yang mana berikutnya?
+526|Perlihatkan kartu {0}/{1} untuk atas Dek kamu (pertama = teratas)
+527|Perlihatkan kartu {0}/{1} untuk atas Dek kamu (pertama = teratas): 1 Ambil Tebas
+528|Maharaghi: {0}
+529|Ambil 1
+530|Buang 1 kartu acak
+531|Hancurkan 1 monster milikmu
+532|Kamu
+533|Zona kamu {0}
+534|Bahan Fusi: 1 "{0}"
+535|Bahan Fusi: Monster Gemini
+536|Bahan Fusi: Binatang Gladiator
+537|Bahan: 1 "{0}"
+538|Bahan: {0}
+539|Singkirkan {0}
+540|Tumbalkan {0}
+541|PAHLAWAN Elemen Neos
+542|Pasangkan 1 Monster Union
+543|Lepas 1 Monster Union

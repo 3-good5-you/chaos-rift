@@ -445,6 +445,9 @@ FRAMES = [
     ("ach_comeback", lambda: p_rift(601, seam_c='ff9a50', tilt=np.pi / 4)), ("ach_puzzle_master", p_puzzle),
     ("ach_matches", p_gilded), ("ach_legend", p_crown),
     ("ach_untouched", lambda: p_prism(621)), ("ach_decksmith", p_gems),
+    # 3.0
+    ("ach_streak", lambda: p_rift(641, seam_c='ff5020', metal_name="crimson")), ("ach_experts", lambda: p_crown("violet", 'b070ff')),
+    ("ach_new_horizons", lambda: p_rift(651, seam_c='50d8ff', metal_name="silver", tilt=0.0)), ("ach_drafter", lambda: p_gems(661, "silver")),
     ("classic", classic),
     ("bronze", lambda: tier("bronze", 1)), ("silver", lambda: tier("silver", 2)), ("gold", lambda: tier("gold", 3)),
     ("platinum", lambda: tier("platinum", 4)), ("diamond", lambda: tier("diamond", 5)), ("master", lambda: tier("gold", 6)),

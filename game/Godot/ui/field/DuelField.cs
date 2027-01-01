@@ -12,8 +12,8 @@ public partial class DuelField : MenuBase
 {
     /// Where a card is, as the field draws it. Side 0 = you (near), 1 = rival (far).
     /// Ready (Battle Phase, turn player's monsters): 0 none, 1 can attack, 2 already attacked.
-    /// Ctr: its counters ("spell=3"); Lv / LvWas: current and printed Level (DuelField.Marks.cs).
-    public readonly record struct St(Loc Loc, int Index, int Count, bool Up, bool Def, int Side, int Atk, int Df, int Ready = 0, int Counter = 0, string Ctr = "", int Lv = 0, int LvWas = 0);
+    /// Ctr: its counters ("spell=3"); Lv / LvWas: current and printed Level; Mark: the sign in its top-right corner (DuelField.Marks.cs).
+    public readonly record struct St(Loc Loc, int Index, int Count, bool Up, bool Def, int Side, int Atk, int Df, int Ready = 0, int Counter = 0, string Ctr = "", int Lv = 0, int LvWas = 0, string Mark = "");
 
     sealed class Step
     {
@@ -25,7 +25,9 @@ public partial class DuelField : MenuBase
         public bool HitShown;      // the Damage step of that hit: already shown
         public St[] Cards = null!;
         public int Seq;   // Duel.Seq when taken (Duel.OnTriggered inserts before later steps)
-        public int[] Blocked = new int[2];   // per screen side: Monster Zones that can't be used (bit = zone; Ground Collapse, Dimensionhole)
+        public int[] Blocked = new int[2];   // per screen side: zones that can't be used (bits 0-4 Monster Zones: Ground Collapse, Dimensionhole; 8-12 Spell & Trap Zones: Seismic Shockwave)
+        public readonly Dictionary<St, int> Held = new();   // zones a card keeps its own controller from using (EmptyZone) -> that card's Uid
+        public int[] Clock = new int[2];     // per screen side: turns left of its Final Countdown, this one included (0 = none)
         public Ev? Cause;                // a Triggered step: the event its card answered
         public List<Card>? Group;        // the first of several triggers on one event: all of them, shown as one chain
         public bool InGroup;
@@ -66,6 +68,7 @@ public partial class DuelField : MenuBase
     RivalPanels.Rival Rival = null!;
     Playmat Pm = null!;
     Camera3D cam = null!;
+    bool closeUp;   // dev: --close
     Node3D world = null!;
     Font Impact = null!, Cond = null!, Ui = null!;
     static readonly string[] PhaseNames = { "DRAW", "STANDBY", "MAIN 1", "BATTLE", "MAIN 2", "END" };
@@ -85,6 +88,7 @@ public partial class DuelField : MenuBase
     Phase shownPhase;
     double pace = Settings.Pace;
     Rng bot = null!;
+    PuzzleMind? mind;   // a Challenge's rival: works out the best defence instead (Engine/PuzzleMind.cs)
     Ai cpu = null!;     // the CPU (Engine/Ai.cs) plays the rival; its brain follows the pick's difficulty level
     /// Your engine seat. The field always draws you near (view side 0): engine seats map to view sides by `Side`.
     /// 0 vs the CPU; a LAN guest is seat 1 (`--seat=1` tries it against the CPU).
@@ -96,18 +100,21 @@ public partial class DuelField : MenuBase
     readonly List<MeshInstance3D> crystals = new();
     readonly List<Node3D>[] banishMarks = { new(), new() };
     readonly List<Node3D> zoneMarks = new();   // frames, labels, closed-zone marks on the mat's top: lowered onto a Field Spell world's zone slabs (FieldWorldOn)
-    readonly MeshInstance3D[,] blockMarks = new MeshInstance3D[2, 5];   // a closed Monster Zone (Step.Blocked)
+    readonly MeshInstance3D[,] blockMarks = new MeshInstance3D[2, 10];   // a closed zone (Step.Blocked): 0-4 Monster, 5-9 Spell & Trap
 
     // Master Duel style: a Normal track, Keycard once an ace hits the field, Climax once someone is low on LP.
-    // EXPERT picks play the Ex 02 set. Some duels instead play the rival's own PoC theme, start to end (never mixed).
+    // EXPERT picks play one of the Ex sets. Some duels instead play the rival's own PoC theme, start to end (never mixed).
     const float ClassicChance = 0.25f;
     static bool Expert => (Session.Tour != null || (Session.Selected >= 0 && Session.Selected < Session.Picks.Length)) && Session.Pick.Tier == "EXPERT";
     // One Master Duel set per duel: its normal, keycard and climax tracks belong together.
-    readonly int trackSet = GD.RandRange(1, 13);
-    string DuelTrack(string stage) => Expert ? Md($"duel_ex_02_{stage}") : $"res://assets/audio/md/duel_{stage}_{trackSet:00}.mp3";
+    readonly int trackSet = GD.RandRange(1, 19);   // 17, 18 = Master Duel's DC01, DC02 (Duelist Cup), 19 = RATE01
+    readonly int exSet = new[] { 2, 3, 4, 5, 10, 12 }[GD.RandRange(0, 5)];   // the Ex sets that have all three stages
+    string DuelTrack(string stage) => Md(Expert ? $"duel_ex_{exSet:00}_{stage}" : $"duel_{stage}_{trackSet:00}");
     readonly bool classic = GD.Randf() < ClassicChance;
     int musicStage; // 0 normal, 1 keycard, 2 climax; only ever goes up
-    protected override string? MusicPath => classic
+    // Rock-paper-scissors has a calm track of its own; the duel's starts as the screen opens onto the field (EnterField).
+    protected override string? MusicPath => Session.RpsCall && Watch == null ? Md("solo_13") : DuelMusic;
+    string DuelMusic => classic
         ? $"res://assets/audio/duel_{(Session.Rival.File is var f && f is "yugi" or "kaiba" or "joey" ? f : "joey")}.wav"   // the PoC themes; the others borrow Joey's
         : DuelTrack("normal");
     void Escalate(int stage)
@@ -158,7 +165,7 @@ public partial class DuelField : MenuBase
     };
 
     /// Card backs per owner: your equipped back on your cards, the rival's on theirs (classic for the CPU).
-    readonly Texture2D[] backs = new Texture2D[2];
+    readonly Godot.Collections.Array<Texture2D> backs = new() { null!, null! };   // a Godot array: the engine holds them, so CardArt keeps them for the whole duel
 
     Playmat MatNamed(string name) => name switch
     {
@@ -187,6 +194,7 @@ public partial class DuelField : MenuBase
         if (Session.Picks.Length == 0) Session.RollPicks();
         if (Session.Selected < 0) Session.Selected = 1;
         Rival = Session.Rival;
+        if (Rehearsing) return;   // Rehearse builds what it needs
         // Who goes first is called by rock-paper-scissors before the table is dealt (CallFirst); Build then runs again.
         if (Session.RpsCall && Watch == null) { Session.RpsCall = false; autoplay |= OS.GetCmdlineUserArgs().Contains("--autoplay"); _ = CallFirst(); return; }   // dev: the args are read further down, after the call (it waited for a click)
 
@@ -215,9 +223,11 @@ public partial class DuelField : MenuBase
             else if (a == "--recordworlds") { scenario = "vfxlab"; recordWorlds = true; }   // editor: record each world's warm list
             else if (a.StartsWith("--showworld=")) { scenario = "vfxlab"; showWorld = a[12..]; }   // dev: one world up at once (A/B shots with --fieldshot)
             else if (a == "--r3lab") { scenario = "vfxlab"; fxLab = r3Lab = true; }   // Round 3 Lab (DuelField.FxLab.Round3.cs, game/round3lab.bat)
+            else if (a == "--worldlab") { scenario = "vfxlab"; fxLab = r3Lab = worldLab = true; }   // the Field Spell worlds only (game/fieldlab.bat)
             else if (a == "--cardlab") { scenario = "vfxlab"; fxLab = cardLab = true; }
-            else if (a.StartsWith("--cardlab=")) { scenario = "vfxlab"; fxLab = cardLab = true; labGroup = TestGroups.FromSlug(a[10..]) ?? throw new ArgumentException($"no test group {a[10..]}"); }   // one 3.0 test group (DuelField.GroupLab.cs)
+            else if (a.StartsWith("--cardlab=")) { scenario = "vfxlab"; fxLab = cardLab = true; labGroup = new[] { FieldLab, ComplexLab }.FirstOrDefault(l => a[10..] == TestGroups.Slug(l)) ?? TestGroups.FromSlug(a[10..]) ?? throw new ArgumentException($"no test group {a[10..]}"); }   // one 3.0 test group (DuelField.GroupLab.cs)
             else if (a == "--trycheck") { TryCheck(); return; }
+            else if (a == "--fieldlabcheck") { FieldLabCheck(); return; }
             else if (a == "--lansurrender") lanSurrender = true;
             else if (a == "--steptrace") moveTrace = true;   // dev: each step printed with its time (pace checks)
             else if (a.StartsWith("--poolcheck")) { TryCheck(a.Length > 12 ? a[12..] : ""); return; }
@@ -243,10 +253,7 @@ public partial class DuelField : MenuBase
         // LAN: your seat from the lobby; the opponent's equipped mat half and card back.
         if (Lan.On) { Me = Lan.Seat; mat2 = Lan.Them!.Mat == Shop.DefaultMat ? null : Lan.Them.Mat; back2 = Lan.Them.Back; }
         if (Watch is { } wr) { Me = wr.Seat; (mat, mat2, back, back2) = (wr.Mat, wr.Mat2, wr.Back, wr.Back2); }
-        matKey = uiLab && labMat != null ? labMat : mat;
-        Pm = MatNamed(matKey);
-        if (!Lan.On && Watch == null && mat2 == null) mat2 = uiLab && labRivalMat != null ? labRivalMat : RivalMat(Rival.File);
-        if (mat2 != null && Surrounds.TryGetValue(mat2, out var rw)) Pm = Pm with { TexThem = mat2, Them = rw.Glow.Lightened(0.15f) };   // their zone lines in their world's colour
+        mat2 = DressTable(mat, mat2);
         (dressMat, dressMat2, dressBack, dressBack2) = (matKey, mat2, back, back2);   // a saved replay dresses the table the same
         backs[0] = Cosmetics.Back(back); backs[1] = Cosmetics.Back(back2);   // ponytail: only forged vs forged mixes; default/art mats ignore the rival's
 
@@ -266,10 +273,11 @@ public partial class DuelField : MenuBase
         if (Lan.On) setup = Lan.Setup(Lan.MyDeck!);
         if (Session.Puzzle is { } pz && scenario == null && !Lan.On && Watch == null) setup = Puzzles.Setup(pz);
         if (Watch != null) setup = Watch.Setup;
+        if (Film.On && scenario == null) Film.Hand(setup, Me);
         D = new Duel(setup);
-        if (Session.Puzzle is { } pz2 && scenario == null && !Lan.On && Watch == null) Puzzles.Prepare(D, pz2);
         bot = new Rng(seed * 31 + 7);
         cpu = Ai.ForLevel(1 - Me, seed * 17 + 3, Session.Pick.Level);
+        mind = setup.Board != null ? new PuzzleMind() : null;
         // Diagnostics only (game/PLAN_AI_SEER_PERF.md T0.1): --ai-probe, or a file user://ai_probe_on (phones), writes
         // the CPU's per-decision timings to user://ai_probe.csv. Off in normal play.
         if (OS.GetCmdlineUserArgs().Contains("--ai-probe") || Godot.FileAccess.FileExists("user://ai_probe_on")) { Ai.Probe ??= new(); cpu.ProbeRoot = true; }
@@ -278,12 +286,33 @@ public partial class DuelField : MenuBase
         while (!D.Over && D.Turn < turn) D.Submit(D.Pending!.Player != Me ? cpu.Decide(D) : Bot(D.Pending!));
         D.OnEvent += e => steps.Add(Snap(e));
         D.OnTriggered += Triggered;
-        if (Settings.FieldWorlds) WarmWorlds(D.Cards.Select(c => c.Name));   // both decks' Field Spell worlds compile in the background (MenuBase)
+        WarmWorlds(D.Cards.Select(c => c.Name));   // both decks' Field Spell worlds compile in the background (MenuBase)
 
-        GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
+        SetupView();
+        if (world == null) BuildWorld();
+        world.Visible = true; GetViewport().Disable3D = false;   // Prep hid it behind rock-paper-scissors
+        if (perfLevel > 0) _ = PerfApply();
+        if (matView) { MatView(); return; }
+        if (vsView != null) { VsView(); return; }
+        _ = WarmFx();   // duels without rock-paper-scissors
+        BuildRest(turn);
+    }
+
+    /// The table's look: your mat, the rival's half and world. Returns the rival's mat.
+    string? DressTable(string mat, string? mat2)
+    {
+        matKey = uiLab && labMat != null ? labMat : mat;
+        Pm = MatNamed(matKey);
+        if (!Lan.On && Watch == null && mat2 == null) mat2 = uiLab && labRivalMat != null ? labRivalMat : RivalMat(Rival.File);
+        if (mat2 != null && Surrounds.TryGetValue(mat2, out var rw)) Pm = Pm with { TexThem = mat2, Them = rw.Glow.Lightened(0.15f) };   // their zone lines in their world's colour
+        return mat2;
+    }
+
+    void SetupView()
+    {
         // Smooth over sharp: the table renders at 77% and FSR upscales it, and the duel holds a steady 60 FPS
         // (an even split of 120/144 Hz screens) instead of wandering between 60 and 90, which reads as jitter.
-        GetViewport().Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr;
+        GetViewport().Scaling3DMode = Phone ? Viewport.Scaling3DModeEnum.Bilinear : Viewport.Scaling3DModeEnum.Fsr;   // the phone renderer has no FSR, it only warned
         // Retina / 4K screens render in real pixels (macOS export has high_res on): 77% of 2234 px tall was ~4x the
         // work of a 1080p screen and the duel lagged on Macs. Cap the 3D image near 1100 px tall; FSR fills the rest.
         GetViewport().Scaling3DScale = Scale3D;
@@ -294,13 +323,28 @@ public partial class DuelField : MenuBase
         // garbage paused the whole game: the field froze while the CPU thought (Android test 2026-12-11). Half the cores
         // (at most 3); the time budget is unchanged, so a move takes no longer, it just simulates a few worlds fewer.
         if (Phone) Ai.Threads = Math.Clamp(System.Environment.ProcessorCount / 2 - 1, 1, 3);
-        // phone (D9): the frame rate and a fixed quality rung from Options (AUTO keeps the self step-down)
-        if (Phone) { Godot.Engine.MaxFps = Settings.FrameRate == 0 ? 30 : 60; perfLevel = Settings.Quality switch { 1 => 2, 2 => 1, 3 => 0, _ => perfLevel }; }
-        BuildWorld();
-        if (perfLevel > 0) PerfApply();
-        if (matView) { MatView(); return; }
-        if (vsView != null) { VsView(); return; }
-        BuildHud();
+        // phone (D9): the frame rate and a fixed quality rung from Options (AUTO: the best)
+        if (Phone) Godot.Engine.MaxFps = Settings.FrameRate == 0 ? 30 : 60;
+        AheadFor(TableAA); GetViewport().Msaa3D = TableAA;
+    }
+
+    /// How much of the picture's polish is left out: 0 nothing. Phones, from Options > QUALITY, the same from the loading screen on, or all
+    /// that is prepared there is prepared for the wrong table: 1 (BALANCED) no glow, one shadow distance instead of two; 2 (BATTERY, and
+    /// AUTO on a slow graphics chip) the table behind the cards in a smaller picture too. The cards stay at full size with 4x edges, always
+    /// (user, 2026-12-31). PC: PerfWatch's steps.
+    static int Rung => !TouchInput.Phone ? perfLevel : Settings.Quality switch { 0 => slowChip ? 2 : 0, 1 => 2, 2 => 1, _ => 0 };
+    /// Chips that missed 60 frames a second in the phone tests, and their weaker relatives (S9, S10, A05s, A15, A54). `--slowchip`: dev.
+    static readonly bool slowChip = OS.GetCmdlineUserArgs().Contains("--slowchip") || System.Text.RegularExpressions.Regex.IsMatch(RenderingServer.GetVideoAdapterName(), @"Mali-(T\d+|G(31|51|52|57|68|71|72|76)\b)|Adreno \(TM\) ([345]\d\d|6[123]\d)\b|PowerVR");
+    static Viewport.Msaa TableAA => Rung >= 1 && !TouchInput.Phone ? Viewport.Msaa.Disabled : Viewport.Msaa.Msaa4X;
+
+    /// Godot compiles pipelines ahead for the project's anti-aliasing, not the view's: while the two differed, everything
+    /// prepared hidden was compiled again the moment it was drawn (2026-12-24).
+    static void AheadFor(Viewport.Msaa aa) => ProjectSettings.SetSetting("rendering/anti_aliasing/quality/msaa_3d", (int)aa);
+
+    void BuildRest(int turn)
+    {
+        if (hud == null) foreach (var _ in HudSteps()) { }   // else made during rock-paper-scissors (Prep)
+        hud!.Visible = true;
         if (Phone && (Settings.ShowFps || OS.GetCmdlineUserArgs().Contains("--fps")))   // --fps: the counter for shots
         {
             fpsLabel = Put(hud, "", Ui, 16, new Color(1, 1, 1, 0.75f), new Vector2(170, 26), new Vector2(520, 24), outline: 4);
@@ -310,6 +354,8 @@ public partial class DuelField : MenuBase
         BuildInput();
         BuildMenuButton();
         if (Watch == null) { BuildChainTabs(); BuildEmoteButton(); }
+        // dev: the bare field. The panels only: the world shatter, ripples and Exodia play on this layer later. Not Visible/Modulate: panels set those themselves
+        if (OS.GetCmdlineUserArgs().Contains("--nohud")) foreach (var c in hud.GetChildren().OfType<CanvasItem>()) c.VisibilityLayer = 0;
         if (sandbox) SandboxPanel();
         if (sandbox && backToLab) GroupNextChip();
         if (recordWorlds) RecordWorlds();
@@ -336,12 +382,13 @@ public partial class DuelField : MenuBase
             if (turn == 0 && scenario == null && s.Loc == Loc.Hand) s = new St(Loc.Deck, 0, 40, false, false, s.Side, 0, 0);
             Place(v, s);
         }
+        foreach (var left in spare) while (left.TryPop(out var v)) foreach (var n in new Node3D[] { v.Root, v.Stat, v.Badge, v.Count }) n.QueueFree();   // a rival deck trimmed to the rules
         if (scenario == "vfxlab") { VfxLab(); return; }
         // dev: `--fieldshot=<file.png> [--delay=S]` saves the duel as it stands after S seconds (default 6), then quits (mat previews in action)
         FieldShot(); FrameShots();
         steps.Add(now);
-        Loop();
-        if (preEnter is { } pe) { preEnter = null; _ = EnterField(pe); }   // the rift opens onto the field
+        if (preEnter is { } pe) { preEnter = null; _ = EnterField(pe); }   // the rift opens onto the field, then Loop
+        else Loop();
     }
 
     // Phone camera (dev tune: --pfov= --phoff= --pvoff= --phand=); D1 2026-12-10: centred, the board edge to edge
@@ -352,7 +399,7 @@ public partial class DuelField : MenuBase
     /// picture, not the camera, so the hands are moved back by them (all identity on a PC).
     float HandR => Phone ? Mathf.Tan(Mathf.DegToRad(cam.Fov / 2)) / Mathf.Tan(Mathf.DegToRad(13)) : 1;
     Basis HandScale => Basis.FromScale(Vector3.One * HandR);
-    Vector3 InHandFrame(Vector3 l) => Phone ? new Vector3(l.X * HandR + cam.HOffset, l.Y * HandR + cam.VOffset, l.Z) : l;
+    Vector3 InHandFrame(Vector3 l) => Phone ? new Vector3(l.X * HandR + cam.HOffset, l.Y * HandR + cam.VOffset, l.Z) : closeUp ? l with { Y = l.Y * 1.7f } : l;
     static DuelField()
     {
         static float F(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
@@ -405,24 +452,29 @@ public partial class DuelField : MenuBase
 
     // ---------------------------------------------------------------- 3D world
 
-    void BuildWorld()
+    void BuildWorld() { foreach (var _ in WorldSteps()) { } }
+
+    /// The table, a piece per step, so Prep can spread it over frames.
+    IEnumerable<int> WorldSteps()
     {
         // the table's darkening for big moments (DuelField.FxLab.Batch6 SetDark): the mat, frames and sky multiply by it
         if (!tableDimAdded) { RenderingServer.GlobalShaderParameterAdd("table_dim", RenderingServer.GlobalShaderParameterType.Float, 0f); tableDimAdded = true; }
         RenderingServer.GlobalShaderParameterSet("table_dim", 0f);
         fwUp = null;   // a Field Spell world went with the old table
-        world = new Node3D();
+        world = new Node3D { Visible = !calling };   // Prep shows it once its pipelines are compiled
         AddChild(world);
         (int Kind, Color Deep, Color Glow)? sur = Pm.Tex != null && Surrounds.TryGetValue(Pm.Tex, out var su) ? su : PlainWorld;   // your world, under your half
         var them = Pm.TexThem != null && Surrounds.TryGetValue(Pm.TexThem, out var st2) ? st2 : sur;   // the rival's world, under theirs
         var env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
-            Sky = new Sky { SkyMaterial = sur is { } sk && them is { } tk ? Shade(SkyShader, ("top", tk.Deep.Darkened(0.6f)), ("low", sk.Deep.Lerp(tk.Deep, 0.5f)), ("accent", tk.Glow), ("detail", uiLab && labSky == 0 ? 0f : 1f))
+            // Realtime: its reflections come from the quick filter, once: the sky stands still (the camera never sees it, it only shines on the mat).
+            // With TIME in its shader all six sides were drawn and filtered again every frame, 15% of the table's time (2026-12-24).
+            Sky = new Sky { ProcessMode = Sky.ProcessModeEnum.Realtime, SkyMaterial = sur is { } sk && them is { } tk ? Shade(SkyShader, ("top", tk.Deep.Darkened(0.6f)), ("low", sk.Deep.Lerp(tk.Deep, 0.5f)), ("accent", tk.Glow), ("detail", uiLab && labSky == 0 ? 0f : 1f))
                 : Shade(SkyShader, ("top", Pm.Them.Darkened(0.85f)), ("low", Pm.Stone * 0.6f), ("accent", Pm.Them)) },
             AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Pm.Stone.Lightened(0.35f), AmbientLightEnergy = 0.55f,
             TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapExposure = 1.05f,
-            GlowEnabled = true, GlowIntensity = 0.75f, GlowBloom = 0.08f, GlowHdrThreshold = 0.9f,
+            GlowEnabled = !Phone || Rung == 0, GlowIntensity = 0.75f, GlowBloom = 0.08f, GlowHdrThreshold = 0.9f,
             FogEnabled = true, FogLightColor = Pm.Stone.Lightened(0.15f), FogDensity = 0.02f,
         };
         if (sur is { } sf)
@@ -432,6 +484,7 @@ public partial class DuelField : MenuBase
             env.FogHeight = -1.0f; env.FogHeightDensity = 0.12f;
         }
         world.AddChild(new WorldEnvironment { Environment = env });
+        yield return 0;
 
         // narrower than 16:10 (5:4, 4:3): widen the view so the table keeps the side room it has on 16:10 and stays clear of the HUD
         float fov = W / H < 1.6f ? Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(16.5f)) * 1.6f / (W / H))) : 33;
@@ -440,15 +493,21 @@ public partial class DuelField : MenuBase
         cam = new Camera3D { Fov = fov, Position = new Vector3(0, 11.07f, 6.67f), HOffset = Phone ? PhoneHOff : -0.18f, VOffset = Phone ? PhoneVOff : 0 };
         world.AddChild(cam);
         cam.LookAt(new Vector3(0, 0, 0.95f));
+        // dev: `--close=1.6,-1,0.4`: trailer framing, that many times closer, looking at that point of the table (x, z), hands out of the picture. It stays put.
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--close="))?[8..].Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray() is [var zoom, var cx, var cz])
+        { closeUp = true; cam.HOffset = 0; cam.LookAt(new Vector3(cx, 0, cz)); cam.Fov = Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(cam.Fov) / 2) / zoom)); }
         camHome = cam.Position;
 
-        var sun = new DirectionalLight3D { LightEnergy = 1.1f, ShadowEnabled = true, ShadowBlur = 2.5f, LightColor = new Color(1f, 0.95f, 0.88f), DirectionalShadowMaxDistance = 25 };
+        // Two shadow distances, meeting where the last two of Godot's four did: the first two (0-5 from the camera) held nothing, the hands lie 7 away.
+        var sun = new DirectionalLight3D { Layers = 1 | TableOnly, LightEnergy = 1.1f, ShadowEnabled = true, ShadowBlur = 2.5f, LightColor = new Color(1f, 0.95f, 0.88f), DirectionalShadowMaxDistance = 25,
+            DirectionalShadowMode = Phone && Rung > 0 ? DirectionalLight3D.ShadowMode.Orthogonal : DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowSplit1 = 0.5f };
         world.AddChild(sun);
         sun.RotationDegrees = new Vector3(-62, 28, 0);
         // Side rim lights: each half glows in its owner's colour.
-        world.AddChild(new OmniLight3D { Position = new Vector3(0, 2.2f, -3.6f), LightColor = Pm.Them, LightEnergy = 1.4f, OmniRange = 7 });
-        world.AddChild(new OmniLight3D { Position = new Vector3(0, 2.2f, 3.6f), LightColor = Pm.You, LightEnergy = 0.7f, OmniRange = 6.5f });
+        world.AddChild(new OmniLight3D { LightCullMask = ~NoRims, Layers = 1 | TableOnly, Position = new Vector3(0, 2.2f, -3.6f), LightColor = Pm.Them, LightEnergy = 1.4f, OmniRange = 7 });
+        world.AddChild(new OmniLight3D { LightCullMask = ~NoRims, Layers = 1 | TableOnly, Position = new Vector3(0, 2.2f, 3.6f), LightColor = Pm.You, LightEnergy = 0.7f, OmniRange = 6.5f });
 
+        yield return 0;
         // Floor around the mat (a forged mat brings its own surroundings far below), then the mat.
         if (sur == null)
             world.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(80, 80) }, Position = new Vector3(0, -0.06f, 0), MaterialOverride = Shade(FloorShader, ("tint", Pm.Stone), ("accent", Pm.Them)) });
@@ -465,10 +524,12 @@ public partial class DuelField : MenuBase
         {
             mat.SetShaderParameter("mat_them", tt); mat.SetShaderParameter("has_mat_them", 1f);
         }
-        world.AddChild(new MeshInstance3D { Mesh = Slab(MatW, MatD, 0.08f, MatCorner), Position = new Vector3(0, -0.04f, 0), MaterialOverride = mat });
+        var top = new MeshInstance3D { Mesh = Slab(MatW, MatD, 0.08f, MatCorner), Position = new Vector3(0, -0.04f, 0), MaterialOverride = mat, Layers = phoneGpu ? NoRims : 1u };
+        world.AddChild(top);
 
         foreach (var z in Zones())
         {
+            yield return 0;
             var c = z.Side == 0 ? Pm.You : Pm.Them;
             bool mon = z.Loc == Loc.Monster;
             var size = new Vector2(CW + 0.12f, CH + 0.12f);
@@ -485,7 +546,7 @@ public partial class DuelField : MenuBase
             if (z.Loc != Loc.Banished) zoneMarks.Add(frame);
             zoneLines.Add(((ShaderMaterial)frame.MaterialOverride, mon ? 0.85f : 0.5f));
             if (z.Loc == Loc.Banished) { frame.Visible = false; banishMarks[z.Side].Add(frame); }
-            if (mon)
+            if (z.Loc is Loc.Monster or Loc.Spell)
             {
                 // Cracked ground (UI Lab round 4): the zone darkens, a red crack lies over it, embers glow in the cracks.
                 var bm = new MeshInstance3D { Mesh = new QuadMesh { Size = size }, RotationDegrees = new Vector3(-90, 0, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false,
@@ -498,7 +559,7 @@ public partial class DuelField : MenuBase
                 glow.TweenProperty(cm, "albedo_color:a", 0.45f, 0.9).SetTrans(Tween.TransitionType.Sine);
                 world.AddChild(bm);
                 zoneMarks.Add(bm);
-                blockMarks[z.Side, z.Index] = bm;
+                blockMarks[z.Side, z.Index + (mon ? 0 : 5)] = bm;
             }
             var label = ZoneLabel(z.Loc);
             if (label == "") continue;
@@ -511,14 +572,16 @@ public partial class DuelField : MenuBase
             if (z.Loc == Loc.Banished) { l.Visible = false; banishMarks[z.Side].Add(l); }
         }
 
+        yield return 0;
         if (sur is { } s)
         {
             // A forged mat is the whole table: one slab, same edge as the mat, floating over the mat's own world (see Surrounds).
             var dark = new StandardMaterial3D { AlbedoColor = s.Deep.Lerp(Pm.Stone, 0.4f).Lightened(0.12f), Metallic = 0.8f, Roughness = 0.4f };
-            world.AddChild(new MeshInstance3D { Mesh = Slab(MatW, MatD, 0.3f, MatCorner), Position = new Vector3(0, -0.23f, 0), MaterialOverride = dark });
-            world.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(140, 140) }, Position = new Vector3(0, -4.2f, 0), MaterialOverride = Shade(SurroundShader, ("kind", s.Kind), ("deep", s.Deep), ("glow", s.Glow), ("kind2", them!.Value.Kind), ("deep2", them.Value.Deep), ("glow2", them.Value.Glow), ("split", 1f), ("seam", uiLab && labSeam >= 0 ? labSeam : 2)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            var slab = new MeshInstance3D { Mesh = Slab(MatW, MatD, 0.3f, MatCorner), Position = new Vector3(0, -0.23f, 0), MaterialOverride = dark }; world.AddChild(slab);
+            var depths = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(140, 140) }, Position = new Vector3(0, -4.2f, 0), MaterialOverride = Shade(Depths(s.Kind, them!.Value.Kind, uiLab && labSeam >= 0 ? labSeam : 2), ("deep", s.Deep), ("glow", s.Glow), ("deep2", them.Value.Deep), ("glow2", them.Value.Glow)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; world.AddChild(depths);
             // A drifting haze layer between the table and the depths: parallax when the camera moves.
-            world.AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(140, 140) }, Position = new Vector3(0, -2.0f, 0), MaterialOverride = Shade(HazeShader, ("glow", s.Glow), ("glow2", them!.Value.Glow)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            var haze = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(140, 140) }, Position = new Vector3(0, -2.0f, 0), MaterialOverride = Shade(HazeShader, ("glow", s.Glow), ("glow2", them!.Value.Glow)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; world.AddChild(haze);
+            TableSplit(new[] { top, slab, depths }, haze);   // slow phones: these four in a smaller picture
         }
         else
         {
@@ -572,11 +635,9 @@ public partial class DuelField : MenuBase
     static Texture2D? MatTexture(string key)
     {
         if (matTex.TryGetValue(key, out var t)) return t;
-        if (Cosmetics.ResImage($"res://assets/mats/{key}.jpg") is not { } img) return null;
-        img.GenerateMipmaps();
-        t = ImageTexture.CreateFromImage(img);
-        img.Dispose();   // the pixels are in the texture: the CPU copy goes now
-        return matTex[key] = t;
+        string path = $"res://assets/mats/{key}.jpg";
+        if (!ResourceLoader.Exists(path)) return null;
+        return matTex[key] = Late.Texture(() => { var img = Cosmetics.ResImage(path)!; img.GenerateMipmaps(); return img; });   // Prep: on a worker
     }
 
     void Shards((int Kind, Color Deep, Color Glow) w, int side)
@@ -658,6 +719,7 @@ void fragment() {
             st.AddVertex(a + up); st.AddVertex(b - up); st.AddVertex(b + up);
             st.AddVertex(a + up); st.AddVertex(a - up); st.AddVertex(b - up);
         }
+        st.Index();
         return st.Commit();
     }
 
@@ -680,7 +742,7 @@ void fragment() {
         st.Begin(Mesh.PrimitiveType.Triangles);
         void V(Vector2 p) { st.SetNormal(Vector3.Back); st.SetUV(new Vector2(p.X / w + 0.5f, 0.5f - p.Y / h)); st.AddVertex(new Vector3(p.X, p.Y, 0)); }
         for (int i = 0; i < ring.Count; i++) { V(Vector2.Zero); V(ring[(i + 1) % ring.Count]); V(ring[i]); }
-        st.GenerateTangents();
+        st.GenerateTangents(); st.Index();   // each corner once
         return st.Commit();
     }
 
@@ -690,17 +752,32 @@ void fragment() {
     /// Its `is_plaza` and `ell` (the only two `discard`s) are fixed the same way: a surface that never discards keeps the
     /// GPU's early depth test, so ground hidden under other ground isn't shaded (Adreno turns it off for any shader that
     /// can discard: Umi still 19-22 ms on the S23 with the mode fixed alone).
-    static ShaderMaterial Shade(string code, params (string, Variant)[] u)
+    /// A plain lit material, seen from both sides, as a shader of ours: a StandardMaterial3D's belongs to Godot, so no warm list
+    /// has it: the ring round a world's opening compiled as the world came up (a lit one takes 1.5 s on a PC, 2026-12-25).
+    const string PlainCode = @"shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 col : source_color;
+uniform float metal = 0.0;
+uniform float rough = 1.0;
+uniform vec4 emit : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float power = 0.0;
+void fragment() { ALBEDO = col.rgb; METALLIC = metal; ROUGHNESS = rough; EMISSION = emit.rgb * power; }";
+    static ShaderMaterial Plain(StandardMaterial3D m) => Shade(PlainCode, ("col", m.AlbedoColor), ("metal", m.Metallic), ("rough", m.Roughness), ("emit", m.Emission), ("power", m.EmissionEnabled ? m.EmissionEnergyMultiplier : 0f));
+
+    static ShaderMaterial Shade(string code, params (string, Variant)[] u) => stub is { } b ? (b.Keeps(ShadeCode(code, u)) ? ShadeNow(BakedCode(ShadeCode(code, u).Replace("\r\n", "\n")), u) : stubMat) : ShadeNow(code, u);
+    static ShaderMaterial ShadeNow(string code, (string, Variant)[] u) =>
+        ShadeCode(code, u) is var c && c == code ? MenuBase.Mat(code, u) : MenuBase.Mat(c, u.Where(x => x.Item1 is not ("mode" or "is_plaza" or "ell")).ToArray());
+
+    static string ShadeCode(string code, (string, Variant)[] u)
     {
         const string modeU = "\nuniform int mode = 0;";
-        if (!code.Contains(modeU) || u.FirstOrDefault(x => x.Item1 == "mode") is not { Item1: not null } m) return MenuBase.Mat(code, u);
+        if (!code.Contains(modeU) || u.FirstOrDefault(x => x.Item1 == "mode") is not { Item1: not null } m) return code;
         Variant? Arg(string k) { foreach (var (n, v) in u) if (n == k) return v; return null; }
         string F(float f) => f.ToString("0.0#####", System.Globalization.CultureInfo.InvariantCulture);
         var ell = Arg("ell")?.AsVector2() ?? Vector2.Zero;
-        code = code.Replace(modeU, $"\nconst int mode = {(int)m.Item2};")
+        return code.Replace(modeU, $"\nconst int mode = {(int)m.Item2};")
             .Replace("\nuniform bool is_plaza = false;", $"\nconst bool is_plaza = {(Arg("is_plaza")?.AsBool() == true ? "true" : "false")};")
             .Replace("\nuniform vec2 ell = vec2(0.0);", $"\nconst vec2 ell = vec2({F(ell.X)}, {F(ell.Y)});");
-        return MenuBase.Mat(code, u.Where(x => x.Item1 is not ("mode" or "is_plaza" or "ell")).ToArray());
     }
 
     Vector3 Grid3(St s)
@@ -797,7 +874,7 @@ void fragment() {
             }
             float rs = s.Count <= 1 ? 0 : Math.Min(0.55f, 3.2f / (s.Count - 1));
             // Index stagger: with an even count the two middle cards had the same plane and z-fought (playtest 2026-12-05).
-            var pos = new Vector3((i - mid) * rs, 0.55f + Math.Abs(i - mid) * -0.03f, -2.95f + s.Index * 0.006f);
+            var pos = new Vector3((i - mid) * rs, 0.55f + Math.Abs(i - mid) * -0.03f, (closeUp ? -9 : -2.95f) + s.Index * 0.006f);
             var face = s.Up ? Basis.Identity : new Basis(Vector3.Forward, Mathf.Pi);   // Ceremonial Bell / hotseat: their hand shows its faces
             return new Transform3D(new Basis(Vector3.Right, 1.0f) * new Basis(Vector3.Up, (i - mid) * 0.04f) * face, pos);
         }
@@ -808,25 +885,39 @@ void fragment() {
         if (s.Loc is Loc.Deck or Loc.Grave or Loc.Banished or Loc.Extra)
         {
             int depth = s.Loc is Loc.Deck or Loc.Extra ? s.Count - 1 - s.Index : s.Index;
-            y += Math.Min(depth * 0.0065f, 0.3f);
+            y += depth * Math.Min(0.0065f, 0.3f / Math.Max(s.Count - 1, 1));   // a big pile lies closer: capped, its top cards all lay at one height and any of them could show
         }
         return new Transform3D(new Basis(Vector3.Up, yaw) * faceUp, p + new Vector3(0, y, 0));
     }
 
-    View ViewOf(int uid)
+    View ViewOf(int uid) => views.TryGetValue(uid, out var v) ? v : views[uid] = MakeView(D.CardByUid(uid));
+
+    /// Card views made during rock-paper-scissors (Prep), per screen side: 80 of them in the frame the duel opened froze it.
+    readonly Stack<View>[] spare = { new(), new() };
+
+    View MakeView(Card card)
     {
-        if (views.TryGetValue(uid, out var v)) return v;
-        v = new View { Card = D.CardByUid(uid) };
+        int side = Side(card.Owner);
+        var v = spare[side].TryPop(out var made) ? made : BlankView(side);
+        v.Card = card;
+        v.Face.AlbedoTexture = v.BackMat.AlbedoTexture = backs[side];
+        ((ShaderMaterial)v.Aura.MaterialOverride).SetShaderParameter("col", card.Controller == Me ? Pm.You : Pm.Them);
+        return v;
+    }
+
+    View BlankView(int side)
+    {
+        var v = new View();
         v.Root = new Node3D();
-        // Thin slab for thickness, the face on top and the back underneath.
-        v.Root.AddChild(new MeshInstance3D { Mesh = CardSlab, MaterialOverride = slabMat ??= new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.08f, 0.04f), Roughness = 1f, MetallicSpecular = 0f } });   // matte: the rounded edge's facets glinted
-        v.Face = new StandardMaterial3D { AlbedoTexture = backs[Side(v.Card.Owner)], Roughness = 0.5f, DisableFog = true, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, EmissionEnabled = true, Emission = Colors.Black };
-        v.Root.AddChild(new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = v.Face });
+        // Thin slab for thickness, the face on top and the back underneath. The slab alone casts the shadow (from both sides: it has no bottom), all three have one outline.
+        v.Root.AddChild(new MeshInstance3D { Mesh = CardSlab, CastShadow = GeometryInstance3D.ShadowCastingSetting.DoubleSided, MaterialOverride = slabMat ??= new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.08f, 0.04f), Roughness = 1f, MetallicSpecular = 0f } });   // matte: the rounded edge's facets glinted
+        v.Face = new StandardMaterial3D { AlbedoTexture = backs[side], Roughness = 0.5f, DisableFog = true, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, EmissionEnabled = true, Emission = Colors.Black };
+        v.Root.AddChild(new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0045f, 0), MaterialOverride = v.Face, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         v.Root.AddChild(new MeshInstance3D
         {
             // Yaw 180 so the face-down flip (a roll about Z, see Target) lands the back the same way up as the face.
-            Mesh = CardQuad, RotationDegrees = new Vector3(90, 180, 0), Position = new Vector3(0, -0.0045f, 0),
-            MaterialOverride = v.BackMat = new StandardMaterial3D { AlbedoTexture = backs[Side(v.Card.Owner)], Roughness = 0.5f, DisableFog = true, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic },
+            Mesh = CardQuad, RotationDegrees = new Vector3(90, 180, 0), Position = new Vector3(0, -0.0045f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = v.BackMat = new StandardMaterial3D { AlbedoTexture = backs[side], Roughness = 0.5f, DisableFog = true, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic },
         });
         v.ShineMat = Shade(ShineShader, ("t", -1f));
         v.Root.AddChild(v.ShineQuad = new MeshInstance3D { Mesh = CardQuad, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, 0.0052f, 0), MaterialOverride = v.ShineMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false });
@@ -834,7 +925,7 @@ void fragment() {
         v.Aura = new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = auraSize }, RotationDegrees = new Vector3(-90, 0, 0), Position = new Vector3(0, -0.006f, 0), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride = Shade(AuraShader, ("col", v.Card.Controller == Me ? Pm.You : Pm.Them), ("size", auraSize), ("card", new Vector2(CW, CH))),
+            MaterialOverride = Shade(AuraShader, ("col", side == 0 ? Pm.You : Pm.Them), ("size", auraSize), ("card", new Vector2(CW, CH))),
         };
         v.Root.AddChild(v.Aura);
         world.AddChild(v.Root);
@@ -854,32 +945,40 @@ void fragment() {
         v.Badge.AddChild(new Sprite3D { Texture = VfxTex("badge"), PixelSize = 0.0024f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, RenderPriority = 1 });
         v.Count = new Label3D { Font = Impact, FontSize = 32, PixelSize = 0.004f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, OutlineSize = 8, Modulate = new Color(0.55f, 0.9f, 1f), OutlineModulate = new Color(0, 0.08f, 0.15f, 1), Visible = false, RenderPriority = 2, OutlineRenderPriority = 1 };
         world.AddChild(v.Stat); world.AddChild(v.Badge); world.AddChild(v.Count);
-        return views[uid] = v;
+        return v;
     }
 
     // Never under 50%: a Retina Mac is already at ~49% (the 1100 px cap), and the perf rung's 0.7 on top took it to ~34%,
     // which FSR blew up into a blurry screen (Mac LAN player, 2026-11-28).
     // Phone: no 70% rung. Your hand is 3D cards in front of the camera, so the cut blurred the hand, the field and the
     // piles while the 2D card info stayed sharp (S23 2.6.5 test: hazy after a hot hour, rung 2); the smaller shadow map stays.
-    float Scale3D => Math.Max(0.5f, Math.Min(0.77f, 1100f / Math.Max(1, GetWindow().Size.Y)) * (perfLevel >= 2 && !Phone ? 0.7f : 1f));
+    // Phones with baked worlds (DuelField.Baked.cs): full size all the time, not only while one is up. Changing it makes every
+    // 3D buffer anew: 45-120 ms on a PC as a world came and again as it went (2026-12-25), and on the Galaxy A54 77 % was
+    // no faster (39.9 fps at full size, 32.2 at 77 %).
+    bool FullScale => bakedOn && Phone && fwUp is null or { Baked: true } or { Built: false } && GetViewport().GetVisibleRect().Size.Aspect() is > 1.97f and < 2.41f;
+    float Scale3D => Settings.Filming ? 1 : Math.Max(0.5f, Math.Min(FullScale ? 1f : 0.77f, 1100f / Math.Max(1, GetWindow().Size.Y)) * (perfLevel >= 2 && !Phone ? 0.7f : 1f));
 
     // Old GPUs: when most frames in a 3 s window miss ~48 FPS, drop one rung and keep it for the rest of the session.
     // Every rung keeps every element of the look (shadows, glow, lamps, particles all stay): 1: MSAA 4x -> FXAA,
     // 2: 3D image at 70% (FSR fills the rest) and a 2048 sun shadow map instead of 4096. Hitches (a world build,
     // a screen grab) are a few frames, so they never trip it; real time, so fast-forward (TimeScale) doesn't either.
     // Real duels only: the labs (--fxlab etc.) always show full quality, since that is where the look is judged.
+    // Not on phones (Options > QUALITY is there): neither rung gained a frame on a Galaxy A54 (table 32 ms, then 34), and
+    // everything prepared for the first anti-aliasing was prepared again for the other, with Umi waiting behind it (2026-12-24).
+    const uint NoRims = 1u << 5;   // what the side lights skip on phones: the mat works them out itself (MenuBase.PhoneMat)
     static int perfLevel;
     ulong perfLast, perfWin; int perfFrames, perfSlow;
     void PerfWatch()
     {
         if (fpsLabel != null) FpsShow();
-        if (scenario != null || BisectOn || (Phone && Settings.Quality != 0)) return;   // a quality picked on the phone stays put
+        if (scenario != null || Settings.Filming || BisectOn || Phone) return;
         ulong now = Time.GetTicksMsec();
-        if (perfLast == 0 || !GetWindow().HasFocus()) { perfLast = perfWin = now; perfFrames = perfSlow = 0; return; }
+        // Not while shaders are prepared either: that slows any phone down for a while, and the step stays for the session
+        if (perfLast == 0 || !GetWindow().HasFocus() || warming && !FxHolding || looksBusy || Time.GetTicksMsec() < worldRest) { perfLast = perfWin = now; perfFrames = perfSlow = 0; return; }
         if (now - perfLast > (Godot.Engine.MaxFps == 30 ? 42u : 21u)) perfSlow++;   // a frame later than ~1.25x its slot (30 FPS phones too)
         perfFrames++; perfLast = now;
-        if (now - perfWin < 3000) return;
-        if (perfSlow * 2 > perfFrames && perfLevel < 2) { perfLevel++; PerfApply(); GD.Print($"[perf] slow frames {perfSlow}/{perfFrames}, quality step {perfLevel}"); }
+        if (now - perfWin < 3000 || perfFrames < 30) return;   // 30: one long freeze is not a slow graphics chip
+        if (perfSlow * 2 > perfFrames && perfLevel < 2) { perfLevel++; _ = PerfApply(); GD.Print($"[perf] slow frames {perfSlow}/{perfFrames}, quality step {perfLevel}"); }
         perfWin = now; perfFrames = perfSlow = 0;
     }
     // Phone (D9): the FPS counter (Options > GRAPHICS), for measuring on the device: FPS, the quality rung, memory, and
@@ -892,13 +991,21 @@ void fragment() {
         if (Time.GetTicksMsec() - fpsAt < 500) return;
         fpsAt = Time.GetTicksMsec();
         double mem = OS.GetStaticMemoryUsage() / 1048576.0, vmem = Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576.0;
-        fpsLabel!.Text = $"{Godot.Engine.GetFramesPerSecond():0} FPS  ·  Q{perfLevel}  ·  {mem:0} + {vmem:0} MB" + (loadMs > 0 ? $"  ·  load {loadMs / 1000.0:0.0}s" : "");
+        fpsLabel!.Text = $"{Godot.Engine.GetFramesPerSecond():0} FPS  ·  Q{Rung}  ·  {mem:0} + {vmem:0} MB" + (loadMs > 0 ? $"  ·  load {loadMs / 1000.0:0.0}s" : "");
     }
 
-    void PerfApply()
+    async Task PerfApply()
     {
         var vp = GetViewport();
-        if (perfLevel >= 1) { vp.Msaa3D = Viewport.Msaa.Disabled; vp.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa; }
+        if (vp.Msaa3D != TableAA)   // what is on the table is prepared for it first
+        {
+            AheadFor(TableAA);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            if (!await Compiled()) return;
+            vp.Msaa3D = TableAA;
+            _ = WarmFx();   // and the effects still to come
+        }
+        if (perfLevel >= 1) { vp.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa; }
         if (perfLevel >= 2) RenderingServer.DirectionalShadowAtlasSetSize(2048, true);
         vp.Scaling3DScale = Scale3D;
     }
@@ -907,7 +1014,8 @@ void fragment() {
     {
         base._Process(delta);
         if (thinking) Ai.Probe?.Frame(delta * 1000);
-        if (cam == null || matView) return;
+        TweensAhead();
+        if (cam == null || matView || D == null) return;   // D: not dealt yet, the table is only being prepared (Prep)
         if (vsView != null) { VsAnimate(); return; }
         PerfWatch();
         foreach (var v in views.Values)
@@ -922,6 +1030,7 @@ void fragment() {
         LanWatch();
         EmReceive();
         Hover();
+        PointCursor();
         UpdateActionChip();
         float t = (float)Time.GetTicksMsec() / 1000f;
         for (int i = 0; i < crystals.Count; i++)
@@ -936,9 +1045,9 @@ void fragment() {
 
     double hoverTouch = TouchInput.LastTouch;   // the touch the hover was last picked for (the START DUEL tap doesn't count)
 
-    void Hover()
+    void Hover(Vector2? at = null)
     {
-        var m = GetViewport().GetMousePosition();
+        var m = at ?? GetViewport().GetMousePosition();
         if (dragUid >= 0) { FollowDrag(); return; }   // a hand card is being dragged (DuelField.Drag.cs): it keeps the hover
         // Touch: the pointer stays where the last finger lifted. Picking from it every frame selected whatever card slid under
         // that spot (cards dealt under the START DUEL tap, draws, summons, the hand closing up) and the card info swapped by
@@ -962,6 +1071,7 @@ void fragment() {
                 : 1 + (v.S.Loc is Loc.Deck or Loc.Extra ? v.S.Count - v.S.Index : v.S.Index) / 100f;
             if (z > bestZ) { bestZ = z; best = v.Card.Uid; }
         }
+        if (best >= 0 && views[best].S.Loc == Loc.Deck && PileTop(views[best].S.Side, Loc.Deck) is { } topCard) best = topCard.Card.Uid;   // turned over (Convulsion of Nature): only its top card may be read, not one at the pile's edge
         if (best == hovered) return;
         int old = hovered;
         hovered = best;
@@ -973,7 +1083,7 @@ void fragment() {
         if (best >= 0 && acts.ContainsKey(best)) UiSound("cursor");
         // S.Up (the rules' state), not Front (the animation's): a face-down card whose view was left turned up by a
         // reveal or a cut-short flip showed its text on hover (playtest 2026-11-09).
-        if (best >= 0 && (views[best].S.Up || (views[best].S.Side == 0 && views[best].S.Loc is Loc.Monster or Loc.Spell or Loc.Field))) { Focus(views[best].Card); Drawer(true); }
+        if (best >= 0 && (views[best].S.Up || (views[best].S.Side == 0 && views[best].S.Loc is Loc.Monster or Loc.Spell or Loc.Field))) { Focus(views[best].Card); Drawer(true); infoTouch = TouchInput.Touches; }
     }
 
     // ---------------------------------------------------------------- moving cards
@@ -985,7 +1095,8 @@ void fragment() {
         v.Face.ShadingMode = m; v.BackMat.ShadingMode = m;
         // Hand cards float above the table: their shadows were hard dark rectangles on the floor.
         foreach (var g in v.Root.GetChildren().OfType<GeometryInstance3D>())
-            g.CastShadow = lit && g != v.Aura && g.MaterialOverride != v.ShineMat ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
+            g.CastShadow = !lit || g == v.Aura || g.MaterialOverride == v.ShineMat || g.MaterialOverride == v.Face || g.MaterialOverride == v.BackMat ? GeometryInstance3D.ShadowCastingSetting.Off
+                : g.MaterialOverride == slabMat ? GeometryInstance3D.ShadowCastingSetting.DoubleSided : GeometryInstance3D.ShadowCastingSetting.On;   // see BlankView
     }
 
     void Place(View v, St s)
@@ -1088,7 +1199,7 @@ void fragment() {
             var s = st[uid];
             var v = ViewOf(uid);
             if (v.S == s) continue;
-            if (v.S with { Atk = 0, Df = 0, Ready = 0, Counter = 0 } == s with { Atk = 0, Df = 0, Ready = 0, Counter = 0 }) { var was = v.S; bool pulse = s.Atk != was.Atk || s.Df != was.Df; if (s.Counter > 0 && s.Counter != was.Counter) Sfx("SE_CARD_COUNTER"); v.S = s; UpdateStat(v, pulse); if (pulse && s.Loc == Loc.Monster && s.Up) StatChange(v, was); continue; }
+            if (v.S with { Atk = 0, Df = 0, Ready = 0, Counter = 0, Mark = "" } == s with { Atk = 0, Df = 0, Ready = 0, Counter = 0, Mark = "" }) { var was = v.S; bool pulse = s.Atk != was.Atk || s.Df != was.Df; if (s.Counter > 0 && s.Counter != was.Counter) { if (v.Card.Name == Cannon) CannonCharge(v, s.Counter); else Sfx("SE_CARD_COUNTER"); } v.S = s; UpdateStat(v, pulse); if (pulse && s.Loc == Loc.Monster && s.Up) StatChange(v, was); continue; }
             if (moveTrace) GD.Print($"move: [{ev?.Kind} {ev?.Card?.Name}] {v.Card.Name}#{uid} {v.S.Loc}/side{v.S.Side} -> {s.Loc}/side{s.Side}");
             bool drop = ev?.Card?.Uid == uid && ev.Kind is EvKind.Summoned or EvKind.Set;
             bool draw = v.S.Loc == Loc.Deck && s.Loc == Loc.Hand;
@@ -1099,6 +1210,7 @@ void fragment() {
             bool home = ev?.Card?.Uid == uid && ev.Kind == EvKind.ToHand && v.S.Loc is Loc.Monster or Loc.Spell or Loc.Field;
             bool swap = ev?.Card?.Uid == uid && ev.Kind == EvKind.ControlChanged;
             bool pop = ev?.Card?.Uid == uid && ev.Kind == EvKind.Flipped;
+            if (v.S.Loc == Loc.Deck && s.Loc == Loc.Deck && v.S.Side == s.Side && v.S.Up != s.Up) { TurnInDeck(v, s); deckTurns = true; continue; }
             // Cards shifting within the same hand or pile just slide; real moves are staggered.
             if (v.S.Loc == s.Loc && v.S.Side == s.Side && s.Loc is Loc.Hand or Loc.Deck or Loc.Grave or Loc.Extra or Loc.Banished) { Move(v, s, 0, 0.3f, 0); continue; }
             Move(v, s, k++ * 0.12f, drop ? 0.5f : draw ? 0.55f : mill ? 0.6f : swap ? 0.6f : home || pop ? 0.5f : 0.45f, drop ? 1.1f : swap ? 0.9f : pop ? 0.8f : home ? 0.6f : mill ? 0.9f : draw ? 0.5f : 0.3f);
@@ -1112,6 +1224,7 @@ void fragment() {
     {
         try
         {
+            if (Watch == null && !Lan.On && scenario == null) Session.DuelBegins();
             Sfx("SE_DUEL_START");
             await Wait(0.5);
             while (true)
@@ -1127,7 +1240,7 @@ void fragment() {
                 {
                     // (each batch ends with a plain snapshot taken after the command: look past those)
                     int cut = batch.Count;
-                    while (cut > 0 && (batch[cut - 1].Ev == null || batch[cut - 1].Ev!.Kind is EvKind.LeftField or EvKind.ToGrave)) cut--;
+                    while (cut > 0 && (batch[cut - 1].Ev == null || batch[cut - 1].Ev!.Kind is EvKind.LeftField || batch[cut - 1].Ev is { Kind: EvKind.ToGrave, From: not Loc.Deck })) cut--;   // a card sent from the Deck is no tribute or loss: held back, one Morphing Jar #2 dug up showed and then went nowhere (user 2026-12-31)
                     // ...unless the prompt is that card's own effect (Sangan, Witch of the Black Forest: it dies, then it searches;
                     // held back it glowed on the field, then died and went to the Graveyard after its search: playtest 2026-11-17)
                     bool ownMove = D.Pending?.Source is { } ps && batch.Skip(cut).Any(x => x.Ev?.Card?.Uid == ps.Uid);
@@ -1232,11 +1345,16 @@ void fragment() {
                 // was about to Set lit it up in the hand and showed it in the details).
                 if (p.Source != null && p.Kind is Ask.Pick or Ask.YesNo or Ask.Choose && !(p.Source.Loc == Loc.Hand && !Mine(p.Player) && !handsOpen && !handShown[p.Player]))
                     await EffectFlash(p.Source, Side(p.Player));
+                if (surrendered) throw new OperationCanceledException();   // during the last step or flash: there was no prompt to cancel yet, and the one below would wait for ever
+                // A revealed hand nobody picks from (Hiro's Shadow Scout without a Spell drawn): your own prompt puts it back (Human),
+                // but on the rival's turn or in a replay it stayed over the field until the phase changed (user 2026-12-28).
+                if (handLine != null && p.Kind is Ask.Main or Ask.Battle && (Watch != null || autoplay || !Mine(p.Player))) { await Wait(0.8); ReturnHand(); }
                 Command cmd;
                 // Response windows you aren't asked about pass for you (Settings.Responses: ON asks all, AUTO = Worth, OFF none).
                 if (Watch != null) cmd = await Watched(p);
-                else if (Mine(p.Player) && liveMove != null && p.Options.FindIndex(o => liveMove(o)) is >= 0 and var lm) { cmd = new Command(Me, new[] { lm }); liveMove = liveMove2; liveMove2 = null; }
+                else if (Mine(p.Player) && liveMove != null && p.Options.FindIndex(o => liveMove(o)) is >= 0 and var lm) { cmd = new Command(Me, new[] { lm }); liveMove = liveMove2 ?? (reel.Count > 0 ? reel.Dequeue() : null); liveMove2 = null; ReelCheck(p, cmd); }
                 else if (Mine(p.Player) && liveAuto && D.Turn < 5 && p.Kind is not (Ask.Main or Ask.Battle)) cmd = AutoAnswer(p);   // a scenario's live move (Signature); from your turn 5 you play on yourself
+                else if (ReelChecking && Mine(p.Player) && p.Kind is Ask.Main or Ask.Battle) { ReelCheck(p, null); return; }
                 else if (Mine(p.Player) && !autoplay && p.Kind == Ask.Respond && !AskThis(p))
                     cmd = new Command(p.Player, new[] { p.Options.FindIndex(o => o.Act == Act.Pass) });
                 else if (Mine(p.Player) && !autoplay) cmd = await Human(p);   // the sandbox's ME mode answers for the rival too
@@ -1247,8 +1365,9 @@ void fragment() {
                     if (p.Player != Me && !Lan.On && p.Kind is Ask.Main or Ask.Battle) await Wait(0.8);
                     // Seer can think for a second or so: off the main thread so the field keeps animating (it only reads D).
                     thinking = true;
-                    try { cmd = p.Player != Me ? (Lan.On ? await Remote() : await Task.Run(() => cpu.Decide(D))) : Bot(p); }
+                    try { cmd = p.Player != Me ? (Lan.On ? await Remote() : await Task.Run(() => mind != null ? mind.Defend(D) : cpu.Decide(D))) : mind != null ? await Task.Run(() => Solving(p)) : Bot(p); }
                     finally { thinking = false; }
+                    if (autoplay && mind != null) GD.Print($"challenge T{D.Turn} {(p.Player == Me ? "YOU" : "RIVAL")} {string.Join("+", cmd.Picks.Select(k => k >= 0 && k < p.Options.Count ? p.Options[k].ToString() : k.ToString()))}");
                     if (Ai.Probe != null && cpu.ProbeRoot) Ai.Probe.AppendCsv(ProjectSettings.GlobalizePath("user://ai_probe.csv"));
                     // demo bot (`--autoplay`, recordings): your real window opens, then the bot's answer goes in
                     if (p.Player == Me && p.Kind is Ask.Respond or Ask.YesNo or Ask.Choose or Ask.Pick)
@@ -1273,18 +1392,20 @@ void fragment() {
                 if (Lan.On) SendHash();
                 steps.Add(Snap(null));
             }
+            ReelCheck(null, null);   // dev: the win plays on, then it quits
             int w = Side(D.Winner);
-            if (Watch == null && !Lan.On) Session.GauntletResult(w == 0, D.P(Me).Lp);
+            if (Watch == null && !Lan.On) { Session.GauntletResult(w == 0, D.P(Me).Lp); Session.MatchResult(w); }
             if (selftest) GD.Print($"selftest: duel over, winner {w} ({D.EndReason}), turn {D.Turn}, {D.Log.Count} commands");
             if (Lan.On) lanOver = true;   // a hang-up after the last command no longer matters
             if (chainTabs != null) chainTabs.Visible = false;   // response ON/AUTO/OFF means nothing now (it sat over the finishes)
+            foreach (int uid in cannons.Keys.ToList()) CannonGone(uid);   // it ended before the shot
             // LP down to 0: the loser's field shatters before the banner.
             if (w is 0 or 1 && D.P(D.Winner ^ 1).Lp <= 0) await FieldShatters(1 - w);
             if (D.EndReason == "Exodia") await ExodiaFinish(w);
             else if (IsAltWin(D.EndReason)) await AltWinFinish(w, D.EndReason, D.Winner);   // Destiny Board, Exodius, deck out... (DuelField.AltWin.cs)
             if (w == 0) Cue(D.P(D.Winner ^ 1).Lp <= 0 ? "banner_win" : "banner_special_win"); else Sfx("SE_DUEL_LOSE");   // special: Exodia, deck out...
             // VICTORY slams in / DEFEAT crashes down; the subtitle names a special end (Exodia, deck out...).
-            string them = ThemName.ToUpperInvariant(), why = D.EndReason == "LP reached 0" ? "" : D.EndReason.ToUpperInvariant();
+            string them = ThemName.ToUpperInvariant(), why = D.EndReason == "LP reached 0" ? "" : Lang.Tr(D.EndReason).ToUpperInvariant();
             await EndTitle(w == 0 ? "VICTORY" : w == 1 ? "DEFEAT" : "DRAW", w == 1 ? Bad : RivalPanels.Gold, w != 1,
                 why.Length > 0 ? why : w == 0 ? Lang.F("{0} DEFEATED", them) : w == 1 ? Lang.F("{0} WINS", them) : "", fade: false);
             if (selftest || backToLab) { GetTree().ReloadCurrentScene(); return; }
@@ -1304,8 +1425,9 @@ void fragment() {
             Shop.Observe(Session.Profile, D);   // the rival's revealed cards go on sale
             Session.LastLp = D.P(Me).Lp;
             bool more = Session.FinishDuel(w, D.EndReason);
+            if (autoplay && mind != null) GD.Print($"challenge {Session.Puzzle?.Id} over: {(w == 0 ? "SOLVED" : "LOST")} ({D.EndReason}), solved in the save: {Session.Profile.Solved.Count}");
             if (more) Session.RivalSides(D);
-            Transition.Go(this, more ? "res://ui/SideDeck.tscn" : "res://ui/Results.tscn");   // a rival's deck won: Results shows its reveal after the rewards
+            Transition.Go(this, more ? "res://ui/SideDeck.tscn" : "res://ui/Results.tscn");
         }
         catch (Exception) when (surrendered) { await EndBySurrender(); }
         catch (LanEnded x) { LanOver(x.Message, x.Desync, x.Surrender); }
@@ -1321,7 +1443,14 @@ void fragment() {
     }
 
     // Duel speed scales the whole clock (waits, tweens, timers alike), so faster speeds never overlap animations.
-    public override void _ExitTree() { Godot.Engine.TimeScale = 1; Godot.Engine.MaxFps = 0; base._ExitTree(); }
+    /// Phones: every duel left some 40 MB behind (the table's materials and pictures) until .NET's next full collection, which
+    /// may be long in coming: +950 MB after 25 duels (PC, 2026-12-25). So one soon after; not at once: its last effects' timers still hold it for some seconds (2026-12-27).
+    void CleanUp()
+    {
+        if (phoneGpu) GetTree().CreateTimer(8, true, false, true).Timeout += () => Task.Run(() => { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); });
+    }
+
+    public override void _ExitTree() { BakedGone(); CleanUp(); toonLine = null; worldSoon = null; worldRest = 0; Godot.Engine.TimeScale = 1; Godot.Engine.MaxFps = 0; Callable.From(() => Input.SetDefaultCursorShape(Input.CursorShape.Arrow)).CallDeferred(); base._ExitTree(); }
 
     readonly HashSet<View> groupBadged = new();   // numbered triggers still to apply (Flair, EvKind.Triggered)
     bool handsOpen;   // Ceremonial Bell face-up, Respect Play on the rival's turn, or the sandbox's ME mode: both hands shown
@@ -1336,18 +1465,28 @@ void fragment() {
         chaosLine.Text = Lang.Tr("CHAOS RULE:") + "  " + text.ToUpperInvariant();
     }
 
+    /// `--autoplay` in a Challenge: a move that still wins, or the demo bot's when none does.
+    Command Solving(Prompt p)
+    {
+        mind!.Restart(60);
+        return PuzzleMind.Moves(D, p).FirstOrDefault(m => mind.WinAfter(D, m)) is { } win ? new Command(p.Player, win) : Bot(p);
+    }
+
     Step Snap(Ev? e)
     {
         handsOpen = hotseat || D.CountActive("Ceremonial Bell") > 0 || (D.CountActive("Respect Play") > 0 && D.TurnPlayer != Me);
-        for (int p = 0; p < 2; p++) handShown[p] = HandShown(p);
+        for (int p = 0; p < 2; p++) handShown[p] = D.HandOpen(p);
+        wardAtk = D.CountActive("Pole Position") > 0 && D.FaceUpMonsters.Any() ? D.FaceUpMonsters.Max(m => D.Atk(m)) : int.MinValue;
         var s = new Step { Ev = e, Phase = D.Phase, Tp = Side(D.TurnPlayer), Turn = D.Turn, Chain = D.Chain.Count, Cards = new St[D.Cards.Count], Seq = D.Seq };
-        s.NoDraw = e?.Kind == EvKind.DrawPhase && (D.TurnFlags.Contains($"skipdraw{D.TurnPlayer}") || D.Flags.GetValueOrDefault($"skipdraw{D.TurnPlayer}") > 0);
+        s.NoDraw = e?.Kind == EvKind.DrawPhase && (D.TurnFlags.Contains($"skipdraw{D.TurnPlayer}") || e.Arg == 1);
         s.ToEnd = D.TurnFlags.Contains("toend");
         s.Chaos = D.ChaosRule;
         s.By = D.IsResolving ? D.Resolving?.Card : null;
         s.Lp[0] = D.P(Me).Lp; s.Lp[1] = D.P(1 - Me).Lp;
         for (int p = 0; p < 2; p++) s.Blocked[Side(p)] = D.Flags.GetValueOrDefault($"blocked{p}");
+        for (int p = 0; p < 2; p++) if (D.Flags.TryGetValue($"countdown{p}", out var end)) s.Clock[Side(p)] = Math.Clamp(end - D.Turn + 1, 0, 20);
         foreach (var c in D.Cards) s.Cards[c.Uid] = StateOf(c);
+        HoldZones(s);
         return s;
     }
 
@@ -1372,14 +1511,14 @@ void fragment() {
                 else def = D.CalcDef(c, vs, def);
             }
             return new St(c.Loc, c.Loc == Loc.Field ? 0 : c.Zone, 0, c.FaceUp, c.Defense, Side(c.Controller), atk, def, ready, CounterOf(c),
-                CountersOf(c), mon && c.FaceUp ? D.Level(c) : 0, (c.AsMonster ?? c.Data).Level);
+                CountersOf(c), mon && c.FaceUp ? D.Level(c) : 0, (c.AsMonster ?? c.Data).Level, mon && c.FaceUp ? MarkOf(c) : "");
         }
         foreach (var p in D.Players)
         {
             var l = c.Loc switch { Loc.Hand => p.Hand, Loc.Deck => p.Deck, Loc.Grave => p.Grave, Loc.Banished => p.Banished, Loc.Extra => p.Extra, _ => null };
             if (l == null) break;
             int i = l.IndexOf(c);
-            if (i >= 0) return new St(c.Loc, i, l.Count, c.Loc is Loc.Grave or Loc.Banished || (c.Loc == Loc.Hand && (p.Index == Me || handsOpen || handShown[p.Index])), false, Side(p.Index), 0, 0);
+            if (i >= 0) return new St(c.Loc, i, l.Count, c.Loc is Loc.Grave or Loc.Banished || (c.Loc == Loc.Deck && D.Flags.ContainsKey("decksturned")) || (c.Loc == Loc.Hand && (p.Index == Me || handsOpen || handShown[p.Index])), false, Side(p.Index), 0, 0);
         }
         return new St(Loc.None, 0, 0, false, false, Side(c.Owner), 0, 0);
     }
@@ -1392,7 +1531,7 @@ void fragment() {
         if (!c.FaceUp) return 0;
         if (c.Name == "Future Fusion") return c.Var("futurestart") > 0 ? Math.Max(0, 2 - c.Var("futurestandby")) : 0;   // its Standby Phases to go
         if (Durations.TryGetValue(c.Name, out var n)) return c.Var("stay") == 1 || c.EquippedTo != null ? Math.Max(0, n - c.Var("turns")) : 0;
-        return c.Var("steps") + c.Var("turns");
+        return c.Var("steps") + c.Var("turns") + c.Var("wave");   // wave: Wave-Motion Cannon's Standby Phases
     }
 
     async Task Play(Step s)
@@ -1424,7 +1563,7 @@ void fragment() {
         {
             puzzleShown = true;
             ChaosLine($"{pz.Name}  ·  {pz.Limit}");
-            chaosLine!.Text = Lang.F("CHALLENGE:  {0}  ·  {1}  ·  {2}", pz.Name, pz.Limit, Lang.Duel(pz.Goal).ToUpperInvariant());
+            chaosLine!.Text = Lang.Tr(pz.Name) + "  ·  " + Lang.Tr(pz.Limit);   // no hints, no draws: you find out by playing (user 2026-12-25)
         }
         if (s.Chaos != shownChaos && s.Chaos >= 0)
         {
@@ -1468,6 +1607,7 @@ void fragment() {
                 else EffectBurn(lv);
                 veiled = lv;
             }
+            else if (s.Ev.Kind == EvKind.LeftField && s.Ev.Other == lc && cannons.ContainsKey(lc.Uid)) { cannonsPaid.Add(lc.Uid); Disintegrate(lv, CannonBlue); veiled = lv; }   // sent to fire: its light waits for the shot
             else if (offered.Remove(lc.Uid, out var o))
             {
                 var to = Target(ViewOf(o.Uid), o.At).Origin;
@@ -1501,7 +1641,18 @@ void fragment() {
         if (sigTask != null) { var pre = sigTask; sigTask = null; await pre; }
         var sig = await SigBefore(s);   // a resolving card's own moment, a banished card phasing out (Signature)
         if (!sig.Shown && s.Ev is { Kind: EvKind.ControlChanged, Card: { } cc } && views.TryGetValue(cc.Uid, out var ccv)) { Cue("control_out"); FrameBurst(ccv, FxEmber, 0.95f, 1.2f); }
+        if (s.Ev is { Kind: EvKind.Damage, Other: { } shooter } && cannons.Remove(shooter.Uid, out var light)) { cannonsPaid.Remove(shooter.Uid); await CannonFire(light, Side(s.Ev.Player) ^ 1, s.Ev.Amount / 1000); }
+        // Wandering Mummy: the face-down monsters gather in one pile first, so nobody can follow which goes to which zone
+        if (s.Ev is { Kind: EvKind.Shuffled, Cards: { Count: > 1 } mixed } && mixed.All(c => views.ContainsKey(c.Uid)))
+        {
+            var pile = mixed.Select(c => views[c.Uid]).OrderBy(v => v.S.Index).ToList();
+            int mid = pile[pile.Count / 2].S.Index;
+            foreach (var v in pile) Move(v, v.S with { Index = mid }, 0, 0.35f, 0.2f);
+            Cue("flip_st");
+            await Wait(0.45);
+        }
         int moved = Sync(s.Cards, s.Ev);
+        if (deckTurns) { deckTurns = false; DecksTurnFx(); extra += 1.1; }
         landIn = moved > 0 ? (moved - 1) * 0.12 + 0.6 : 0;   // when the last staggered move lands
         if (detailCard is { Data.IsMonster: true } dc) DetailStats(dc);
         shownCards = s.Cards; shownStep = $"{s.Ev?.Kind} {s.Ev?.Card?.Name}";
@@ -1526,16 +1677,18 @@ void fragment() {
         // Chain links resolving, then the chain closing.
         if (s.Chain < shownChain) for (int i = s.Chain; i < shownChain; i++) ChainResolve();
         shownChain = s.Chain;
-        for (int side = 0; side < 2; side++)
-            for (int z = 0; z < 5; z++)
+        bool marks = s.Ev?.Kind != EvKind.Triggered;   // that step only announces an effect: it carries no zone marks (they opened and closed again at each one)
+        for (int side = 0; marks && side < 2; side++)
+            for (int z = 0; z < 10; z++)
             {
                 var bm = blockMarks[side, z];
-                bool on = (s.Blocked[side] & (1 << z)) != 0;
+                bool on = (s.Blocked[side] & (1 << (z < 5 ? z : z + 3))) != 0;
                 if (on == bm.Visible) continue;
                 bm.Visible = on;
                 if (on) ZoneCollapse(bm);
                 else ZoneLight(bm.GlobalPosition, FxGold);   // it opens again
             }
+        if (marks) { ClockSync(s); SealSync(s); CannonSync(s); }
         for (int side = 0; side < 2; side++)
         {
             bool any = s.Cards.Any(c => c.Loc == Loc.Banished && c.Side == side);
@@ -1570,6 +1723,12 @@ void fragment() {
         View? V(Card? c) => c != null && views.TryGetValue(c.Uid, out var v) ? v : null;
         switch (e.Kind)
         {
+            case EvKind.Summoned when e.Call == 1 && V(e.Card) is { } twin:   // a Gemini monster's second Summon: it was already on the field
+                _ = GeminiAwake(twin, MarksOf(twin).Corner); Focus(e.Card!);
+                return 1.4;
+            case EvKind.Unaffected:
+                if (V(e.Card) is { } calm) UnaffectedFx(calm);
+                return 0.35;   // several at once (a tie) overlap
             case EvKind.Summoned:
                 {
                     var kind = (SummonKind)e.Arg;
@@ -1759,6 +1918,7 @@ void fragment() {
                     string title = (mine ? Lang.Tr("YOUR CARDS  ·  REVEALED") : Lang.F("{0}'S CARDS  ·  REVEALED", ThemName.ToUpperInvariant()));
                     var vs = shown.Select(V).OfType<View>().ToList();
                     if (vs.Count == shown.Count && vs.All(v => v.S.Loc == Loc.Hand && v.S.Side == 1 && v.S.Up) && handShown[1 - Me]) return 0;   // already kept face-up (Mind on Air)
+                    if (vs.Count > 0 && vs.All(v => v.S is { Loc: Loc.Deck, Up: true, Index: 0 })) return 0;   // the turned Deck shows its top card (Convulsion of Nature)
                     // Picked in the FX lab 2026-11-12: a whole hand rises in a line (and stays for a pick from it), cards
                     // on the field turn face-up where they are, anything else (one hand card, a Deck card) pops up big.
                     if (vs.Count == 0) return 0;
@@ -1766,6 +1926,7 @@ void fragment() {
                     if (vs.All(v => v.S.Loc is Loc.Monster or Loc.Spell or Loc.Field)) return RevealFlip(vs);
                     return RevealPop(vs, title, mine ? Pm.You : Pm.Them);
                 }
+            case EvKind.Shuffled when e.Cards != null: return landIn;   // face-down monsters, not the Deck
             case EvKind.Shuffled:
                 {
                     // the riffle (FX lab pick 2026-11-12); two shuffles of one Deck in a row play once
@@ -1776,7 +1937,13 @@ void fragment() {
                     double lag = landIn;
                     shuffling[e.Player] = true;
                     After(lag + 0.9, () => shuffling[e.Player] = false);
-                    if (lag > 0) After(lag, () => _ = ShuffleRiffle(deck)); else _ = ShuffleRiffle(deck);
+                    void Riffle()
+                    {
+                        // a turned Deck (Convulsion of Nature) is shuffled face-down: its cards are not to be seen; Squared turns it back
+                        if (deck[0].S.Up) foreach (var c in deck) { c.Tw?.Kill(); c.Root.Transform = Target(c, c.S with { Up = false }); }
+                        _ = ShuffleRiffle(deck);
+                    }
+                    if (lag > 0) After(lag, Riffle); else Riffle();
                     return lag + 0.9;
                 }
             case EvKind.Equipped:
@@ -1913,13 +2080,13 @@ void sky() {
   c += accent.rgb * 0.12 * exp(-abs(y - 0.05) * 6.0);
   if (detail > 0.5) {
     vec2 uv = vec2(atan(EYEDIR.x, EYEDIR.z) * 2.0, y * 5.0);
-    float w = fbm(uv * vec2(1.0, 2.6) + vec2(TIME * 0.006, 0.0));
+    float w = fbm(uv * vec2(1.0, 2.6));
     float wisps = smoothstep(0.45, 0.8, w) * smoothstep(-0.2, 0.25, y);   // long drifting streaks of cloud
     c = mix(c, accent.rgb * 0.55 + top.rgb, wisps * 0.45);
     c += accent.rgb * pow(max(w - 0.55, 0.0) * 2.5, 2.0) * 0.5;
     vec2 g = uv * 60.0; vec2 id = floor(g); vec2 fp = fract(g) - 0.5;
     float star = step(0.985, h(id)) * (1.0 - smoothstep(0.0, 0.12, length(fp))) * smoothstep(0.0, 0.3, y);
-    c += vec3(star) * (0.6 + 0.4 * sin(TIME * 1.7 + h(id + 3.0) * 40.0));
+    c += vec3(star) * (0.6 + 0.4 * sin(h(id + 3.0) * 40.0));
   }
   COLOR = c * (1.0 - table_dim * 0.8);
 }";
@@ -1938,6 +2105,10 @@ void fragment() {
   ROUGHNESS = 0.3;
   METALLIC = 0.5;
 }";
+
+    /// SurroundShader with this table's two worlds fixed: the graphics chip gets those two, not all eleven (see Shade).
+    static string Depths(int mine, int theirs, int seam) => SurroundShader.Replace("uniform int kind = 0;", $"const int kind = {mine};").Replace("uniform int kind2 = 0;", $"const int kind2 = {theirs};")
+        .Replace("uniform float split = 0.0;", "const float split = 1.0;").Replace("uniform int seam = 2;", $"const int seam = {seam};");
 
     /// The world far below a forged mat's table (see Surrounds for the kinds).
     const string SurroundShader = @"shader_type spatial;
@@ -2031,20 +2202,22 @@ vec3 dye(vec3 c, vec3 gc) { return gc * dot(c, vec3(0.3, 0.59, 0.11)) * 1.6; }
 void fragment() {
   vec2 p = (UV - 0.5) * 140.0;   // p.y > 0: your side
   float t = TIME;
-  vec3 mine = world(kind, p, deep.rgb, glow.rgb, t);
-  if (split < 0.5) { ALBEDO = mine; }
+  if (split < 0.5) { ALBEDO = world(kind, p, deep.rgb, glow.rgb, t); }
   else {
-  vec3 theirs = world(kind2, -p, deep2.rgb, glow2.rgb, t);
   // The clash front: a wavering line under the centre line where the two worlds push into each other.
   // (2.5 units toward the rival: this plane lies far below, so that is what sits under the table's centre line on screen)
   float wave = seam == 0 ? 1.0 : seam == 3 ? 0.0 : 0.25;   // calm seams barely waver: a horizontal split, not a storm
   float d = p.y + 2.5 + ((fbm(vec2(p.x * 0.07, t * 0.06)) - 0.5) * 9.0 + sin(p.x * 0.13 + t * 0.35) * 1.2) * wave;
   if (seam != 0) {
-    vec3 c2 = mix(theirs, mine, smoothstep(-0.6, 0.6, d));
+    float m = smoothstep(-0.6, 0.6, d);   // away from the seam only one of the two worlds is worked out
+    vec3 c2 = vec3(0.0);
+    if (m > 0.0) c2 += world(kind, p, deep.rgb, glow.rgb, t) * m;
+    if (m < 1.0) c2 += world(kind2, -p, deep2.rgb, glow2.rgb, t) * (1.0 - m);
     if (seam == 1) { float l = exp(-abs(d) * 2.2); c2 = c2 * (1.0 - 0.5 * exp(-abs(d) * 0.5)) + mix(glow2.rgb, glow.rgb, 0.5) * l * 0.55; }
     else if (seam == 2) { c2 *= 1.0 - 0.9 * exp(-abs(d) * 0.35); }
     ALBEDO = c2;
   } else {
+  vec3 mine = world(kind, p, deep.rgb, glow.rgb, t), theirs = world(kind2, -p, deep2.rgb, glow2.rgb, t);
   // Near the front each world catches the other's colour, so the styles bleed into each other instead of butting.
   float bleed = (1.0 - smoothstep(0.0, 9.0, abs(d))) * 0.55;
   mine = mix(mine, dye(mine, glow2.rgb), bleed);
@@ -2110,20 +2283,22 @@ void fragment() {
   else {
   bool you = p.y > 0.0;
   vec3 side = you ? col_you.rgb : col_them.rgb;
-  float f = fbm(p * 1.4);
-  float vein = 1.0 - smoothstep(0.0, 0.012, abs(fbm(p * 0.7 + 3.0) - 0.5));
-  vec3 base = stone.rgb * (0.65 + 0.7 * f);
-  // Card art: one image across the mat, or one per half (rival art turned to face them).
+  // A forged mat covers the whole table (the rival's half is the same picture, seen from their side): what it hides isn't worked out.
+  float hm = you ? has_mat : has_mat_them;
   vec2 uv = p / size + 0.5;
+  float has = 1.0, seal = 0.0;
+  vec3 base;
+  float vein = 1.0 - smoothstep(0.0, 0.012, abs(fbm(p * 0.7 + 3.0) - 0.5));
+  if (hm > 0.5) base = (you ? texture(mat_tex, uv).rgb : texture(mat_them, uv).rgb) * 0.85;   // forged mats are already dark under the zones
+  else {
+  float f = fbm(p * 1.4);
+  base = stone.rgb * (0.65 + 0.7 * f);
+  // Card art: one image across the mat, or one per half (rival art turned to face them).
   vec2 auv = full > 0.5 ? vec2(uv.x, 0.12 + uv.y * 0.67) : (you ? vec2(uv.x, 0.18 + (uv.y - 0.5) * 2.0 * 0.48) : vec2(1.0 - uv.x, 0.18 + (0.5 - uv.y) * 2.0 * 0.48));
   vec3 art = you ? texture(art_you, auv).rgb : texture(art_them, auv).rgb;
-  float has = you ? has_you : has_them;
+  has = you ? has_you : has_them;
   art = mix(vec3(dot(art, vec3(0.3, 0.59, 0.11))), art, 0.8);
   base = mix(base, art * (0.3 + 0.18 * f), has);
-  // A forged mat covers the whole table (the rival's half is the same picture, seen from their side).
-  float hm = you ? has_mat : has_mat_them;
-  base = mix(base, (you ? texture(mat_tex, uv).rgb : texture(mat_them, uv).rgb) * 0.85, hm);   // forged mats are already dark under the zones
-  has = max(has, hm);
   // Engraved seal under each half's monster row, turning slowly (art mats skip it).
   vec2 sp = p - vec2(0.0, you ? 1.05 : -1.05);
   float sr = length(sp);
@@ -2131,7 +2306,8 @@ void fragment() {
   float rings = exp(-abs(sr - 1.55) * 60.0) + exp(-abs(sr - 1.42) * 90.0) * 0.6 + exp(-abs(sr - 0.9) * 70.0) * 0.5;
   float ticks = step(0.92, fract(ang * 36.0 / 6.2831853)) * step(1.43, sr) * step(sr, 1.54);
   float star = exp(-abs(sr * cos(mod(ang, 1.0471976) - 0.5235988) - 0.78) * 50.0) * step(sr, 0.9);
-  float seal = (rings + ticks * 0.8 + star * 0.5) * (1.0 - has);
+  seal = (rings + ticks * 0.8 + star * 0.5) * (1.0 - has);
+  }
   base += side * seal * 0.05;
   float e = rbox(p, size * 0.5 - 0.12, 0.35);
   base *= 0.6 + 0.4 * smoothstep(0.1, -1.4, e);

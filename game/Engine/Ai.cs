@@ -85,7 +85,7 @@ public sealed partial class Ai
             // the summon / trap was marked done here, then never made - the CPU sat on its hand facing an empty field).
             var keep = tried.ToList();
             var open = Rule(d, p);
-            if (p.Options[open[0]] is { Act: Act.ToBattle } or { Act: Act.Attack, Target: null }) return new Command(me, open);
+            if (p.Options[open[0]] is { Act: Act.ToBattle } or { Act: Act.Attack, Target: null } || p.Kind == Ask.Battle && p.Options[open[0]].Act == Act.Activate) return new Command(me, open);
             tried.Clear(); tried.UnionWith(keep);
         }
         if (Brain == Brain.Seer && Search(d, p) is int best && !SummonsExodia(p, best) && !ThrowsPieces(d, p, best)) return new Command(me, new[] { SetFlips(p, best) });
@@ -102,8 +102,9 @@ public sealed partial class Ai
             Ask.Battle => Battle(d, p),
             Ask.Respond => Respond(d, p),
             Ask.Position => Position(d, p),
-            Ask.YesNo => IsRaPay(p) && !RaPays(d, Others(d, p.Source!)) || IsSphereSide(p) || !KeepPays(d, p) ? 1 : 0,
+            Ask.YesNo => BadTrade(d, p) || !RetopPays(d, p) || IsRaPay(p) && !RaPays(d, Others(d, p.Source!)) || IsSphereSide(p) || !KeepPays(d, p) || p.Text.StartsWith("Tribute only") || p.Text.StartsWith("Tribute all your monsters") && !VoltanisPays(d) ? 1 : 0,   // Goryu for 1 Tribute is gone in the End Phase: a body for a body, keep the 2900 one
             Ask.Pick => -1,
+            Ask.Choose when p.Source is { } decl && d.S(decl)?.DeclaresTheirs == true => Theirs(d, p),
             _ => 0,
         };
         if (p.Kind == Ask.Pick) return PickCards(d, p);
@@ -122,6 +123,8 @@ public sealed partial class Ai
         // A Spell it could activate right now is not Set to be flipped a moment later (user 2026-11-29): only a Trap or a
         // Quick-Play is worth holding face-down.
         if (o is { Act: Act.SetSpell, Card: { } sp } && sp.Data.IsSpell && !sp.Data.Is("Quick-Play") && p.Options.Any(x => x.Act == Act.Activate && x.Card == sp)) return rule;
+        // A card out of their hand is played before moving on: the look-ahead deals that hand anew, so it sees nothing gone (The Forceful Sentry, 2026-12-31)
+        if (o.Act is Act.EndTurn or Act.ToMain2 or Act.ToBattle && p.Options[rule] is { Act: Act.Activate, Card: { } peek } && TakesFromHand(d, peek)) return rule;
         // No Tribute Summon that spends a monster as good as the one it brings (user 2026-11-29: Dark Magician Tributed
         // for Summoned Skull / Dark Magician Girl / another Dark Magician).
         if (o is { Act: Act.Summon or Act.Set, Card: { } big } && WastefulTribute(d, big)) return rule;
@@ -152,6 +155,7 @@ public sealed partial class Ai
         if (c.Loc != Loc.Hand || IsGod(c)) return false;
         int need = d.TributesFor(c);
         if (need <= 0) return false;
+        if (d.S(c)?.HitsOwnField == true && !Opp(d).FieldCards.Any()) return true;   // Caius / Raiza would only remove our own card, or themselves
         int stat = Math.Max(c.Data.Atk, c.Data.Def);
         string nd = c.Data.Desc.ToLowerInvariant();
         bool usesTribute = nd.Contains("tribute summon") || nd.Contains("tributed for") || nd.Contains("monsters tributed") || nd.Contains("monster tributed");
@@ -164,10 +168,24 @@ public sealed partial class Ai
             string td = t.Data.Desc.ToLowerInvariant();
             if (td.Contains("this card is sent to the graveyard") || td.Contains("this card is sent to the gy") || td.Contains("this card is tributed")
                 || td.Contains("this card is sent from the field to the")) return true;
-            return c.Data.IsEffect && t.Data.IsNormalMonster;
+            return c.Data.IsEffect && t.IsNormal();
         }
-        return d.Tributable(me, c).OrderBy(TributeValue(d)).Take(need)
+        return (Heavy(d, c) ?? d.SummonTributes(me, c).OrderBy(TributeValue(d)).Take(need))
             .Any(t => !t.IsToken && t.Controller == me && t.Owner == me && (d.Level(t) >= c.Data.Level || Stat(t) >= stat) && !Reason(t));
+    }
+
+    /// The Tributes to use for `c` when one of ours counts as 2 for it (a Dinosaur for Super-Ancient Dinobeast, Double
+    /// Coston...): that one alone when it is enough. Null: every Tribute counts once, or they don't suffice.
+    List<Card>? Heavy(Duel d, Card c)
+    {
+        int need = d.TributesFor(c);
+        if (need < 2) return null;
+        var pool = d.SummonTributes(me, c).Where(m => !IsGod(m)).OrderBy(TributeValue(d)).ToList();
+        if (pool.All(m => d.TributeWeight(m, c) < 2)) return null;
+        if (pool.FirstOrDefault(m => d.TributeWeight(m, c) >= need) is { } one) return new() { one };
+        var l = new List<Card>();
+        foreach (var m in pool.OrderByDescending(m => d.TributeWeight(m, c))) if (l.Sum(t => d.TributeWeight(t, c)) < need) l.Add(m);
+        return l.Sum(t => d.TributeWeight(t, c)) >= need ? l : null;
     }
 
     static bool IsFlip(Card c) => c.Data.Desc.StartsWith("FLIP");
@@ -271,13 +289,79 @@ public sealed partial class Ai
         if (!t.FaceUp) return StakesDuel(d, a, t);
         if (RemovesFirst(d, a, t)) return false;
         var (atk, guard) = d.BattleNumbers(a, t);
-        return atk <= guard && !Removes(d, a, t) || d.BattleLoss(a, t) >= Me(d).Lp;
+        return atk <= guard && !Removes(d, a, t) || d.BattleLoss(a, t) >= Me(d).Lp - d.AttackPrice(a);
+    }
+
+    /// The LP an attack costs (Dark Elf 1000, a Toon 500, Toll 500 for anyone) are worth paying (user 2026-12-28: the CPU attacked
+    /// with Dark Elf at any price, down to its last 1000 LP). Always when the attack wins the duel; never with the LP it needs to
+    /// live, nor for less than it takes off them. `t` null = a direct attack.
+    bool WorthPrice(Duel d, Card a, Card? t)
+    {
+        if (OldBattle || d.AttackPrice(a) is not (> 0 and var price)) return true;
+        int left = Me(d).Lp - price, atk = d.Atk(a);
+        if (left <= 0) return false;   // paid first: the duel is lost before the damage
+        int guard = t == null ? 0 : Guard(d, t);
+        if (t is { FaceUp: true }) (atk, guard) = d.BattleNumbers(a, t);
+        int dmg = t == null || t is { FaceUp: true, Defense: false } || t.FaceUp && d.Pierces(a) ? Math.Max(0, atk - guard) : 0;
+        if (dmg >= Opp(d).Lp) return true;
+        if (left < 2 * price) return false;
+        // what can hit back, once one of theirs gets over our weakest monster
+        bool falls = t != null && !(t.FaceUp && d.BattleProof(a, t));
+        var foes = Opp(d).MonstersOnField.Where(m => m.FaceUp && !(falls && m == t)).Select(d.Atk).ToList();
+        if (foes.Any(f => f > Me(d).MonstersOnField.Min(m => Guard(d, m))) && foes.Sum() >= left) return false;
+        // a monster gone is worth what the board score gives it (Eval)
+        int body = falls ? 500 + (t!.FaceUp ? Math.Max(d.Atk(t), d.Def(t)) : SetGuess) / 2 : 0;
+        return dmg + body > price;
+    }
+
+    /// The Type / Attribute most of the opponent's face-up monsters have (else those in their GY), of the ones offered.
+    int Theirs(Duel d, Prompt p)
+    {
+        var l = Opp(d).MonstersOnField.Where(m => m.FaceUp).ToList();
+        if (l.Count == 0) l = Opp(d).Grave.Where(c => c.Data.IsMonster).ToList();
+        var mine = p.Source!.Data.Desc.Contains("destroy all", StringComparison.OrdinalIgnoreCase) ? Me(d).MonstersOnField.Where(m => m.FaceUp).ToList() : new();   // Tribe-Infecting Virus hits them too
+        int Count(List<Card> of, string t) => of.Count(m => d.Race(m) == t || d.IsAttr(m, t));
+        return Enumerable.Range(0, p.Options.Count).MaxBy(i => 10 * Count(l, p.Options[i].Text ?? "") - 9 * Count(mine, p.Options[i].Text ?? ""));
+    }
+
+    /// Voltanis for all our monsters: he and what he destroys are worth as many cards, or he is stronger than what was there.
+    bool VoltanisPays(Duel d)
+    {
+        var mine = Me(d).MonstersOnField.ToList();
+        int hit = Math.Min(mine.Count(m => m.FaceUp ? d.Race(m) == "Fairy" : m.Data.Race == "Fairy"), Opp(d).FieldCards.Count());
+        return hit > 0 ? hit + 1 >= mine.Count : mine.Sum(m => m.FaceUp ? d.Atk(m) : m.Data.Atk) < 2800;
     }
 
     /// "Pay 700 LP to keep Imperial Order?", the rules' answer (user 2026-12-19: the CPU kept paying for cards that did
     /// nothing for it). An attack lock is kept while it holds back more of their ATK than of ours, or the attack that
     /// would end the duel. Anything else only while the LP are there: a quarter of them at most, and never down to
     /// where their best monster finishes it. The Judge plays both answers out and may still say otherwise.
+    /// A Yes that only hurts us: a mill that leaves (almost) no Deck (Celestia), a Gladiator Beast swapped for one whose
+    /// effect finds only our own cards (Murmillo, Bestiari).
+    bool BadTrade(Duel d, Prompt p)
+    {
+        if (System.Text.RegularExpressions.Regex.Match(p.Text, @"send the top (\d+) cards of your Deck to the GY") is { Success: true } m) return Me(d).Deck.Count - int.Parse(m.Groups[1].Value) < 5;
+        if (!p.Text.Contains("shuffle it into the Deck to Special Summon")) return false;
+        bool Hurts(Card c) => c.Data.Desc.Contains("destroy that target") && (c.Data.Desc.Contains("Target 1 face-up monster") && !Opp(d).MonstersOnField.Any(o => o.FaceUp)
+            || c.Data.Desc.Contains("Target 1 Spell/Trap") && !Opp(d).SpellsOnField.Any() && Me(d).SpellsOnField.Any());
+        return Me(d).Deck.Where(c => c.In("Gladiator Beast") && c.Data.IsMonster && c.Name != p.Source?.Name).All(Hurts);
+    }
+
+    /// "Pay 500 LP / Tribute 1 monster to place it on top of your Deck?" (Malevolent Nuzzler, Horn of Light, Axe of Despair):
+    /// it only swaps the next draw for this card. Worth LP we can spare for an ATK boost, or a body that is worth nothing
+    /// (a Token, Sangan, a monster that goes back this turn), never a real monster. With no Deck left it is the draw that saves the duel.
+    static bool IsRetop(Prompt p) => p.Kind == Ask.YesNo && p.Text.Contains(" to place ") && p.Text.EndsWith(" on top of your Deck?") && (p.Text.StartsWith("Pay ") || p.Text.StartsWith("Tribute 1 monster"));
+    /// ...not Relinquished for its printed 0 ATK, nor a monster Snatch Steal holds for good (review 2026-12-27): what took a
+    /// monster until the End Phase (Change of Heart) has left the field, what keeps it is still there.
+    bool Spare(Duel d, Card c) => c.IsToken ? d.Atk(c) == 0 : c.Owner == me && c.Name is "Sangan" or "Witch of the Black Forest"
+        || c.Owner != me && c.Vars.Keys.Where(k => k.StartsWith("ctl:")).ToList() is { Count: > 0 } held && held.All(k => d.CardByUid(int.Parse(k[4..])) is not { OnField: true });
+    bool RetopPays(Duel d, Prompt p)
+    {
+        if (!IsRetop(p) || Me(d).Deck.Count == 0) return true;
+        if (p.Text.StartsWith("Tribute")) return d.Tributable(me).MinBy(TributeValue(d)) is { } give && Spare(d, give);
+        return Me(d).Lp >= 2000 && Me(d).Lp - 500 > OppBestAtk(d) && p.Source!.Data.Desc.Contains("increases its ATK") && Me(d).MonstersOnField.Concat(Me(d).Hand).Any(c => c.Data.IsMonster);
+    }
+
     bool KeepPays(Duel d, Prompt p)
     {
         if (OldBattle || Legacy || !p.Text.Contains(" to keep ") || System.Text.RegularExpressions.Regex.Match(p.Text, @"^Pay (\d+) LP") is not { Success: true } m) return true;
@@ -353,6 +437,14 @@ public sealed partial class Ai
 
     // ---------------------------------------------------------------- Main Phase
 
+    /// The ATK a monster would have that counts what its own Summon banishes (Evil Dragon Ananta: 600 for each Reptile on our field and in our GY); 0 = not one of those.
+    int BanishedBody(Duel d, Card c)
+    {
+        var t = c.Data.Desc;
+        if (System.Text.RegularExpressions.Regex.Match(t, @"removing from play all (\w+)-Type monsters") is not { Success: true } type || System.Text.RegularExpressions.Regex.Match(t, @"number of monsters you removed x (\d+)") is not { Success: true } each) return 0;
+        return int.Parse(each.Groups[1].Value) * Me(d).MonstersOnField.Where(m => m.FaceUp).Concat(Me(d).Grave).Count(m => m.Data.IsMonster && m.Data.Race == type.Groups[1].Value);
+    }
+
     int Main(Duel d, Prompt p)
     {
         bool main1 = d.Phase == Phase.Main1;
@@ -386,6 +478,14 @@ public sealed partial class Ai
         i = Find(p, o => o.Act == Act.Activate && o.Card is { Loc: Loc.Hand } c && !c.Data.IsMonster && !c.Data.IsTrap && !Done("a" + c.Uid)
             && OpensAttack(d, c) && !OffSide(d, c));
         if (i >= 0) return Take(p, i, "a" + p.Options[i].Card!.Uid);
+        // What a plan of its own speaks for (PlanOk) goes before the summon: a small Pyro is the Blaze Accelerator's shot, not a body;
+        // the weapon has to be there before its Guardian; their hand is seen before we commit (2026-12-31).
+        if (Brain != Brain.Classic && !Legacy)
+        {
+            i = Find(p, o => o.Act == Act.Activate && o.Card is { Loc: Loc.Hand or Loc.Spell } c && c.Data.IsSpell && !Done((c.Loc == Loc.Hand ? "a" : "f") + c.Uid) && !OffSide(d, c) && !SinksOurs(d, c)
+                && !WipesPieces(d, c) && !MillsPieces(d, c) && PlanOk(d, c, c.Data.Desc.ToLowerInvariant()) == true);
+            if (i >= 0) return Take(p, i, (p.Options[i].Card!.OnField ? "f" : "a") + p.Options[i].Card!.Uid);
+        }
         // Stage 2: summon, monster effects, spells, then normal summon / set.
         i = SummonChoice(d, p);
         if (i >= 0) return Take(p, i, "s");
@@ -393,7 +493,7 @@ public sealed partial class Ai
         if (i >= 0) return i;
         // Special Summon procedures (Spirit of Flames, Dark Necrofear, Gate Guardian...): the original held these in
         // hand forever (every brain).
-        i = Find(p, o => o.Act == Act.Special && !Done("x" + o.Card!.Uid) && o.Card.Data.Atk >= 1200 && (Legacy || !Spoils(d, o.Card)));
+        i = Find(p, o => o.Act == Act.Special && !Done("x" + o.Card!.Uid) && (o.Card.Data.Atk >= 1200 || BanishedBody(d, o.Card) >= 1800) && (Legacy || !Spoils(d, o.Card)));
         if (i >= 0) return Take(p, i, "x" + p.Options[i].Card!.Uid);
         foreach (var name in lists.MonsterEffects)
         {
@@ -428,6 +528,7 @@ public sealed partial class Ai
 
     bool FirstUseOk(Duel d, Card c)
     {
+        if (SinksOurs(d, c)) return false;
         var does = Does(d, c) ?? "";
         int mine = Me(d).Lp, theirs = Opp(d).Lp;
         if (does.Contains("gain") || does.Contains("recover")) return mine < 8000 && mine <= theirs + 1000;
@@ -452,10 +553,11 @@ public sealed partial class Ai
         {
             var o = p.Options[k];
             if (o.Act != Act.Summon || o.Card!.Data.Level < 5 || V(k) || WastefulTribute(d, o.Card)) continue;
-            int need = d.TributesFor(o.Card);   // the Gods take 3
+            var heavy = Heavy(d, o.Card);
+            int need = heavy?.Count ?? d.TributesFor(o.Card);   // the Gods take 3
             // a God on the field is never one of the Tributes (playtest 2026-11-12: Ra went to the GY for Sphere Mode / Summoned Skull)
             if (need > Me(d).MonstersOnField.Count(m => !IsGod(m)) + (d.TurnFlags.Contains($"soulexchange{me}") ? 1 : 0)) continue;
-            var rest = Me(d).MonstersOnField.OrderByDescending(TributeValue(d)).Take(Math.Max(0, Me(d).MonstersOnField.Count() - need))
+            var rest = (heavy != null ? Me(d).MonstersOnField.Except(heavy) : Me(d).MonstersOnField.OrderByDescending(TributeValue(d)).Take(Math.Max(0, Me(d).MonstersOnField.Count() - need)))
                 .Where(c => c.FaceUp && !c.Defense).Select(d.Atk).ToList();
             int atk = SummonAtk(d, o.Card, rest);
             if (IsGod(o.Card) && GodWorth(d, o.Card, atk)) return k;
@@ -489,6 +591,9 @@ public sealed partial class Ai
             if (stat < oppBest || P(k, WantsDefense(d, c.Data.Atk, c.Data.Def)) is not (>= 0 and var pk)) continue;
             return pk;
         }
+        // Nothing matches their best: whatever we put down is attacked. One that lives through it or leaves something behind
+        // is worth more than the biggest body that just dies (2026-12-23: Spirit Reaper, Howling Insect sat in hand).
+        if (Brain != Brain.Classic && !Legacy && opp.Count > 0) cands = cands.OrderBy(k => Outlives(p.Options[k].Card!) ? 0 : 1).ToList();
         foreach (var k in cands)
         {
             var c = p.Options[k].Card!;
@@ -496,6 +601,10 @@ public sealed partial class Ai
         }
         return -1;
     }
+
+    /// Stays through a battle, or brings something when it is destroyed by one / goes to the GY.
+    static bool Outlives(Card c) => c.IsEffectMonster() && !Has(c.Data.Desc.ToLowerInvariant(), "face-up defense position, destroy", "while this card is in face-up attack position") && System.Text.RegularExpressions.Regex.IsMatch(c.Data.Desc.ToLowerInvariant(),
+        @"(^|\. |this card )(cannot be|is not) destroyed (by|as a result of) battle(\.| \()|this card( on the field)? is (destroyed|sent)(?![^.:]* by (a|an opponent's) card effect)[^.]*(to (the|your) (gy|graveyard)|by battle)[^.]*(special summon|draw \d|add \d|destroy (the|that|1)|banish that)");
 
     // ---------------------------------------------------------------- Egyptian Gods (every brain)
 
@@ -589,7 +698,7 @@ public sealed partial class Ai
             }
         foreach (var name in lists!.Spells)
         {
-            int i = Find(p, o => o.Act == Act.Activate && o.Card!.Name == name && !o.Card.Data.IsMonster && !Done("a" + o.Card.Uid) && !OffSide(d, o.Card)
+            int i = Find(p, o => o.Act == Act.Activate && o.Card!.Name == name && !o.Card.Data.IsMonster && !Done("a" + o.Card.Uid) && !OffSide(d, o.Card) && !SinksOurs(d, o.Card)
                 && (Brain == Brain.Classic || Legacy || !PlusHolds(d, o.Card)));
             if (i >= 0 && !SkipRoll(d)) return Take(p, i, "a" + p.Options[i].Card!.Uid);
         }
@@ -597,7 +706,7 @@ public sealed partial class Ai
         for (int i = 0; i < p.Options.Count; i++)
         {
             var o = p.Options[i];
-            if (o.Act != Act.Activate || o.Card!.Data.IsMonster || o.Card.Data.IsTrap || Done("a" + o.Card.Uid) || OffSide(d, o.Card)) continue;
+            if (o.Act != Act.Activate || o.Card!.Data.IsMonster || o.Card.Data.IsTrap || Done("a" + o.Card.Uid) || OffSide(d, o.Card) || SinksOurs(d, o.Card)) continue;
             if (Brain == Brain.Classic || Legacy ? GenericSpellOk(d, o.Card) : PlusSpellOk(d, o.Card))
             {
                 Take(p, i, "a" + o.Card.Uid);
@@ -619,9 +728,17 @@ public sealed partial class Ai
         bool exodia = !Legacy && ExodiaLive(mine);
         if (WipesPieces(d, c) || MillsPieces(d, c)) return false;
         if (PlusHolds(d, c)) return false;
+        if (!Legacy && PlanOk(d, c, txt) is { } plan) return plan;
         if (GenericSpellOk(d, c)) return true;
         if (c.Name == "Double Summon") return Done("s") && mine.Hand.Any(h => h != c && h.Data.IsMonster && h.Data.Level <= 4 && !IsExodia(h)) && mine.FreeMonsterZones > 0;
         if (txt.Contains("pay ") && mine.Lp <= 2000) return false;
+        if (BurnsBody(txt)) return Burn(d, txt, c) >= opp.Lp;   // Linear Accelerator Cannon: a monster for burn only to win
+        // Battle damage this turn makes them discard (The Secret of the Bandit): with the field open
+        if (txt.Contains("battle damage to your opponent") && txt.Contains("this turn, your opponent discards"))
+            return d.Phase == Phase.Main1 && d.Turn > 1 && opp.Hand.Any() && !opp.MonstersOnField.Any() && mine.MonstersOnField.Any(m => m.FaceUp && !m.Defense && d.Atk(m) > 0 && d.CanAttack(m));
+        // An Equip for their monster that burns them when it dies (Nitro Unit): when it is their only monster and we can beat it
+        if (c.Data.Is("Equip") && txt.Contains("on your opponent's side of the field") && txt.Contains("inflict damage to your opponent"))
+            return d.Phase == Phase.Main1 && d.Turn > 1 && opp.MonstersOnField.Count() == 1 && opp.MonstersOnField.First() is { FaceUp: true } bomb && mine.MonstersOnField.Any(m => m.FaceUp && !m.Defense && d.CanAttack(m) && Beats(d, d.Atk(m), bomb) && !d.BattleProof(m, bomb));
         if (c.Name == "Megamorph") return mine.Lp > opp.Lp && opp.MonstersOnField.Any(m => m.FaceUp);   // the target picker aims it at their best: halved
         if (txt.Contains("take control")) return opp.MonstersOnField.Any(m => m.FaceUp) && mine.FreeMonsterZones > 0;
         if (c.Data.Is("Field")) return mine.FieldZone is not { FaceUp: true };
@@ -663,7 +780,7 @@ public sealed partial class Ai
         // Soul Exchange + Thunder Dragon with no monsters, turn after turn)
         // (a Ritual / Fusion or a "cannot be Normal Summoned" monster is no use for it: 2026-12-05 review, Hungry Burger)
         return Me(d).Hand.Any(h => h.Data.IsMonster && !h.Data.IsRitual && !h.Data.IsFusion && d.S(h) is not { NoNormalSummon: true }
-            && d.TributesFor(h) is var need && need >= 1 && have < need && have + 1 >= need);
+            && d.TributesFor(h) is var need && need >= 1 && Math.Max(have, Heavy(d, h) is null ? 0 : need) < need && have + 1 >= need);
     }
 
     /// A monster's own effect (Main Phase, on the field, in hand or in the GY), judged from its text: the costs it asks
@@ -685,13 +802,13 @@ public sealed partial class Ai
         var t = c.Data.Desc.ToLowerInvariant();
         Player mine = Me(d), opp = Opp(d);
         int spare = mine.Hand.Count(h => h != c && !IsExodia(h));
-        bool lethal = Has(t, "inflict 1000", "inflict 1,000") ? opp.Lp <= 1000 : Has(t, "inflict 500") && opp.Lp <= 500;
+        bool lethal = Has(t, "inflict 1000", "inflict 1,000") ? opp.Lp <= 1000 : Has(t, "inflict 500") && opp.Lp <= 500 || Burn(d, t, c) >= opp.Lp;
         if (WipesPieces(d, c) || MillsPieces(d, c)) return false;   // an Exodia plan's pieces
         // Costs first.
         if (Has(t, "discard 1 card", "discard 1 other card", "send 1 card from your hand") && spare == 0) return false;
         if (t.Contains("pay ") && mine.Lp <= 2000) return false;
         if (t.Contains("tribute this card") && !lethal) return false;   // Ancient Gear Cannon, Cyber Kirin: not as a Main Phase play
-        if (Has(t, "tribute 1 monster", "tribute 1 other monster"))
+        if (Has(t, "tribute 1 monster", "tribute 1 other monster") || BurnsBody(t))
         {
             int fodder = mine.MonstersOnField.Where(m => m != c && !IsGod(m)).Select(m => Math.Max(d.Atk(m), d.Def(m))).DefaultIfEmpty(int.MaxValue).Min();
             if (fodder > 1000 && !lethal) return false;   // Super Conductor Tyranno: tokens and small monsters only
@@ -709,14 +826,34 @@ public sealed partial class Ai
         if (t.Contains("to your hand") && !t.Contains("return all")) return true;                     // searches (Destroyersaurus)
         if (t.Contains("damage to your opponent")) return true;                                       // burn (Dunker, Tyranno)
         if (t.Contains("destroy that target"))
-            return Has(t, "spell/trap", "spell or trap") ? opp.SpellsOnField.Any()
+            return Has(t, "spell/trap", "spell or trap") ? opp.SpellsOnField.Any() && !SinksOurs(d, c)
                 : t.Contains("defense position monster") ? opp.MonstersOnField.Any(m => m.Defense) : opp.MonstersOnField.Any(m => m.FaceUp && !m.Defense);
+        // Free every turn: hold one of theirs (Blizzard Dragon), bounce the card facing it (Storm Shooter)
+        if (t.Contains("monster your opponent controls; it cannot") && t.Contains("declare an attack")) return opp.MonstersOnField.Where(m => m.FaceUp).MaxBy(d.Atk) is { } top && !d.Forbidden(Q.Attack, top);   // held already: a second one adds nothing
+        if (t.Contains("same column as this card to its owner's hand")) return c.OnField && (opp.Monsters[4 - c.Zone] ?? opp.Spells[4 - c.Zone]) != null;
         if (Has(t, "equip that target to this card", "take control")) return opp.MonstersOnField.Any();
         if (t.Contains("take on the atk and def")) return opp.MonstersOnField.Any(m => m.FaceUp && d.Atk(m) > d.Atk(c));   // Relinquished: their best, face-up
         if (t.Contains("equip this card to that target")) return c.OnField && !KeepForContact(d, c);  // Union monsters (Y-Dragon Head), not while a contact fusion needs them
         if (t.Contains("change this card to face-down")) return d.Phase == Phase.Main2 && opp.MonstersOnField.Count() >= 2;   // Guardian Sphinx: flips next turn
+        if (t.Contains("destroy all other cards on the field")) return opp.FieldCards.Count() > mine.FieldCards.Count(f => f != c);   // Judgment Dragon
         if (t.Contains("special summon")) return mine.FreeMonsterZones > 0;
         return false;
+    }
+
+    /// "Tribute 1 monster ... inflict damage" (Man-Thro' Tro', Shadowpriestess of Ohm, Linear Accelerator Cannon): a monster paid for burn.
+    static bool BurnsBody(string t) => System.Text.RegularExpressions.Regex.IsMatch(t, @"tribut(e|ing) 1 [^.;]*monster[^.]*inflict [^.]*damage to your opponent");
+
+    /// The damage such a text does right now: its number, or (half) the ATK of the weakest monster we would pay.
+    int Burn(Duel d, string t, Card self)
+    {
+        if (!BurnsBody(t) || d.Forbidden(Q.TakeEffectDamage, null, 1 - me) || d.Allowed(Q.DamageIsGain, null, 1 - me)) return 0;   // Des Wombat, Prime Material Dragon
+        var n = System.Text.RegularExpressions.Regex.Match(t, @"inflict (\d+)(,(\d+))? (points of )?damage to your opponent");
+        var each = System.Text.RegularExpressions.Regex.Match(t, @"for each (\w+) monsters? in your graveyard");   // Flame Spirit Ignis
+        int times = each.Success ? Me(d).Grave.Count(g => g.Data.IsMonster && g.Data.Attribute.ToLowerInvariant() == each.Groups[1].Value) : 1;
+        if (n.Success) return times * int.Parse(n.Groups[1].Value + n.Groups[3].Value);
+        // What we would pay: not the card itself (Castle Gate), nor one with no ATK to burn with; the weakest, as the pick takes it.
+        int atk = Me(d).MonstersOnField.Where(m => m != self && !IsGod(m) && m.Data.Atk > 0).Select(m => m.Data.Atk).DefaultIfEmpty(0).Min();
+        return t.Contains("equal to half that monster's") ? atk / 2 : t.Contains("equal to that monster's") ? atk : 0;
     }
 
     /// A spell that only adds cards to the hand (Pot of Greed, searches, recoveries).
@@ -736,8 +873,8 @@ public sealed partial class Ai
     /// card); no discard cost (Tribute to The Doomed threw away the attacker it was for); no attack lock on the field.
     bool OpensAttack(Duel d, Card c)
     {
-        var does = Does(d, c);
-        if (does == null || !System.Text.RegularExpressions.Regex.IsMatch(does, @"^destroy (1|that|the opponent's) ")) return false;
+        var does = Does(d, c) ?? TheirLoss(d, c);
+        if (does == null || !System.Text.RegularExpressions.Regex.IsMatch(does, @"^destroy (1|the 1|that|the opponent's) ")) return false;
         var first = does.Split(';')[0];
         if (!first.Contains("monster") || Has(first, "all ", "your", "both") || c.Data.Desc.ToLowerInvariant().Contains("discard")) return false;
         Player mine = Me(d), opp = Opp(d);
@@ -751,6 +888,20 @@ public sealed partial class Ai
         return !them.FaceUp || !Beats(d, ready.Max(), them);   // a face-up one we beat in battle needs no Spell
     }
 
+    /// Only the original cards have an effect summary. A later Spell that destroys THEIR cards (Smashing Ground, Lightning Vortex,
+    /// Burst Stream of Destruction, Dark Magic Attack) is read from its own text instead, so the rules for the original removal
+    /// hold for it (2026-12-23: 330 rival decks ran Smashing Ground, the rules never played it). Null when it would destroy nothing.
+    string? TheirLoss(Duel d, Card c)
+    {
+        if (!c.Data.IsSpell || !c.Data.Desc.Contains("your opponent controls")) return null;
+        var t = c.Data.Desc.ToLowerInvariant();
+        if (System.Text.RegularExpressions.Regex.Match(t, @"destroy (the 1|all) [^.;]*?(monsters?|spells and traps) your opponent controls") is not { Success: true } m) return null;
+        if (m.Groups[2].Value.StartsWith("spell")) return t;
+        var hit = Opp(d).MonstersOnField.Where(x => x.FaceUp || !m.Value.Contains("face-up")).ToList();
+        if (t.Contains("highest def")) hit = hit.OrderByDescending(d.Def).Take(1).ToList();
+        return hit.Any(x => !Immune(d, x, c, destroys: true)) ? t : null;
+    }
+
     bool GenericSpellOk(Duel d, Card c)
     {
         var does = Does(d, c);
@@ -759,6 +910,7 @@ public sealed partial class Ai
         // PlusSpellOk asks this first, and Plus has its own rules for Fusion Spells (a wider "Fusion Summon" match here made
         // Classic pay half its LP for Cybernetic Fusion Support and Plus skip its LP-cost hold).
         if (does == null && FutureFusion(c) && Brain == Brain.Classic) return Me(d).FreeMonsterZones > 0;
+        does ??= TheirLoss(d, c);
         if (does == null) return false;
         var opp = Opp(d); var mine = Me(d);
         // Equip Spells outside the original list: boosts go on our face-up monster, weakeners on theirs (every brain).
@@ -815,11 +967,15 @@ public sealed partial class Ai
     int Battle(Duel d, Prompt p)
     {
         // Attack executor: weakest attacker first; direct if possible, else the target it beats by the most.
+        // A monster that raises its own ATK in the Battle Phase, for nothing, does so before anyone attacks (Speed Warrior).
+        if (!OldBattle && Find(p, o => o.Act == Act.Activate && o.Card is { Loc: Loc.Monster, FaceUp: true } u && !Done("b" + u.Uid) && d.CanAttack(u)
+            && u.Data.Desc.Contains("its ATK become double", StringComparison.OrdinalIgnoreCase)) is >= 0 and var boost) return Take(p, boost, "b" + p.Options[boost].Card!.Uid);
+        // Attack executor: weakest attacker first; direct if possible, else the target it beats by the most.
         var attackers = p.Options.Where(o => o.Act == Act.Attack).Select(o => o.Card!).Distinct().OrderBy(d.Atk);
         foreach (var a in attackers)
         {
             int direct = Find(p, o => o.Act == Act.Attack && o.Card == a && o.Target == null);
-            if (direct >= 0) return direct;
+            if (direct >= 0 && WorthPrice(d, a, null)) return direct;
             int atk = d.Atk(a); var good = new List<(int i, int margin, int guard)>();
             for (int i = 0; i < p.Options.Count; i++)
             {
@@ -829,7 +985,7 @@ public sealed partial class Ai
                 if (atk > g && !Walled(d, o.Target, a)) good.Add((i, atk - g, g));
             }
             foreach (var (i, _, _) in good.OrderByDescending(x => x.margin).ThenByDescending(x => x.guard))
-                if (!Backfires(d, a, p.Options[i].Target!)) return i;
+                if (!Backfires(d, a, p.Options[i].Target!) && WorthPrice(d, a, p.Options[i].Target)) return i;
         }
         // No way out of the Battle Phase while a monster must attack (Berserk Gorilla, Staunch Defender): attack with it.
         int end = Find(p, o => o.Act == Act.ToMain2);
@@ -850,7 +1006,7 @@ public sealed partial class Ai
         // (a Set card lost to Heavy Storm did nothing).
         if (Brain != Brain.Classic && !Legacy && SpellsThreatened(d))
         {
-            int save = Find(p, o => o.Act == Act.Activate && o.Card is { OnField: true, FaceUp: false } && !Doubled(d, o));
+            int save = Find(p, o => o.Act == Act.Activate && o.Card is { OnField: true, FaceUp: false } && !Doubled(d, o) && !HelpsThem(o.Card));
             if (save >= 0) return save;
         }
         // Classic+: monster quick effects (Necro Gardna from the GY...) answer by the same text rules as traps.
@@ -859,6 +1015,10 @@ public sealed partial class Ai
             int q = Find(p, o => o.Act == Act.Activate && o.Card is { Data.IsMonster: true } mc && mc.Name != "Kuriboh" && !Doubled(d, o) && Approve(d, mc));
             if (q >= 0) return q;
         }
+        // Royal Oppression face-up on either side: 800 LP for a Special Summon worth stopping
+        if (Find(p, o => o.Act == Act.Activate && o.Card is { Name: "Royal Oppression", FaceUp: true }) is >= 0 and var ro && Me(d).Lp >= 1600 && d.Window is { } sw
+            && (sw.Kind == EvKind.Summoned ? sw.Card!.Controller != me && d.Atk(sw.Card) >= 1500
+                : sw.Link is { } sl && sl.Player != me && sl.X.T.Where(t => t.Data.IsMonster).Select(t => t.Data.Atk).DefaultIfEmpty(9999).Max() >= 1500)) return ro;
         // First face-down Spell/Trap in zone order whose approval passes. A shield that only stops the attack (Kunai
         // with Chain, Negate Attack, Waboku) waits behind an approved one that also destroys or burns (Mirror Force,
         // Magic Cylinder): only one answers an attack (Shields), and the stop-only card used up the better answer
@@ -886,7 +1046,9 @@ public sealed partial class Ai
 
     bool Approve(Duel d, Card c)
     {
+        if (SinksOurs(d, c)) return false;
         if (lists!.Always.Contains(c.Name)) return true;
+        if (c.Name == "Royal Oppression") return Me(d).Lp >= 3000 && !d.FieldCards.Any(f => f.FaceUp && f.Name == c.Name);
         var opp = Opp(d); var mine = Me(d);
         var attacker = d.Window?.Kind == EvKind.AttackDeclared ? d.Window.Card : d.Attacker;
         // gone already (Sakuretsu Armor took it): no attack is coming from it (2026-12-03: a Circle then bound the
@@ -898,7 +1060,7 @@ public sealed partial class Ai
         // more than we do (2026-12-03 review: Torrential wiped the CPU's own La Jinn + Vorse Raider to kill one summoned
         // Gemini Elf). Every brain.
         if (c.Data.IsTrap && c.Data.Desc.ToLowerInvariant() is var wipe && wipe.Contains("destroy all monsters on the field"))
-            return WipeFavours(d, c, wipe.Contains("except face-up attack position normal monsters") ? m => !(m.FaceUp && !m.Defense && m.Data.IsNormalMonster) : _ => true);
+            return WipeFavours(d, c, wipe.Contains("except face-up attack position normal monsters") ? m => !(m.FaceUp && !m.Defense && m.IsNormal()) : _ => true);
         if (Brain != Brain.Classic && PlusApprove(d, c, incoming) is bool plus) return plus;
         switch (c.Name)
         {
@@ -925,7 +1087,7 @@ public sealed partial class Ai
                 return oppMonsters + myMonsters >= 3;
             case "Ceasefire":
                 {
-                    int Eff(Player pl) => pl.MonstersOnField.Count(m => m.Data.IsEffect);
+                    int Eff(Player pl) => pl.MonstersOnField.Count(m => m.IsEffectMonster());
                     return 500 * (Eff(opp) + Eff(mine)) >= opp.Lp || Eff(opp) - Eff(mine) >= 2;
                 }
             case "Aqua Chorus":
@@ -936,6 +1098,10 @@ public sealed partial class Ai
         // The original never fires the other ~60 traps (Acid Trap Hole, Magic Jammer...): a set card that just sits
         // there. Every brain uses the Classic+ rule for those (user: the CPU must not hold cards for nothing).
         if (Brain == Brain.Classic) return PlusApprove(d, c, incoming) is true;
+        // A negation is for a card that hurts, not the first Spell that comes by (2026-12-23: Goblin Out of the Frying Pan on
+        // Upstart Goblin). New cards have no effect summary: their text tells.
+        if (d.Window is { Kind: EvKind.Activated, Link: { IsCardActivation: true } nl } && nl.Player != me && c.Data.Desc.Contains("egate the activation"))
+            return lists.HighValue.Contains(nl.Card.Name) || Has(Does(d, nl.Card) ?? nl.Card.Data.Desc.ToLowerInvariant(), "destroy", "control", "damage", "special summon", "banish", "remove from play", "negate", "discard", "fusion", "return all", " atk");
         // A trap no rule knows (new cards): fire it at the event it answers (Trap Hole on a summon), not never.
         if (d.WantsThisWindow(c) || Legacy) return d.WantsThisWindow(c);
         // Cards that may go off at any time (Threatening Roar, Hero Barrier, Embodiment of Apophis...) never "want" one
@@ -993,6 +1159,27 @@ public sealed partial class Ai
         return theirs.Sum(Worth) > ours.Sum(Worth) + CardWorth;
     }
 
+    /// This card would destroy a Spell that monsters die with ("If "Toon World" on the field is destroyed, destroy this card",
+    /// either side's) and we lose more than they do: our own Toon Kingdom under Heavy Storm or a new Field Spell, theirs hit by
+    /// Mystical Space Typhoon (review 2026-12-24). A rule default only: Seer / Judge still see the play.
+    bool SinksOurs(Duel d, Card c)
+    {
+        if (!Me(d).MonstersOnField.Any(m => m.FaceUp && m.Data.Desc.Contains(" is destroyed, "))) return false;   // cheap way out: the look-ahead asks a lot
+        var t = c.Data.Desc.ToLowerInvariant();
+        bool field = c.Data.Is("Field") && c.Loc != Loc.Field || t.Contains("all field spell"), all = field || System.Text.RegularExpressions.Regex.IsMatch(t, "destroys? all (of )?(your opponent's )?spell");
+        if (!all && !t.Contains("destroy")) return false;
+        var hit = (all && !t.Contains("opponent's spell") ? d.FieldCards : Opp(d).SpellsOnField)
+            .Where(f => f != c && (field ? f.Loc == Loc.Field : f.Loc is Loc.Spell or Loc.Field)).ToList();
+        if (!all) hit = hit.All(f => Falls(d, f, me) > 0) ? hit.Take(1).ToList() : new();   // one target: PickOrder takes another card when there is one
+        int Loss(int p) => CardWorth * hit.Count(f => f.Controller == p) + hit.Select(f => Falls(d, f, p)).DefaultIfEmpty(0).Max();
+        return hit.Any(f => Falls(d, f, me) > 0) && Loss(me) >= Loss(1 - me);
+    }
+
+    /// What `p` loses in monsters that are destroyed with the face-up Spell `f`, by their texts.
+    static int Falls(Duel d, Card f, int p) => !f.FaceUp ? 0 : d.P(p).MonstersOnField.Where(m => m.FaceUp
+            && System.Text.RegularExpressions.Regex.Match(m.Data.Desc, "\"([^\"]+)\"(?: on the field)? is destroyed, (?:destroy this card|this card is also destroyed)") is { Success: true } tie && d.Called(f, tie.Groups[1].Value))
+        .Sum(m => CardWorth + Math.Max(d.Atk(m), d.Def(m)));
+
     /// One card in ATK points: ai_value.json prices a monster at 0.08 and 1000 ATK at 0.12, so one monster ~ 700 ATK.
     const int CardWorth = 700;
 
@@ -1008,6 +1195,7 @@ public sealed partial class Ai
         bool bigSummon = summoned != null && d.Atk(summoned) >= Math.Max(1800, MyBest(d));
         bool strongCard = link != null && (lists!.HighValue.Contains(link.Card.Name) || Has(Does(d, link.Card), "destroy", "control", "damage"));
         int oppAttackers = opp.MonstersOnField.Count(m => m.FaceUp && !m.Defense);
+        if (c.Data.IsMonster && Has(c.Data.Desc.ToLowerInvariant(), "when a spell/trap card is activated") && Has(c.Data.Desc.ToLowerInvariant(), "negate the activation")) return link != null && link.IsCardActivation && strongCard;   // Heraklinos
         switch (c.Name)
         {
             case "Magic Jammer" or "Magic Drain" or "Riryoku Field":
@@ -1075,6 +1263,9 @@ public sealed partial class Ai
     bool TooEarly(Duel d, Card c) => !Legacy && Shield(c) && d.TurnPlayer != me && d.Attacker == null
         && d.Window?.Kind != EvKind.AttackDeclared && !c.Data.Desc.ToLowerInvariant().Contains("cannot declare an attack") && !SpellsThreatened(d);
 
+    /// All it does is good for the opponent (Gift Card, The Gift of Greed): better lost than used.
+    static bool HelpsThem(Card c) => System.Text.RegularExpressions.Regex.IsMatch(c.Data.Desc, @"^Your opponent (gains|draws) [^.]*\.?$");
+
     /// The opponent's card on the chain is about to destroy Spells/Traps.
     bool SpellsThreatened(Duel d) => d.Window is { Kind: EvKind.Activated, Link: { } l } && l.Player != me
         && Has(l.Card.Data.Desc.ToLowerInvariant(), "destroy all spell", "destroy 1 spell", "destroy all spells", "destroy spell", "destroy all set", "spell/trap", "spell or trap");
@@ -1104,6 +1295,7 @@ public sealed partial class Ai
     static bool SelfNegated(Duel d, Card c)
     {
         if (c.Data.IsMonster || c.Loc is not (Loc.Hand or Loc.Spell or Loc.Field) || c.FaceUp) return false;
+        if (StopsOwn(d, c, null)) return true;   // Light and Darkness Dragon negates our own cards too
         var copy = new Card(c.Uid, c.Data, c.Owner) { Controller = c.Controller, Zone = c.Zone, TempName = c.TempName, FaceUp = true,
             Loc = c.Loc != Loc.Hand ? c.Loc : c.Data.Is("Field") ? Loc.Field : Loc.Spell };
         return d.Negated(copy);
@@ -1152,6 +1344,10 @@ public sealed partial class Ai
         && !Has(txt, "spell", "trap card", "both", "pay ", "discard", "you control", "your graveyard", "from your graveyard", "all monsters on the field")
         && (!txt.Contains(" all ") || MassAttackKill(txt));
 
+    /// Only lowers the ATK of the opponent's monsters (Skull Dice, Mask of Weakness).
+    static bool AtkDrop(string txt) => txt.Contains("atk") && Has(txt, "opponent", "attacking") && Has(txt, "lose", "decrease", "reduce", "subtract")
+        && !Has(txt, "destroy", "banish", "return", "negate", "special summon", "equip", "damage");
+
     static bool MassAttackKill(string txt) => System.Text.RegularExpressions.Regex.IsMatch(txt, @"destroy all[^.]*(attack position[^.]*opponent|opponent[^.]*attack position)");
 
     /// Already dealt with by us: our lock holds it, or a card of ours on the chain targets it or destroys it as it
@@ -1165,6 +1361,9 @@ public sealed partial class Ai
     bool Wasted(Duel d, Card c)
     {
         if (OffSide(d, c)) return true;
+        // our own card or Summon is no target for a negation (Disarm, Vanquishing Light)
+        if (d.Window is { } own && (own.Kind == EvKind.Activated && own.Link?.Player == me && c.Data.Desc.ToLowerInvariant().Contains("negate the activation")
+            || own.Kind == EvKind.Summoned && own.Summoner < 0 && own.Card?.Controller == me && c.Data.Desc.Contains("negate the Summon"))) return true;
         var opp = Opp(d).MonstersOnField.Where(m => m.FaceUp).ToList();
         if (IsLock(c))
             if (opp.Count > 0 && opp.All(m => Doomed(d, m))) return true;
@@ -1177,6 +1376,9 @@ public sealed partial class Ai
         // Chaining onto our own link, the window is that link's activation: judge the event the chain answers
         // (playtest 2026-12-03: Spellbinding Circle on the summon, then Trap Hole chained on the same monster).
         var ev = d.Window?.Kind == EvKind.Activated && d.Chain.Count > 0 ? d.Chain[0].X.Ev ?? d.Window : d.Window;
+        // An ATK drop for an attacker it can't touch, or when it can touch none of their monsters (2026-12-23: Skull Dice into Elemental HERO Wildheart)
+        if (AtkDrop(txt) && (ev is { Kind: EvKind.AttackDeclared, Card: { Loc: Loc.Monster } hitter } && hitter.Controller != me && Immune(d, hitter, c, false)
+            || opp.Count > 0 && opp.All(m => Immune(d, m, c, false)))) return true;
         // A one-monster removal of the monster this window is about, when that one is already dealt with or the card
         // can't touch it (Elemental HERO Wildheart, unaffected by Traps, hit by Sakuretsu Armor: 2026-12-03 matrix).
         return ev?.Card is { } w && w.Controller != me && w.Loc == Loc.Monster && (Doomed(d, w) || FreeKill(txt) && Immune(d, w, c, destroys))
@@ -1194,9 +1396,19 @@ public sealed partial class Ai
     {
         if (c.Data.IsMonster) return false;
         if (SelfNegated(d, c)) return true;
+        // A plain burn or heal that the field turns round (Prime Material Dragon; Darklord Nurse Reficule, Bad Reaction to Simochi)
+        if (!c.Data.IsMonster && System.Text.RegularExpressions.Regex.IsMatch(c.Data.Desc, @"^Inflicts? \d+[^.]*[Dd]amage to your opponent[^.]*\.?$") && d.Allowed(Q.DamageIsGain, null, 1 - me)) return true;
+        if (!c.Data.IsMonster && System.Text.RegularExpressions.Regex.IsMatch(c.Data.Desc, @"^(Increases? your Life Points by|Gain) \d+[^.]*\.?$") && d.Allowed(Q.GainIsDamage, null, me)) return true;
         // the same Field Spell over our own face-up copy: it only sends the first one to the GY (user 2026-12-04, every brain)
         if (c.Data.Is("Field") && c.Loc != Loc.Field && Me(d).FieldZone is { FaceUp: true } fz && fz.Name == c.Name) return true;
         var t = c.Data.Desc.ToLowerInvariant();
+        // Their field turned face-down while ours is the stronger one already (2026-12-31: Swords of Concealing Light on a lone Kuriboh)
+        if (t.Contains("change all monsters your opponent controls to face-down") && c.Loc == Loc.Hand && OppBestAtk(d) < MyBest(d)) return true;
+        // Turn after turn for nothing: Card Shuffle's 300 LP, Senet Switch's move
+        if (c.FaceUp && c.OnField && c.Data.IsSpell && Has(t, "shuffle either your or your opponent's deck", "to an adjacent (horizontal) unoccupied monster")) return true;
+        // Mass Driver: Tokens and small monsters only, unless it ends the Duel (like MonsterFxOk)
+        if (c.Data.IsSpell && System.Text.RegularExpressions.Regex.Match(t, @"^tribute 1 monster [^.]*inflict (\d+)") is { Success: true } burn && Opp(d).Lp > int.Parse(burn.Groups[1].Value)
+            && Me(d).MonstersOnField.Where(m => !IsGod(m)).Select(m => Math.Max(d.Atk(m), d.Def(m))).DefaultIfEmpty(int.MaxValue).Min() > 1000) return true;
         // "send the Fusion Materials listed on it from your Main Deck" (Future Fusion) with no Fusion whose materials are all
         // in the Deck: it shows nothing and sits in a zone all duel (review 2026-12-12: Plus/Seer played it with 0-1 Cyber Dragon).
         // A Fusion that sends all our other cards away on its Fusion Summon doesn't count: it sends this card too and is
@@ -1216,10 +1428,13 @@ public sealed partial class Ai
         return false;
     }
 
+    /// One of our own face-up monsters negates this card of ours (Freed the Matchless General: a Spell that targets him).
+    static bool StopsOwn(Duel d, Card src, Card? target) => d.P(src.Controller).MonstersOnField.Any(m => m.FaceUp && d.S(m)?.StopsOwn is { } f && !d.Negated(m) && f(d.X(m), src, target));
+
     /// A one-stat boost only helps a monster in the position that uses that stat: +DEF (Castle Walls, The Reliable
     /// Guardian) a Defense Position one, +ATK (Reinforcements, Rush Recklessly) an Attack Position one (user 2026-12-04:
     /// Castle Walls on the CPU's own Attack Position monster). Every other card fits any monster.
-    static bool BoostFits(Duel d, Card src, Card m) => src.Name switch
+    static bool BoostFits(Duel d, Card src, Card m) => !StopsOwn(d, src, m) && src.Name switch
     {
         "Castle Walls" or "The Reliable Guardian" => m.Defense,
         "Reinforcements" or "Rush Recklessly" => !m.Defense,
@@ -1240,6 +1455,8 @@ public sealed partial class Ai
         // "The ATK/DEF of this card become the ATK/DEF of the attacking monster" (Cyber Shadow Gardna): in Attack Position it
         // meets the attacker's ATK and trades; in Defense it gets the attacker's DEF and is destroyed (2.5.2 review).
         if (c != null && c.Data.Desc.Contains("become the ATK/DEF of the attacking monster", StringComparison.OrdinalIgnoreCase)) def = false;
+        // "?" that its Materials or what it banished make big (UFOroid Fighter, Evil Dragon Ananta): the printed 0 sent it to Defense
+        if (c != null && c.Data.Atk < 0 && Has(c.Data.Desc, "combined original ATK", "number of monsters you removed")) def = false;
         int i = Find(p, o => o.Arg == (def ? 1 : 0));
         return i >= 0 ? i : 0;
     }
@@ -1277,13 +1494,22 @@ public sealed partial class Ai
         static bool Has(string s, params string[] w) => w.Any(s.Contains);
         // Costs (tributes, discards, materials) spend our least valuable cards; hostile effects hit the
         // opponent's best card; everything else (equips, boosts, searches, revives) goes to our best.
-        bool cost = Has(text, "tribute", "discard", "send", "material", "cost");
+        bool cost = Has(text, "to swap" /* Creature Swap: the one we give up */, "tribute", "discard", "send", "material", "cost", "give which of your", "destroy which of your")
+            || Has(text, "to the deck") && p.Options.All(o => o.Card is { Loc: Loc.Hand } h && h.Controller == me);   // Disarm, Parry, Respite
         bool hostile = !cost && p.Source?.Name == "Snake Fang" || !cost && (p.Source == null || !lists!.Equips.Contains(p.Source.Name))
-            && (Has(text, "destroy", "return", "banish", "remove", "control", "take", "lose", "halve", "face-down defense") || Has(does, "destroy", "opponent", "control", "return"));
+            && (Has(text, "destroy", "return", "banish", "remove", "control", "take", "lose", "halve", "face-down defense", "change which monster's battle position") || Has(does, "destroy", "opponent", "control", "return"));
         int Value(Card c)
         {
             if (cost && text.Contains("tribute")) return TributeValue(d)(c);
             if (IsExodia(c) && c.Controller == me && !c.OnField) return 9000;   // never discarded for a cost
+            // "unless you Tribute 1 Dragon" (Tyrant Dragon): a revival is worth what it leaves us with (2026-12-24)
+            if (c.Loc == Loc.Grave && text.Contains("special summon") && d.ReviveTributes(c, me) is { } dues) return Math.Max(c.Data.Atk, c.Data.Def) - dues.Select(m => Math.Max(d.Atk(m), d.Def(m))).DefaultIfEmpty().Min();
+            if (cost && c.Loc == Loc.Hand && c.Controller == me && c.Data.IsMonster)
+            {
+                // thrown away by an effect, not as a cost, the Dark World comes back: the first to go
+                if (text.Contains("discard") && WantsDiscard(c) && p.Source != null && p.Source.Data.Desc.ToLowerInvariant() is var why && Has(why, "each player discards", "then each player", "then discard")) return -1;
+                if (c.Data.Atk < 0) return 3500;   // "?" on the card is what its own effect makes of it (Evil Dragon Ananta), not nothing
+            }
             if (c.Data.IsMonster) return c.OnField && c.FaceUp ? Math.Max(d.Atk(c), d.Def(c)) : Math.Max(c.Data.Atk, c.Data.Def);
             int hv = Array.IndexOf(lists!.HighValue, c.Name);
             return hv >= 0 ? 5000 - hv * 100 : c.FaceUp ? 1000 : 1500;
@@ -1297,7 +1523,7 @@ public sealed partial class Ai
         // A lock on a Defense Position monster stops nothing (playtest 2026-11-09: Spellbinding Circle on a wall).
         bool circle = p.Source?.Name == "Spellbinding Circle";
         // Our own picks in a fight (Reinforcements, Castle Walls...): the monster in the battle, not our best one.
-        int Aim(Card c) => !hostile ? (!cost && p.Source != null && c.OnField && !BoostFits(d, p.Source, c) ? -1 : !cost && c.Controller == me && c.OnField && (c == d.AttackTarget || c == d.Attacker) ? 1 : 0) :circle && c.OnField && c.Defense ? -2 : c.Controller != me && c.OnField && Doomed(d, c) ? -1 : c == d.Attacker && c.Controller != me ? 1
+        int Aim(Card c) => !hostile ? (!cost && p.Source != null && c.OnField && !BoostFits(d, p.Source, c) ? -1 : !cost && c.Controller == me && c.OnField && (c == d.AttackTarget || c == d.Attacker) ? 1 : 0) :circle && c.OnField && c.Defense ? -2 : c.Controller != me && c.OnField && (Doomed(d, c) || !c.Data.IsMonster && Falls(d, c, me) > Falls(d, c, 1 - me)) ? -1 : c == d.Attacker && c.Controller != me ? 1
             : c == d.AttackTarget && c.Controller != me && d.Attacker?.Controller == me ? 1   // the monster we attack (Snake Fang, Shrink)
             : p.Source != null && d.FieldCards.Any(f => f != p.Source && f.Name == p.Source.Name && f.Var("target") == c.Uid + 1) ? -1 : 0;
         var order = Enumerable.Range(0, p.Options.Count).OrderByDescending(i => Preferred(p.Options[i].Card!)).ThenByDescending(i => Aim(p.Options[i].Card!))
@@ -1308,7 +1534,9 @@ public sealed partial class Ai
         // ponytail: never its own card; a stronger CPU would bounce its own monster to shake off a lock or a harmful
         // equip (Spellbinding Circle, Paralyzing Potion) when that is worth more than another bounce of yours.
         if (hostile) n = Math.Clamp(p.Options.Count(o => Preferred(o.Card!)), p.Min, p.Max);
+        if (p.Min == 0 && text.Contains("special summon a") && text.Contains("to your opponent's field")) n = 0;   // Nimble Musasabi: no attackers for them
         var list = order.ToList();
+        if (p.Source is { Loc: Loc.Hand } big && p.Text.StartsWith("Tribute for ") && Heavy(d, big) is { } heavy) list = list.OrderBy(i => heavy.Contains(p.Options[i].Card!) ? 0 : 1).ToList();
         // Soul Exchange: their best monster is the first Tribute (only one of theirs may go).
         if (cost && text.Contains("tribute") && d.TurnFlags.Contains($"soulexchange{me}")
             && list.Where(i => p.Options[i].Card!.Controller != me).OrderByDescending(i => Math.Max(d.Atk(p.Options[i].Card!), d.Def(p.Options[i].Card!))).FirstOrDefault(-1) is int theirs and >= 0)

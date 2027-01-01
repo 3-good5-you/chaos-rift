@@ -66,8 +66,8 @@ public partial class DuelField
         foreach (var (c, cm) in speedChips) c.Modulate = cm == m ? Colors.White : new Color(1, 1, 1, 0.45f);
     }
 
-    /// The duel just ended (or was given up): keep it for SAVE REPLAY. Not for puzzles (their board is placed by
-    /// hand after the setup, so the log alone can't rebuild it) or the labs.
+    /// The duel just ended (or was given up): keep it for SAVE REPLAY. Not for puzzles (nothing to
+    /// learn from a retry; setup + log would rebuild them) or the labs.
     void KeepReplay(int winner, string reason)
     {
         Session.LastReplay = null;
@@ -87,7 +87,7 @@ public partial class DuelField
         var r = Watch!;
         string them = r.Them.ToUpperInvariant();
         await EndTitle(r.Winner == 0 ? "VICTORY" : r.Winner == 1 ? "DEFEAT" : "DRAW", r.Winner == 1 ? Bad : RivalPanels.Gold, r.Winner != 1,
-            r.Reason.ToUpperInvariant() + (r.Winner == 0 ? $"  ·  {them} DEFEATED" : r.Winner == 1 ? $"  ·  {them} WINS" : ""), fade: false);
+            Lang.Tr(r.Reason).ToUpperInvariant() + (r.Winner == 0 ? $"  ·  {Lang.F("{0} DEFEATED", them)}" : r.Winner == 1 ? $"  ·  {Lang.F("{0} WINS", them)}" : ""), fade: false);
         LeaveReplay();
     }
 

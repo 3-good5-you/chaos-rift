@@ -14,6 +14,7 @@ public static class Transition
     const float Skew = RivalPanels.Skew;
     const double In = 0.3, Out = 0.38;
     static bool busy;
+    public static bool Busy => busy;
     public static string Style = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--transition="))?[13..] ?? "tear";
 
     /// Sound played as the screen changes (a UiSfxLab spec), null = silent. The tear's rip (2026-11-09, sfxforge rift_tear).
@@ -29,6 +30,7 @@ public static class Transition
             UiSfxLab.PlaySpec(root, pa, pb, Sound);
             root.GetTree().CreateTimer(3).Timeout += () => { pa.QueueFree(); pb.QueueFree(); };
         }
+        if (DisplayServer.GetName() == "headless") { from.GetTree().ChangeSceneToFile(scene); return; }   // tests without a window: no picture to tear
         if (Style == "curtain") Run(from.GetTree(), scene);
         else Rift(from.GetTree(), scene, Style, from is RiftMenu rm ? rm.RiftLine : null);
     }
@@ -84,6 +86,8 @@ void fragment() {
     {
         if (busy) return;
         busy = true;
+        // the next screen's paintings are read while this one still moves: read in its Build they were a freeze (Records, 2026-12-27)
+        for (ulong t0 = Time.GetTicksMsec(); !RiftMenu.Painted(scene) && Time.GetTicksMsec() - t0 < 1500;) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         var size = tree.Root.GetVisibleRect().Size;
         var shot = tree.Root.GetTexture().GetImage();
         var old = ImageTexture.CreateFromImage(shot);
@@ -92,7 +96,7 @@ void fragment() {
         tree.Root.AddChild(layer);
         var block = new Control { Size = size, MouseFilter = Control.MouseFilterEnum.Stop };
         layer.AddChild(block);
-        var mat = new ShaderMaterial { Shader = new Shader { Code = RiftCode } };
+        var mat = new ShaderMaterial { Shader = MenuBase.ShaderOf(RiftCode) };   // one for all: a new one each time compiled again, behind whatever the workers had
         mat.SetShaderParameter("old_tex", old);
         int mode = style switch { "sweep" => 1, "open" => 2, _ => 0 };
         mat.SetShaderParameter("mode", mode);
@@ -102,6 +106,7 @@ void fragment() {
         tree.ChangeSceneToFile(scene);
         // let the new scene build and settle for a few frames behind the snapshot (its first frames hitch)
         for (int i = 0; i < 4; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        for (ulong t0 = Time.GetTicksMsec(); Late.Busy && Time.GetTicksMsec() - t0 < 3000;) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);   // its pictures
         var tw = rect.CreateTween();
         var set = Callable.From<float>(v => mat.SetShaderParameter("p", v));
         if (line != null) tw.TweenMethod(set, 0f, 1f, 0.6).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);

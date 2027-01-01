@@ -45,14 +45,19 @@ def mp3str(path, off, size):
     i = d.index(b"AudioStreamMP3\0", 0x100)   # the resource's own class name (the first is the header's)
     j = d.index(struct.pack("<I", 31), i)     # data's type, after the property count and name index
     n = struct.unpack_from("<I", d, j + 4)[0]
-    mp3 = d[j + 8:j + 8 + n]
-    kbps = bitrate(mp3)
+    old = d[j + 8:j + 8 + n]
+    kbps = bitrate(old)
     if kbps and kbps <= MP3_KBPS: return d
-    new = subprocess.run(["ffmpeg", "-v", "error", "-i", "pipe:0", "-map_metadata", "-1", "-c:a", "libmp3lame",
-                          "-b:a", f"{MP3_KBPS}k", "-f", "mp3", "pipe:1"], input=mp3, capture_output=True, check=True).stdout
+    new = mp3(old)
     pad = lambda k: (4 - k % 4) % 4
     tail = d[j + 8 + n + pad(n):]
     return d[:j + 4] + struct.pack("<I", len(new)) + new + b"\0" * pad(len(new)) + tail
+
+
+def mp3(data):
+    """An .mp3 file's bytes at MP3_KBPS."""
+    return subprocess.run(["ffmpeg", "-v", "error", "-i", "pipe:0", "-map_metadata", "-1", "-c:a", "libmp3lame",
+                          "-b:a", f"{MP3_KBPS}k", "-f", "mp3", "pipe:1"], input=data, capture_output=True, check=True).stdout
 
 
 def bitrate(mp3):

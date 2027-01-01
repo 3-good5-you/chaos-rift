@@ -75,9 +75,7 @@ public sealed class CardDb
     public readonly Dictionary<int, Dictionary<string, int>> AttributeBoosts = new();
     public readonly Dictionary<string, JsonElement> EffectValues = new(); // "konami" -> values
 
-    /// The 3.0 expansion cards are loaded only where they are being built and tested: editor runs (labs, sandbox) and
-    /// Engine.Check. A player's build leaves them out until 3.0 ships: no pictures packed, in no pack, and they leaked into
-    /// the menu's random cards and the declare-a-card lists. Set before the first `Shared`.
+    /// The 3.0 expansion cards: in every build since 3.0.0. Off only in Engine.Check `release`. Set before the first `Shared`.
     public static bool WithExpansion = true;
     /// The 3.0 cards' idx when they are left out: a save holding one (an `--unlockall` dev save) drops it instead of failing.
     public readonly HashSet<int> Upcoming = new();
@@ -141,7 +139,7 @@ public sealed class CardDb
             Add(ByName, c.Name, c);
         }
 
-        // 3.0 expansion cards: same shape as the pool, no pack bits until 3.0 ships (WithExpansion).
+        // 3.0 expansion cards: same shape as the pool, collectable like it since 3.0 shipped.
         foreach (var e in Res("expansion_cards.json").RootElement.EnumerateArray())
         {
             if (!WithExpansion) { Upcoming.Add(e.GetProperty("idx").GetInt32()); continue; }
@@ -152,7 +150,7 @@ public sealed class CardDb
                 Level = Int(e, "level"), Atk = Int(e, "atk"), Def = Int(e, "def"), Desc = Str(e, "desc"), Modern = true,
                 Kind = Str(e, "kind") switch { "spell" => Kind.Spell, "trap" => Kind.Trap, _ => Kind.Monster },
                 Archetype = Str(e, "archetype"), TestGroup = Str(e, "group"), Twin = Str(e, "twin"), SetName = Str(e, "set"),
-                TestLocked = e.GetProperty("locked").GetBoolean(), TestDay = Int(e, "day"),
+                TestLocked = e.GetProperty("locked").GetBoolean(), TestDay = Int(e, "day"), PackMask = Expansion,
             };
             c.TcgDesc = c.Desc;
             ByIdx[c.Idx] = c;
@@ -262,8 +260,7 @@ public sealed class CardDb
     {
         if (Remastered(key))
         {
-            using var r = Res("remastered_decks.json");
-            var x = r.RootElement.GetProperty(key);
+            var x = RivalDeckFile.GetProperty(key);
             List<int> N(string s) => x.GetProperty(s).EnumerateObject().SelectMany(c => Enumerable.Repeat(Named(c.Name).Idx, c.Value.GetInt32())).ToList();
             return (N("main"), N("fusion"));
         }
@@ -275,24 +272,26 @@ public sealed class CardDb
 
     /// Remake-authored decks (remastered_decks.json): rival ladders `rival/x_*` and tournament duelists `tour/*`.
     static bool Remastered(string key) => key.Contains("/x_") || key.StartsWith("tour/");
+    /// remastered_decks.json, parsed once (3.0: over 500 decks).
+    JsonElement RivalDeckFile => (rivalDeckFile ??= Res("remastered_decks.json")).RootElement;
+    JsonDocument? rivalDeckFile;
+    List<string>? rivalDeckKeys;
 
     /// A CPU deck's side deck (empty for most decks).
     public List<int> DeckSide(string key)
     {
-        using var d = Res(Remastered(key) ? "remastered_decks.json" : "decks.json");
-        var e = d.RootElement.GetProperty(key);
+        using var d = Remastered(key) ? null : Res("decks.json");
+        var e = (d?.RootElement ?? RivalDeckFile).GetProperty(key);
         if (!e.TryGetProperty("side", out var a)) return new();
         return a.ValueKind == JsonValueKind.Object
             ? a.EnumerateObject().SelectMany(c => Enumerable.Repeat(Named(c.Name).Idx, c.Value.GetInt32())).ToList()
             : a.EnumerateArray().Select(x => x.GetProperty("idx").GetInt32()).ToList();
     }
 
-    /// The remake's hand-built EXPERT decks (remastered_decks.json).
-    public IEnumerable<string> RemasteredDeckNames()
-    {
-        using var d = Res("remastered_decks.json");
-        return d.RootElement.EnumerateObject().Select(p => p.Name).Where(n => !n.StartsWith('_')).ToList();
-    }
+    /// The remake's hand-built decks (remastered_decks.json). Decks marked "exp" came with the 3.0 cards and hold some of
+    /// them: a build without those cards (WithExpansion off) doesn't have these decks either.
+    public IReadOnlyList<string> RemasteredDeckNames() => rivalDeckKeys ??= RivalDeckFile.EnumerateObject()
+        .Where(p => !p.Name.StartsWith('_') && (WithExpansion || !p.Value.TryGetProperty("exp", out _))).Select(p => p.Name).ToList();
 
     /// RIVAL DECKS mode (2026-12-19): a rival's deck you can play, with its player-facing name and cover card
     /// (rival_deck_names.json; per rival, weakest first).
@@ -304,7 +303,8 @@ public sealed class CardDb
         {
             if (rivalDecks != null) return rivalDecks;
             using var d = Res("rival_deck_names.json");
-            return rivalDecks = d.RootElement.EnumerateObject().Select(p => new RivalDeck(p.Name, p.Name.Split('/')[0],
+            var have = RemasteredDeckNames().ToHashSet();
+            return rivalDecks = d.RootElement.EnumerateObject().Where(p => have.Contains(p.Name)).Select(p => new RivalDeck(p.Name, p.Name.Split('/')[0],
                 p.Value.GetProperty("name").GetString()!, Named(p.Value.GetProperty("cover").GetString()!).Idx)).ToList();
         }
     }

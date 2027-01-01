@@ -51,6 +51,52 @@ public sealed partial class Ai
         return mats.Length > 0 && LiveContacts(d).Any(x => x.fusion.Name != f.Name && x.mats.Length > mats.Length && mats.All(x.mats.Contains));
     }
 
+    /// Spells of the rivals' decks the one-card rules had no idea of (user 2026-12-31; over 19,000 measured duels the CPU held them, could
+    /// play them and never did). Read from the text, so any card worded alike is played alike. Null = nothing known about this one.
+    bool? PlanOk(Duel d, Card c, string t)
+    {
+        Player mine = Me(d), opp = Opp(d);
+        var others = mine.Hand.Where(h => h != c).ToList();
+        int Worth(Card m) => m.FaceUp ? Math.Max(d.Atk(m), d.Def(m)) : m.Controller == me ? Math.Max(m.Data.Atk, m.Data.Def) : SetGuess;
+        // A weapon a Guardian in hand waits for: on any of our face-up monsters, with the Guardian's Tributes there beside the one that holds it
+        if (c.Data.Is("Equip") && others.Where(h => h.Data.IsMonster && h.Data.Desc.Contains($"unless you control a face-up \"{c.Name}\"")).MaxBy(h => h.Data.Atk) is { } guard)
+        {
+            // ...and only if it is the one we would Summon, and the monster holding the weapon (our best face-up one) isn't the Tribute
+            int need = d.TributesFor(guard), have = mine.MonstersOnField.Count();
+            var holder = mine.MonstersOnField.Where(m => m.FaceUp).MaxBy(Worth);
+            bool other = others.Any(h => h != guard && h.Data.IsMonster && h.Data.Atk > guard.Data.Atk && !h.Data.IsRitual && !h.Data.IsFusion && d.S(h) is not { NoNormalSummon: true } && d.TributesFor(h) <= have);
+            return !Done("s") && holder != null && have > need && !other && !mine.MonstersOnField.OrderBy(TributeValue(d)).Take(need).Contains(holder);
+        }
+        // Creature Swap: each side gives a monster up, and theirs gives its weakest: ours has to be clearly worse
+        if (t.Contains("switches control of those monsters"))
+            return mine.MonstersOnField.Any() && opp.MonstersOnField.Any() && opp.MonstersOnField.Min(Worth) >= mine.MonstersOnField.Min(Worth) + 300;
+        // A card out of their hand (The Forceful Sentry, Confiscation, Delinquent Duo): early, while there is a hand to take from
+        // (its LP not when what they have on the field could take the rest)
+        if (HandText(c))
+            return opp.Hand.Count > 0 && (!t.Contains("pay ") || mine.Lp > 3000 && mine.Lp - 1000 > opp.MonstersOnField.Where(m => m.FaceUp).Sum(d.Atk));
+        // Both draw and both discard (Dark World Dealings): with a card in hand that wants to be discarded
+        if (t.Contains("each player") && t.Contains("discards") && t.Contains("draws")) return others.Any(WantsDiscard) || others.Count == 0;
+        if (t.Contains("then discard 1 card") && t.Contains("set card on the field")) return opp.FieldCards.Any(f => !f.FaceUp) && others.Any(h => !IsExodia(h));   // Dark World Lightning
+        // Their whole field turned face-down (Swords of Concealing Light): when it is stronger than ours
+        if (t.Contains("change all monsters your opponent controls to face-down")) return OppBestAtk(d) >= MyBest(d) && OppBestAtk(d) > 0;
+        // A small Pyro shot at one of theirs (the Blaze Accelerators): one we can't beat in battle; no attack that turn
+        if (t.Contains("pyro") && t.Contains("from your hand") && t.Contains("destroy") && c.Data.Is("Continuous"))
+            return others.Any(h => h.Data.IsMonster && h.Data.Race == "Pyro" && (h.Data.Atk <= 500 || t.Contains("500 damage"))) && opp.MonstersOnField.Any() && OppBestAtk(d) >= MyBest(d)
+                && !(d.Phase == Phase.Main1 && d.Turn > 1 && mine.MonstersOnField.Any(m => m.FaceUp && !m.Defense && d.CanAttack(m) && opp.MonstersOnField.Any(f => Beats(d, d.Atk(m), f))));   // a fight to win first
+        // Reptiles from the Deck to the GY (Snake Rain): for one that counts them
+        if (t.Contains("reptile") && t.Contains("from your deck and send them to the graveyard"))
+            return others.Count > 0 && mine.Hand.Concat(mine.MonstersOnField).Any(m => m.Data.IsMonster && m.Data.Desc.Contains("Reptile") && Has(m.Data.Desc.ToLowerInvariant(), "graveyard", "gy"));
+        return null;
+    }
+
+    /// Not an Equip Card that does it when it is destroyed, nor one that needs a certain monster there (Fengsheng Mirror).
+    static bool HandText(Card c) => c.Data.Is("Normal") && c.Data.IsSpell && c.Data.Desc.ToLowerInvariant() is var t && t.Contains("your opponent's hand") && Has(t, "discard", "return it to") && !Has(t, "your hand to", " if ");
+    /// ...the Judge doesn't veto it: what is gone from a hand it can't see is nothing on the board it scores.
+    bool TakesFromHand(Duel d, Card c) => HandText(c) && PlanOk(d, c, c.Data.Desc.ToLowerInvariant()) == true;
+
+    /// "If this card is discarded to the Graveyard by a card effect": better in the GY than in the hand (the Dark World).
+    static bool WantsDiscard(Card c) => c.Data.IsMonster && c.Data.Desc.StartsWith("If this card is discarded", StringComparison.OrdinalIgnoreCase);
+
     /// Shield & Sword: every face-up monster's ATK and DEF swap for the turn. Worth it when one of ours then beats
     /// everything they have, and didn't before (or now by far more).
     bool SwapWins(Duel d)

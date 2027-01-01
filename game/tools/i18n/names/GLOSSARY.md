@@ -16,5 +16,13 @@
   Harpie → هاربي, Cyber → سايبر, Ojama → أوجاما, Toon → تون, Gravekeeper's → حارس المقابر, Red-Eyes → العيون الحمراء,
   Blue-Eyes → العيون الزرقاء. Keep "LV5"-style tags as written. Western digits only.
 
+## Indonesian (no official names exist: translate the meaning, short and natural)
+- Dark Magician → Penyihir Kegelapan · Blue-Eyes White Dragon → Naga Putih Mata Biru · Pot of Greed → Guci Keserakahan ·
+  Monster Reborn → Kebangkitan Monster · Mirror Force → Kekuatan Cermin · Elemental HERO Neos → PAHLAWAN Elemen Neos.
+- Invented proper nouns stay: Kuriboh, Exodia, Jinzo, Obelisk, Slifer, Ra, Yubel, Neos, Umi.
+- Archetype words consistent across cards: HERO → PAHLAWAN, Elemental HERO → PAHLAWAN Elemen, Destiny HERO → PAHLAWAN Takdir,
+  Harpie → Harpie, Cyber → Siber, Ojama → Ojama, Toon → Kartun, Gravekeeper's → Penjaga Makam, Red-Eyes → Mata Merah,
+  Blue-Eyes → Mata Biru, Archfiend → Iblis Agung. Keep "LV5"-style tags as written.
+
 ## Output
 JSON object with the SAME keys as the input batch (n0000…), values = translated names, every key present, valid JSON.

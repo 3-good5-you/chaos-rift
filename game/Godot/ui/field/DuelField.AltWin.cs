@@ -11,7 +11,7 @@ public partial class DuelField
 {
     static readonly string[] Letters = { "Destiny Board", "Spirit Message \"I\"", "Spirit Message \"N\"", "Spirit Message \"A\"", "Spirit Message \"L\"" };
 
-    static bool IsAltWin(string reason) => reason is "Destiny Board" or "Exodius" or "Vennominaga" or "Flying Elephant" or "Last Turn" or "Relay Soul" or "deck out";
+    static bool IsAltWin(string reason) => reason is "Destiny Board" or "Exodius" or "Vennominaga" or "Flying Elephant" or "Last Turn" or "Relay Soul" or "Final Countdown" or "deck out";
 
     /// The line under the cards: what happened, in the game's words.
     static string AltLine(string reason) => reason switch
@@ -22,6 +22,7 @@ public partial class DuelField
         "Flying Elephant" => "AN ELEPHANT TAKES FLIGHT",
         "Last Turn" => "THE LAST ONE STANDING",
         "Relay Soul" => "THE SOUL WAS NOT PASSED ON",
+        "Final Countdown" => "TWENTY TURNS HAVE PASSED",
         "deck out" => "NO CARDS LEFT TO DRAW",
         _ => reason.ToUpperInvariant(),
     };
@@ -30,6 +31,7 @@ public partial class DuelField
 
     async Task AltWinFinish(int side, string reason, int winner, List<Card>? given = null)
     {
+        if (reason == "Final Countdown") await ClockOut(side);
         // The cards that won it, on the winner's field (or the loser's empty deck for a deck out).
         List<Card> cards = given ?? reason switch
         {

@@ -141,17 +141,7 @@ public partial class VictoryLab : Control
         lastVar = v;
         stage?.QueueFree();
         var key = vars[v].Key;
-        if (key == "unlock")
-        {
-            // the real screen; its buttons come back here
-            var k = Array.FindIndex(DeckRules.Starters, s => s.Key.StartsWith("kaiba/"));
-            var (m, x) = CardDb.Shared.Deck(DeckRules.Starters[k].Key);
-            Session.LastStarter = new Deck(DeckRules.Starters[k].Name, m, x);
-            Session.Selected = 1;
-            Session.AfterUnlock = "res://ui/samples/VictoryLab.tscn";
-            stage = (Control)GD.Load<PackedScene>("res://ui/DeckUnlock.tscn").Instantiate();
-        }
-        else stage = new VictorySamples { Show = key, Replay = () => Play(lastVar) };
+        stage = new VictorySamples { Show = key, Replay = () => Play(lastVar) };
         AddChild(stage);
         MoveChild(stage, 0);   // under the panel
     }

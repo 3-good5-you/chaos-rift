@@ -88,7 +88,7 @@ void fragment() {
 }";
 
     static Shader? bgShader, twoTone, pipShader, shadowShader;
-    static Shader S(ref Shader? s, string code) => s ??= new Shader { Code = code };
+    protected static Shader S(ref Shader? s, string code) => s ??= new Shader { Code = code };
 
     // ---------------------------------------------------------------- palette and fonts
 
@@ -121,17 +121,25 @@ void fragment() {
     protected override void OnFocus(int old, int now) { }
     protected override void OnChoose(int i) { }
 
+    static NoiseTexture2D? riftNoise;
+    /// One for the whole game: Godot makes a noise texture's first picture on the main thread (~100 ms), and every screen had its own.
+    internal static NoiseTexture2D RiftNoise => riftNoise ??= new NoiseTexture2D { Width = 512, Height = 512, Seamless = true, Noise = new FastNoiseLite { Frequency = 0.01f } };
+
     /// The rift background; the crack runs from x = top*W (top edge) to bottom*W (bottom edge).
     protected void Rift(float top, float bottom)
     {
         W = Canvas.X; H = Canvas.Y;   // the phone may lay this screen out taller than the viewport (MenuBase.PhoneHeight)
         Top = top; Bottom = bottom;
-        var noise = new NoiseTexture2D { Width = 512, Height = 512, Seamless = true, Noise = new FastNoiseLite { Frequency = 0.01f } };
         var r = new ColorRect { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
-        bg = new ShaderMaterial { Shader = S(ref bgShader, BgCode) }.P("aspect", W / H).P("noise_tex", noise).P("top", top).P("bottom", bottom);
+        bg = new ShaderMaterial { Shader = S(ref bgShader, BgCode) }.P("aspect", W / H).P("noise_tex", RiftNoise).P("top", top).P("bottom", bottom);
         r.Material = bg;
         AddChild(r);
     }
+
+    /// Where a mode's painting goes (Land, Painting, Tower, Over): the screen itself, in place of Rift()'s own ground, or a
+    /// stage behind the DUEL list (DuelModes).
+    protected Control? stage;
+    protected void HideGround() { if (stage == null) ((CanvasItem)GetChild(GetChildCount() - 1)).Visible = false; }   // its smoke is the dearest part of a menu
 
     protected float CrackX(float yPx) => Mathf.Lerp(Top, Bottom, yPx / H) * W;
     protected bool OnLight(Vector2 p) => p.X < CrackX(p.Y);
@@ -143,6 +151,15 @@ void fragment() {
     {
         var l = Kit.Put(host, s, f, Z(size), c, pos, box, a);
         l.MouseFilter = MouseFilterEnum.Ignore;
+        return l;
+    }
+
+    /// A Put() label as lines `w` wide. Its width again, because as one line it had already grown past its box (longer translations
+    /// ran off the screen or over their neighbours, 2026-12-26).
+    protected static Label Lines(Label l, float w, float h = 0)
+    {
+        l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.Size = new Vector2(w, h);
+        l.SetDeferred(Control.PropertyName.Size, new Vector2(w, h));   // and once Godot has forgotten the one line's width, which it does at the end of the frame
         return l;
     }
 
@@ -233,7 +250,7 @@ void fragment() {
     }
 
     /// A card standing in the air with its soft shadow; root pivot in the middle.
-    protected Control Card(Control host, CardData d, Vector2 centre, float h, float tilt = 0, float shadow = 1f, bool large = false)
+    protected Control Card(Control host, CardData d, Vector2 centre, float h, float tilt = 0, float shadow = 1f, bool large = false, bool late = false)
     {
         float w = h * 0.686f;
         var root = new Control { Position = centre - new Vector2(w, h) / 2, Size = new Vector2(w, h), PivotOffset = new Vector2(w, h) / 2, Rotation = tilt, MouseFilter = MouseFilterEnum.Ignore };
@@ -242,11 +259,13 @@ void fragment() {
         if (shadow > 0) Shadow(root, Vector2.Zero, new Vector2(w, h), (light ? 0.3f : 0.45f) * shadow, light ? new Color(0.12f, 0.12f, 0.15f) : new Color(0.35f, 0.36f, 0.45f), light ? new Vector2(h * 0.03f, h * 0.05f) : Vector2.Zero);
         // The HD scan decodes off the main thread (2.5.1 report: a pause on every large preview); the small copy shows meanwhile.
         bool big = large || h > 300;
-        var small = CardArt.Small(d);
+        // `late` (long lists): a picture not in memory yet appears when a worker has it; a row of them decoded here was 0.2 s
+        var small = late ? CardArt.SmallReady(d) : CardArt.Small(d);
         var pic = Pic(root, small, Vector2.Zero, new Vector2(w, h));
         // only while it still shows that picture: a caller that turned it face-down (prize / unlock reveals) keeps its back
         void Swap(Texture2D t) { if (IsInstanceValid(pic) && pic.Texture == small) pic.Texture = t; }
-        if (big) CardArt.LargeAsync(d, Swap); else CardArt.SmallAsync(d, Swap);
+        bool Wanted() => IsInstanceValid(pic);
+        if (big) CardArt.LargeAsync(d, Swap, Wanted); else CardArt.SmallAsync(d, Swap, Wanted);
         return root;
     }
 
@@ -290,13 +309,16 @@ void fragment() {
         foreach (var c in host.GetChildren()) c.QueueFree();
         float ph = pw / 0.686f, y = ph + 16;
         Card(host, d, new Vector2(pw, ph) / 2, ph, 0, 0.8f, large: true);
-        float nh = Title.GetMultilineStringSize(d.Name.ToUpperInvariant(), HorizontalAlignment.Left, pw, 22).Y;
-        Kit.Put(host, d.Name.ToUpperInvariant(), Title, 22, Ink, new Vector2(0, y), new Vector2(pw, nh), wrap: true);
-        y += nh + 4;
+        // as high as it really is: the name shows translated (longer), in Arabic its lines are taller (2026-12-26)
+        var name = Kit.Put(host, d.Name.ToUpperInvariant(), Title, 22, Ink, new Vector2(0, y), new Vector2(pw, 0), wrap: true);
+        for (int fs = 21; fs >= 17 && name.GetLineCount() > 2; fs--) name.AddThemeFontSizeOverride("font_size", fs);
+        int rows = name.GetLineCount();
+        y += rows * name.GetLineHeight() + (rows - 1) * name.GetThemeConstant("line_spacing") + 4;
         string line = d.IsMonster ? $"{Lang.Tr(d.Attribute)} · {Lang.Tr(d.Race)} / {Lang.Tr(d.Frame)} · ★{d.Level}" : $"{Lang.Tr(d.Kind.ToString())} · {Lang.Tr(d.Frame)}";
-        Put(host, line, BodyBold, 17, Graphite, new Vector2(0, y), new Vector2(pw, 24)).ClipText = true;
-        y += 26;
+        Fit(host, line, BodyBold, 17, 12, Graphite, new Rect2(0, y - 4, pw, 28)).HorizontalAlignment = HorizontalAlignment.Left;
+        y += 28;
         if (d.IsMonster) { Put(host, $"{Lang.Tr("ATK")} {d.AtkText}    {Lang.Tr("DEF")} {d.DefText}", BodyBold, 20, Ink, new Vector2(0, y)); y += 32; }
+        y += Lang.Code == "ar" ? 6 : 2;   // Arabic letters reach lower
         Hair(host, new Vector2(0, y), pw, GoldDeep with { A = 0.6f });
         y += 10;
         CardText(host, d, new Vector2(0, y), new Vector2(pw, H - 44 - host.Position.Y - y), 19, light: true);
@@ -414,8 +436,9 @@ void fragment() {
     }
 
     /// A name box across the bottom (rename a deck, name a replay): Enter or OK keeps a non-empty name, Esc / CANCEL drops it.
-    protected void NamePrompt(string title, string start, Action<string> done)
+    protected void NamePrompt(string title, string start, Action<string> done, int max = 40)
     {
+        if (champions || clockwork) { NameOnPaper(title, start, done, max); return; }
         if (TouchInput.Phone) { PNamePrompt(title, start, done); return; }
         var box = new Control { Size = new Vector2(W, 170), Position = new Vector2(0, H - 170), ZIndex = 40 };
         box.SetMeta("dark", true);
@@ -436,21 +459,11 @@ void fragment() {
         e.GrabFocus();
     }
 
-    /// Back link, top left: "‹  NAME".
-    protected void Back(string to = "MENU")
-    {
-        var l = T(this, "‹  " + Lang.Tr(to), Title, 18, new Vector2(62, 30), default, HorizontalAlignment.Left, 0.7f);
-        Click(l, OnBack, h => l.Mat().P("lit", h ? 1f : 0f));
-        // on top of whatever the screen adds after it: a full-size layer over it (the Deck Builder's drop area)
-        // swallowed its clicks (playtest 2026-11-12)
-        Callable.From(() => { if (IsInstanceValid(l)) MoveChild(l, -1); }).CallDeferred();
-    }
-
     /// Pages of items (no scroll bars anywhere): `draw(i, host, at)` places item i at `at`. The mouse wheel or
     /// "‹ PAGE n / m ›" turn pages; `label` is where that line goes. Returns a redraw action (keeps the page).
     /// `span` > 0: the Deck Builder layout (Collection, user 2026-11-20): big arrows at the two ends of a `span`-wide
     /// line starting at `label`, the page counter in its middle.
-    protected Action Paged(Control parent, Rect2 area, int count, int cols, int rows, Vector2 cell, Action<int, Control, Vector2> draw, Vector2 label, float span = 0)
+    protected Action Paged(Control parent, Rect2 area, int count, int cols, int rows, Vector2 cell, Action<int, Control, Vector2> draw, Vector2 label, float span = 0, Func<Action<int>, Action<int, int>>? pager = null)
     {
         int per = Math.Max(1, cols * rows), page = 0;
         var root = new Control { Position = area.Position, Size = area.Size, MouseFilter = MouseFilterEnum.Stop };
@@ -462,7 +475,7 @@ void fragment() {
             int np = Math.Clamp(page + d, 0, pages - 1);
             if (np != page) { page = np; redraw(); UiSound(false); }
         }
-        var setPage = Pager(parent, label, Turn, !OnLight(label), span);
+        var setPage = pager?.Invoke(Turn) ?? Pager(parent, label, Turn, !OnLight(label), span);
         redraw = () =>
         {
             foreach (var c in root.GetChildren()) c.QueueFree();
@@ -517,6 +530,8 @@ void fragment() {
     protected bool toastKeep;     // a toast with no choices that stays (a download in progress)
     protected void Ask(string text, params (string Label, Action Do)[] choices)
     {
+        if (champions || clockwork) { AskOnPaper(text, null, choices); return; }
+        if (skyward) { AskInRift(text, choices); return; }
         CloseToast();
         if (TouchInput.Phone) { PAsk(text, choices); return; }
         toast = new Control { Size = new Vector2(W, 150), Position = new Vector2(0, H - 150), ZIndex = 40 };
@@ -531,7 +546,7 @@ void fragment() {
         var mine = toast;
         if (choices.Length == 0) GetTree().CreateTimer(1.6).Timeout += () => { if (IsInstanceValid(this) && !toastKeep && toast == mine) CloseToast(); };
     }
-    protected void CloseToast() { toast?.QueueFree(); toast = null; toastKeep = false; }
+    protected void CloseToast() { if (skyward) { if (toast != null) TearShuts(); return; } toast?.QueueFree(); toast = null; toastKeep = false; }
 
     /// Two-tone text inside a dark bar (toasts, name prompts) keeps the dark-side colours wherever the rift runs.
     static void Darken(Node n)

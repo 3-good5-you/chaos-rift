@@ -1,0 +1,130 @@
+330|Tu adversario no puede seleccionar como objetivo a los monstruos "Horus the Black Flame Dragon" boca arriba con Mágicas, Trampas ni efectos de cartas.
+331|Declara 1 nombre de carta; si esa carta está en la mano de tu adversario, debe descartar todas sus copias; si no, descartas 1 carta al azar.
+332|Este monstruo obtiene los siguientes efectos mientras haya monstruos con los siguientes Atributos en el Campo: ● AGUA: El control de esta carta no puede cambiar. ● TIERRA: Niega el efecto de un Monstruo de Efecto que esta carta haya destruido en batalla.
+333|Cada vez que un jugador roba cartas por el efecto de una carta, recibe 500 puntos de daño durante la Fase Final por cada carta robada por ese efecto.
+334|Después del cálculo de daño, cuando esta carta es destruida en batalla con un monstruo del adversario: destierra ese monstruo y destierra también esta carta.
+335|Descarta 1 carta y selecciona como objetivo 1 monstruo en el Campo; pon ese objetivo en la parte superior del Deck.
+336|Un vagón de carga exclusivo de Dekoichi. Puede transportar cualquier cosa, pero la mayor parte de la carga llega rota.
+337|Una vez por turno, puedes añadir 1 monstruo de Nivel 7 o mayor de tu mano a tu Deck y barajarlo, y después robar 1 carta.
+338|Cuando esta carta es Invocada de Modo Normal con éxito, no se pueden activar Cartas de Trampa.
+339|Actívala solo cuando actives una de tus Cartas Mágicas Normales. Descarta al Cementerio todas las cartas de tu mano. El efecto de esta carta se vuelve el mismo que el de la Carta Mágica Normal.
+340|"Dark Blade" + "Pitch-Dark Dragon"\nCada vez que esta carta inflija Daño de Batalla a tu adversario, puedes seleccionar hasta 3 Cartas de Monstruo del Cementerio de tu adversario y desterrarlas.
+341|Puedes Sacrificar esta carta; Invoca de Modo Especial 1 "The Creator" desde tu mano.
+342|Si esta carta batalla contra un monstruo de OSCURIDAD, aumenta el ATQ de esta carta en 500 puntos solo durante el Paso de Daño.
+343|Descarta 1 carta de tu mano. Destruye todas las Cartas de Trampa Continuas boca arriba.
+344|Durante la Fase Final, si esta carta fue destruida en batalla y mandada al Cementerio este turno y estaba boca arriba al comienzo del Paso de Daño: Invoca de Modo Especial esta carta desde el Cementerio. Esta carta boca arriba no puede ser Sacrificada para una Invocación por Sacrificio.
+345|Si esta carta fue Invocada de Modo Especial por el efecto de "Ultimate Insect LV1", mientras permanezca en el Campo todos los monstruos de tu adversario pierden 300 ATQ. Durante tu Fase de Espera, mandando al Cementerio esta carta boca arriba, Invoca de Modo Especial 1 "Ultimate Insect LV5" desde tu mano o Deck. (No puedes activar este efecto el turno en que esta carta es Invocada de Modo Normal, de Modo Especial o volteada boca arriba.)
+346|Esta carta puede atacar directamente a tu adversario. Si esta carta inflige daño de batalla a tu adversario con un ataque directo: gana 1000 ATQ.
+347|Paga 500 Puntos de Vida. Mira la mano de tu adversario y todas las cartas Colocadas en su lado del Campo.
+348|Si esta carta es Invocada de Modo Normal: pon 3 contadores en ella. No puede ser destruida en batalla. Al final del Paso de Daño, si esta carta batalló: retira 1 contador de esta carta. Si no puedes, destrúyela.
+349|Mira las 3 cartas superiores de tu Deck y devuélvelas a la parte superior del Deck en cualquier orden.
+350|Si el monstruo equipado ataca a un monstruo en Posición de Defensa boca abajo, gana 1500 ATQ solo durante el cálculo de daño.
+351|(El nombre de esta carta siempre se trata como "Harpie Lady".)\nUn monstruo del adversario que batalle contra esta carta no puede declarar un ataque durante los próximos 2 turnos de tu adversario.
+352|Actívala seleccionando 2 Cartas Mágicas o de Trampa Colocadas en el Campo. Las Cartas Mágicas o de Trampa seleccionadas no pueden activarse.
+353|Una vez por turno: puedes cambiar el Atributo de esta carta.
+354|Una polluela arpía que aspira a revolotear con belleza y esplendor, pero a atacar con fiereza.
+355|Cuando esta carta es mandada directamente de tu mano al Cementerio, añade esta carta al Deck y barájalo.
+356|Descarta 1 carta de tu mano. Destruye todas las Cartas Mágicas Continuas boca arriba.
+357|Si el monstruo de tu adversario ataca a un monstruo que controles: puedes convertir ese ataque en un ataque directo.
+358|Durante el Paso de Daño, mientras un monstruo del adversario ataca a un monstruo que controles: selecciona como objetivo otro monstruo (1) boca arriba que controles; tu monstruo atacado gana ATQ igual al ATQ de ese objetivo solo durante el Paso de Daño.
+359|Hasta el final de este turno, el ATQ de todas las "Harpie Lady Sisters" que haya ahora en el Campo se vuelve 2700, tu adversario no puede activar Cartas de Trampa y además se niegan todos los efectos de Trampa de tu adversario en el Campo.
+360|No puede ser Invocada de Modo Normal (pero puede Colocarse de Modo Normal). Al comienzo del Paso de Daño, si esta carta atacó a un monstruo en Posición de Defensa boca abajo: destruye ese monstruo y, si lo haces, puedes ponerlo en la parte superior del Deck de tu adversario en vez de mandarlo al Cementerio.
+361|Si esta carta batalla contra un monstruo, lanza una moneda y elige cara o cruz antes del cálculo de daño. Si aciertas, destruye el monstruo del adversario con este efecto.
+362|(El nombre de esta carta siempre se trata como "Harpie Lady".)\nNiega los efectos de los monstruos de Volteo que esta carta destruya en batalla.
+363|La nueva forma del enigmático Inpachi, remodelado por la tecnología más avanzada del Mundo Oscuro. Se sacrificó la maniobrabilidad por una armadura resistente, que se considera más importante.
+364|Todos los monstruos Bestia Alada ganan 200 ATQ/DEF. Si una "Harpie Lady" o "Harpie Lady Sisters" es Invocada de Modo Normal o Especial: el jugador que realizó la Invocación selecciona como objetivo 1 Mágica/Trampa en el Campo; ese jugador destruye ese objetivo.
+365|(El nombre de esta carta siempre se trata como "Harpie Lady".)\nTodos los monstruos de VIENTO ganan 300 ATQ.
+366|Un soldado máquina que fue desarrollado como guardia. Está hecho de metal inoxidable.
+367|Una vez por turno: puedes descartar al Cementerio 1 monstruo de AGUA para seleccionar como objetivo 1 carta en el Campo; devuélvela a la mano.
+368|Cuando esta carta es Invocada por Sacrificio con éxito, tu adversario no puede declarar un ataque durante su próximo turno.
+369|No puede atacar el turno en que es Invocada. Si "Toon World" en el Campo es destruida, destruye esta carta. Mientras controles "Toon World" y tu adversario no controle monstruos Toon, esta carta puede atacar directamente a tu adversario. Si esta carta inflige daño de batalla a tu adversario: descarta 1 carta al azar de la mano de tu adversario.
+370|Esta carta puede tratarse como 2 Sacrificios para la Invocación por Sacrificio de un monstruo de FUEGO.
+371|Puedes usar esta carta como sustituto de cualquier (1) Monstruo Material de Fusión, pero los demás Monstruos Material de Fusión deben ser correctos. Puedes Sacrificar Monstruos Material de Fusión en el Campo, incluyendo esta carta boca arriba; Invoca de Modo Especial 1 Monstruo de Fusión de TIERRA correspondiente desde tu Deck de Fusión.
+372|Cada vez que uno o más monstruos de Tipo Bestia en el Campo son destruidos, esta carta gana 500 ATQ.
+373|Esta carta puede ser Invocada de Modo Normal o Colocada con 1 Sacrificio. En ese caso, el ATQ original de esta carta se vuelve 2000. Cuando esta carta es Invocada por Sacrificio, puedes devolver de tu Cementerio a la mano de su dueño una cantidad de monstruos de Tipo Bestia igual al número de monstruos Sacrificados.
+374|Descarta 1 carta y selecciona como objetivo 1 carta que controle tu adversario; pon ese objetivo en la parte superior del Deck.
+375|Los monstruos que controle tu adversario no pueden atacar el turno en que son Invocados.
+376|Cada vez que uno o más monstruos de Tipo Bestia Alada en tu lado del Campo son destruidos, esta carta gana 500 ATQ.
+377|Descarta 1 carta de tu mano. No se pueden activar Cartas de Trampa hasta el final de este turno.
+378|Un ratón ardiente que viaja por el mundo para ser el luchador más fuerte del mundo de los ratones. Ten cuidado de no tocarlo o te quemarás.
+379|Un monstruo que batalle contra esta carta se cambia a Posición de Defensa después del cálculo de daño.
+380|Si "Gaia The Fierce Knight", "Swift Gaia the Fierce Knight" o "Gaia the Dragon Champion" que controles ataca a un monstruo en Posición de Defensa, inflige daño de penetración a tu adversario. Si "Gaia the Dragon Champion" inflige daño de batalla con este efecto: roba 2 cartas y después descarta 1 carta.
+381|Cuando esta carta es destruida en batalla y mandada al Cementerio: puedes Invocar de Modo Especial cualquier cantidad de "Hyenas" desde tu Deck.
+382|Cuando esta carta cambia de Posición de Ataque a Posición de Defensa boca arriba, destruye 1 monstruo en el lado del Campo de tu adversario.
+383|Un Pez Luna Espacial que flota en el vasto universo. Esta reliquia viviente fue hallada en las ruinas de una supercivilización en Alphard 4.
+384|Cuando esta carta es destruida en batalla y mandada al Cementerio, inflige 1000 puntos de daño a ambos jugadores. Cuando esta carta en el Campo es destruida y mandada al Cementerio excepto en batalla, inflige 1000 puntos de daño a tu adversario.
+385|Sacrifica 1 monstruo de OSCURIDAD con 2000 ATQ o más; mira la mano de tu adversario, todos los monstruos que controle y todas las cartas que robe hasta el final de su 3.er turno después de la activación de esta carta, y destruye todos esos monstruos con 1500 ATQ o menos.
+386|Cada vez que se activa una Carta Mágica, pon 1 Contador de Magia en esta carta cuando se resuelva esa Carta Mágica. Puedes retirar cualquier cantidad de Contadores de Magia de esta carta y seleccionar como objetivo 1 monstruo boca arriba en el Campo con ATQ menor o igual que el número de contadores que retiraste x 700; destruye ese objetivo.
+387|Una vez por turno, durante tu próxima Fase de Espera después de que esta carta fuera destruida por el efecto de una carta y mandada al Cementerio: Invoca de Modo Especial esta carta desde el Cementerio. Si lo haces: destruye todas las Mágicas y Trampas en el Campo.
+388|Cada vez que se activa una Carta Mágica, gana 500 PV inmediatamente después de que se resuelva.
+389|El monstruo (o monstruos) boca arriba con el mayor ATQ en el Campo no se ve afectado por los efectos de las Cartas Mágicas. Cuando "Pole Position" sea retirada del Campo, destruye el monstruo (o monstruos) boca arriba con el mayor ATQ en el Campo.
+390|De todos los luchadores Insecto, él es el modelo de los Invasores Insecto Indestructibles, a los que solo puede unirse la élite de la élite. Ya no podemos ignorar su inigualable destreza en batalla.
+391|"Barrel Dragon" + "Blowback Dragon"\nUna vez por turno: puedes lanzar una moneda 3 veces y destruir tantos monstruos en el Campo como sea posible, pero no más que el número de caras.
+392|Cada vez que un monstruo de Tipo Bestia inflija Daño de Batalla a tu adversario, inflige 500 puntos de daño a tu adversario.
+393|Puedes Sacrificar esta carta y otro monstruo (1); Invoca de Modo Especial 1 "Sacred Phoenix of Nephthys" desde tu mano o Deck.
+394|Destruye esta carta durante tu 2.ª Fase de Espera después de la activación. Cuando esta carta se resuelva, cambia todos los monstruos que controle tu adversario a Posición de Defensa boca abajo. Los monstruos que controle tu adversario no pueden cambiar sus posiciones de batalla.
+395|Si todos los monstruos que controla tu adversario están en Posición de Defensa, esta carta puede atacar directamente a tu adversario.
+396|Cuando uno o más Monstruos de Fusión son destruidos por el efecto de una carta y mandados al Cementerio: su dueño selecciona como objetivo 1 Monstruo Material de Fusión en su Cementerio que esté indicado en ese Monstruo de Fusión; ese jugador Invoca de Modo Especial ese objetivo.
+397|Selecciona como objetivo 1 monstruo que controles; destrúyelo y manda al Cementerio 2 cartas de la parte superior del Deck de tu adversario.
+398|Descarta 1 carta; destruye todos los monstruos boca arriba que controle tu adversario.
+399|Una vez por turno, puedes lanzar una moneda y elegir cara o cruz. Si aciertas, inflige 1000 puntos de daño a tu adversario. Si fallas, recibes 1000 puntos de daño.
+400|Inflige 300 puntos de daño a tu adversario por cada una de sus cartas desterradas.
+401|Roba cartas iguales al número de cartas "Good Goblin Housekeeping" en tu Cementerio +1 y después selecciona 1 carta de tu mano y devuélvela a la parte inferior de tu Deck.
+402|(Esta carta no se trata como una carta "Valkyrie".)\nEste monstruo obtiene los siguientes efectos mientras haya monstruos con los siguientes Atributos en el Campo:\n● FUEGO: Esta carta gana 500 ATQ.\n● AGUA: El control de esta carta no puede cambiar.
+403|Puedes usar esta carta como sustituto de cualquier (1) Monstruo Material de Fusión, pero los demás Monstruos Material de Fusión deben ser correctos. Puedes Sacrificar Monstruos Material de Fusión en el Campo, incluyendo esta carta boca arriba; Invoca de Modo Especial 1 Monstruo de Fusión de LUZ correspondiente desde tu Deck de Fusión.
+404|VOLTEO: Equipa esta carta a un monstruo en el lado del Campo de tu adversario y trátala como una Carta de Equipo. Toma el control del monstruo equipado. Tu adversario gana 500 Puntos de Vida durante cada una de sus Fases de Espera.
+405|Si esta carta fue Invocada de Modo Especial por el efecto de "Ultimate Insect LV3", mientras permanezca en el Campo todos los monstruos de tu adversario pierden 500 ATQ. Durante tu Fase de Espera, mandando al Cementerio esta carta boca arriba, Invoca de Modo Especial 1 "Ultimate Insect LV7" desde tu mano o Deck. (No puedes activar este efecto el turno en que esta carta es Invocada de Modo Normal, de Modo Especial o volteada boca arriba.)
+406|Este monstruo obtiene los siguientes efectos mientras haya monstruos con los siguientes Atributos en el Campo: ● TIERRA: Niega el efecto de un Monstruo de Efecto que esta carta haya destruido en batalla. ● VIENTO: Si esta carta destruyó en batalla al monstruo de tu adversario, puede atacar una vez más seguida.
+407|Puedes usar esta carta como sustituto de cualquier (1) Monstruo Material de Fusión, pero los demás Monstruos Material de Fusión deben ser correctos. Puedes Sacrificar Monstruos Material de Fusión en el Campo, incluyendo esta carta boca arriba; Invoca de Modo Especial 1 Monstruo de Fusión de OSCURIDAD correspondiente desde tu Deck de Fusión.
+408|Esta carta no puede atacar el turno en que es Invocada. Si "Toon World" en el Campo es destruida, destruye esta carta. Mientras controles "Toon World" y tu adversario no controle Monstruos Toon, esta carta puede atacar directamente a tu adversario. Si esta carta ataca, se cambia a Posición de Defensa al final de la Fase de Batalla, y su posición de batalla no puede cambiarse hasta la Fase Final de tu próximo turno.
+409|Esta carta no puede ser Invocada de Modo Normal ni Colocada. Esta carta no puede ser Invocada de Modo Especial excepto Sacrificando 1 "Levia-Dragon - Daedalus". Puedes mandar al Cementerio "Umi" que controles para mandar al Cementerio todas las cartas en las manos de ambos jugadores y en el Campo, excepto esta carta.
+410|Si esta carta fue Invocada de Modo Especial por el efecto de "Ultimate Insect LV5", mientras permanezca en el Campo todos los monstruos de tu adversario pierden 700 ATQ y DEF.
+411|VOLTEO: Mientras esta carta esté boca arriba en el Campo, toma el control de 1 monstruo de VIENTO que controle tu adversario.
+412|Mientras haya uno o más monstruos en Posición de Defensa boca abajo en tu lado del Campo, ningún jugador puede seleccionar esta carta como objetivo de ataque. Cada vez que un monstruo en tu lado del Campo es Invocado por Volteo, inflige 300 puntos de daño a tu adversario.
+413|Selecciona 1 monstruo en tu mano y muéstralo a tu adversario; después lanza un dado de seis caras. Si el resultado es 1, manda al Cementerio el monstruo seleccionado. Si el resultado es 2-6, el Nivel del monstruo seleccionado se vuelve igual al resultado hasta el final de este turno.
+414|VOLTEO: Selecciona como objetivo 1 monstruo en Posición de Defensa en el Campo; destruye ese objetivo.
+415|Una vez por turno, puedes voltear esta carta a Posición de Defensa boca abajo. Cuando esta carta es Invocada por Volteo, devuelve 1 monstruo en el lado del Campo de tu adversario a la mano de su dueño.
+416|Esta carta no puede atacar el turno en que es Invocada. Si "Toon World" en el Campo es destruida, destruye esta carta. Mientras controles "Toon World" y tu adversario no controle Monstruos Toon, esta carta puede atacar directamente a tu adversario. Puedes Sacrificar 1 monstruo; inflige 500 puntos de daño a tu adversario.
+417|Pon boca arriba la carta superior del Deck de tu adversario; después tu adversario baraja su Deck. Cuando tu adversario robe la carta boca arriba, mándala de inmediato al Cementerio.
+418|Esta carta solo puede ser Invocada por Ritual con la Carta Mágica de Ritual "Final Ritual of the Ancients". Una vez por turno, descartando 1 Carta Mágica de tu mano, toma el control de 1 monstruo en el lado del Campo de tu adversario hasta el final de este turno.
+419|Actívala solo cuando tu adversario active una Carta Mágica Continua. Niega la activación y el efecto de la carta y destrúyela.
+420|Esta carta solo puede ser Invocada por Ritual con la Carta Mágica de Ritual "Doriado's Blessing". El Atributo de esta carta también se trata como VIENTO, AGUA, FUEGO y TIERRA mientras esté boca arriba en el Campo.
+421|Actívala solo si el (1) único monstruo en tu lado del Campo es "Chu-Ske the Mouse Fighter", "Monk Fighter" o "Master Monk". Ese monstruo no puede ser destruido en batalla y no se ve afectado por los efectos de los monstruos de tu adversario.
+422|Durante la Fase Final, si esta carta fue desterrada estando boca arriba en tu lado del Campo este turno: Invoca de Modo Especial esta carta desterrada. Este efecto solo puede activarse una vez por turno.
+423|Cuando una o más Fichas son Invocadas de Modo Especial: destruye tantas Fichas en el Campo como sea posible y, si lo haces, inflige 300 puntos de daño a tu adversario por cada Ficha destruida.
+424|Una vez por turno, puedes voltear esta carta a Posición de Defensa boca abajo. Cuando esta carta es Invocada por Volteo, destruye 1 monstruo en el lado del Campo de tu adversario.
+425|Descarta al Cementerio 1 Carta de Monstruo de tu mano. Selecciona 1 monstruo en tu lado del Campo con un Nivel menor que el monstruo descartado. El monstruo seleccionado puede atacar dos veces este turno.
+426|Si todos los "Batteryman AA" que controles están en Posición de Ataque, esta carta gana 1000 ATQ por cada uno. Si todos los "Batteryman AA" que controles están en Posición de Defensa, esta carta gana 1000 DEF por cada uno.
+427|Paga 500 Puntos de Vida. Invoca de Modo Especial 1 monstruo "Batteryman" desde tu Cementerio.
+428|Actívala solo cuando tu adversario active una Carta de Trampa Continua. Niega la activación y el efecto de la carta y destrúyela.
+429|Inflige 1000 puntos de daño al jugador que destruyó esta carta Colocada.
+430|Esta carta se usa para Invocar por Ritual a "Elemental Mistress Doriado". También debes Sacrificar monstruos en el Campo o en tu mano cuyos Niveles sumen 3 o más.
+431|Equipa solo a un monstruo en el lado del Campo de tu adversario. Cuando el monstruo equipado es destruido en batalla y mandado al Cementerio, inflige a tu adversario daño igual al ATQ del monstruo equipado.
+432|Esta carta se usa para Invocar por Ritual a "Reshef the Dark Being". También debes Sacrificar monstruos en el Campo o en tu mano cuyos Niveles sumen 8 o más.
+433|Actívala solo si hay al menos 1 "Chu-Ske the Mouse Fighter", "Monk Fighter" o "Master Monk" boca arriba en tu lado del Campo. Destruye a los monstruos que batallen contra estos monstruos en tu lado del Campo este turno, al final de cada Paso de Daño.
+434|Cada vez que esta carta destruye en batalla 1 monstruo en el lado del Campo de tu adversario y lo manda al Cementerio, gana 500 ATQ.
+435|Equipa solo a "Chu-Ske the Mouse Fighter", "Monk Fighter" o "Master Monk". Cuando el monstruo equipado destruye en batalla al monstruo de tu adversario y lo manda al Cementerio, inflige a tu adversario daño igual a la DEF del monstruo destruido.
+436|Tu adversario no puede seleccionar un monstruo en Posición de Defensa boca abajo como objetivo de ataque.
+437|El Daño de Batalla al controlador de esta carta de una batalla que involucre a esta carta se vuelve 0.
+438|La DEF original de esta carta es igual al número de tus monstruos de Tipo Roca desterrados × 700.
+439|Una vez por turno, pagando 300 Puntos de Vida, reordena los monstruos en Posición de Defensa boca abajo en tus Zonas de Monstruos Principales y devuélvelos en Posición de Defensa boca abajo.
+440|Esta carta no puede ser Invocada de Modo Normal ni Colocada. Esta carta no puede ser Invocada de Modo Especial excepto Sacrificando 1 "Monk Fighter". Esta carta puede atacar dos veces durante el mismo turno.
+441|Cuando un monstruo es devuelto del Campo a la mano de su dueño, el dueño del monstruo devuelto selecciona 1 carta de su mano y la manda al Cementerio.
+442|Selecciona 1 monstruo en tu lado del Campo para activar esta carta. Mientras tengas 2 o más monstruos en tu lado del Campo y todos estén en Posición de Defensa, el monstruo seleccionado gana 700 DEF. Cuando el monstruo seleccionado sea retirado del Campo, destruye esta carta.
+443|VOLTEO: Mientras esta carta esté boca arriba en el Campo, toma el control de 1 monstruo de TIERRA que controle tu adversario.
+444|Hasta la segunda Fase Final de tu adversario, tu adversario te muestra todas las cartas que robe antes de añadirlas a su mano.
+445|Todo daño que recibas por el efecto de una carta se vuelve 0.
+446|VOLTEO: Selecciona como objetivo 1 monstruo de FUEGO boca arriba que controle tu adversario; toma el control de ese objetivo mientras esta carta esté boca arriba en el Campo.
+447|Cuando un monstruo del adversario declara un ataque que selecciona como objetivo un Monstruo Toon de Nivel 4 o menor boca arriba que controles: puedes convertir ese ataque en un ataque directo.
+448|Sacrifica 1 monstruo de TIERRA. Invoca de Modo Especial 1 monstruo de TIERRA de Nivel 4 o menor desde tu Cementerio, excepto el monstruo Sacrificado.
+449|Selecciona 1 monstruo boca arriba que controles para activar esta carta. Da el control del monstruo seleccionado a tu adversario hasta la Fase Final de este turno.
+450|Mientras no tengas cartas en tu mano, tu adversario no puede activar Cartas Mágicas.
+451|Sacrifica 1 monstruo de VIENTO y selecciona como objetivo 1 carta que controle tu adversario; pon esa carta en la parte inferior del Deck.
+452|Si esta carta ataca, se cambia a Posición de Defensa al final de la Fase de Batalla, y su posición de batalla no puede cambiarse hasta el final de tu próximo turno.
+453|Si todos los "Batteryman C" que controles están en Posición de Ataque, todos los monstruos de Tipo Máquina que controles ganan 500 ATQ por cada "Batteryman C" que controles. Si todos los "Batteryman C" que controles están en Posición de Defensa, todos los monstruos de Tipo Máquina que controles ganan 500 DEF por cada "Batteryman C" que controles.
+454|Cada vez que tu adversario declare un monstruo en Posición de Defensa boca arriba como objetivo de ataque, lanza una moneda y elige cara o cruz. Si aciertas, cambia el monstruo seleccionado a Posición de Ataque. Si fallas, el controlador de esta carta recibe daño igual a la diferencia por la que el ATQ del monstruo atacante supere la DEF del objetivo del ataque.
+455|Una vez por turno, puedes equipar esta carta a un "Indomitable Fighter Lei Lei" que controles, O BIEN desequiparla para Invocar de Modo Especial esta carta en Posición de Ataque boca arriba. Mientras esté equipada a un monstruo por el efecto de esta carta, puedes cambiar la posición de batalla de ese monstruo una vez por turno. (Un monstruo solo puede estar equipado con 1 Monstruo de Unión a la vez. Si el monstruo equipado fuera a ser destruido en batalla, destruye esta carta en su lugar.)
+456|Un manjar célebre entre la alta sociedad del Mundo Oscuro. Tiene un sabor sensacional.
+457|Una vez por turno, puedes equipar esta carta a un "Soitsu" que controles, O BIEN desequiparla para Invocar de Modo Especial esta carta en Posición de Ataque boca arriba. Mientras esté equipada a un monstruo por el efecto de esta carta, ese monstruo gana 2500 ATQ. (Un monstruo solo puede estar equipado con 1 Monstruo de Unión a la vez. Si el monstruo equipado fuera a ser destruido en batalla, destruye esta carta en su lugar.)
+458|Cuando esta carta boca arriba en el Campo es mandada al Cementerio (a menos que fuera atacada estando boca abajo y destruida en batalla), puedes robar 1 carta.
+459|Una vez por turno, puedes descartar 1 Carta Mágica para Invocar de Modo Especial 1 de tus monstruos desterrados.

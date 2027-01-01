@@ -4,19 +4,21 @@ namespace PoC.Engine;
 public static partial class Scripts
 {
     /// "Cannot be Summoned unless you control a face-up X" (Normal and Special Summons).
+    // "Summoned": a Flip Summon too (2026-12-22)
     static void OnlyWith(Script s, string name)
     {
         bool Has(Ctx x) => x.My.FieldCards.Any(c => c.FaceUp && c.Name == name);
         s.NormalSummonOk = Has;
         s.SummonOk = (x, by, k) => Has(x);
+        s.Forbid = (x, q, c) => q == Q.FlipSummon && c == x.Self && !Has(x);
     }
 
     /// "Once per turn: You can change this card to face-down Defense Position."
     static void FlipDown(Script s)
     {
         s.OncePerTurn = true;
-        s.Can = x => Up(x);
-        s.Run = async x => { if (Up(x)) await x.D.SetFaceDown(x.Self); };
+        s.Can = x => Up(x) && x.D.MaySet(x.Me);
+        s.Run = async x => { if (Up(x)) await x.D.SetFaceDown(x.Self, x.Self); };
     }
 
     static void CardsP13(CardDb db)
@@ -56,7 +58,7 @@ public static partial class Scripts
                     var order = await x.PickN(top, 3, 3, "Put them back: pick in order, first = new top card");
                     for (int i = order.Count - 1; i >= 0; i--) { x.Their.Deck.Remove(order[i]); x.Their.Deck.Insert(0, order[i]); }
                     var d = x.D; int me = x.Me;
-                    d.Linger(d.Turn, (q, c, p) => q is Q.NormalSummon or Q.SpecialSummon && c != null && (p == me || c.Controller == me) && c.Data.Race != "Fairy");
+                    d.Linger(d.Turn, (q, c, p) => q is Q.NormalSummon or Q.SpecialSummon && c != null && X.By(me, c, p) && c.Data.Race != "Fairy");
                 };
             });
         }
@@ -98,8 +100,8 @@ public static partial class Scripts
                     bool hit = x.N switch { 0 => top.Data.IsMonster, 1 => top.Data.IsSpell, _ => top.Data.IsTrap };
                     if (hit && (top.Data.IsMonster ? x.D.FreeMonsterZones(x.Opp) > 0 : top.Data.Is("Field") ? x.Their.FieldZone == null : x.Their.FreeSpellZones > 0))
                     {
-                        if (top.Data.IsMonster) await x.D.SpecialSummon(top, x.Opp, true, faceUp: false, by: x.Self);
-                        else if (x.D.Place(top, x.Opp, top.Data.Is("Field") ? Loc.Field : Loc.Spell)) { top.FaceUp = false; top.SetTurn = x.D.Turn; await x.D.Raise(new Ev { Kind = EvKind.Set, Card = top, Player = x.Opp }); }
+                        if (top.Data.IsMonster) await x.D.SpecialSummon(top, x.Opp, true, faceUp: false, by: x.Self);   // "they Set it"
+                        else if (x.D.MaySet(x.Opp) && x.D.Place(top, x.Opp, top.Data.Is("Field") ? Loc.Field : Loc.Spell)) { top.FaceUp = false; top.SetTurn = x.D.Turn; await x.D.Raise(new Ev { Kind = EvKind.Set, Card = top, Player = x.Opp }); }
                     }
                     else await x.D.ToHand(top, x.Self);
                 };
@@ -150,12 +152,17 @@ public static partial class Scripts
         }
         S("Golden Homunculus").Stats = (x, c, st) => { if (c == x.Self) st.Add(300 * x.My.Banished.Count, 300 * x.My.Banished.Count); };
         {
+            // Those it could still Special Summon after placing `placed` and two (or the rest) of other names from the Deck.
+            static IEnumerable<Card> Left(Ctx x, List<string> placed) => x.D.FreeMonsterZones(x.Me) == 0 ? Array.Empty<Card>() : x.Summonable(x.My.Hand.Concat(x.My.Grave)).Where(m => m.In("Crystal Beast") && !placed.Contains(m.Name)
+                && x.My.Deck.Where(c => c.Data.IsMonster && c.In("Crystal Beast") && c.Name != m.Name && !placed.Contains(c.Name)).Select(c => c.Name).Distinct().Count() >= 2 - placed.Count);
             var s = Spell("Golden Rule", async x =>
             {
                 var placed = new List<string>();
                 for (int i = 0; i < 2; i++)
                 {
-                    var c = await x.Pick(x.My.Deck.Where(c => c.Data.IsMonster && c.In("Crystal Beast") && !placed.Contains(c.Name)), "Place a Crystal Beast from your Deck as a Continuous Spell");
+                    var l = x.My.Deck.Where(c => c.Data.IsMonster && c.In("Crystal Beast") && !placed.Contains(c.Name)).ToList();
+                    var good = l.Where(c => Left(x, placed.Append(c.Name).ToList()).Any()).ToList();   // leave one to Summon
+                    var c = await x.Pick(good.Count > 0 ? good : l, "Place a Crystal Beast from your Deck as a Continuous Spell");
                     if (c == null || !await PlaceAsSpell(x, c)) break;
                     placed.Add(c.Name);
                 }
@@ -164,7 +171,8 @@ public static partial class Scripts
                 if (m == null || !await x.D.SpecialSummon(m, x.Me, await x.D.ChoosePosition(x.Me, m), by: x.Self)) return;
                 await x.D.Equip(x.Self, m);
                 Tie(x, m);
-            }, x => Hopt(x) && x.My.FreeSpellZones >= 3 && x.My.Deck.Where(c => c.Data.IsMonster && c.In("Crystal Beast")).Select(c => c.Name).Distinct().Count() >= 2, async x => UseHopt(x));
+            }, x => Hopt(x) && x.My.FreeSpellZones >= 3 && x.My.Deck.Where(c => c.Data.IsMonster && c.In("Crystal Beast")).Select(c => c.Name).Distinct().Count() >= 2
+                && Left(x, new()).Any(), async x => UseHopt(x));
             s.AlsoIn = new[] { "Crystal" };
             s.EquipOk = (x, m) => true;
             s.On = async (x, e) => { if (e.Is(EvKind.LeftField, x.Self) && TiedMonster(x) is { Loc: Loc.Monster } m) { x.D.Flags.Remove($"tie{x.Self.Uid}"); await x.D.Destroy(m, x.Self); } };
@@ -178,7 +186,7 @@ public static partial class Scripts
                 { var t = await x.Pick(x.Targetable(x.OppMonsters()), "Return which monster to the hand?"); if (t != null) await x.D.ToHand(t, x.Self); }
             };
         }
-        Spell("Gorgon's Eye", async x => { var d = x.D; d.Linger(d.Turn, (q, c, p) => q == Q.Negate && c != null && c.Loc == Loc.Monster && c.Defense); });
+        Spell("Gorgon's Eye", async x => { var d = x.D; var free = d.FaceUpMonsters.Where(m => d.Unaffected(m, x.Self)).ToHashSet(); d.Linger(d.Turn, (q, c, p) => q == Q.Negate && c != null && !free.Contains(c) && c.Loc == Loc.Monster && c.Defense); });
         {
             var s = S("Gradius' Option");
             s.SummonOk = (x, by, k) => by == x.Self;
@@ -202,16 +210,16 @@ public static partial class Scripts
         S("Gravekeeper's Assailant").On = async (x, e) =>
         {
             if (e.Kind == EvKind.AttackDeclared && e.Card == x.Self && x.D.CountActive("Necrovalley") > 0 && x.Targetable(x.OppMonsters().FaceUp()).Any() && await x.Ask("Change the battle position of 1 face-up opponent's monster?"))
-            { var t = await x.Pick(x.Targetable(x.OppMonsters().FaceUp()), "Which monster?"); if (t != null) await x.D.ChangePosition(t, !t.Defense); }
+            { var t = await x.Pick(x.Targetable(x.OppMonsters().FaceUp()), "Which monster?"); if (t != null) await x.D.ChangePosition(t, !t.Defense, by: x.Self); }
         };
         {
             var s = S("Gravekeeper's Chief");
-            s.Forbid = (x, q, c) => q is Q.NormalSummon or Q.SetMonster or Q.SpecialSummon or Q.FlipSummon && c != null && c != x.Self && c.Name == "Gravekeeper's Chief" && c.Controller == x.Me && Up(x);
             s.On = async (x, e) =>
             {
                 if (e.Is(EvKind.Summoned, x.Self) && e.Arg == (int)SummonKind.Tribute && x.Targetable(x.My.Grave.Where(c => c.Data.IsMonster && c.In("Gravekeeper's"))).Any() && await x.Ask("Special Summon a Gravekeeper's monster from your GY?"))
                     await SummonPick(x, x.Targetable(x.My.Grave.Where(c => c.Data.IsMonster && c.In("Gravekeeper's"))), "Special Summon which?");
             };
+            OnlyOne(s, "Gravekeeper's Chief");
         }
         S("Gravekeeper's Curse").On = async (x, e) => { if (e.Is(EvKind.Summoned, x.Self)) await x.D.Damage(x.Opp, 500, x.Self); };
         Flip("Gravekeeper's Guard", async x => { var t = await x.Pick(x.Targetable(x.OppMonsters()), "Return which monster to the hand?"); if (t != null) await x.D.ToHand(t, x.Self); });
@@ -221,7 +229,7 @@ public static partial class Scripts
             s.AddFx(f =>
             {
                 f.Label = "Negate a discard"; f.FromHand = true; f.Speed = 2; f.AnyTurn = true;
-                f.Can = x => x.Ev is { Kind: EvKind.Activated, Link: { } l } && l.Player == x.Opp && DiscardsOnResolve(l.Card.Data.Desc);
+                f.Can = x => x.Ev is { Kind: EvKind.Activated, Link: { } l } && l.Player == x.Opp && DiscardsOnResolve(l.Card.Data.Desc) && x.MaySend(x.Self);
                 f.Cost = async x => await x.D.ToGrave(x.Self, x.Self);
                 f.Run = async x => await x.D.Negate(x.Ev!.Link!);
             });
@@ -237,7 +245,7 @@ public static partial class Scripts
             s.SummonOk = (x, by, k) => false;
             s.On = async (x, e) =>
             {
-                if (e.Is(EvKind.Flipped, x.Self)) x.Self.Vars["flipturn"] = x.D.Turn;
+                if (e.Is(EvKind.Flipped, x.Self) && e.Arg == 0) x.Self.Vars["flipturn"] = x.D.Turn;
                 if (e.Kind == EvKind.EndPhase && Up(x) && ((x.Self.SummonTurn == x.D.Turn && x.Self.Summoned is SummonKind.Normal or SummonKind.Tribute) || x.Self.Var("flipturn") == x.D.Turn))
                     await x.D.ToHand(x.Self, x.Self);
                 if (e.Kind == EvKind.BattleDamage && e.Card == x.Self && e.Player == x.Opp)
@@ -287,7 +295,7 @@ public static partial class Scripts
         {
             var s = S("Guardian Dreadscythe");
             s.SummonOk = (x, by, k) => by == x.Self;
-            s.Forbid = (x, q, c) => q is Q.NormalSummon or Q.SpecialSummon && c != null && (c.Controller == x.Me || x.D.QueryPlayer == x.Me) && Up(x);
+            s.Forbid = (x, q, c) => q is Q.NormalSummon or Q.SpecialSummon && c != null && X.By(x.Me, c, x.D.QueryPlayer) && Up(x);
             s.AddFx(f =>
             {
                 f.Label = "Special Summon"; f.FromHand = true; f.Speed = 2; f.AnyTurn = true;
@@ -310,7 +318,7 @@ public static partial class Scripts
             var s = S("Guardian Eatos");
             s.ProcCan = x => !x.My.Grave.Any(c => c.Data.IsMonster);
             s.Proc = async x => await x.D.SpecialSummon(x.Self, x.Me, await x.D.ChoosePosition(x.Me, x.Self), by: x.Self);
-            s.Can = x => Up(x) && x.D.EquipsOf(x.Self).Any(e => e.Data.IsSpell && e.Controller == x.Me) && x.Targetable(x.Their.Grave.Where(c => c.Data.IsMonster)).Any();
+            s.Can = x => Up(x) && x.D.EquipsOf(x.Self).Any(e => e.Data.IsSpell && e.Controller == x.Me && x.MaySend(e)) && x.Targetable(x.Their.Grave.Where(c => c.Data.IsMonster)).Any();
             s.Cost = async x =>
             {
                 var eq = await x.Pick(x.D.EquipsOf(x.Self).Where(e => e.Data.IsSpell && e.Controller == x.Me), "Send which Equip Spell to the GY?");
@@ -321,7 +329,7 @@ public static partial class Scripts
             {
                 int n = 0;
                 foreach (var t in x.T.Where(t => t.Loc == Loc.Grave).ToList()) { await x.D.Banish(t, x.Self); n++; }
-                if (Up(x)) x.D.Boost(x.Self, 500 * n);
+                if (Up(x)) x.Boost(x.Self, 500 * n);
             };
         }
         {
@@ -342,7 +350,8 @@ public static partial class Scripts
         {
             var s = S("Guardian Kay'est");
             OnlyWith(s, "Rod of Silence - Kay'est");
-            s.Forbid = (x, q, c) => c == x.Self && q is Q.AffectedBySpell or Q.BeAttacked;
+            var flip = s.Forbid!;
+            s.Forbid = (x, q, c) => c == x.Self && q is Q.AffectedBySpell or Q.BeAttacked || flip(x, q, c);
         }
         {
             var s = S("Guardian Sphinx");
@@ -364,8 +373,8 @@ public static partial class Scripts
         }
         Spell("H - Heated Heart", async x =>
         {
-            if (x.T0 is not { } t || !t.Valid() || !t.FaceUp) return;
-            x.D.Boost(t, 500);
+            if (x.T0 is not { } t || !t.Valid() || !t.FaceUp || x.Spares(t)) return;
+            x.Boost(t, 500);
             t.Vars["pierce"] = x.D.Turn;
         }, x => x.Targetable(x.MyMonsters().FaceUp()).Any(), async x => await x.Target(x.MyMonsters().FaceUp(), "Which monster gains 500 ATK and piercing?"));
         Spell("Hallowed Life Barrier", async x =>
@@ -386,14 +395,14 @@ public static partial class Scripts
         {
             var s = S("Hamon, Lord of Striking Thunder");
             s.SummonOk = (x, by, k) => by == x.Self;
-            static IEnumerable<Card> Cont(Ctx x) => x.Spells(x.Me).Where(c => c.FaceUp && c.Data.IsSpell && c.Data.Is("Continuous"));
+            static IEnumerable<Card> Cont(Ctx x) => x.Spells(x.Me).Where(c => c.IsContinuousSpell() && x.MaySend(c));
             s.ProcCan = x => Cont(x).Count() >= 3;
             s.Proc = async x =>
             {
                 foreach (var c in await x.PickN(Cont(x), 3, 3, "Send 3 face-up Continuous Spells to the GY")) await x.D.ToGrave(c, x.Self);
                 await x.D.SpecialSummon(x.Self, x.Me, await x.D.ChoosePosition(x.Me, x.Self), by: x.Self);
             };
-            s.On = async (x, e) => { if (e.Kind == EvKind.BattleDestroyedMonster && e.Card == x.Self && e.Other!.Owner == x.Opp && e.Other.Loc == Loc.Grave) await x.D.Damage(x.Opp, 1000, x.Self); };
+            s.On = async (x, e) => { if (e.Kind == EvKind.BattleDestroyedMonster && e.Card == x.Self && x.BeatTheirs(e) && e.Other.Loc == Loc.Grave) await x.D.Damage(x.Opp, 1000, x.Self); };
             s.Forbid = (x, q, c) => q == Q.BeAttacked && c != null && c != x.Self && c.Controller == x.Me && Up(x) && x.Self.Defense;
         }
         {
@@ -416,7 +425,7 @@ public static partial class Scripts
             {
                 var d = x.D; int me = x.Me;
                 d.TurnFlags.Add("nobattle");
-                d.Linger(d.Turn, (q, c, p) => q == Q.SpecialSummon && c != null && (p == me || c.Controller == me) && c.Loc is Loc.Deck or Loc.Extra);   // from the Main Deck or Extra Deck (the hand is fine)
+                d.Linger(d.Turn, (q, c, p) => q == Q.SpecialSummon && c != null && X.By(me, c, p) && c.Loc is Loc.Deck or Loc.Extra);   // from the Main Deck or Extra Deck (the hand is fine)
                 var l = x.Targetable(x.OppMonsters()).ToList();
                 x.T.AddRange(await x.PickN(l, Math.Min(l.Count, Harpies(x)), Math.Min(l.Count, Harpies(x)), "Target monsters to destroy"));
             });
@@ -443,15 +452,17 @@ public static partial class Scripts
         Spell("Hate Buster", async x =>
         {
             var e = x.Ev!;
-            var both = new[] { e.Card!, e.Other! }.Where(c => c.Valid()).ToList();
+            var both = x.T.Where(c => c.Valid()).ToList();
             int atk = e.Card!.Data.Atk;
+            if (both.Count < 2) return;   // one of the targets left: "destroy both" is not possible
             await x.D.Destroy(both, x.Self);
-            if (!e.Card.Valid()) await x.D.Damage(x.Opp, atk, x.Self);
-        }, x => x.Ev is { Kind: EvKind.AttackDeclared } e && e.Player == x.Opp && e.Other is { } t && t.Controller == x.Me && t.FaceUp && x.IsRace(t, "Fiend"));
+            if (both.All(c => !c.Valid())) await x.D.Damage(x.Opp, atk, x.Self);
+        }, x => x.Ev is { Kind: EvKind.AttackDeclared } e && e.Player == x.Opp && e.Other is { } t && t.Controller == x.Me && t.FaceUp && x.IsRace(t, "Fiend") && x.Targetable(new[] { e.Card!, t }).Count() == 2,
+        async x => x.T.AddRange(new[] { x.Ev!.Card!, x.Ev.Other! }));
         S("Heart of the Underdog").On = async (x, e) =>
         {
-            if (e.Kind == EvKind.Drew && e.Arg == 1 && e.Player == x.Me && x.Self.OnField && x.Self.FaceUp && e.Cards!.Any(c => c.Data.IsNormalMonster) && await x.Ask("Reveal the Normal Monster you drew and draw 1 more card?"))
-            { x.D.Reveal(x.Opp, e.Cards!.First(c => c.Data.IsNormalMonster)); await x.D.Draw(x.Me, 1); }
+            if (e.Kind == EvKind.Drew && e.Arg != 0 && e.Player == x.Me && x.Self.OnField && x.Self.FaceUp && e.Cards!.Any(c => c.IsNormal()) && await x.Ask("Reveal the Normal Monster you drew and draw 1 more card?"))
+            { x.D.Reveal(x.Opp, e.Cards!.First(c => c.IsNormal())); await x.D.Draw(x.Me, 1); }
         };
         Sure("Golden Homunculus", "Gravekeeper's Spear Soldier", "Gravekeeper's Guard", "Gravity Axe - Grarl", "Guardian Angel Joan", "Gyaku-Gire Panda", "Grand Convergence", "Hammer Shot",
             "H - Heated Heart", "Gryphon's Feather Duster", "Grave Squirmer", "Green Gadget");

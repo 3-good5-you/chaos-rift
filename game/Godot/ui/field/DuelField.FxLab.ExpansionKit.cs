@@ -1109,7 +1109,7 @@ void fragment() {
             m.Scale = new Vector3(0.06f, 1, 0.18f);
             float z = i % 2 == 0 ? Rf(r, 3.5f, 4.1f) : Rf(r, -3.95f, -3.55f), y = Rf(r, 0.3f, 0.7f);
             var a = new Vector3(-6.5f, y, z); var b = new Vector3(6.5f, 0.06f, z + Rf(r, -0.4f, 0.4f));
-            var tw = m.CreateTween().SetLoops(); tw.TweenInterval(i * 2.3);
+            var tw = Twn(m).SetLoops(); tw.TweenInterval(i * 2.3);
             tw.TweenProperty(m, "position", b, Rf(r, 8f, 11f)).From(a).SetTrans(Tween.TransitionType.Sine);
             tw.Parallel().TweenProperty(m, "rotation", new Vector3(Mathf.Tau * 2, Mathf.Tau * 3, Mathf.Tau), 9.0).From(Vector3.Zero);
         }
@@ -1128,7 +1128,7 @@ void fragment() {
 }");
             piv.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(1.6f, 0.9f) }, MaterialOverride = sh, RotationDegrees = new Vector3(-90, 90, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             piv.Position = new Vector3(8, 0.03f, 4.0f);
-            var tw = piv.CreateTween().SetLoops(); tw.TweenInterval(5.0);
+            var tw = Twn(piv).SetLoops(); tw.TweenInterval(5.0);
             tw.TweenProperty(piv, "position", new Vector3(-8, 0.03f, 3.6f), 3.2).From(new Vector3(8, 0.03f, 4.1f));
             tw.TweenInterval(9.0);
         }
@@ -1909,8 +1909,8 @@ void fragment() {
             var ringM = W3M(Hx("#6ab0ff"), 0.3f, 0, Hx("#4a90ff"), 2.6f);
             piv.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.36f, OuterRadius = 0.4f, Rings = 48, RingSegments = 8 }, MaterialOverride = ringM, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, RotationDegrees = new Vector3(12, 0, 0) });
             piv.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.25f, OuterRadius = 0.27f, Rings = 40, RingSegments = 6 }, MaterialOverride = ringM, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = Vector3.Up * 0.12f, RotationDegrees = new Vector3(-10, 0, 8) });
-            var tw = piv.CreateTween().SetLoops(); tw.TweenProperty(piv, "rotation:y", Mathf.Tau, 9.0).From(0f);
-            var bob = piv.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine); bob.TweenProperty(piv, "position:y", 2.5f, 2.2); bob.TweenProperty(piv, "position:y", 2.4f, 2.2);
+            var tw = Twn(piv).SetLoops(); tw.TweenProperty(piv, "rotation:y", Mathf.Tau, 9.0).From(0f);
+            var bob = Twn(piv).SetLoops().SetTrans(Tween.TransitionType.Sine); bob.TweenProperty(piv, "position:y", 2.5f, 2.2); bob.TweenProperty(piv, "position:y", 2.4f, 2.2);
             DLight(O + Vector3.Up * 2.1f, Hx("#5a9aff"), 1.6f, 3.2f, true);
             W3Particles(2, new Color(0.5f, 0.75f, 1f, 0.8f), 40, 4f, 0.12f, 0.025f, LG + 1.9f, LG + 2.7f, 0, Vector3.Up, new Vector2(O.X, O.Z), new Vector2(0.45f, 0.45f));
         }
@@ -2091,7 +2091,7 @@ void fragment() {
         {
             var piv = new Node3D { Position = G, Rotation = tilt }; grp.AddChild(piv);
             piv.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = rad - 0.05f, OuterRadius = rad, Rings = 64, RingSegments = 4 }, MaterialOverride = ringM, Scale = new Vector3(1, 3.6f, 1), RotationDegrees = new Vector3(90, 0, 0) });
-            var tw = piv.CreateTween().SetLoops(); tw.TweenMethod(Callable.From<float>(k => piv.Basis = Basis.FromEuler(tilt) * new Basis(axis, k)), 0f, Mathf.Tau, period);
+            var tw = Twn(piv).SetLoops(); tw.TweenMethod(Callable.From<float>(k => piv.Basis = Basis.FromEuler(tilt) * new Basis(axis, k)), 0f, Mathf.Tau, period);
         }
         DAdd(grp, new SphereMesh { Radius = 0.27f, Height = 0.54f, RadialSegments = 24, Rings = 12 }, Shade(VCoreShader), false).Position = G;
         DLight(G, Hx("#ff8a30"), 2.6f, 3.6f, true);
@@ -2119,7 +2119,7 @@ void fragment() {
                 }
             }
             Place(0);
-            var tw = mi.CreateTween().SetLoops(); tw.TweenMethod(Callable.From<float>(Place), 0f, Mathf.Tau, 60.0);
+            var tw = Twn(mi).SetLoops(); tw.TweenMethod(Callable.From<float>(Place), 0f, Mathf.Tau, 60.0);
         }
         // commit
         var box = new BoxMesh { Size = Vector3.One };
@@ -2318,14 +2318,14 @@ void fragment() {
                 }
             }
             Drift(0);
-            var tw = mi.CreateTween().SetLoops(); tw.TweenMethod(Callable.From<float>(Drift), 0f, 400f, 400.0);
+            var tw = Twn(mi).SetLoops(); tw.TweenMethod(Callable.From<float>(Drift), 0f, 400f, 400.0);
             foreach (var (x, y, z, s) in new[] { (-6.7f, -0.7f, 2.6f, 0.55f), (6.4f, -0.9f, -3.0f, 0.5f), (6.6f, -1.2f, 2.2f, 0.4f) })
             {
                 var isl = new Node3D { Position = new Vector3(x, y, z) }; grp.AddChild(isl);
                 isl.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = s, BottomRadius = 0.05f, Height = s * 1.6f, RadialSegments = 9, Rings = 3 }, MaterialOverride = rockM, Position = Vector3.Down * s * 0.8f });
                 isl.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = s * 0.95f, BottomRadius = s * 0.95f, Height = 0.02f, RadialSegments = 9 }, MaterialOverride = topM });
                 for (int k = 0; k < 5; k++) { float a = Rf(r, 0, Mathf.Tau), hh = Rf(r, 0.12f, 0.3f); isl.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0, BottomRadius = 0.5f, Height = 1, RadialSegments = 6 }, MaterialOverride = Shade(KCrystalShader, ("col", Hx(k % 2 == 0 ? "#30e8b0" : "#ffc040"))), Transform = new Transform3D(new Basis(Vector3.Forward, Rf(r, -0.3f, 0.3f)) * Basis.FromScale(new Vector3(hh * 0.3f, hh, hh * 0.3f)), new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * Rf(r, 0, s * 0.5f) + Vector3.Up * hh * 0.42f) }); }
-                var bob = isl.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine); bob.TweenProperty(isl, "position:y", y + 0.15f, Rf(r, 2.5f, 3.5f)); bob.TweenProperty(isl, "position:y", y, Rf(r, 2.5f, 3.5f));
+                var bob = Twn(isl).SetLoops().SetTrans(Tween.TransitionType.Sine); bob.TweenProperty(isl, "position:y", y + 0.15f, Rf(r, 2.5f, 3.5f)); bob.TweenProperty(isl, "position:y", y, Rf(r, 2.5f, 3.5f));
             }
         }
         // the alien ship crossing below on the right, its yellow beam reaching down into the nebula
@@ -2339,10 +2339,10 @@ void fragment() {
             ship.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.7f, Height = 2.2f, RadialSegments = 24, Rings = 1 }, MaterialOverride = Shade(OBeamShader), Position = Vector3.Down * 1.25f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             var a = new Vector3(6.3f, -0.9f, -5.5f); var b = new Vector3(6.1f, -1.1f, 5.5f);
             ship.Position = a;
-            var tw = ship.CreateTween().SetLoops(); tw.TweenInterval(3.0);
+            var tw = Twn(ship).SetLoops(); tw.TweenInterval(3.0);
             tw.TweenProperty(ship, "position", b, 16.0).From(a).SetTrans(Tween.TransitionType.Sine);
             tw.TweenInterval(8.0);
-            var spin = ship.CreateTween().SetLoops(); spin.TweenProperty(ship, "rotation:y", Mathf.Tau, 4.0).From(0f);
+            var spin = Twn(ship).SetLoops(); spin.TweenProperty(ship, "rotation:y", Mathf.Tau, 4.0).From(0f);
         }
         // commit
         W3Many(grp, chunkMesh, Shade(AStoneShader, ("base", Hx("#42465a")), ("block", 0f), ("lump", 0.3f), ("facet", 1f), ("drip", 0f), ("pits", 0.5f), ("glow", Hx("#3affc0")), ("scum", Hx("#5a3a6a"))), rocks);
@@ -2542,7 +2542,7 @@ void fragment() {
             var hull = XSheet((u, v) => { float wu = Wb * MathF.Pow(MathF.Sin(MathF.PI * Mathf.Clamp(u * 0.92f + 0.04f, 0, 1)), 0.55f), th = (v - 0.5f) * MathF.PI; return new Vector3(wu * MathF.Sin(th), Db - Db * MathF.Cos(th) * (0.55f + 0.45f * MathF.Sin(MathF.PI * u)) + MathF.Pow(2 * u - 1, 4) * 0.08f, (u - 0.5f) * Lb); }, 20, 10);
             boat.AddChild(new MeshInstance3D { Mesh = hull, MaterialOverride = Shade("shader_type spatial;\nrender_mode cull_disabled;\n" + W3Noise + "\nvarying vec3 lp; void vertex() { lp = VERTEX; }\nvoid fragment() { vec3 c = vec3(0.4, 0.31, 0.2) * (0.8 + 0.3 * w3n(vec2(lp.z * 4.0, lp.y * 90.0))); c *= 1.0 - smoothstep(0.012, 0.0, abs(fract(lp.y * 22.0) - 0.5) - 0.45) * 0.35; if (!FRONT_FACING) c *= 0.6; ALBEDO = c; ROUGHNESS = 0.8; }") });
             foreach (float z in new[] { -0.22f, 0.18f }) boat.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(Wb * 1.7f, 0.02f, 0.1f) }, MaterialOverride = woodM, Position = new Vector3(0, Db * 0.85f, z) });
-            var bob = boat.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine); bob.TweenProperty(boat, "rotation", new Vector3(0.02f, 0.2f, 0.03f), 2.6); bob.TweenProperty(boat, "rotation", new Vector3(-0.015f, 0.12f, -0.02f), 2.8);
+            var bob = Twn(boat).SetLoops().SetTrans(Tween.TransitionType.Sine); bob.TweenProperty(boat, "rotation", new Vector3(0.02f, 0.2f, 0.03f), 2.6); bob.TweenProperty(boat, "rotation", new Vector3(-0.015f, 0.12f, -0.02f), 2.8);
         }
         // trees beyond: a second willow far right, alders at the back
         foreach (var (x, z, h) in new[] { (-1.6f, -6.4f, 2.0f), (3.4f, -6.2f, 1.9f), (7.6f, -4.4f, 1.7f), (-7.6f, 1.2f, 1.5f) }) NOak(k, new Vector3(x, 0, z), h, r, 1.1f);

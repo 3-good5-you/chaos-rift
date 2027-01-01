@@ -1,0 +1,86 @@
+// Rex
+# rex 1 | Koumori Dragon | Koumori Dragon | Rex's other collection: every dragon he ever traded for
+3 Koumori Dragon; 3 Blackland Fire Dragon; 2 Crawling Dragon; 3 Winged Dragon, Guardian of the Fortress #1; 2 Yamadron; 2 The Dragon Dwelling in the Cave; 2 Dragon Treasure; 2 Mountain; 3 Baby Dragon; 1 Sky Dragon; 1 Tyhone #2; 1 Dragon Capture Jar
+# rex 2 | Bracchio Stampede | Bracchio-raidus | Two-Headed King Rex and a fusion the size of a house.
+3 Two-Headed King Rex; 3 Uraby; 3 Crawling Dragon #2; 2 Mad Sword Beast; 2 Gilasaurus; 2 Megazowler; 2 Trakadon; 2 Polymerization; 1 Fusion Sage; 2 Kabazauls; 1 Raise Body Heat; 2 Hyper Hammerhead; 1 Wasteland
+F 1 Bracchio-raidus
+# rex 3 | Miracle Jurassic Egg | Miracle Jurassic Egg | Something is about to hatch
+2 Miracle Jurassic Egg; 3 Babycerasaurus; 3 Mad Sword Beast; 2 Jurassic World; 2 Sauropod Brachion; 2 Black Ptera; 2 Creature Swap; 2 Kaitoptera; 1 Super-Ancient Dinobeast; 2 Crawling Dragon #2; 1 Book of Moon; 2 Sabersaurus
+# rex 5 | Tyranno Infinity | Tyranno Infinity | Extinct dinosaurs count: every banished one adds 1000 ATK
+2 Tyranno Infinity; 2 Dimensional Fissure; 1 Macro Cosmos; 2 Bazoo the Soul-Eater; 3 Sabersaurus; 2 Black Veloci; 2 Gigantes; 3 Hyper Hammerhead; 1 Burial from a Different Dimension; 2 D.D. Trap Hole; 1 Gold Sarcophagus; 2 Kabazauls; 1 Shrink; 2 Banisher of the Radiance
+# rex 5 | Super-Ancient Dinobeast | Super-Ancient Dinobeast | Dinosaurs from the Graveyard draw cards for the oldest of them all
+2 Super-Ancient Dinobeast; 3 Destroyersaurus; 2 Jurassic World; 2 Fossil Excavation; 3 Hyper Hammerhead; 1 Birthright; 2 Oxygeddon; 2 Black Veloci; 1 Swing of Memories; 2 Frostosaurus; 2 Rope of Life; 1 Foolish Burial; 1 Trade-In
+# rex 6 | Jurassic Impact | Jurassic Impact | When the meteor falls, only the eggs are ready for it.
+1 Jurassic Impact; 2 Babycerasaurus; 2 Super Conductor Tyranno; 1 Ultimate Tyranno; 3 Sabersaurus; 2 Hydrogeddon; 2 Black Veloci; 2 Giant Rat; 1 Cyber Dinosaur; 1 Seismic Shockwave; 1 Tail Swipe; 1 Jurassic World; 1 Big Evolution Pill; 1 Card Trooper; 1 Sangan
+# rex 6 | Hunting Instinct | Hunting Instinct | You Summon, and a Tyranno is already on you
+3 Hunting Instinct; 2 Survival Instinct; 3 Ultimate Tyranno; 2 Super Conductor Tyranno; 1 Seismic Shockwave; 2 Trade-In; 3 Sabersaurus; 1 Morphing Jar; 2 Hydrogeddon; 2 Giant Rex; 1 Card Destruction; 1 Threatening Roar; 1 Swing of Memories
+# rex 7 | Cyber Dinosaur | Cyber Dinosaur | Armor-plated: the more you Special Summon, the more he brings
+3 Cyber Dinosaur; 2 Cyber Dragon; 2 Gilasaurus; 3 Sabersaurus; 2 Hyper Hammerhead; 2 Dark Driceratops; 2 Banisher of the Radiance; 1 Royal Decree; 2 Creature Swap; 1 Card Trooper; 1 Limiter Removal; 1 Ojama Trio; 1 Brain Control; 1 Reflect Bounder
+# rex 7 | Heart of the Underdog | Heart of the Underdog | Plain dinosaurs, drawn by the handful
+2 Heart of the Underdog; 3 Frostosaurus; 3 Sabersaurus; 3 Kabazauls; 2 Two-Headed King Rex; 2 Megazowler; 2 Ancient Rules; 2 Common Charity; 1 Birthright; 1 Swing of Memories; 1 Justi-Break; 1 Jurassic World; 2 Gene-Warped Warwolf; 1 Order to Charge; 1 Dark Factory of Mass Production; 1 Silent Doom
+
+// Syrus
+# syrus 1 | Toy Box | Gyroid | The Roids Syrus had before Duel Academy.
+3 Gyroid; 3 Cycroid; 2 Truckroid; 2 Submarineroid; 3 Steamroid; 2 Oni Tank T-34; 2 Overdrive; 2 Giga-Tech Wolf; 2 Battle Footballer; 1 Polymerization; 1 Machine Conversion Factory; 2 Steel Ogre Grotto #1; 1 Cyber Soldier of Darkworld; 1 7 Completed
+F 1 Steam Gyroid
+# syrus 2 | Emergency Services | Rescueroid | Rescueroid and Ambulanceroid bring the broken ones home.
+2 Rescueroid; 2 Ambulanceroid; 3 Steamroid; 2 Gyroid; 2 Patroid; 1 Drillroid; 2 Blue Thunder T-45; 2 Decoyroid; 2 Truckroid; 2 Robotic Knight; 1 Wonder Garage; 2 Polymerization; 1 Overdrive; 1 Machine King Prototype
+F 1 Ambulance Rescueroid; 1 Steam Gyroid
+# syrus 3 | Submarineroid | Submarineroid | Under the wall and straight at your Life Points
+3 Submarineroid; 1 Black Pendant; 2 Drillago; 2 Jinzo #7; 1 Gravity Bind; 1 Messenger of Peace; 2 Decoyroid; 2 Jetroid; 1 Mage Power; 3 Mechanicalchaser; 2 Machine Conversion Factory; 1 United We Stand; 2 Raging Flame Sprite; 1 Limiter Removal
+# syrus 4 | UFOroid Fighter | UFOroid Fighter | A flying saucer and whatever warrior climbs aboard
+3 UFOroid; 3 UFO Turtle; 2 Polymerization; 1 King of the Swamp; 3 Goblin Attack Force; 2 Marauding Captain; 2 Power Bond; 1 Megamorph; 2 Reflect Bounder; 1 Reinforcement of the Army; 2 Blade Knight; 2 Gyroid
+C 41
+F 2 UFOroid Fighter
+# syrus 5 | Maiden in Love | Maiden in Love | Syrus's favorite cards have one thing in common
+3 Maiden in Love; 2 Magician's Valkyria; 2 Gemini Elf; 2 Allure Queen LV3; 2 Allure Queen LV5; 1 Level Up!; 1 Mystical Elf; 1 Injection Fairy Lily; 1 Magical Dimension; 2 Magical Exemplar; 2 Dark Elf; 1 Familiar-Possessed - Eria; 2 Lady Ninja Yae; 2 White Magician Pikeru
+# syrus 5 | Mokey Mokey King | Mokey Mokey King | Do not make them angry
+3 Mokey Mokey; 2 Mokey Mokey Smackdown; 2 Polymerization; 2 Hoshiningen; 1 King of the Swamp; 3 Happy Lover; 1 Dancing Fairy; 2 Gellenduo; 2 Thunder Nyan Nyan; 1 Luminous Spark; 2 Shining Angel; 2 Mudora; 1 Airknight Parshath; 2 Nova Summoner
+F 2 Mokey Mokey King
+# syrus 6 | Supercharge | Supercharge | Only roids on the road, two cards every time you attack
+2 Supercharge; 3 Drillroid; 3 Truckroid; 2 Stealthroid; 2 Expressroid; 1 Ambulanceroid; 2 Carrierroid; 2 Dragonroid; 1 Wonder Garage; 2 Patroid; 1 No Entry!!; 1 Machine Duplication; 1 Limiter Removal; 1 7
+# syrus 6 | Truesdale Legacy | Cyber Dragon | Cyber Dragons in memory of his brother's best year.
+3 Cyber Dragon; 2 Cyber Phoenix; 2 Proto-Cyber Dragon; 1 Power Bond; 1 Polymerization; 2 Steamroid; 2 Drillroid; 1 Armored Cybern; 1 Limiter Removal; 1 Card Trooper; 1 Sangan; 1 Cyber Valley; 1 Mechanicalchaser; 1 Jinzo
+F 1 Cyber Twin Dragon; 1 Cyber End Dragon; 1 Chimeratech Fortress Dragon
+# syrus 7 | Cyber Valley | Cyber Valley | Three little machines, a new hand, and a Chimeratech finish
+1 Cyber Valley; 1 Cyber Dragon; 1 Proto-Cyber Dragon; 1 Machine Duplication; 1 Card Trooper; 2 Dekoichi the Battlechanted Locomotive; 1 Future Fusion; 1 Overload Fusion; 1 Limiter Removal; 2 Cyber Phoenix; 2 Inferno Reckless Summon; 1 Jinzo; 1 Heavy Mech Support Platform; 1 Reflect Bounder; 1 Barrel Dragon; 2 Overdrive; 2 Ancient Gear Knight
+F 1 Chimeratech Overdragon; 1 Chimeratech Fortress Dragon
+# syrus 7 | Cyberdark Heir | Cyberdark Dragon | Zane's darkest cards in his little brother's careful hands.
+2 Cyberdark Horn; 2 Cyberdark Edge; 2 Cyberdark Keel; 1 Cyberdark Impact!; 3 Cyber Dragon; 2 Exploder Dragon; 2 Masked Dragon; 1 Troop Dragon; 1 Card Trooper; 1 Sangan; 1 Limiter Removal; 1 Foolish Burial; 1 Jinzo
+F 1 Cyberdark Dragon; 1 Chimeratech Fortress Dragon
+
+// Pegasus
+# pegasus 1 | Dream Clown | Dream Clown | Clowns that tumble between Attack and Defense
+3 Dream Clown; 3 Crass Clown; 3 Mystic Clown; 2 Saggi the Dark Clown; 2 Ryu-Kishin Clown; 2 Zero Gravity; 1 Labyrinth of Nightmare; 2 Dark Rabbit; 3 Peacock; 3 Gemini Elf
+# pegasus 2 | Illusion Ritual | Black Illusion Ritual | Relinquished swallows a monster and wears it as a shield.
+1 Relinquished; 1 Black Illusion Ritual; 2 Senju of the Thousand Hands; 3 Illusionist Faceless Mage; 3 Rogue Doll; 2 Dragon Piper; 1 Manga Ryu-Ran; 1 Toon World; 1 Toon Mermaid; 3 Gemini Elf; 2 Sonic Bird; 2 Parrot Dragon; 2 Witty Phantom; 1 Magician of Faith
+# pegasus 3 | Toon Briefcase | Toon Masked Sorcerer | Attackers get folded up and shipped away in a briefcase.
+2 Toon Table of Contents; 1 Toon World; 2 Toon Masked Sorcerer; 2 Toon Gemini Elf; 1 Toon Mermaid; 1 Toon Summoned Skull; 1 Manga Ryu-Ran; 2 Toon Briefcase; 2 Toon Goblin Attack Force; 1 Gemini Elf; 2 Rogue Doll; 2 Mystic Tomato; 1 Toon Cannon Soldier; 1 Magician of Faith; 1 Toon Defense; 1 Shadow Toon
+# pegasus 5 | Toon Cannon Soldier | Toon Cannon Soldier | Out of ammunition? Fire the audience
+3 Toon Cannon Soldier; 1 Toon World; 2 Toon Table of Contents; 2 Cannon Soldier; 2 Giant Germ; 1 Scapegoat; 2 Toon Masked Sorcerer; 2 Fiend's Sanctuary; 2 Mystic Tomato; 1 Sangan; 2 Giant Orc; 2 Opticlops; 1 Goblin Elite Attack Force; 1 Newdoria
+# pegasus 4 | Thousand Eyes | Dark-Eyes Illusionist | Relinquished and Thousand-Eyes Idol see everything you plan.
+1 Relinquished; 1 Black Illusion Ritual; 2 Thousand-Eyes Idol; 2 Polymerization; 2 Senju of the Thousand Hands; 2 Sonic Bird; 1 Manju of the Ten Thousand Hands; 1 Metamorphosis; 3 Gemini Elf; 2 Mystic Tomato; 1 Sangan; 1 Dark-Eyes Illusionist; 1 Magician of Faith; 1 Breaker the Magical Warrior; 1 Creature Swap
+F 2 Thousand-Eyes Restrict
+# pegasus 7 | Creature Swap | Creature Swap | He plays with your monsters and you're left with his germs
+2 Newdoria; 2 Night Assailant; 1 Brain Jacker; 2 Creature Swap; 3 Giant Germ; 3 Mystic Tomato; 1 Snatch Steal; 1 Change of Heart; 1 Brain Control; 1 Mind Control; 1 Mystic Box; 1 Cannon Soldier; 2 Soul Exchange; 2 Shining Angel; 1 Sangan; 2 Enemy Controller; 1 Zaborg the Thunder Monarch; 2 Caius the Shadow Monarch; 2 Vampire Lord; 1 Spirit Reaper
+
+// Crowler
+# crowler 1 | Entrance Examiner | Steel Ogre Grotto #1 | The deck Crowler lends to exam duelists, with one gear of his own.
+3 Steel Ogre Grotto #1; 3 Ancient Tool; 3 Robotic Knight; 2 Gatekeeper; 3 Cyber Soldier of Darkworld; 3 Oni Tank T-34; 2 Royal Guard; 2 Yaiba Robo; 1 Ancient Gear Soldier; 1 Ancient Gear; 1 Machine Conversion Factory; 1 Shield & Sword; 1 Cyber Falcon
+# crowler 2 | The Trojan Horse | The Trojan Horse | One gift horse counts as two Tributes for the giants inside
+3 The Trojan Horse; 2 Millennium Golem; 1 Stone D.; 2 Destroyer Golem; 2 Ground Attacker Bugroth; 2 Big Koala; 1 Garnecia Elefantis; 2 Great Angus; 1 Trojan Blast; 1 Gaia Power; 3 Giant Soldier of Stone; 3 Bladefly; 1 Metal Armored Bug
+# crowler 3 | Golem Sentry | Golem Sentry | Statues that turn over every turn and send you back to your hand
+2 Golem Sentry; 2 Guardian Statue; 2 Medusa Worm; 1 Guardian Sphinx; 2 Moai Interceptor Cannons; 2 Stealth Bird; 2 Giant Soldier of Stone; 1 Granmarg the Rock Monarch; 2 Ancient Gear Soldier; 2 Gigantes; 2 The Rock Spirit; 2 Giant Rat
+# crowler 4 | Gadjiltron Assembly | Ancient Gear Gadjiltron Dragon | Gadgets built into the Gadjiltron monsters for extra parts.
+2 Green Gadget; 2 Red Gadget; 2 Yellow Gadget; 2 Ancient Gear Gadjiltron Chimera; 1 Ancient Gear Gadjiltron Dragon; 3 Ancient Gear Knight; 2 Ancient Gear Soldier; 1 Ancient Gear Engineer; 2 Mechanicalchaser; 1 Limiter Removal; 1 Sangan; 1 Ancient Gear Cannon; 1 Ancient Gear; 1 Ancient Gear Beast
+# crowler 5 | Gear Golem the Moving Fortress | Gear Golem the Moving Fortress | A fortress that walks past your army
+3 Gear Golem the Moving Fortress; 1 Wave-Motion Cannon; 2 Machine Conversion Factory; 2 Drillago; 1 Limiter Removal; 2 Ancient Gear Soldier; 1 Blowback Dragon; 1 Barrel Dragon; 2 Ancient Gear Knight; 1 Ancient Gear Beast; 2 Stronghold the Moving Fortress; 2 Green Gadget; 2 Red Gadget; 2 Yellow Gadget
+C 42
+# crowler 5 | Toon Ancient Gear Golem | Toon Ancient Gear Golem | The Professor finds a comic book and his Golem finds a smile
+2 Toon Ancient Gear Golem; 2 Toon World; 2 Toon Table of Contents; 2 Toon Gemini Elf; 2 Toon Goblin Attack Force; 1 Toon Kingdom; 1 Toon Mermaid; 1 Shadow Toon; 1 Toon Rollback; 1 Toon Masked Sorcerer; 2 Toon Defense; 1 Cost Down; 1 Terraforming; 1 Toon Mask; 1 Soul Exchange
+# crowler 6 | Mausoleum of the Emperor | Mausoleum of the Emperor | Tuition is paid in Life Points; the giants arrive at once
+2 Mausoleum of the Emperor; 2 Ancient Gear Golem; 2 Tyrant Dragon; 2 Trade-In; 1 Terraforming; 1 Solemn Wishes; 1 Megamorph; 1 Dark Horus; 3 Ancient Gear Knight; 2 Ancient Gear Beast; 1 Ancient Gear Engineer; 2 Ancient Gear Soldier; 1 Jinzo; 1 Ancient Gear Gadjiltron Dragon; 1 Cyber Dragon
+# crowler 7 | Granmarg the Rock Monarch | Granmarg the Rock Monarch | A noble's lesson: one Tribute, one of your cards gone
+1 Gravekeeper's Guard; 1 Guardian Sphinx; 3 Granmarg the Rock Monarch; 2 Zaborg the Thunder Monarch; 1 Mobius the Frost Monarch; 1 Treeborn Frog; 2 Soul Exchange; 1 Brain Control; 2 Golem Sentry; 2 Gravekeeper's Spy; 2 Giant Rat; 1 Sangan; 1 Card Trooper; 1 Foolish Burial; 2 Enemy Controller; 1 Neo-Spacian Grand Mole; 1 Pot of Avarice
+# crowler 7 | Golem Unleashed | Ancient Gear Golem | He stops playing nice: the Golem arrives through every door.
+2 Ancient Gear Engineer; 1 Ancient Gear Beast; 2 Ancient Gear Golem; 1 Ancient Gear Gadjiltron Dragon; 3 Ancient Gear Knight; 3 Cyber Dragon; 1 Mechanicalchaser; 1 Limiter Removal; 1 Card Trooper; 1 Sangan; 1 Jinzo; 1 Brain Control; 1 Treeborn Frog; 2 Ancient Gear Soldier

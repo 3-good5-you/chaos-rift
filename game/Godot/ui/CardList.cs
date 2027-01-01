@@ -4,16 +4,15 @@ using Cosmetic = PoC.Engine.Shop.Cosmetic;
 
 namespace PoC.Game.UI;
 
-/// COLLECTION (2026-11-17: the Card List and the Shop in one screen). Tabs as one pill: CARDS / CARD BACKS / PLAYMATS /
-/// FRAMES. CARDS: every card you own or can buy as a paged grid in the light (search, kind, FILTERS, sort incl. PRICE),
-/// the chosen card large in the dark with its text, what you own, and BUY right there. Cosmetics: a grid of all of
-/// them (unowned faded with the price), the chosen one large: EQUIP if yours, BUY if not. DP top right.
-/// `-- --demo [--tab=cards|backs|mats|frames] [--state=filters]`
+/// COLLECTION (2026-11-17: the Card List and the Shop in one screen; 2026-12-26: a theatre stage, RiftMenu.Stage.cs). Tabs as pennants on the
+/// beam: CARDS / CARD BACKS / PLAYMATS / FRAMES. CARDS: every card you own or can buy (search, kinds, FILTERS, sort incl. PRICE; not owned = dull),
+/// the picked one in a gold frame at night with its text, how many you own and BUY. The others: yours first, the picked one large: EQUIP if yours,
+/// BUY if not, a prize says which achievement gives it. DP top right. `-- --demo [--tab=cards|backs|mats|frames] [--state=filters]`
 public partial class CardList : RiftMenu
 {
     static readonly (string Key, string Label)[] Tabs = { ("cards", "CARDS"), ("backs", "CARD BACKS"), ("mats", "PLAYMATS"), ("frames", "FRAMES") };
     string tab = "cards";
-    Control page = null!, bar = null!;
+    Control page = null!;
     CardBrowser? browser;
     Control? detail;
     Label dp = null!;
@@ -32,26 +31,31 @@ public partial class CardList : RiftMenu
         cards = Db.ByIdx.Values.Where(d => (d.PackMask != 0 || P.Seen.Contains(d.Idx) || P.Count(d.Idx) > 0) && Db.Canon(d.Idx) == d.Idx && d.Name.Length > 0 && !d.Name.EndsWith("Token"))
             .OrderBy(d => d.Kind).ThenBy(d => d.IsFusion).ThenBy(d => d.Name).ToList();
         if (TouchInput.Phone) { PhoneBuild(); return; }
-        Rift(0.62f, 0.56f);
-        Back();
-        bar = new Control { MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(bar);
-        dp = Put(this, "", Title, 30, GoldLight, new Vector2(W - 380, 60), new Vector2(320, 40), HorizontalAlignment.Right);
+        Rift(0.638f, 0.612f);
+        Curtain();
+        float s = Math.Min(1, Sy);
+        Pic(this, StageLamp, new Vector2(C - 128 * s, Beam), new Vector2(256, 150) * s);
+        TopBack(this);
+        int on = Math.Max(0, Array.FindIndex(Tabs, x => x.Key == Demo.Arg("tab", "cards")));
+        openTab = Pennants(this, Tabs.Select(x => x.Label).ToArray(), on, HeadX, 234 * Sx, 24.6f * Sx, 104 * s, 19, i => Show(Tabs[i].Key));
+        dp = NightText(this, "", Title, 30, NightGold, new Rect2(W - 58 * Sx - 260, 82 * Sy - 22, 260, 44), HorizontalAlignment.Right);
         page = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(page);
-        Show(Demo.Arg("tab", "cards"));
+        Show(Tabs[on].Key);
     }
+
+    Action<int> openTab = null!;
+    /// The middle of the night side: the lamp, the frame, the words and BUY hang there (the painting's light too).
+    float C => W - 370 * Math.Max(Sx, Sy);
+    float Wide => 1010 * Sx;   // the light side's width, from HeadX on
 
     void Show(string t)
     {
-        tab = t;
-        foreach (var c in bar.GetChildren()) c.QueueFree();
-        int on = Math.Max(0, Array.FindIndex(Tabs, x => x.Key == t));
-        Pill(bar, Tabs.Select(x => x.Label).ToArray(), on, new Vector2(80, 54), i => Show(Tabs[i].Key), CrackX(80) - 140, 17);
+        tab = t; openTab(Array.FindIndex(Tabs, x => x.Key == t));
         foreach (var c in page.GetChildren()) c.QueueFree();
-        browser = null; detail = null;
+        browser = null; detail = null; reader = null; over = null;
         Money();
-        if (t == "cards") Cards(); else Cosmetics(t switch { "backs" => Cosmetic.Back, "mats" => Cosmetic.Mat, _ => Cosmetic.Frame });
+        if (t == "cards") Cards(); else Late.While(() => Cosmetics(t switch { "backs" => Cosmetic.Back, "mats" => Cosmetic.Mat, _ => Cosmetic.Frame }));   // 40 pictures cut to size one by one froze the tab for 2 s
     }
 
     void Money() => dp.Text = Lang.F("{0:N0} DP", P.Dp);
@@ -60,135 +64,168 @@ public partial class CardList : RiftMenu
     {
         Session.Save();
         UiSound(true);
-        Flash("BOUGHT");
         Money();
+        // over the picture that hangs there, for a moment
+        var at = TouchInput.Phone ? new Rect2(X0, H * 0.4f, W - M - X0, 60) : new Rect2(C - 260 * Sx, 380 * Sy, 520 * Sx, 60);
+        var l = NightText(this, "BOUGHT", Title, 40, NightGold, at); l.ZIndex = 41;
+        var tw = l.CreateTween(); tw.TweenProperty(l, "position:y", l.Position.Y - 36, 1.2).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out); tw.Parallel().TweenProperty(l, "modulate:a", 0f, 0.5).SetDelay(0.7); tw.TweenCallback(Callable.From(l.QueueFree));
     }
 
     // ---------------------------------------------------------------- cards
 
     void Cards()
     {
-        var area = new Rect2(80, 170, W * 0.5f, H - 210);
+        browser = new CardBrowser(this, new Rect2(HeadX, 222 * Sy, Wide, 812 * Sy), 112, () => cards, new[] { "NAME", "PRICE", "ATK", "DEF", "LEVEL" })
+        { Plate = new Rect2(HeadX, 134 * Sy, Wide, 58), Foot = 1140 * Sy, Cols = 7, Gap = 38 * Sx, Yours = d => P.Count(d.Idx) > 0 };
         // the browser adds itself to the screen; keep it inside the page so tab switches clear it
-        browser = new CardBrowser(this, area, 138, () => cards, new[] { "NAME", "PRICE", "ATK", "DEF", "LEVEL" });
         foreach (var n in GetChildren().OfType<Control>().TakeLast(2).ToList()) n.Reparent(page);
-        browser.Decorate = (hit, d, size) =>
-        {
-            int own = P.Count(d.Idx);
-            if (P.Fresh.Contains(d.Idx)) NewMark.Tag(hit, size, seen: () => { if (P.Fresh.Remove(d.Idx)) Session.Save(); });
-            for (int k = 0; k < Math.Min(3, own); k++) Pip(hit, new Vector2(size.X - 10 - k * 13, -8), 6);
-        };
-        browser.Picked = Detail;
+        browser.Decorate = (hit, d, size) => { if (P.Fresh.Contains(d.Idx)) NewMark.Tag(hit, size, seen: () => { if (P.Fresh.Remove(d.Idx)) Session.Save(); }); };
+        browser.Behind = (d, card, _) => RingCard(card, d == browser!.Selected);
+        browser.Picked = d => { if (d == browser!.Selected) return; UiSound(false); Detail(d); };
         browser.Faded = d => P.Count(d.Idx) == 0;
+        browser.Hovered = d => over = d; browser.Unhovered = () => over = null;
+        browser.Wheel = dir => over != null && over == browser!.Selected && Read(dir);
         if (Demo.Arg("state") == "filters") { browser.Q.Kind = Kind.Monster; browser.Q.Attribute = "DARK"; browser.Q.Race = "Dragon"; browser.FiltersOpen = true; }
-        browser.Note = Lang.F("OWNED {0} / {1}", cards.Count(c => P.Count(c.Idx) > 0), cards.Count);   // on the count line: the pager has the bottom
         browser.Refresh();
-        var first = cards.FirstOrDefault(c => P.Count(c.Idx) > 0 && browser.Q.Match(c)) ?? cards[0];
-        browser.Selected = first; browser.BuildGrid();
-        Detail(first);
+        Detail(cards.FirstOrDefault(c => P.Count(c.Idx) > 0 && browser.Q.Match(c)) ?? cards[0]);
+        if (Film.On) FilmCards();
     }
+
+    CardData? over;
+    ScrollContainer? reader; ulong scrolled;
+    /// The wheel over the picked card moves its text while there is more; at its end a pause later it turns the page again.
+    bool Read(int dir)
+    {
+        if (reader is not { } r || !IsInstanceValid(r) || !Longer(r)) return false;
+        int was = r.ScrollVertical; r.ScrollVertical += dir * 54; ulong now = Time.GetTicksMsec();
+        if (r.ScrollVertical != was) { scrolled = now; return true; }
+        return now - scrolled < 500;
+    }
+
+    /// The night side's box, new for every pick.
+    Control Night()
+    {
+        detail?.QueueFree(); reader = null;
+        detail = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
+        page.AddChild(detail);
+        return detail;
+    }
+    Rect2 Line(float y, float h, float w = 600) => new(C - w / 2 * Sx, y * Sy, w * Sx, h);
 
     void Detail(CardData d)
     {
-        detail?.QueueFree();
-        detail = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
-        page.AddChild(detail);
+        var host = Night();
         if (P.Fresh.Remove(d.Idx)) Session.Save();
-        Card(detail, d, new Vector2(W * 0.81f, H * 0.34f), H * 0.44f, 0.04f, 1f, large: true);
-        float x = W * 0.66f, w = W * 0.3f, y = H * 0.6f;
-        int ns = 30; while (ns > 18 && Title.GetStringSize(Lang.Tr(d.Name.ToUpperInvariant()), HorizontalAlignment.Left, -1, Z(ns)).X > w) ns -= 2;
-        Put(detail, d.Name.ToUpperInvariant(), Title, ns, Silver, new Vector2(x, y + (30 - ns) / 2f), new Vector2(w, 44));
-        string type = d.IsMonster ? $"{Lang.Tr(d.Attribute)}  ·  {Lang.Tr(d.Race)}  ·  {Lang.Tr("LEVEL")} {d.Level}" : $"{Lang.Tr(d.Frame)} {Lang.Tr(d.Kind.ToString())}";
-        Put(detail, type.ToUpperInvariant(), Thin, 18, Mist, new Vector2(x, y + 50));
-        float ty = y + 86;
-        if (d.IsMonster) { Put(detail, $"{Lang.Tr("ATK")} {d.AtkText}    {Lang.Tr("DEF")} {d.DefText}", Title, 24, GoldLight, new Vector2(x, ty)); ty += 44; }
-        CardText(detail, d, new Vector2(x, ty), new Vector2(w, H - ty - 160), 20, light: false, min: 14);
-        int own = P.Count(d.Idx), price = Shop.Price(d);
-        string owned = own > 0 ? Lang.F("OWNED ×{0}", own) : Lang.Tr("NOT OWNED YET");   // no "in N decks" (user 2026-11-17)
-        Fit(detail, owned, Thin, 18, 12, own > 0 ? Silver : Mist, new Rect2(x, H - 150, w * 0.64f, 26)).HorizontalAlignment = HorizontalAlignment.Left;
-        // buying, right here (was the Shop's CARDS tab): the price on the owned line, the buttons under it
-        bool sold = d.PackMask != 0 || P.Seen.Contains(d.Idx);
-        if (!sold) return;
-        if (own >= 3) { Put(detail, "YOU HAVE ALL THREE", Thin, 18, Mist, new Vector2(x, H - 96)); return; }
-        Fit(detail, Lang.F("{0:N0} DP", price), Title, 22, 14, GoldLight, new Rect2(x + w * 0.66f, H - 156, W - 24 - x - w * 0.66f, 36)).HorizontalAlignment = HorizontalAlignment.Right;
-        if (price > P.Dp) { Put(detail, "NOT ENOUGH DP", Thin, 18, Mist, new Vector2(x, H - 96)); return; }
-        // one BUY, one copy per press (user 2026-11-17: two buttons were confusing)
-        var buy = Button(detail, "BUY", new Vector2(x + 100, H - 71), () =>
-        {
-            if (!Shop.Buy(P, d)) { Ask("Not enough DP."); return; }
-            Bought(); browser!.BuildGrid(); Detail(d);
-        }, 20);
-        buy.Position = new Vector2(x, H - 108);
+        if (browser != null) { browser.Selected = d; browser.Marks(); }
+        float ch = 437 * Sy, cw = ch * 0.686f; var at = new Rect2(C - cw / 2, 166 * Sy, cw, ch);
+        Gilded(host, at, Sy);
+        var card = Card(host, d, at.GetCenter(), ch, 0, 0, large: true);
+        card.MouseFilter = MouseFilterEnum.Stop;
+        card.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true } mb && mb.ButtonIndex is MouseButton.WheelDown or MouseButton.WheelUp) Read(mb.ButtonIndex == MouseButton.WheelDown ? 1 : -1); };
+        NightText(host, d.Name.ToUpperInvariant(), Title, 33, NightGold, Line(642, 44));
+        string type = d.IsMonster ? $"{Lang.Tr(d.Attribute)}  ·  {Lang.Tr(d.Race)}  ·  {Lang.Duel($"Level {d.Level}")}" : $"{Lang.Tr(d.Frame)} {Lang.Tr(d.Kind.ToString())}";
+        NightText(host, type, Body, 21, Night2, Line(695, 28, 560));
+        float y = 736;
+        if (d.IsMonster) { NightText(host, $"{Lang.Tr("ATK")} {d.AtkText}    {Lang.Tr("DEF")} {d.DefText}", BodyBold, 24, Colors.White, Line(726, 32, 560)); y = 768; }
+        reader = Reader(host, d, new Rect2(C - 275 * Sx, y * Sy, 550 * Sx, (976 - y) * Sy), 21, true);
+        // buying, right here (was the Shop's CARDS tab): one BUY, one copy per press (user 2026-11-17: two buttons were confusing)
+        int own = P.Count(d.Idx), price = Shop.Price(d); bool sold = d.PackMask != 0 || P.Seen.Contains(d.Idx);
+        NightText(host, own > 0 ? Lang.F("You own {0} of 3", own) : Lang.Tr("You don't own this card yet"), Body, 21, Night1, Line(own >= 3 || !sold ? 1006 : 980, 26, 560));
+        if (own >= 3) Closed(host, "YOU HAVE ALL THREE", NightGold);
+        else if (!sold) Closed(host, "NOT SOLD", Night2);
+        else Pay(host, price, () => { if (!Shop.Buy(P, d)) { Ask("Not enough DP."); return; } Bought(); browser!.Recount(); Detail(d); });
+    }
+
+    void Closed(Control host, string s, Color c) => NightText(host, s, Title, 25, c, Line(1112, 44));
+    /// The price and BUY, or why not.
+    void Pay(Control host, int price, Action buy)
+    {
+        bool poor = price > P.Dp;
+        NightText(host, Lang.F("{0:N0} DP", price), Title, 36, poor ? NightRed : NightGold, Line(1006, 42));
+        if (poor) Closed(host, "NOT ENOUGH DP", NightRed); else Solid(host, new Rect2(C - 150, 1134 * Sy - 37, 300, 74), "BUY", buy, true);
     }
 
     // ---------------------------------------------------------------- card backs / playmats / frames: equip or buy
 
+    /// Yours first, then what is for sale by its price, prizes you haven't earned last.
+    static List<Shop.Item> Sorted(Cosmetic kind) => Shop.All(kind).OrderByDescending(it => Shop.Owns(P, it)).ThenBy(it => !Shop.Owns(P, it) && !Shop.Sold(it)).ThenBy(it => it.Price).ToList();
+
+    /// One of them with its name and price; a prize you haven't earned is grey, the equipped one has a gold tab at its foot.
+    void Hung(Control host, Shop.Item it, Cosmetic kind, Vector2 at, Vector2 size, float cell, float text)
+    {
+        bool have = Shop.Owns(P, it), on = Shop.Equipped(P, kind) == it.Key, prize = !have && !Shop.Sold(it), frame = kind == Cosmetic.Frame; float y = at.Y + size.Y + 6;
+        if (on)
+        {
+            float tw = Math.Min(size.X * 0.94f, 128), th = text * 1.7f; var tab = new Control { Position = at + new Vector2((size.X - tw) / 2, size.Y - 10 - (frame ? size.X * 0.03f : 0)), Size = new Vector2(tw, th + 10), MouseFilter = MouseFilterEnum.Ignore };
+            host.AddChild(tab); tab.Draw += () => tab.DrawStyleBox(tabBox, new Rect2(Vector2.Zero, tab.Size)); Exact(tab, "EQUIPPED", BodyBold, text * 0.86f, new Color(0.14f, 0.09f, 0.02f), new Rect2(4, 9, tw - 8, th));
+            y += th - 4;
+        }
+        if (frame) { var f = UI.Cosmetics.Framed(Avatar, it.Key, size.X); f.Position = at; if (prize) { ((CanvasItem)f.GetChild(1)).Material = Dulled(1, 0.5f); ((CanvasItem)f.GetChild(2)).Material = Dulled(); } host.AddChild(f); }
+        else
+        {
+            Hang(host, new Rect2(at, size));
+            var p = Pic(host, kind == Cosmetic.Mat ? UI.Cosmetics.MatPreview(it.Key) : UI.Cosmetics.Back(it.Key, 256), at, size);
+            bool mat = kind == Cosmetic.Mat; if (prize) p.Material = Dulled(size.X / size.Y, mat ? 0.04f : 0); else if (mat) p.Material = Kit.RoundedMat(size.X / size.Y, 0.04f);
+        }
+        var r = new Rect2(at.X + size.X / 2 - cell / 2, y, cell, text * 1.45f);
+        string name = Lang.Cosmetic(it.Name).ToUpperInvariant(); int least = TouchInput.Phone ? 14 : 11; Label l;
+        if (BodyBold.GetStringSize(name, HorizontalAlignment.Left, -1, least).X <= cell) l = Exact(host, name, Tight, text, StageInk, r);
+        else   // too long even at its smallest (Indonesian): two lines
+        {
+            float two = BodyBold.GetHeight(least) * 2; l = Lines(Kit.Put(host, name, BodyBold, least, StageInk, r.Position, new Vector2(cell, two), HorizontalAlignment.Center), cell, two); l.MouseFilter = MouseFilterEnum.Ignore;
+            r.Position += new Vector2(0, two - text * 1.4f);
+        }
+        Edged(l, new Color(1, 0.98f, 0.93f, 0.8f), 5);
+        if (!have) Edged(Exact(host, prize ? "PRIZE" : Lang.F("{0:N0} DP", it.Price), BodyBold, text, new Color(0.5f, 0.3f, 0.02f), new Rect2(r.Position + new Vector2(0, text * 1.4f), r.Size)), new Color(1, 0.98f, 0.93f, 0.8f), 5);
+    }
+
     void Cosmetics(Cosmetic kind)
     {
-        var all = Shop.All(kind).OrderByDescending(it => Shop.Owns(P, it)).ThenBy(it => !Shop.Owns(P, it) && !Shop.Sold(it)).ThenBy(it => it.Price).ToList();   // unowned prizes after what's for sale
-        bool mat = kind == Cosmetic.Mat, frame = kind == Cosmetic.Frame;
-        float tw = mat ? 300 : frame ? 130 : 150, th = mat ? tw / UI.Cosmetics.MatAspect : frame ? tw : tw * 1.458f, gx = mat ? 30 : 34, gy = 54;
-        int cols = (int)((W * 0.52f + gx) / (tw + gx));
-        var eq = Shop.Equipped(P, kind);
-        int rows = Math.Max(1, (int)((H - 260 + gy) / (th + gy)));
-        Paged(page, new Rect2(90, 200, W * 0.53f, H - 260), all.Count, cols, rows, new Vector2(tw + gx, th + gy), (i, host, at) =>
+        var all = Sorted(kind); bool mat = kind == Cosmetic.Mat, frame = kind == Cosmetic.Frame;
+        var (cols, rows, tw, dy) = mat ? (3, 3, 300f, 300f) : frame ? (5, 3, 160f, 290f) : (6, 3, 124f, 296f);
+        tw *= mat ? Math.Min(Sx, Sy) : Sy; float th = mat ? tw / UI.Cosmetics.MatAspect : frame ? tw : tw * 1.458f, dx = cols > 1 ? (Wide - tw) / (cols - 1) : 0;
+        var pick = all.First(it => it.Key == Shop.Equipped(P, kind)); Panel? ring = null;
+        void Light(Control host, Vector2 at) { if (ring != null && IsInstanceValid(ring)) { ring.GetParent()?.RemoveChild(ring); ring.QueueFree(); } ring = Ring(host, new Rect2(at, new Vector2(tw, th)), frame); host.MoveChild(ring, 0); }
+        Paged(page, new Rect2(HeadX, 166 * Sy, Wide, 888 * Sy), all.Count, cols, rows, new Vector2(dx, dy * Sy), (i, host, at) =>
         {
             var it = all[i];
-            bool have = Shop.Owns(P, it), on = it.Key == eq;
-            Control pic;
-            if (frame) { pic = UI.Cosmetics.Framed(Avatar, it.Key, tw); pic.Position = at; host.AddChild(pic); }
-            else
-            {
-                Shadow(host, at, new Vector2(tw, th), 0.22f, new Color(0.12f, 0.12f, 0.15f), new Vector2(6, 10));
-                var tex = Pic(host, mat ? UI.Cosmetics.MatPreview(it.Key) : UI.Cosmetics.Back(it.Key, 256), at, new Vector2(tw, th));
-                if (mat) tex.Material = Kit.RoundedMat(tw / th, 0.04f);
-                pic = tex;
-            }
-            if (!have) pic.Modulate = new Color(1, 1, 1, 0.4f);
-            string label = have || !Shop.Sold(it) ? Lang.Cosmetic(it.Name).ToUpperInvariant() : Lang.F("{0:N0} DP", it.Price);
-            var lc = on ? GoldDeep : have ? Graphite : GoldDeep;
-            var lr = new Rect2(at + new Vector2(-gx / 2 + 2, th + 8), new Vector2(tw + gx - 4, 22));
-            // a long prize name wraps to two lines instead of shrinking into its neighbours (user 2026-11-20)
-            if (Thin.GetStringSize(Lang.Tr(label), HorizontalAlignment.Left, -1, Z(15)).X <= lr.Size.X - 8) Fit(host, label, Thin, 15, 10, lc, lr);
-            else Put(host, label, Thin, 13, lc, lr.Position, new Vector2(lr.Size.X, 40), HorizontalAlignment.Center).AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            if (on) Pip(host, at + new Vector2(tw / 2, -12), 10);
+            Hung(host, it, kind, at, new Vector2(tw, th), Math.Min(dx - 2, tw + 60), 16);
+            if (it == pick) Light(host, at);
             var hit = new Control { Position = at, Size = new Vector2(tw, th), TooltipText = Lang.Cosmetic(it.Name) };
             host.AddChild(hit);
-            pic.PivotOffset = new Vector2(tw, th) / 2;
-            Click(hit, () => Preview(it, kind), h => pic.Scale = h ? new Vector2(1.04f, 1.04f) : Vector2.One);
-        }, new Vector2(90, H - 56), cols * (tw + gx) - gx);
-        Preview(all.First(it => it.Key == eq), kind);
+            var pic = host.GetChildren().OfType<Control>().Last(c => c != hit && c is not Label); pic.PivotOffset = new Vector2(tw, th) / 2;
+            Click(hit, () => { if (it == pick) return; UiSound(false); pick = it; Light(host, at); Late.While(() => Preview(it, kind)); }, h => { if (IsInstanceValid(pic)) pic.Scale = h ? new Vector2(1.04f, 1.04f) : Vector2.One; });   // the page may have been built again under the mouse
+        }, default, pager: turn => StonePager(page, new Vector2(HeadX + Wide / 2, 1140 * Sy), turn));
+        Exact(page, Lang.F("OWNED {0} / {1}", all.Count(it => Shop.Owns(P, it)), all.Count), Title, 16, StoneInk, new Rect2(HeadX, 1120 * Sy, Wide / 3, 40), HorizontalAlignment.Left);
+        Preview(pick, kind);
+        if (Film.On) FilmItems(all, kind);
+    }
+
+    /// The picked one large at `at`; a playmat hangs in the frame.
+    void Large(Control host, Shop.Item it, Cosmetic kind, Rect2 at)
+    {
+        if (kind == Cosmetic.Frame) { var f = UI.Cosmetics.Framed(Avatar, it.Key, at.Size.X); f.Position = at.Position; host.AddChild(f); return; }
+        bool mat = kind == Cosmetic.Mat;
+        if (mat) Gilded(host, at, TouchInput.Phone ? 0.8f : Sy); else Shadow(host, at.Position, at.Size, 0.6f, new Color(0.02f, 0.02f, 0.1f), new Vector2(4, 10));
+        var pic = Pic(host, mat ? UI.Cosmetics.MatPreview(it.Key) : UI.Cosmetics.Back(it.Key), at.Position, at.Size);
+        if (!mat) pic.Material = UI.Cosmetics.RoundCard();
     }
 
     void Preview(Shop.Item it, Cosmetic kind)
     {
-        detail?.QueueFree();
-        detail = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
-        page.AddChild(detail);
-        bool mat = kind == Cosmetic.Mat, frame = kind == Cosmetic.Frame, have = Shop.Owns(P, it), on = Shop.Equipped(P, kind) == it.Key;
-        float w = mat ? W * 0.3f : frame ? H * 0.34f : H * 0.4f, h = mat ? w / UI.Cosmetics.MatAspect : frame ? w : w * 1.458f;
-        var c = new Vector2(W * 0.81f, H * 0.42f);
-        if (frame) { var f = UI.Cosmetics.Framed(Avatar, it.Key, w); f.Position = c - new Vector2(w, h) / 2; detail.AddChild(f); }
-        else
-        {
-            Shadow(detail, c - new Vector2(w, h) / 2, new Vector2(w, h), 0.5f, new Color(0.35f, 0.36f, 0.45f));
-            var pic = Pic(detail, mat ? UI.Cosmetics.MatPreview(it.Key) : UI.Cosmetics.Back(it.Key), c - new Vector2(w, h) / 2, new Vector2(w, h));
-            if (mat) pic.Material = Kit.RoundedMat(w / h, 0.03f);
-        }
-        float bw = (W - CrackX(c.Y + h / 2) - 60) * 2;   // the text box, centred on the picture, kept in the dark
-        var box = new Rect2(c.X - bw / 2, c.Y + h / 2 + 30, bw, 46);
-        Fit(detail, Lang.Cosmetic(it.Name).ToUpperInvariant(), Title, 34, 18, Silver, box);
-        var below = new Rect2(box.Position + new Vector2(0, 60), new Vector2(bw, 30));
-        if (on) Fit(detail, "EQUIPPED", Title, 20, 12, GoldLight, below);
-        else if (have) Button(detail, "EQUIP", new Vector2(c.X, below.Position.Y + 20), () => { if (Shop.Equip(P, it)) { Session.Save(); Show(tab); Preview(it, kind); } });
+        var host = Night(); bool mat = kind == Cosmetic.Mat, have = Shop.Owns(P, it);
+        float w = (mat ? 520 : kind == Cosmetic.Frame ? 430 : 390) * Sy, h = mat ? w / UI.Cosmetics.MatAspect : kind == Cosmetic.Frame ? w : w * 1.458f, y = (mat ? 262 : kind == Cosmetic.Frame ? 206 : 176) * Sy;
+        Large(host, it, kind, new Rect2(C - w / 2, y, w, h));
+        NightText(host, Lang.Cosmetic(it.Name).ToUpperInvariant(), Title, 36, NightGold, new Rect2(C - 290 * Sx, y + h + (mat ? 40 : 20) * Sy, 580 * Sx, 48));
+        void Again() { Show(tab); Preview(it, kind); }
+        if (Shop.Equipped(P, kind) == it.Key) NightText(host, "EQUIPPED", Title, 28, NightGold, Line(1110, 48));
+        else if (have) Solid(host, new Rect2(C - 150, 1134 * Sy - 37, 300, 74), "EQUIP", () => { if (Shop.Equip(P, it)) { Session.Save(); Again(); } }, true);
         // prizes are earned, never sold: say where from
-        else if (Shop.EarnedBy(it) is { } a) Fit(detail, Lang.F("ACHIEVEMENT: {0}", Lang.Tr(a.Name)), Thin, 20, 12, Mist, below);
-        else if (it.Price < 0) Fit(detail, "WIN A TOURNAMENT TO EARN IT", Thin, 20, 12, Mist, below);
-        else
+        else if (!Shop.Sold(it))
         {
-            Fit(detail, Lang.F("{0:N0} DP", it.Price), Thin, 26, 14, GoldLight, below);
-            if (it.Price > P.Dp) Fit(detail, "NOT ENOUGH DP", Thin, 18, 12, Mist, new Rect2(below.Position + new Vector2(0, 46), below.Size));
-            else Button(detail, "BUY", new Vector2(c.X, below.Position.Y + 84), () => { if (Shop.Buy(P, it)) { Bought(); Show(tab); Preview(it, kind); } });
+            NightText(host, Shop.EarnedBy(it) != null ? "A prize, never for sale. Achievement:" : "A prize, never for sale.", Body, 21, Night1, Line(960, 28));
+            NightText(host, Shop.EarnedBy(it) is { } a ? Lang.Tr(a.Name) : "WIN A TOURNAMENT TO EARN IT", Title, 30, NightGold, Line(992, 44));
         }
+        else Pay(host, it.Price, () => { if (Shop.Buy(P, it)) { Bought(); Again(); } });
     }
 }

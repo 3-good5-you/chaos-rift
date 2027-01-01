@@ -46,7 +46,7 @@ public partial class OnlineSamples : MenuBase
 
     // ---------------------------------------------------------------- shared
 
-    static Texture2D? PicOf(int i) => Settings.PictureCard(i) is { } c ? CardArt.Picture(c) : null;
+    static Texture2D? PicOf(int i) => Settings.PictureOf(i);
 
     Control Profile(Vector2 centre, float size, string name, Texture2D? pic, string frame, Color nameC)
     {

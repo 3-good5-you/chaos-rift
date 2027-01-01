@@ -6,13 +6,9 @@ namespace PoC.Game.UI;
 /// Round 3 Lab (`--r3lab`, game/round3lab.bat), its own lab. Round 2 of it (2026-11-22, after the user's picks):
 /// 301 phase jump = B (arc fan) redone: opens only on RIGHT click of the phase circle, BATTLE / MAIN 2 / END top to
 ///     bottom, spaced clear of the circle. B1 pills, B2 round badges.
-/// 302 who goes first = A (RPS showdown) redone as a screen BEFORE the field, split by a HORIZONTAL rift (the menu's
-///     rift shader turned on its side: you in the light below, the rival in the dark above) with own hand art
-///     (tools/rpsforge.py -> assets/rps). A1 tiles meet on the rift, A2 fanned like a hand of cards.
-/// 303 winner picks = B (rift halves) on the same horizontal rift. B1 plain, B2 with big numerals.
-/// 306 the whole thing: RPS -> pick -> the rift opens onto the field.
+/// 306 who goes first, the whole thing as in the game: DuelField.Call.cs.
 /// 401+ every Field Spell (38): its own scene over the WHOLE field (PoC rule, picked 2026-11-22), upright for its owner,
-///     judged one by one (FsRecipes, FieldWorldShader). 301 / 305 are built into the game; 302 A1 / 303 B1 picked.
+///     judged one by one (FsRecipes, FieldWorldShader). 301 / 305 are built into the game.
 public partial class DuelField
 {
     void Round3Rows(Action<string, string, (string, Func<Task>)[]> add)
@@ -21,23 +17,31 @@ public partial class DuelField
         CityRows(add);   // 700+: worlds built in 3D to the references' detail (DuelField.FxLab.CityKit.cs)
         if (ArtBatch.Length > 0 || ArtAll) { WorldArtRows(add); return; }   // a Field Spell art batch under test: only its rows
         World3DRows(add);   // 501-502: Umi and Mountain as real 3D (DuelField.FxLab.World3D.cs); the 2D 401+ rows are parked until a direction is picked
-        add(G, "306  Pre-duel flow, own sounds (A1 + B1 picked)", new (string, Func<Task>)[]
+        add(G, "306  Who goes first, as in the game", new (string, Func<Task>)[]
         {
-            ("RPS → pick → into the field", () => PreDuel(0, 0, true)),
+            ("RPS → pick → into the field", PreDuel),
         });
     }
 
     // ---------------------------------------------------------------- shared
 
-    static readonly Color R3Gold = new(0.98f, 0.8f, 0.42f), R3Ink = new(0.03f, 0.032f, 0.045f, 0.94f),
-        R3Graphite = new(0.1f, 0.1f, 0.12f), R3Paper = new(0.97f, 0.955f, 0.92f), R3Lacquer = new(0.035f, 0.035f, 0.045f);
+    static readonly Color R3Gold = new(0.98f, 0.8f, 0.42f), R3Ink = new(0.03f, 0.032f, 0.045f, 0.94f);
+
+    /// Dev: `res://ui/field/DuelField.tscn -- --rps=first|second|lose` opens a duel at rock-paper-scissors and plays it out by itself.
+    static readonly string devRps = Demo.Arg("rps");
 
     /// Waits for a click (tcs) up to `idle` s; returns `auto` when nobody clicked.
     async Task<int> R3Choice(TaskCompletionSource<int> tcs, double idle, int auto)
     {
-        if (!fxLab && !autoplay) return await tcs.Task;   // a real duel waits for the player; the lab picks by itself when left alone
-        for (double s = 0; s < idle && !tcs.Task.IsCompleted; s += 0.1) await Wait(0.1);
-        return tcs.Task.IsCompleted ? tcs.Task.Result : auto;
+        choosing = true;
+        try
+        {
+            if (devRps != "") { await Wait(1); return devRps == "second" && idle > 11 && auto == 0 ? 1 : auto; }
+            if (!fxLab && !autoplay) return await tcs.Task;   // a real duel waits for the player; the lab picks by itself when left alone
+            for (double s = 0; s < idle && !tcs.Task.IsCompleted; s += 0.1) await Wait(0.1);
+            return tcs.Task.IsCompleted ? tcs.Task.Result : auto;
+        }
+        finally { choosing = false; }
     }
 
     Label R3Text(Control parent, string s, int size, Color c, Vector2 at, Vector2 box, Font? f = null, int outline = 6)
@@ -176,316 +180,124 @@ public partial class DuelField
         }
     }
 
-    // ---------------------------------------------------------------- 302 / 303 / 306 the pre-duel screen
+    // ---------------------------------------------------------------- 306 the pre-duel screen (what it shows: DuelField.Call.cs)
 
-    static readonly string[] RpsNames = { "ROCK", "PAPER", "SCISSORS" };
-    static readonly string[] RpsFiles = { "rock", "paper", "scissors" };
-    static bool RpsBeats(int a, int b) => (a - b + 3) % 3 == 1;
-
-    /// The pre-duel screen: the main menu's rift background turned on its side (light below = you, dark above = the
-    /// rival). `Rift` is where the crack runs: 0.5 = the middle, higher = more light.
-    sealed class PreScreen
-    {
-        public Control Root = null!;
-        public ShaderMaterial Bg = null!;
-        public float Rift = 0.5f;
-    }
-
-    PreScreen PreOpen()
-    {
-        var ps = new PreScreen();
-        ps.Root = Tmp(new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Stop, ZIndex = 100 }, hud ?? (Node)this);   // a real duel: before the HUD exists
-        var noise = new NoiseTexture2D { Width = 512, Height = 512, Seamless = true, Noise = new FastNoiseLite { Frequency = 0.01f } };
-        ps.Bg = Shade(RiftMenu.BgCode, ("aspect", H / W), ("noise_tex", noise), ("top", 0.51f), ("bottom", 0.49f), ("draw", 0f));
-        // the rect is H wide and W tall, turned a quarter left: its x runs up the screen, so the light side is below
-        ps.Root.AddChild(new ColorRect { Size = new Vector2(H, W), Rotation = -Mathf.Pi / 2, Position = new Vector2(0, H), Material = ps.Bg, MouseFilter = MouseFilterEnum.Ignore });
-        R3Tween(ps.Bg, "draw", 0, 1, 0.5, Tween.TransitionType.Cubic);   // the rift tears across as the screen opens
-        Sfx("G_rps_open");
-        ps.Root.Modulate = new Color(1, 1, 1, 0);
-        ps.Root.CreateTween().TweenProperty(ps.Root, "modulate:a", 1f, 0.25);
-        return ps;
-    }
-
-    void PreRift(PreScreen ps, float to, double dur = 0.35)
-    {
-        float from = ps.Rift; ps.Rift = to;
-        CreateTween().TweenMethod(Callable.From<float>(k => { ps.Bg.SetShaderParameter("top", k + 0.01f); ps.Bg.SetShaderParameter("bottom", k - 0.01f); }), from, to, dur)
-            .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-    }
-
-    float RiftY(PreScreen ps) => H * (1 - ps.Rift);
-
-    void PreBurst(PreScreen ps)
-    {
-        var tw = CreateTween();
-        tw.TweenMethod(Callable.From<float>(k => ps.Bg.SetShaderParameter("burst", k)), 0f, 1f, 0.08);
-        tw.TweenMethod(Callable.From<float>(k => ps.Bg.SetShaderParameter("burst", k)), 1f, 0f, 0.5);
-    }
-
-    /// A sign tile: cream paper with a graphite edge (yours, in the light) or black lacquer with a silver edge (theirs).
-    Panel RpsTile(Control parent, bool mine, Vector2 centre, int sign, Action? click)
-    {
-        var s = new Vector2(200, 250);
-        var p = new Panel { Position = centre - s / 2, Size = s, PivotOffset = s / 2, MouseFilter = click == null ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop };
-        p.AddThemeStyleboxOverride("panel", EmBox(mine ? R3Paper : R3Lacquer, mine ? R3Graphite : EmSilver * new Color(1, 1, 1, 0.7f), 22, 2, mine ? 0.25f : 0.6f, 22));
-        var inner = new Panel { Position = new Vector2(8, 8), Size = s - new Vector2(16, 16), MouseFilter = MouseFilterEnum.Ignore };
-        inner.AddThemeStyleboxOverride("panel", EmBox(Colors.Transparent, (mine ? R3Graphite : EmSilver) * new Color(1, 1, 1, 0.22f), 16, 1, 0, 0));
-        p.AddChild(inner);
-        parent.AddChild(p);
-        RpsFace(p, mine, sign);
-        if (click != null)
-        {
-            p.MouseDefaultCursorShape = CursorShape.PointingHand;
-            p.GuiInput += e =>
-            {
-                if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
-                var tw = p.CreateTween();
-                tw.TweenProperty(p, "scale", new Vector2(0.92f, 0.92f), 0.06);
-                tw.TweenProperty(p, "scale", Vector2.One, 0.2).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-                Sfx("G_rps_pick");
-                click();
-            };
-        }
-        return p;
-    }
-
-    /// The tile's face: the hand sign and its name, or (sign -1) the sealed side: a silver diamond.
-    void RpsFace(Panel p, bool mine, int sign)
-    {
-        foreach (var ch in p.GetChildren().Skip(1)) ((Node)ch).QueueFree();
-        if (sign < 0)
-        {
-            var d = new Panel { Size = new Vector2(56, 56), Position = p.Size / 2 - new Vector2(28, 28), Rotation = Mathf.Pi / 4, PivotOffset = new Vector2(28, 28), MouseFilter = MouseFilterEnum.Ignore };
-            d.AddThemeStyleboxOverride("panel", EmBox(Colors.Transparent, EmSilver * new Color(1, 1, 1, 0.55f), 4, 2, 0, 0));
-            p.AddChild(d);
-            var d2 = new Panel { Size = new Vector2(20, 20), Position = p.Size / 2 - new Vector2(10, 10), Rotation = Mathf.Pi / 4, PivotOffset = new Vector2(10, 10), MouseFilter = MouseFilterEnum.Ignore };
-            d2.AddThemeStyleboxOverride("panel", EmBox(EmSilver * new Color(1, 1, 1, 0.7f), Colors.Transparent, 2, 0, 0, 0));
-            p.AddChild(d2);
-            return;
-        }
-        p.AddChild(new TextureRect
-        {
-            Texture = Tex($"res://assets/rps/{RpsFiles[sign]}_{(mine ? "ink" : "chrome")}.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, Position = new Vector2(20, 16), Size = new Vector2(160, 160),
-            MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.LinearWithMipmaps,
-        });
-        Put(p, RpsNames[sign], RiftMenu.Title, 20, mine ? R3Graphite : EmSilver, new Vector2(0, 190), new Vector2(p.Size.X, 30), HorizontalAlignment.Center);
-    }
-
-    Label PreWord(PreScreen ps, string s, bool light, float y, int size = 56)
-    {
-        var l = Put(ps.Root, s, RiftMenu.Title, size, light ? R3Graphite : EmSilver, new Vector2(0, y), new Vector2(W, size + 20), HorizontalAlignment.Center);
-        l.VerticalAlignment = VerticalAlignment.Center;
-        FadeIn(l, 0.25f, new Vector2(0, light ? 16 : -16));
-        return l;
-    }
-
-    /// Rock-paper-scissors on the horizontal rift. style 0 = rows of tiles, 1 = fanned like a hand of cards.
-    /// Returns true when you won the call.
-    async Task<bool> PreRps(PreScreen ps, int style)
-    {
-        var rng = new Random();
-        Put(ps.Root, "RIVAL", RiftMenu.Title, 26, EmSilver * new Color(1, 1, 1, 0.7f), new Vector2(48, 36), new Vector2(400, 34));
-        Put(ps.Root, "YOU", RiftMenu.Title, 26, R3Graphite * new Color(1, 1, 1, 0.8f), new Vector2(48, H - 70), new Vector2(400, 34));
-        for (int round = 0; round < 5; round++)
-        {
-            var layer = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
-            ps.Root.AddChild(layer);
-            var title = Put(layer, "ROCK · PAPER · SCISSORS", RiftMenu.Title, 30, EmSilver * new Color(1, 1, 1, 0.8f), new Vector2(0, H / 2 - 64), new Vector2(W, 40), HorizontalAlignment.Center);
-            var tcs = new TaskCompletionSource<int>();
-            var mine = new List<Panel>(); var theirs = new List<Panel>();
-            for (int i = 0; i < 3; i++)
-            {
-                int k = i;
-                float off = i - 1;
-                Vector2 me = style == 0 ? new Vector2(W / 2 + off * 250, H * 0.77f) : new Vector2(W / 2 + off * 175, H * 0.8f + Mathf.Abs(off) * 22);
-                Vector2 them = style == 0 ? new Vector2(W / 2 + off * 250, H * 0.23f) : new Vector2(W / 2 + off * 175, H * 0.2f - Mathf.Abs(off) * 22);
-                var t = RpsTile(layer, true, me, k, () => tcs.TrySetResult(k));
-                var b = RpsTile(layer, false, them, -1, null);
-                if (style == 1) { t.Rotation = off * 0.16f; b.Rotation = -off * 0.16f; }
-                // hover: the tile rises toward the rift (and a fanned one straightens)
-                float rest = t.Position.Y, restRot = t.Rotation;
-                t.MouseEntered += () => { if (t.MouseFilter == MouseFilterEnum.Stop) { Sfx("G_rps_hover"); var tw = t.CreateTween().SetParallel(); tw.TweenProperty(t, "position:y", rest - 30, 0.14); tw.TweenProperty(t, "rotation", restRot * 0.3f, 0.14); } };
-                t.MouseExited += () => { if (t.MouseFilter == MouseFilterEnum.Stop) { var tw = t.CreateTween().SetParallel(); tw.TweenProperty(t, "position:y", rest, 0.14); tw.TweenProperty(t, "rotation", restRot, 0.14); } };
-                foreach (var (p, n) in new[] { (t, i), (b, i) }) { p.Modulate = new Color(1, 1, 1, 0); p.CreateTween().TweenProperty(p, "modulate:a", 1f, 0.2).SetDelay(0.05 * n); }
-                mine.Add(t); theirs.Add(b);
-            }
-            int you = await R3Choice(tcs, 12, rng.Next(3));
-            foreach (var p in mine) p.MouseFilter = MouseFilterEnum.Ignore;
-            // LAN: both sides send their sign and wait for the other's
-            if (Lan.On) { Lan.Link!.Send(new LanLink.Msg { T = "rps", P = you, Turn = round }); title.Text = Lang.Tr("RIVAL IS CHOOSING"); }
-            int them2 = Lan.On ? Math.Clamp((await CallHear("rps")).P, 0, 2) : rng.Next(3);
-            title.CreateTween().TweenProperty(title, "modulate:a", 0f, 0.15);
-            for (int i = 0; i < 3; i++)
-            {
-                if (i != you) mine[i].CreateTween().TweenProperty(mine[i], "modulate:a", 0f, 0.2);
-                if (i != them2) theirs[i].CreateTween().TweenProperty(theirs[i], "modulate:a", 0f, 0.2);
-            }
-            // both picks meet on the rift: yours rises from the light, theirs comes down from the dark
-            var a = mine[you]; var r = theirs[them2];
-            float ry = RiftY(ps);
-            Sfx("G_rps_rise");
-            var ta = a.CreateTween().SetParallel();
-            ta.TweenProperty(a, "position", new Vector2(W / 2 - 100, ry + 14), 0.36).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            ta.TweenProperty(a, "rotation", 0f, 0.36);
-            var tr = r.CreateTween().SetParallel();
-            tr.TweenProperty(r, "position", new Vector2(W / 2 - 100, ry - 264), 0.36).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            tr.TweenProperty(r, "rotation", 0f, 0.36);
-            await Wait(0.45);
-            var flip = r.CreateTween();
-            flip.TweenProperty(r, "scale:x", 0f, 0.12);
-            flip.TweenCallback(Callable.From(() => { RpsFace(r, false, them2); Sfx("G_rps_flip"); }));
-            flip.TweenProperty(r, "scale:x", 1f, 0.12);
-            await Wait(0.4);
-            PreBurst(ps); Sfx("G_rps_clash");
-            await Wait(0.25);
-            if (you == them2)
-            {
-                var w = PreWord(ps, "DRAW · AGAIN", false, ry - 360, 44);
-                Sfx("G_rps_draw");
-                await Wait(1.3);
-                w.QueueFree(); layer.QueueFree();
-                continue;
-            }
-            bool win = RpsBeats(you, them2);
-            // the winner's side floods past the middle, the losing sign falls back into its half and fades
-            PreRift(ps, win ? 0.62f : 0.38f, 0.5);
-            var lose = win ? r : a;
-            var tl = lose.CreateTween().SetParallel();
-            tl.TweenProperty(lose, "position:y", lose.Position.Y + (win ? -140 : 140), 0.5).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
-            tl.TweenProperty(lose, "rotation", win ? -0.2f : 0.2f, 0.5);
-            tl.TweenProperty(lose, "modulate:a", 0f, 0.5);
-            var winT = win ? a : r;
-            var tw2 = winT.CreateTween().SetParallel();
-            tw2.TweenProperty(winT, "scale", new Vector2(1.08f, 1.08f), 0.25).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-            tw2.TweenProperty(winT, "position:y", win ? RiftY(ps) + 60 : RiftY(ps) - 310, 0.5).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            Sfx(win ? "G_rps_win" : "G_rps_lose");
-            var word = PreWord(ps, win ? "YOU WIN THE CALL" : "RIVAL WINS THE CALL", win, win ? H * 0.75f + 60 : H * 0.12f, 52);
-            await Wait(1.7);
-            var fade = layer.CreateTween().SetParallel();
-            fade.TweenProperty(layer, "modulate:a", 0f, 0.3);
-            fade.TweenProperty(word, "modulate:a", 0f, 0.3);
-            await Wait(0.35);
-            layer.QueueFree(); word.QueueFree();
-            return win;
-        }
-        return !Lan.On || Lan.First == Lan.Seat;   // five draws: you (LAN: the host's coin)
-    }
-
-    /// You won: choose FIRST (the light, below) or SECOND (the dark, above). Hovering a half pushes the rift away from
-    /// it; clicking floods the screen with the chosen side. style 1 adds big ghost numerals and one-line meanings.
-    async Task<bool> PrePick(PreScreen ps, int style)
-    {
-        var layer = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Stop };
-        ps.Root.AddChild(layer);
-        PreRift(ps, 0.5f, 0.3);
-        Put(layer, "YOU WON THE CALL · CHOOSE", RiftMenu.Title, 24, EmSilver * new Color(1, 1, 1, 0.6f), new Vector2(0, 40), new Vector2(W, 34), HorizontalAlignment.Center);
-        Label? n1 = null, n2 = null;
-        if (style == 1)
-        {
-            n2 = Put(layer, "2", RiftMenu.Title, 300, EmSilver * new Color(1, 1, 1, 0.14f), new Vector2(W / 2 - 720, 0), new Vector2(300, H / 2), HorizontalAlignment.Center);
-            n1 = Put(layer, "1", RiftMenu.Title, 300, R3Graphite * new Color(1, 1, 1, 0.14f), new Vector2(W / 2 - 720, H / 2), new Vector2(300, H / 2), HorizontalAlignment.Center);
-            n1.VerticalAlignment = n2.VerticalAlignment = VerticalAlignment.Center;
-        }
-        var second = Put(layer, "GO SECOND", RiftMenu.Title, 66, EmSilver, new Vector2(0, H * 0.25f - 50), new Vector2(W, 90), HorizontalAlignment.Center);
-        var first = Put(layer, "GO FIRST", RiftMenu.Title, 66, R3Graphite, new Vector2(0, H * 0.75f - 50), new Vector2(W, 90), HorizontalAlignment.Center);
-        if (style == 1)
-        {
-            Put(layer, "you answer the opening move", RiftMenu.Body, 24, EmSilver * new Color(1, 1, 1, 0.6f), new Vector2(0, H * 0.25f + 40), new Vector2(W, 34), HorizontalAlignment.Center);
-            Put(layer, "you open the duel", RiftMenu.Body, 24, R3Graphite * new Color(1, 1, 1, 0.7f), new Vector2(0, H * 0.75f + 40), new Vector2(W, 34), HorizontalAlignment.Center);
-        }
-        foreach (var l in new[] { first, second }) { l.VerticalAlignment = VerticalAlignment.Center; l.PivotOffset = new Vector2(W / 2, 45); FadeIn(l, 0.25f); }
-        int hover = -1;
-        var tcs = new TaskCompletionSource<int>();
-        layer.MouseDefaultCursorShape = CursorShape.PointingHand;
-        layer.GuiInput += e =>
-        {
-            if (tcs.Task.IsCompleted) return;
-            if (e is InputEventMouseMotion mm)
-            {
-                int h = mm.Position.Y > H / 2 ? 0 : 1;
-                if (h == hover) return;
-                hover = h;
-                PreRift(ps, h == 0 ? 0.6f : 0.4f, 0.3);
-                (h == 0 ? first : second).CreateTween().TweenProperty(h == 0 ? first : second, "scale", new Vector2(1.08f, 1.08f), 0.2);
-                (h == 0 ? second : first).CreateTween().TweenProperty(h == 0 ? second : first, "scale", Vector2.One, 0.2);
-                Sfx("G_rps_lean");
-            }
-            else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb) tcs.TrySetResult(mb.Position.Y > H / 2 ? 0 : 1);
-        };
-        int pick = await R3Choice(tcs, 12, 0);
-        if (Lan.On) Lan.Link!.Send(new LanLink.Msg { T = "first", First = pick == 0 ? Lan.Seat : 1 - Lan.Seat });
-        layer.MouseFilter = MouseFilterEnum.Ignore;
-        Sfx("G_rps_choose");
-        PreBurst(ps);
-        // the chosen side floods the screen; the other word goes with its half
-        PreRift(ps, pick == 0 ? 1.15f : -0.15f, 0.55);
-        var gone = pick == 0 ? second : first;
-        gone.CreateTween().TweenProperty(gone, "modulate:a", 0f, 0.3);
-        if (n1 != null) { n1.CreateTween().TweenProperty(n1, "modulate:a", 0f, 0.3); n2!.CreateTween().TweenProperty(n2, "modulate:a", 0f, 0.3); }
-        var keep = pick == 0 ? first : second;
-        keep.CreateTween().TweenProperty(keep, "position:y", H / 2 - 45, 0.45).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-        keep.Text = pick == 0 ? "YOU GO FIRST" : "YOU GO SECOND";
-        await Wait(1.6);
-        layer.QueueFree();
-        return pick == 0;
-    }
-
-    /// The rival won the call: their choice is written in the dark half.
-    async Task<bool> PreRivalPicks(PreScreen ps)
-    {
-        PreRift(ps, 0.5f, 0.3);
-        var w = PreWord(ps, "RIVAL IS CHOOSING", false, H * 0.25f - 40, 40);
-        var heard = Lan.On ? CallHear("first") : null;   // LAN: the opponent's choice
-        for (int i = 0; i < 6 || heard is { IsCompleted: false }; i++) { w.Text = Lang.Tr("RIVAL IS CHOOSING") + new string('.', i % 3 + 1); await Wait(0.25); }
-        bool rivalFirst = heard != null ? (await heard).First != Lan.Seat : new Random().Next(2) == 0;
-        w.Text = rivalFirst ? "RIVAL GOES FIRST" : "RIVAL GOES SECOND";
-        w.AddThemeFontSizeOverride("font_size", 60);
-        var y = PreWord(ps, rivalFirst ? "you go second" : "you go first", true, H * 0.75f - 30, 36);
-        Sfx("G_rps_choose");
-        await Wait(0.9);
-        // like your own pick (2026-12-04): the side you play floods the screen, white when you open, dark when they do
-        PreBurst(ps);
-        PreRift(ps, rivalFirst ? -0.15f : 1.15f, 0.55);
-        var (keep, gone) = rivalFirst ? (w, y) : (y, w);
-        gone.CreateTween().TweenProperty(gone, "modulate:a", 0f, 0.3);
-        if (!rivalFirst) keep.Text = "YOU GO FIRST";
-        keep.AddThemeFontSizeOverride("font_size", 60);
-        keep.CreateTween().TweenProperty(keep, "position:y", H / 2 - keep.Size.Y / 2, 0.45).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-        await Wait(1.6);
-        w.QueueFree(); y.QueueFree();
-        return !rivalFirst;
-    }
-
-    /// Off to the duel: the rift flares, a white flash, the field shows through, DUEL START.
-    async Task PreEnter(PreScreen ps)
-    {
-        // a pick already flooded the screen with its side: it stays (playtest 2026-12-04: it snapped back to two halves)
-        if (ps.Rift is > 0 and < 1) { PreRift(ps, 0.5f, 0.35); await Wait(0.4); }
-        PreBurst(ps);
-        Sfx("G_rps_enter");
-        var white = new ColorRect { Size = new Vector2(W, H), Color = new Color(1, 1, 1, 0), MouseFilter = MouseFilterEnum.Ignore };
-        ps.Root.AddChild(white);
-        var tw = CreateTween();
-        tw.TweenProperty(white, "color:a", 0.85f, 0.18);
-        tw.TweenCallback(Callable.From(() => { foreach (var c in ps.Root.GetChildren().OfType<Control>().Where(c => c != white)) c.Visible = false; ps.Root.MouseFilter = MouseFilterEnum.Ignore; }));
-        tw.TweenProperty(white, "color:a", 0f, 0.5);
-        await Wait(0.45);
-        FieldTitle("DUEL START", 0, RivalPanels.Gold, 120);
-        await Wait(1.6);
-    }
-
-    /// Real duels and LAN duels (the lab's picks A1 + B1): rock-paper-scissors, the winner picks FIRST / SECOND, then Build
+    /// Real duels and LAN duels (DuelField.Call.cs): rock-paper-scissors, the winner picks FIRST / SECOND, then Build
     /// deals the table with that order and PreEnter opens the rift onto it (from the end of Build).
     PreScreen? preEnter;
+    AudioStream? duelMusic;   // held from Prep on, so the change of music in EnterField reads no file
+
+    // Shaders and effects are compiled only while the call waits for you, and not again until the opening has played: a
+    // compile takes a whole frame or more on a phone (2026-12-24: the call and the way into the duel stuttered for seconds).
+    bool calling, choosing, opening, prepping;   // prepping: the table goes before the effects
+    protected override bool FxLast => prepping || Time.GetTicksMsec() < worldRest;
+    protected override bool KeepSmooth => opening || calling && !choosing;
+
+    /// While you play rock-paper-scissors: everything of the duel that doesn't depend on who goes first, a few milliseconds
+    /// per frame, so Build has little left to do when the rift opens (it froze over a second there).
+    async Task Prep(bool rehearsal = false)
+    {
+        async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        async Task Spread(IEnumerable<int> steps)
+        {
+            ulong t = Time.GetTicksUsec();
+            foreach (var _ in steps) { if (Time.GetTicksUsec() - t > 3000) { await Frame(); t = Time.GetTicksUsec(); } }
+        }
+        async Task<T> Read<T>(string path) where T : Resource
+        {
+            ResourceLoader.LoadThreadedRequest(path);
+            while (ResourceLoader.LoadThreadedGetStatus(path) == ResourceLoader.ThreadLoadStatus.InProgress) await Frame();
+            return (T)ResourceLoader.LoadThreadedGet(path);
+        }
+        void OnWorkers(System.Action make) { Late.Opening = true; try { make(); } finally { Late.Opening = false; } }   // its pictures on workers
+
+        prepping = true;
+        for (ulong t0 = Time.GetTicksMsec(); Transition.Busy && Time.GetTicksMsec() - t0 < 3000;) await Frame();   // the last screen is still sliding away
+        var db = CardDb.Shared;
+        var (mine, theirs) = (Lan.On ? Lan.MyDeck : Session.MatchDeck ?? Session.ModeDeck ?? Session.Playing, Session.RivalDeck);
+        var (m0, e0) = mine != null ? (mine.Main.ToList(), mine.Extra.ToList()) : db.Deck("yugi/cpu01");
+        var (m1, e1) = theirs != null ? (theirs.Main.ToList(), theirs.Extra.ToList()) : db.Deck(Session.Pick.DeckKey);
+        if (!rehearsal) WarmWorlds(m0.Concat(m1).Select(i => db.Get(i).Name));
+        // a throwaway duel: the engine's card scripts and code get ready on a worker
+        var engine = Task.Run(() =>
+        {
+            var s = new PoC.Engine.DuelSetup { Seed = 1 };
+            s.Main[0].AddRange(m0); s.Extra[0].AddRange(e0); s.Main[1].AddRange(m1); s.Extra[1].AddRange(e1);
+            try { _ = new Duel(s); Ai.ForLevel(1, 1, Session.Pick.Level); } catch (Exception) { }   // Build reports a real problem itself
+        });
+        IEnumerable<int> Pictures() { foreach (int i in m0.Concat(m1).Distinct()) { CardArt.SmallAsync(db.Get(i), _ => { }); yield return 0; } }
+        if (!rehearsal) { await Spread(Pictures()); duelMusic = await Read<AudioStream>(DuelMusic); }
+        var classic = await Read<Texture2D>("res://assets/title/card_back.bmp");
+        OnWorkers(() => { backs[1] = Cosmetics.Back(Lan.On ? Lan.Them!.Back : Shop.DefaultBack); backs[0] = Cosmetics.Back(Session.Profile.Back); });
+        GC.KeepAlive(classic);   // read off the main thread; CardArt.Back holds it from here
+        await Frame();
+        DressTable(Session.Profile.Mat == Shop.DefaultMat ? "arena" : "forge:" + Session.Profile.Mat, Lan.On && Lan.Them!.Mat != Shop.DefaultMat ? Lan.Them.Mat : null);
+        MatsInUse(Pm.Tex, Pm.TexThem);
+        OnWorkers(() => { if (Pm.Tex != null) MatTexture(Pm.Tex); if (Pm.TexThem != null) MatTexture(Pm.TexThem); });
+        while (Late.Busy) await Frame();
+        // The table and one card, hidden until their pipelines are compiled, then drawn once under the call screen
+        SetupView(); await Spread(WorldSteps());
+        var v = BlankView(0);
+        foreach (var n in new Node3D[] { v.ShineQuad, v.Aura, v.Stat, v.Badge, v.Count }) n.Visible = true;
+        v.StatAtk.Text = v.StatDef.Text = v.Badge.Text = v.Count.Text = "0123456789";
+        await Frame(); await Frame();
+        if (!await Compiled()) return;
+        if (rehearsal)
+        {
+            await Spread(HudSteps());
+            hud.Visible = true;   // the flat parts compile as they are drawn
+            foreach (var m in world.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) if (m.MaterialOverride is StandardMaterial3D sm) fxWarm.Add(sm);   // or their shaders go with this table
+        }
+        world.Visible = true; await Frame(); await Frame();
+        if (rehearsal) { await engine; await Frame(); return; }
+        foreach (var n in new Node3D[] { v.Root, v.Stat, v.Badge, v.Count }) n.QueueFree();
+        world.Visible = false; GetViewport().Disable3D = true;   // nothing to draw under the call screen until Build
+        IEnumerable<int> Cards()
+        {
+            foreach (var (side, n) in new[] { (0, m0.Count + e0.Count), (1, m1.Count + e1.Count) })
+                for (int i = 0; i < n; i++) { spare[side].Push(BlankView(side)); yield return 0; }
+        }
+        await Spread(Cards());
+        await Spread(HudSteps());
+        prepping = false; _ = WarmFx();
+        await engine;
+        await Frame();
+    }
+
+    /// The first start's loading screen (Loading.cs), last of all: the table, a card and the HUD built and drawn once in a view of their own
+    /// that nobody sees. Their shapes and the code behind them were compiled in the first rock-paper-scissors: single frames of 0.4-1.3 s on
+    /// a Galaxy S9 and A15 (2026-12-31).
+    internal static async Task Rehearse(Node under)
+    {
+        var (picks, selected) = (Session.Picks, Session.Selected);
+        var view = new SubViewport { Size = (Vector2I)under.GetTree().Root.GetVisibleRect().Size, OwnWorld3D = true, GuiDisableInput = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        under.AddChild(view);
+        Rehearsing = true;
+        try
+        {
+            var field = GD.Load<PackedScene>("res://ui/field/DuelField.tscn").Instantiate<DuelField>();
+            field.calling = true;   // the table stays hidden until its pipelines are through, nothing else compiles beside it
+            view.AddChild(field);
+            await field.Prep(rehearsal: true);
+        }
+        catch (Exception e) { GD.PrintErr($"duel rehearsal: {e}"); }   // the first duel prepares it, as before
+        finally { Rehearsing = false; view.QueueFree(); (Session.Picks, Session.Selected) = (picks, selected); }
+    }
+    internal static bool Rehearsing { get; private set; }
+
     async Task CallFirst()
     {
+        calling = true;
         var ps = PreOpen();
         await Wait(0.5);
-        try { Session.YouFirst = await PreRps(ps, 0) ? await PrePick(ps, 0) : await PreRivalPicks(ps); }
+        var prep = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--mat")) ? Task.CompletedTask : Prep();   // dev: a mat named by argument is only read in Build
+        try { Session.YouFirst = !Lan.On && Session.Call is > 0 and var call ? await PreCalled(ps, call) : await PreRps(ps) ? await PrePick(ps) : await PreRivalPicks(ps); }
         catch (CallLost) { Session.YouFirst = Lan.First == Lan.Seat; }   // the link dropped: the duel opens and reports it
         if (Lan.On) Lan.First = Session.YouFirst ? Lan.Seat : 1 - Lan.Seat;   // Lan.Setup deals with this order
         if (autoplay) GD.Print($"rps: seat {Lan.Seat} goes {(Session.YouFirst ? "first" : "second")}");
+        try { await prep; }
+        catch (Exception e) { GD.PrintErr($"duel prep: {e}"); }   // Build does whatever is missing
+        (calling, opening, prepping) = (false, true, false);
         preEnter = ps;
         Build();
     }
@@ -505,17 +317,26 @@ public partial class DuelField
         }
     }
 
-    async Task EnterField(PreScreen ps) { await PreEnter(ps); ps.Root.QueueFree(); }
+    /// The duel starts to play (turn title, the hands dealt) once the field is in view, not under the sheet.
+    async Task EnterField(PreScreen ps)
+    {
+        bool on = false;
+        void Start() { if (!on) { on = true; Loop(); } }
+        SetMusic(DuelMusic);   // the calm track dips, the duel's rises with DUEL START
+        try { await PreEnter(ps, Start); }
+        catch (Exception e) { GD.PrintErr($"duel opening: {e}"); }
+        Start();
+        ps.Root.QueueFree();
+        await Wait(2);   // the hands are dealt
+        opening = false;
+    }
 
-    /// rps: -1 skip, else the RPS style. pick: -1 skip, else the picker style. enter: finish into the field.
-    async Task PreDuel(int rps, int pick, bool enter)
+    async Task PreDuel()
     {
         var ps = PreOpen();
         await Wait(0.5);
-        bool won = rps < 0 || await PreRps(ps, rps);
-        if (pick >= 0) { if (won) await PrePick(ps, pick); else await PreRivalPicks(ps); }
-        if (enter) await PreEnter(ps);
-        else await Wait(0.4);
+        if (await PreRps(ps)) await PrePick(ps); else await PreRivalPicks(ps);
+        await PreEnter(ps);
     }
 
     // ---------------------------------------------------------------- 304 / 305 Field Spells

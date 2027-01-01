@@ -12,6 +12,7 @@ public partial class DuelField
 {
     Control? touchBar;
     string touchBarKey = "";
+    int barTouch = -1;   // the touch that opened the tiles
     int barDismissed = -1;   // the card whose tiles ✕ / Back put away (until the finger picks another card)
     const float TBarH = 84, TBarGap = 12;   // 84 canvas units = 48dp on a phone (TouchInput: 720 tall)
     const float TileW = 124, TileH = 178, TileArt = 132;   // a tile: picture area on top, caption under it
@@ -29,6 +30,7 @@ public partial class DuelField
         touchBar = null;
         if (key == "") return;
         touchBar = new Control { MouseFilter = MouseFilterEnum.Ignore, ZIndex = 5 };
+        barTouch = TouchInput.Touches;
         hud.AddChild(touchBar);
         var d = views[uid].Card.Data;
         var all = items!.Append(new TItem("CANCEL", () => DismissBar(uid))).ToList();
@@ -103,7 +105,9 @@ public partial class DuelField
         FitWrap(cap, box, words ? 24 : 17, 15);   // Put grew the label to one line's width: fit to the tile's box
         t.MouseEntered += () => t.CreateTween().TweenProperty(t, "scale", new Vector2(1.05f, 1.05f), 0.1);
         t.MouseExited += () => t.CreateTween().TweenProperty(t, "scale", Vector2.One, 0.1);
-        t.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { UiSound("decide"); it.Do(); } };
+        // Not by the touch that opened the tiles: on narrow screens they open right under the finger still on the card, and
+        // lifting it played one (2026-12-27).
+        t.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && barTouch != TouchInput.Touches) { UiSound("decide"); it.Do(); } };
     }
 
     /// The effect mark: a gold four-point spark (a sword-red one for ATTACK), with the effect's number on it when there are several.

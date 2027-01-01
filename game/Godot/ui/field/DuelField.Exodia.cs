@@ -14,7 +14,7 @@ public partial class DuelField
     // (2 = small, far away; 1 = charging; 3 = thrusting), the light ball.
     static readonly Dictionary<string, Texture2D> exoTex = new();
     static Texture2D ExoTex(string n) => exoTex.TryGetValue(n, out var t) ? t
-        : exoTex[n] = ImageTexture.CreateFromImage(ResImage($"res://assets/exodia/{n}.png"));
+        : exoTex[n] = ResTexture($"res://assets/exodia/{n}.png");
 
     /// In a duel: the winner's five pieces, then the loser's field shatters (the caller shows the banner).
     async Task ExodiaFinish(int side)
@@ -68,6 +68,7 @@ public partial class DuelField
 
         var dim = Add(new ColorRect { Size = new Vector2(W, H), Color = new Color(0, 0, 0, 0), MouseFilter = MouseFilterEnum.Ignore });
         CreateTween().TweenProperty(dim, "color:a", 0.8f, 0.7);
+        foreach (var v in p) CardArt.LargeAsync(v.Card.Data, _ => { });   // read on workers: each was a stutter as its card rose
         await Wait(0.4);
         var (big, c) = await ExodiaAssemble(p, Pic);
 

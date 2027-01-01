@@ -1,0 +1,90 @@
+0|(Kartu ini selalu dianggap sebagai kartu "Archfiend".)\nSingkirkan setiap monster yang dihancurkan dalam pertempuran dengan kartu ini.
+1|Targetkan 1 monster Prajurit atau Penyihir di arena; ubah target itu ke Posisi Bertahan tertutup.
+2|Pilih 1 monster Tipe Iblis dari Kuburanmu. Singkirkan monster-monster di sisi arenamu yang total Level-nya tepat sama dengan Level monster Tipe Iblis yang dipilih. Lalu Panggil Khusus monster yang dipilih dari Kuburanmu.
+3|Kirim 1 Kartu Perlengkapan yang dipasangkan pada kartu ini ke Kuburan. Berikan 500 poin kerusakan pada Poin Nyawa lawan.
+4|Naga ini memakan zamrud. Terpesona oleh monster ini bahkan saat diserang, hanya sedikit orang yang hidup untuk menceritakan keindahannya.
+5|Lihat tangan lawan. Pilih dan buang 1 monster Roh ke Kuburan jika ada monster Roh di tangannya.
+6|Jika ATK monster yang dipasangi adalah 1300 atau lebih, kartu ini dihancurkan. Monster yang dipasangi kartu ini tidak dihancurkan akibat pertempuran atau oleh efek kartu yang menargetkan monster itu. (Perhitungan kerusakan berlaku seperti biasa.)
+7|Singkirkan 1 kartu dari Kuburan lawan.
+8|"Warrior Dai Grepher" + "Spirit Ryu"\nPemanggilan Fusi kartu ini hanya bisa dilakukan dengan Material Fusi di atas. Saat Kartu Jebakan Normal diaktifkan (Efek Cepat): Kamu bisa membayar 1000 LP; batalkan efek itu. Kartu ini harus terbuka di arena untuk mengaktifkan dan menyelesaikan efek ini. Batalkan efek setiap Kartu Sihir yang menargetkan kartu ini dan hancurkan kartu itu.
+9|Pemain tidak bisa menyerang monster tertutup selama giliran ini.
+10|Buang 1 kartu dari tanganmu selama Fase Utama 1-mu. Monster ini bisa menyerang dua kali selama Fase Tempur giliran ini.
+11|Pasangkan hanya pada monster Tipe Prajurit. Monster itu mendapat 800 ATK. Selama dipasangkan pada monster, kartu ini tidak bisa dihancurkan oleh efek kartu.
+12|Batalkan setiap efek Sihir yang menargetkan kartu ini, dan jika berhasil, hancurkan Kartu Sihir itu. Selama Fase Ambilmu, sebagai ganti pengambilan kartu normalmu: Kamu bisa menambahkan 1 monster Tipe Prajurit Level 4 atau lebih rendah dari Dek ke tanganmu. Kartu ini harus terbuka di arena untuk mengaktifkan dan menyelesaikan efek ini.
+13|Prajurit yang seluruh tubuhnya terbalut logam. Ia menjadi lebih kuat dengan berfusi dengan "Robolady".
+14|Saat kartu ini Dipanggil Normal, sebutkan 1 Tipe monster. Saat bertempur dengan monster Tipe itu, tingkatkan ATK kartu ini sebesar 1000 poin selama Perhitungan Kerusakan.
+15|Saat kartu ini dihancurkan oleh efek kartu ketika dipasangkan pada monster: Lihat tangan lawan dan buang 1 kartu dari tangannya.
+16|Tidak bisa Dipanggil Khusus dari Kuburan. Batalkan efek monster yang dihancurkan dalam pertempuran dengan monster Iblis yang kamu kendalikan.
+17|Lempar koin dan tebak hasilnya. Jika tebakanmu benar, semua kartu di Kuburan lawan langsung disingkirkan. Jika tebakanmu salah, kirim kartu dari Dekmu ke Kuburanmu sebanyak jumlah kartu di Kuburan lawan.
+18|"Possessed Dark Soul" + "Frontier Wiseman"\nPemanggilan Fusi monster ini hanya bisa dilakukan dengan Monster Material Fusi di atas. Saat Kartu Sihir Normal diaktifkan, batalkan efeknya dengan membayar 1000 Poin Nyawa. Efek Monster Efek yang dihancurkan monster ini akibat pertempuran dibatalkan.
+19|"Robolady" + "Roboyarou"\nKamu bisa Memanggil Khusus "Super Roboyarou" dengan mengembalikan kartu ini dari arena ke Dek Fusi. Kamu tidak bisa memakai efek ini pada giliran yang sama saat monster ini Dipanggil Khusus. Selain itu, tingkatkan ATK monster ini sebesar 1000 poin selama Langkah Kerusakan saat monster ini memberikan Kerusakan Langsung pada Poin Nyawa lawan.
+20|Tumbalkan kartu terbuka ini. Pilih 1 monster Tipe Iblis terbuka di arena. Tingkatkan ATK dan DEF monster itu sebesar 700 poin selama ia tetap terbuka di arena.
+21|Prajurit yang seluruh tubuhnya terbalut logam. Ia menjadi lebih kuat dengan berfusi dengan "Roboyarou".
+22|Selama kartu ini tetap terbuka di arena, kedua pemain harus membalik Dek masing-masing dan melanjutkan Duel seperti itu.
+23|Jika kamu Memanggil Tumbal monster Tipe Iblis dengan Menumbalkan monster ini, Panggil Khusus 1 "Skull Knight #2" dari Dekmu. Lalu kocok Dekmu.
+24|Selama Fase Siagamu, pilih 1 kartu acak dari tangan lawan. Tebak jenis kartunya (Monster, Sihir, atau Jebakan). Jika tebakanmu benar, berikan 700 poin kerusakan pada Poin Nyawa lawan. Kamu hanya bisa memakai efek ini sekali per giliran.
+25|BALIK: Ambil kendali 1 monster Tipe Naga terbuka di sisi arena lawan hingga akhir Fase Akhir.
+26|Kartu ini hanya bisa diaktifkan selama Fase Utama 1. Pilih 1 monster terbuka di arena. Setiap kali monster yang dipilih memberikan Kerusakan Tempur pada Poin Nyawa lawan giliran ini, lawan membuang 1 kartu acak.
+27|Kamu bisa Menumbalkan kartu ini untuk menargetkan 1 monster di arena; hancurkan target itu.
+28|Saat kartu ini Dipanggil (termasuk Panggil Balik dan Panggil Khusus), pilih 1 monster terbuka di arena dan ubah posisi tempurnya.
+29|Targetkan 1 monster terbuka yang kamu kendalikan; pasangkan kartu ini pada target itu. Monster itu mendapat 500 ATK. Jika kartu ini dihancurkan oleh efek kartu saat terpasang: Targetkan 1 kartu di arena; hancurkan target itu.
+30|Kartu ini hanya bisa diaktifkan selama Fase Utama 1. Semua monster di kedua sisi arena yang telah terlibat dalam perhitungan kerusakan dihancurkan pada Langkah Akhir giliran ini.
+31|Selama kamu mengendalikan monster Iblis lain, batalkan efek monster Balik yang dihancurkan dalam pertempuran dengan kartu ini.
+32|Tumbalkan 1 monster Tipe Prajurit di sisi arenamu untuk menghancurkan 1 monster terbuka di arena yang DEF-nya sama dengan atau kurang dari ATK kartu ini.
+33|Kartu ini tidak bisa Dipanggil Khusus. Kartu ini kembali ke tangan pemiliknya selama Fase Akhir pada giliran saat kartu ini Dipanggil Normal atau dibalik menjadi terbuka. Saat kartu ini memberikan Kerusakan Tempur pada Poin Nyawa lawan, tingkatkan Poin Nyawamu sebesar Kerusakan Tempur itu.
+34|Begitu pertempuran dimulai, monster ini menyerang dengan ganas dan tidak bisa berhenti.
+35|Kartu ini hanya bisa diaktifkan saat ada pemain yang memiliki 6 kartu atau lebih di arena dan/atau di tangannya. Pemain itu lalu memilih dan mengirim kartu ke Kuburan masing-masing hingga jumlah yang tersisa di arena dan tangannya adalah 5.
+36|Jika monster Tipe Iblis yang kamu kendalikan bertempur, selama Langkah Kerusakan: Bayar LP (kelipatan 100 poin), lalu targetkan monster lawan yang bertempur; monster lawan itu kehilangan ATK dan DEF sebanyak itu hingga akhir giliran ini.
+37|BALIK: Targetkan 1 monster terbuka di arena, dan jika kamu mengendalikan monster Tipe Prajurit terbuka, kamu bisa menargetkan 1 monster terbuka tambahan di arena; kembalikan target pertama ke atas Dek, lalu kembalikan target tambahan (jika ada) ke tangan jika kamu masih mengendalikan monster Tipe Prajurit terbuka.
+38|Berbusana aneh, pria terhormat ini sangat plin-plan. Kadang ia menyelamatkan orang, di lain waktu ia berbuat kejahatan.
+39|Pemain mana pun bisa membayar 800 Poin Nyawa untuk membatalkan Pemanggilan Khusus monster, dan/atau efek yang Memanggil Khusus monster, dan menghancurkan kartu-kartu itu.
+40|"Cave Dragon" + "Lesser Fiend"\n(Kartu ini selalu dianggap sebagai kartu "Archfiend".)\nPemanggilan Fusi kartu ini hanya bisa dilakukan dengan Monster Material Fusi di atas. Batalkan efek Monster Efek Balik. Batalkan setiap efek Jebakan yang menargetkan kartu ini di arena, dan jika berhasil, hancurkan Kartu Jebakan itu.
+41|Sebutkan 1 Tipe monster. Monster dengan Tipe yang disebutkan tidak bisa menyatakan serangan pada giliran saat ia Dipanggil Normal, Dipanggil Balik, atau Dipanggil Khusus.
+42|Batalkan setiap efek Sihir yang menargetkan monster Tipe Prajurit yang kamu kendalikan, dan jika berhasil, hancurkan kartu itu.
+43|Setiap kali monster Rohmu kembali ke tanganmu, pilih 1 monster di sisi arena lawan dan kembalikan ke tangan pemiliknya. Bayar 500 Poin Nyawa selama setiap Fase Siagamu. Jika tidak, hancurkan kartu ini.
+44|Kamu yang memilih target serangan untuk serangan lawan.
+45|BALIK: Panggil Khusus 1 "Poisonous Snake Token" (Tipe Reptil/BUMI/3 Bintang/ATK 1200/DEF 1200). Saat "Poisonous Snake Token" dihancurkan akibat pertempuran, berikan 500 poin kerusakan pada Poin Nyawa lawan.
+46|Jika kartu ini Dipanggil: Kembalikan semua kartu yang Dipasang di arena ke tangan.
+47|Lawan menyebutkan Level monster dari 1 sampai 12. Gali kartu dari atas Dekmu hingga kamu menggali monster yang bisa Dipanggil Normal/Dipasang, lalu, jika Level monster itu sama dengan yang disebutkan lawan, kirim semua kartu yang digali ke Kuburan. Jika tidak, Panggil Khusus monster yang dibuka itu, juga kirim kartu sisanya ke Kuburan.
+48|Sekali per giliran: Kamu bisa Memanggil Khusus 1 monster Zombi dari tanganmu. Kamu harus tidak mengendalikan monster untuk mengaktifkan dan menyelesaikan efek ini.
+49|BALIK: Berikan 500 kerusakan pada lawan.
+50|Buang 1 kartu, lalu targetkan 1 kartu di arena; hancurkan kartu itu.
+51|Kedua pemain tidak bisa menghancurkan Kartu Sihir dan Jebakan yang Dipasang di arena hingga Fase Akhir lawan berikutnya.
+52|Saat kartu ini dikirim ke Kuburan akibat pertempuran, lempar koin dan tebak hasilnya. Jika tebakanmu benar, hancurkan 1 monster di sisi arena lawan.
+53|Kamu bisa memilih dan mengaktifkan 1 dari efek berikut:\n● Tingkatkan ATK semua monster terbuka di sisi arenamu sebesar 200 poin hingga Fase Akhir giliran saat kartu ini diaktifkan.\n● Tingkatkan DEF semua monster terbuka di sisi arenamu sebesar 500 poin hingga Fase Akhir giliran saat kartu ini diaktifkan.
+54|Setiap kali lawan menerima kerusakan dari efek kartu, kecuali "Dark Room of Nightmare", berikan 300 kerusakan pada lawan.
+55|"Spirit Reaper" + "Nightmare Horse"\nKartu ini tidak dihancurkan akibat pertempuran. Hancurkan kartu ini saat ditargetkan oleh efek Sihir, Jebakan, atau Monster Efek. Kartu ini bisa menyerang langsung Poin Nyawa lawan meskipun ada monster di sisi arena lawan. Jika kartu ini berhasil menyerang langsung Poin Nyawa lawan, lawan membuang 1 kartu acak dari tangannya.
+56|Aktifkan hanya saat efek kartu yang akan memberikan kerusakan padamu diaktifkan. Lawan yang menerima kerusakan itu sebagai gantinya.
+57|Semua monster di sisi arenamu dianggap Tipe Naga hingga Fase Akhir giliran ini.
+58|Saat ada 4 monster atau lebih di arena: Hancurkan semua monster terbuka.
+59|Jika kamu tidak mengendalikan monster Tipe Serangga lain, ATK dan DEF kartu ini menjadi 1000.
+60|Saat Kartu Sihir/Jebakan yang menargetkan tepat 1 monster Zombi di arena (dan tidak ada kartu lain) diaktifkan: Batalkan aktivasinya, dan jika berhasil, hancurkan kartu itu.
+61|Semua monster yang kamu kendalikan mendapat 200 ATK hanya selama Fase Tempurmu.
+62|Tidak bisa dihancurkan dalam pertempuran. Setelah menyelesaikan efek kartu yang menargetkan kartu terbuka ini, hancurkan kartu ini. Saat kartu ini memberikan kerusakan tempur pada lawan lewat serangan langsung: Buang 1 kartu acak dari tangannya.
+63|Kocok kartu ini dalam keadaan terbuka ke Dekmu. Jika kamu mengambil kartu terbuka yang ditambahkan ke Dek oleh efek ini: Kirim kartu ini ke Kuburan, lalu targetkan 1 kartu di Kuburanmu, kecuali kartu ini; tambahkan target itu ke tanganmu.
+64|Buang 1 kartu dari tanganmu. Kurangi ATK dan DEF semua monster di sisi arena lawan sebesar 500 poin hingga akhir giliran saat kartu ini diaktifkan.
+65|Kartu ini bisa menyerang langsung Poin Nyawa lawan meskipun ada monster di sisi arena lawan.
+66|Saat kartu ini menghancurkan monster Posisi Serang terbuka milik lawan dalam pertempuran dan mengirimnya ke Kuburannya: Kamu bisa meletakkan monster itu di atas Deknya.
+67|BALIK: Pilih 1 Jebakan dari Dekmu dan letakkan di atas Dekmu, atau, jika "Necrovalley" ada di arena, kamu bisa menambahkan Jebakan itu ke tanganmu sebagai gantinya.
+68|BALIK: Ambil kendali 1 monster di sisi arena lawan hingga akhir giliran saat efek kartu ini diaktifkan. Saat monster yang dikendalikan menyerang, ia bisa menyerang langsung Poin Nyawa lawan.
+69|Di akhir giliran lawan, hancurkan monster terbuka dengan ATK tertinggi di arena. Selama Fase Siagamu sendiri, jika kamu memiliki 4 kartu atau kurang di tanganmu, kartu ini dihancurkan.
+70|BALIK: Panggil Khusus 1 monster "Gravekeeper's" dengan ATK 1500 atau kurang dari Dekmu.
+71|Saat monster dengan ATK 1400 atau kurang Dipanggil Normal atau Dipanggil Khusus: Hancurkan monster-monster dengan ATK 1400 atau kurang itu. Kartu ini harus terbuka di arena untuk mengaktifkan dan menyelesaikan efek ini.
+72|Kartu ini bisa menyerang langsung Poin Nyawa lawan. Setiap kali kartu ini memberikan Kerusakan Tempur pada Poin Nyawa lawan, tingkatkan ATK kartu ini sebesar 1000 poin selama Fase Siagamu berikutnya. Peningkatan ATK berlaku selama kartu ini tetap terbuka di arena.
+73|Monster ini bisa menyerang langsung Poin Nyawa lawan.
+74|Selama kartu ini tetap terbuka di arena, monster dengan ATK 1900 atau lebih tidak bisa menyatakan serangan.
+75|Lawan mengocok seluruh tangannya ke dalam Dek, lalu mengambil kartu dengan jumlah yang sama.
+76|Hanya monster dengan ATK 1000 poin atau kurang yang bisa dipasangi kartu ini. Selama perhitungan kerusakan, tingkatkan ATK monster yang dipasangi kartu ini sebesar 2500 poin jika monster lawan yang melawannya berada dalam Posisi Serang dan ATK-nya 2500 atau lebih, ATAU jika monster lawan yang melawannya berada dalam Posisi Bertahan dan DEF-nya 2500 atau lebih.
+77|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan: Kamu bisa menambahkan 1 "Harpie Lady" dari Dek ke tanganmu.
+78|Sekali per giliran, kamu bisa membalik kartu ini ke Posisi Bertahan tertutup. Saat kartu ini dibalik menjadi terbuka, ia mendapat 300 ATK dan DEF hingga akhir giliran. (Jika diserang, efek ini diselesaikan setelah perhitungan kerusakan.)
+79|Raksasa yang lahir dari magma, menyerang dengan pukulan magma.
+80|Kartu ini hanya bisa diaktifkan saat kedua pemain memiliki 2 monster atau kurang di sisi arena masing-masing. Kedua pemain hanya bisa Memanggil Normal hingga 2 monster tambahan di sisi arena mereka.
+81|Setiap kerusakan tempur yang diberikan kartu ini pada lawan dianggap sebagai kerusakan efek.
+82|Ambil 2 kartu dan lewati 2 Fase Ambilmu berikutnya.
+83|Tidak bisa Dipanggil Khusus. Selama Fase Akhir giliran saat kartu ini Dipanggil Normal atau dibalik menjadi terbuka: Kembalikan ke tangan. Saat kartu ini Dipanggil Normal atau dibalik menjadi terbuka: Hancurkan semua monster terbuka lain di arena.
+84|Dasi kupu-kupu dengan kekuatan mengerikan, menyerang lawan dengan mengendalikan orang lain.
+85|Aktifkan hanya jika lawan memiliki 4 kartu atau lebih di tangannya. Lihat tangan lawan, pilih 1 Kartu Monster di dalamnya, dan kembalikan kartu itu ke Dek pemiliknya.
+86|Selama setiap Fase Siagamu: Berikan kerusakan pada kedua pemain. Kerusakan ini dimulai dari 200 dan berlipat dua selama setiap Fase Siagamu berikutnya.
+87|Saat monster ini menghancurkan sejumlah monster berikut akibat pertempuran, efek berikut aktif secara berurutan:\nSatu: Selama kartu ini tetap terbuka di arena, batalkan aktivasi dan efek semua Kartu Sihir dan Jebakan yang menargetkan kartu ini dan hancurkan kartu-kartu itu.\nDua: Kamu bisa Memanggil Khusus 1 "Fushioh Richie" dari tangan atau Dekmu dengan Menumbalkan kartu ini selama Fase Utamamu.
+88|Saat kartu ini memberikan Kerusakan Tempur pada lawan: Lawan mengirim 1 Kartu Sihir dari Deknya ke Kuburan.
+89|Keajaiban hidup yang penuh misteri.

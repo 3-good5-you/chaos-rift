@@ -330,8 +330,14 @@ public partial class DuelField
             // to look through and empty table answer the tap as before.
             if (TouchInput.On && mb.ButtonIndex == MouseButton.Left)
             {
+                // The card under this tap, now: on a slow frame (a Field Spell's world on a phone) the finger goes down and up before
+                // _Process picks it, and the tap went to the card touched before: an attack was cancelled, not aimed (2026-12-27 report).
+                Hover(mb.Position);
                 barDismissed = -1;   // a tap on a card whose tiles ✕ put away brings them back
                 if (hovered >= 0 && attacker < 0 && ask?.Kind is Ask.Main or Ask.Battle && TouchItems(hovered) != null) return;
+                // A chain prompt: its window is the one way to answer. A tap beside PASS hit a glowing card behind it and
+                // activated it (2026-12-27 report); now it only shows the card's text.
+                if (hovered >= 0 && ask?.Kind == Ask.Respond && acts.ContainsKey(hovered) && views[hovered].S.Loc is Loc.Hand or Loc.Monster or Loc.Spell or Loc.Field) return;
             }
             // a click on empty table puts the card info away (PC: fades; phone: the drawer). The phone drawer only closed
             // when the hover changed, so after a Graveyard list (hover already -1) it stayed until another card (2026-12-11).
@@ -377,6 +383,33 @@ public partial class DuelField
         // in a chain prompt too: both Graveyards help judge whether to respond (user 2026-12-04); CLOSE brings the prompt back
         else if (look && ask.Kind is Ask.Main or Ask.Battle or Ask.Respond) PileView(v.S);
         else if (ask.Kind is Ask.Main or Ask.Battle) Sfx("SE_DUEL_CANCEL");
+    }
+
+    /// The mouse pointer over the table (Cursors.cs), after every hover: what CardLeft would do with a click there.
+    void PointCursor()
+    {
+        if (TouchInput.On) return;
+        phaseCircle.MouseDefaultCursorShape = phasePrompt != null ? CursorShape.PointingHand : CursorShape.Arrow;
+        Input.SetDefaultCursorShape(CardCursor(hovered));   // Godot skips it when it's the same
+    }
+
+    Input.CursorShape CardCursor(int uid)
+    {
+        const Input.CursorShape no = Input.CursorShape.Forbidden, yes = Input.CursorShape.PointingHand, plain = Input.CursorShape.Arrow;
+        if (lab || uid < 0) return plain;
+        var s = views[uid].S;
+        bool look = Lookable(s);
+        if (ask == null) return look && sheet == null ? yes : plain;
+        if (ask.Kind == Ask.Pick)
+        {
+            int i = ask.Options.FindIndex(o => o.Card?.Uid == uid);
+            return i >= 0 && (picked.Contains(i) || picked.Count < ask.Max) ? yes : no;
+        }
+        if (attacker >= 0) return uid == attacker || ask.Options.Any(o => o.Act == Act.Attack && o.Card?.Uid == attacker && o.Target?.Uid == uid) ? yes : no;
+        if (ask.Kind is not (Ask.Main or Ask.Battle or Ask.Respond)) return plain;
+        bool table = s.Loc is Loc.Hand or Loc.Monster or Loc.Spell or Loc.Field;
+        if (table && acts.ContainsKey(uid) || look || pileActs.ContainsKey((s.Side, s.Loc))) return yes;
+        return table && s.Side == 0 && ask.Kind != Ask.Respond ? no : plain;   // the rival's cards are only read: no sign
     }
 
     /// Graveyards, banished piles and your Fusion Deck can be looked through whenever no dialog is up.
@@ -529,7 +562,7 @@ public partial class DuelField
                 int opt = ask?.Options.FindIndex(o => o.Card == c) ?? -1;
                 bool sel = ask?.Kind == Ask.Pick && picked.Contains(opt);
                 // touch: Pass, so a swipe over the cards scrolls the list (ScrollContainer) instead of stopping at a card
-                var cell = new Panel { CustomMinimumSize = new Vector2(cw, chh), MouseFilter = TouchInput.On ? MouseFilterEnum.Pass : MouseFilterEnum.Stop };
+                var cell = new Panel { CustomMinimumSize = new Vector2(cw, chh), MouseFilter = TouchInput.On ? MouseFilterEnum.Pass : MouseFilterEnum.Stop, MouseDefaultCursorShape = onCard != null ? CursorShape.PointingHand : CursorShape.Arrow };
                 // whose GY it comes from (2026-12-03 playtest, PoC style): a blue edge for yours, red for the opponent's
                 Color? owner = ownerTags && c.Loc is Loc.Grave or Loc.Banished ? (Side(c.Owner) == 0 ? new Color(0.3f, 0.6f, 1f) : new Color(1f, 0.3f, 0.3f)) : null;
                 cell.AddThemeStyleboxOverride("panel", Pill(new Color(0, 0, 0, 0.4f), owner ?? (sel ? Colors.White : new Color(1, 1, 1, 0.15f)), 6, 0, sel ? new Color(1, 1, 1, 0.6f) : null, sel ? 12 : 0, owner != null ? 2 : sel ? 3 : 1));
@@ -555,7 +588,7 @@ public partial class DuelField
             var (label, act, enabled) = chips[i];
             System.Action press = () => { if (enabled) act(); };
             var chip = Chips.Make(label, new Vector2(24 + i % chipCols * (cwid + 12), y + i / chipCols * chipStep), new Vector2(cwid, chipH), press, Phone ? 26 : 19);
-            if (!enabled) chip.Modulate = new Color(1, 1, 1, 0.35f);
+            if (!enabled) { chip.Modulate = new Color(1, 1, 1, 0.35f); chip.MouseDefaultCursorShape = CursorShape.Forbidden; }
             else if (Phone && i == 0 && label is "CONFIRM") Chips.SetLit(chip, true);   // the main answer in gold (Touch Kit)
             sheet.AddChild(chip);
             sheetChips.Add(press);
@@ -582,7 +615,7 @@ public partial class DuelField
             var (label, act, enabled) = chips[i];
             System.Action press = () => { if (enabled) act(); };
             var chip = Chips.Make(label, new Vector2(w - btns + i * (bw + gap), 8), new Vector2(bw, h - 16), press, 24);
-            if (!enabled) chip.Modulate = new Color(1, 1, 1, 0.35f);
+            if (!enabled) { chip.Modulate = new Color(1, 1, 1, 0.35f); chip.MouseDefaultCursorShape = CursorShape.Forbidden; }
             else if (i == 0 && label is "CONFIRM") Chips.SetLit(chip, true);
             sheet.AddChild(chip);
             sheetChips.Add(press);
@@ -607,7 +640,7 @@ public partial class DuelField
         for (int i = 0; i < 2; i++)
         {
             int k = i;
-            var cell = new Panel { Position = new Vector2(w / 2 - 20 - face + i * (face + 40), 62), Size = new Vector2(face, face), PivotOffset = new Vector2(face / 2, face / 2), MouseFilter = MouseFilterEnum.Stop };
+            var cell = new Panel { Position = new Vector2(w / 2 - 20 - face + i * (face + 40), 62), Size = new Vector2(face, face), PivotOffset = new Vector2(face / 2, face / 2), MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
             cell.AddThemeStyleboxOverride("panel", Pill(new Color(0.06f, 0.05f, 0.03f, 0.9f), RivalPanels.Gold * new Color(1, 1, 1, 0.5f), (int)(face / 2), 0, null, 0, 2));
             cell.AddChild(new TextureRect { Texture = Tex($"res://assets/coin/{img[i]}.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Size = new Vector2(face - 40, face - 40), Position = new Vector2(20, 20), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore });
             Put(sheet, label[i], Impact, 28, RivalPanels.Gold, cell.Position + new Vector2(0, face + 10), new Vector2(face, 36), HorizontalAlignment.Center, 6);

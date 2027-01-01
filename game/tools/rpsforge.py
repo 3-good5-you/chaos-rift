@@ -2,7 +2,7 @@
 
 Own art: hands built from capsules, embossed like the Chaos Rift chrome (black outline, gold inline).
 Two finishes: 'ink' (graphite, for the light half) and 'chrome' (silver, for the dark half).
-Out: Godot/assets/rps/{rock,paper,scissors}_{ink,chrome}.png (512 px).
+Out: tools/rps/{rock,paper,scissors}_{ink,chrome}.png (512 px), the hands on the medals (tools/rps/medals.py).
 Run: python tools/rpsforge.py
 """
 from pathlib import Path
@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 SS = 4                     # supersampling
 N = 512 * SS
-OUT = Path(__file__).resolve().parent.parent / "Godot" / "assets" / "rps"
+OUT = Path(__file__).resolve().parent.parent / "tools" / "rps"
 
 
 def cap(d, a, b, w, fill=255):

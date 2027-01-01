@@ -17,6 +17,33 @@
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition=" '%(Extension)' == '.a' " />
     </ItemGroup>
   </Target>
+  <!-- Godot generates one InvokeGodotClassMethod per class, a branch per method. DuelField's is 30 KB, and Android's C# runtime
+       (Mono) takes time out of all proportion to optimise one that long: the first duel after every start froze 20 s on a
+       Galaxy A54 (2026-12-24). They only pass calls on, so they are marked "don't optimise" in the built file. PC: untouched. -->
+  <UsingTask TaskName="DontOptimizeDispatchers" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><Dll ParameterType="System.String" Required="true" /></ParameterGroup>
+    <Task>
+      <Reference Include="$(MSBuildToolsPath)\Sdks\Microsoft.NET.Sdk\tools\net472\System.Reflection.Metadata.dll" />
+      <Reference Include="$(MSBuildToolsPath)\Sdks\Microsoft.NET.Sdk\tools\net472\System.Collections.Immutable.dll" />
+      <Using Namespace="System.IO" /><Using Namespace="System.Reflection.Metadata" /><Using Namespace="System.Reflection.Metadata.Ecma335" /><Using Namespace="System.Reflection.PortableExecutable" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        byte[] dll = File.ReadAllBytes(Dll); int marked = 0;
+        using (var pe = new PEReader(new MemoryStream(dll)))
+        {
+            var md = pe.GetMetadataReader();
+            int table = pe.PEHeaders.MetadataStartOffset + md.GetTableMetadataOffset(TableIndex.MethodDef), row = md.GetTableRowSize(TableIndex.MethodDef);
+            foreach (var h in md.MethodDefinitions)
+                if (md.GetString(md.GetMethodDefinition(h).Name).Contains("GodotClass")) { dll[table + (MetadataTokens.GetRowNumber(h) - 1) * row + 4] |= 0x40; marked++; }   // ImplFlags, after the 4-byte RVA: NoOptimization
+        }
+        if (marked == 0) { Log.LogError("no generated dispatchers in " + Dll); return false; }
+        File.WriteAllBytes(Dll, dll);
+        Log.LogMessage(MessageImportance.High, marked + " dispatchers marked in " + Dll);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="MarkDispatchers" AfterTargets="CoreCompile" Condition=" '$(GodotTargetPlatform)' == 'android' Or '$(MarkDispatchers)' == 'true' ">
+    <DontOptimizeDispatchers Dll="@(IntermediateAssembly->'%(FullPath)')" />
+  </Target>
   <ItemGroup>
     <ProjectReference Include="..\Engine\Engine.csproj" />
   </ItemGroup>

@@ -54,6 +54,10 @@ public static class RivalPanels
         ["pegasus"] = new(0.33f, 0.05f, 0.42f), ["odion"] = new(0.29f, 0f, 0.45f), ["rex"] = new(0.33f, 0.16f, 0.46f), ["bakura"] = new(0.2f, 0.03f, 0.62f),
         ["alexis"] = new(0.55f, 0f, 0.42f), ["weevil"] = new(0.34f, 0.12f, 0.48f), ["marik"] = new(0.28f, 0.08f, 0.5f), ["syrus"] = new(0.2f, 0f, 0.6f),
         ["zane"] = new(0.21f, 0f, 0.38f),
+        // 3.0 rivals (portraits from the user, 2026-12-23)
+        ["jesse"] = new(0.17f, 0.01f, 0.62f), ["sartorius"] = new(0.32f, 0.04f, 0.3f), ["axel"] = new(0.26f, 0f, 0.48f), ["jim"] = new(0.2f, 0f, 0.57f),
+        ["adrian"] = new(0.26f, 0.01f, 0.48f), ["viper"] = new(0.31f, 0f, 0.38f), ["yubel"] = new(0.3f, 0.12f, 0.37f), ["rafael"] = new(0.22f, 0f, 0.43f),
+        ["arkana"] = new(0.42f, 0.07f, 0.39f), ["paradox"] = new(0.26f, 0f, 0.48f), ["noah"] = new(0.27f, 0f, 0.55f), ["espa"] = new(0.24f, 0f, 0.52f),
     };
 
     static readonly Dictionary<string, Texture2D> busts = new();
@@ -63,15 +67,18 @@ public static class RivalPanels
     {
         if (busts.TryGetValue(r.File, out var done)) return done;
         if (!HasPortrait(r)) return busts[r.File] = Art(r);
-        var img = Portrait(r).GetImage();
-        if (img.IsCompressed()) img.Decompress();
-        float iw = img.GetWidth(), ih = img.GetHeight();
-        var f = Face(r);
-        float s = f.Z * iw, cx = f.X * iw + s / 2;
-        float bw = Math.Min(iw, s * 2.1f), bh = Math.Min(ih, bw * 1.35f);
-        bw = bh / 1.35f;
-        float x = Math.Clamp(cx - bw / 2, 0, Math.Max(0, iw - bw)), y = Math.Clamp(f.Y * ih - s * 0.25f, 0, Math.Max(0, ih - bh));
-        return busts[r.File] = ImageTexture.CreateFromImage(img.GetRegion(new Rect2I((int)x, (int)y, (int)bw, (int)bh)));
+        return busts[r.File] = Late.Texture(() =>
+        {
+            var img = Portrait(r).GetImage();
+            if (img.IsCompressed()) img.Decompress();
+            float iw = img.GetWidth(), ih = img.GetHeight();
+            var f = Face(r);
+            float s = f.Z * iw, cx = f.X * iw + s / 2;
+            float bw = Math.Min(iw, s * 2.1f), bh = Math.Min(ih, bw * 1.35f);
+            bw = bh / 1.35f;
+            float x = Math.Clamp(cx - bw / 2, 0, Math.Max(0, iw - bw)), y = Math.Clamp(f.Y * ih - s * 0.25f, 0, Math.Max(0, ih - bh));
+            return img.GetRegion(new Rect2I((int)x, (int)y, (int)bw, (int)bh));
+        });
     }
 
     static readonly Dictionary<string, Texture2D> faceTex = new();
@@ -80,11 +87,30 @@ public static class RivalPanels
     {
         if (!HasPortrait(r)) return Art(r);
         if (faceTex.TryGetValue(r.File, out var done)) return done;
-        var img = Portrait(r).GetImage(); var f = Face(r);
-        if (img.IsCompressed()) img.Decompress();
-        var box = new Rect2I((int)(f.X * img.GetWidth()), (int)(f.Y * img.GetHeight()), (int)(f.Z * img.GetWidth()), (int)(f.W * img.GetHeight())).Intersection(new Rect2I(0, 0, img.GetWidth(), img.GetHeight()));
-        return faceTex[r.File] = ImageTexture.CreateFromImage(img.GetRegion(box));
+        return faceTex[r.File] = Late.Texture(() =>
+        {
+            var img = Portrait(r).GetImage(); var f = Face(r);
+            if (img.IsCompressed()) img.Decompress();
+            var box = new Rect2I((int)(f.X * img.GetWidth()), (int)(f.Y * img.GetHeight()), (int)(f.Z * img.GetWidth()), (int)(f.W * img.GetHeight())).Intersection(new Rect2I(0, 0, img.GetWidth(), img.GetHeight()));
+            return img.GetRegion(box);
+        });
     }
+
+    static readonly Dictionary<string, Texture2D> badges = new();
+    /// Head and collar on the duelist's own colour, square: a profile picture (the portraits have no background).
+    public static Texture2D Badge(Rival r) => badges.TryGetValue(r.File, out var done) ? done : badges[r.File] = Late.Texture(() =>
+    {
+        const int n = 256;
+        var img = (Image)Portrait(r).GetImage().Duplicate(); if (img.IsCompressed()) img.Decompress(); img.Convert(Image.Format.Rgba8);
+        var f = Face(r); int s = (int)(f.Z * img.GetWidth() * 1.16f), x = (int)(f.X * img.GetWidth() - s * 0.07f), y = (int)(f.Y * img.GetHeight() - s * 0.07f);
+        var cut = Image.CreateEmpty(s, s, false, Image.Format.Rgba8); cut.BlitRect(img, new Rect2I(x, y, s, s), Vector2I.Zero);   // what is outside the picture stays clear
+        if (x < 0 || y < 0) { cut.Fill(new Color(0, 0, 0, 0)); int l = Math.Max(0, -x), t = Math.Max(0, -y); cut.BlitRect(img, new Rect2I(Math.Max(0, x), Math.Max(0, y), s - l, s - t), new Vector2I(l, t)); }
+        cut.Resize(n, n, Image.Interpolation.Lanczos);
+        var ground = Image.CreateEmpty(n, n, false, Image.Format.Rgba8); Color hi = r.Color.Lerp(Colors.White, 0.3f), lo = r.Color.Darkened(0.45f);
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) ground.SetPixel(i, j, hi.Lerp(lo, Math.Clamp(new Vector2(i - n * 0.5f, j - n * 0.36f).Length() / (n * 0.68f), 0, 1)) with { A = 1 });
+        ground.BlendRect(cut, new Rect2I(0, 0, n, n), Vector2I.Zero); ground.GenerateMipmaps();
+        return ground;
+    });
 
     /// The square face region of Portrait(r) in UV (x, y, w, h); a duelist shown by card art gets the whole picture.
     public static Vector4 Face(Rival r)
@@ -236,7 +262,7 @@ public static class Chips
     public static Panel Make(string text, Vector2 pos, Vector2 size, Action onClick, int fontSize = 25)
     {
         font ??= Fonts.Get(new[] { "Bahnschrift", "Segoe UI" }, 600, stretch: 87);
-        var chip = new Panel { Position = pos, Size = size, PivotOffset = size / 2 };
+        var chip = new Panel { Position = pos, Size = size, PivotOffset = size / 2, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         bool ink = Kit.InkTheme;
         if (ink) chip.SetMeta("ink", true);
         chip.AddThemeStyleboxOverride("panel", ink ? InkStyle(new Color(1, 1, 1, 0.03f), Ink.Cream * new Color(1, 1, 1, 0.3f)) : RivalPanels.ChipStyle(new Color(1, 1, 1, 0.05f), RivalPanels.Gold * new Color(1, 1, 1, 0.35f), 0));

@@ -1,0 +1,140 @@
+590|Jika kartu ini Dipanggil Khusus oleh efek "Dark Lucius LV4", batalkan efek monster lawan yang dihancurkan dalam pertempuran dengan kartu ini. Sekali per giliran, selama Fase Siaga giliranmu berikutnya setelah kartu ini membatalkan efek monster lawan dengan efek ini: Kamu bisa mengirim kartu ini ke Kuburan; Panggil Khusus 1 "Dark Lucius LV8" dari tangan atau Dekmu.
+591|Bayar 1000 LP; Panggil Khusus 1 Monster Ritual dari tanganmu, tapi monster itu tidak bisa menyerang, dan hancurkan selama Fase Akhir. Kamu hanya bisa mengaktifkan 1 "Ritual Foregone" per giliran.
+592|Sekali per giliran, kamu bisa memilih dan mengaktifkan 1 dari efek ini: ● Pindahkan kartu ini ke Zona Kartu Monster kosong di sebelahnya (horizontal). ● Kembalikan 1 Kartu Sihir, Jebakan atau Monster di sisi arena lawan pada kolom yang sama dengan kartu ini ke tangan pemiliknya.
+593|Jika kartu ini Dipanggil Khusus oleh efek "Dark Lucius LV6", singkirkan monster lawan yang dihancurkan dalam pertempuran dengan kartu ini, batalkan juga efeknya.
+594|Efek Monster Efek dengan Penanda A dibatalkan, kecuali "Alien Mars".
+595|Tidak ada monster yang bisa Dipanggil Khusus, kecuali monster CAHAYA.
+596|Aktifkan hanya sebagai Mata Rantai 3 atau lebih tinggi. Hancurkan 1 Kartu Sihir atau Jebakan di arena. Kamu tidak bisa mengaktifkan kartu ini jika ada beberapa kartu/efek dengan nama yang sama dalam Rantai itu.
+597|Aktifkan hanya saat semua Zona Kartu Monster lawan ditempati monster. Hancurkan semua monster di sisi arena lawan.
+598|Tidak ada monster yang bisa Dipanggil Khusus, kecuali monster ANGIN.
+599|Aktifkan hanya sebagai Mata Rantai 2 atau lebih tinggi; berikan 400 kerusakan pada lawan dikali nomor Mata Rantai kartu ini. Kamu tidak bisa mengaktifkan kartu ini jika ada beberapa kartu/efek dengan nama yang sama dalam Rantai itu.
+600|Aktifkan hanya sebagai Mata Rantai 4 atau lebih tinggi. Pilih 1 monster dari Kuburan pemain mana pun dan Panggil Khusus monster itu. Kamu tidak bisa mengaktifkan kartu ini jika ada beberapa kartu/efek dengan nama yang sama dalam Rantai itu.
+601|Tidak ada pemain yang bisa Memanggil Khusus monster, kecuali monster AIR.
+602|Tidak ada monster yang bisa Dipanggil Khusus, kecuali monster BUMI.
+603|Pengendali kartu ini membayar 500 Poin Nyawa selama setiap Fase Siaganya (ini tidak opsional). Kartu Monster yang akan dikembalikan dari arena ke tangan disingkirkan sebagai gantinya.
+604|Tidak ada pemain yang bisa Memanggil Khusus monster, kecuali monster API.
+605|Saat lawan akan Memanggil Khusus tepat 1 monster: Batalkan Pemanggilan Khusus itu, dan jika berhasil, hancurkan monster itu.
+606|Tidak ada monster yang bisa Dipanggil Khusus, kecuali monster KEGELAPAN.
+607|Aktifkan hanya saat monster milikmu disingkirkan oleh efek lawan. Panggil Khusus 1 dari monster itu.
+608|Setelah Rantai (2 Mata Rantai atau lebih) diselesaikan, kartu ini mendapat 500 ATK.
+609|Aktifkan hanya saat semua Zona Kartu Sihir & Jebakan lawan terisi. Hancurkan semua kartu di Zona Kartu Sihir & Jebakan lawan.
+610|Sekali per giliran, kartu ini bisa berpindah ke Zona Kartu Monster kosong di sebelahnya (horizontal). Jika tidak ada Kartu Sihir, Jebakan atau Monster di sisi arena lawan pada kolom yang sama dengan kartu ini, kartu ini bisa menyerang lawan secara langsung.
+611|Tidak bisa Dipanggil Khusus. Lawan tidak bisa Memanggil Khusus monster.
+612|Saat kartu ini dihancurkan dan dikirim ke Kuburan akibat pertempuran, kedua pemain mendapat 800 Poin Nyawa.
+613|Dapatkan 500 Poin Nyawa. Jika kartu ini diaktifkan sebagai Mata Rantai 2 atau 3, tambahkan kartu ini ke Dek dan kocok Dek itu. Jika kartu ini diaktifkan sebagai Mata Rantai 4 atau lebih tinggi, kembalikan kartu ini ke tangan.
+614|Aktifkan hanya saat semua zona di kolom kartu ini terisi. Hancurkan semua kartu di kolom ini.
+615|Kamu bisa membuang 1 kartu, lalu targetkan 1 kartu di arena; lempar dadu bersisi enam, dan hancurkan target itu kecuali hasilnya 1 atau 6.
+616|Bayar 500 Poin Nyawa. Ambil semua penanda dari arena.
+617|Kartu ini tidak bisa Dipanggil Khusus. Saat kartu ini Dipanggil Normal, ambil 1 kartu.
+618|Tidak bisa Dipanggil Khusus. Tidak ada pemain yang bisa Memanggil Khusus monster.
+619|Sekali per giliran, selama Fase Utamamu, kamu bisa memilih 1 monster Level 3 atau lebih rendah di sisi arena lawan dan memasangkannya pada kartu ini. (Hanya 1 kartu pada satu waktu yang bisa dipasangkan karena efek ini.) Jika kartu ini akan dihancurkan dalam pertempuran, monster yang dipasangkan dihancurkan sebagai gantinya. Selama Fase Siagamu, dengan mengirim kartu ini ke Kuburan selagi memiliki kartu yang dipasangkan oleh efeknya, Panggil Khusus 1 "Allure Queen LV5" dari tangan atau Dekmu.
+620|Tumbalkan 1 monster dan berikan kerusakan pada lawan sebesar separuh ATK asli monster itu. Jika kamu mengaktifkan kartu ini, kamu tidak bisa mengaktifkan Kartu Sihir lain giliran ini.
+621|Sekali per giliran, selama Fase Utamamu, kamu bisa memindahkan 1 monster di sisi arenamu ke Zona Kartu Monster kosong di sebelahnya (horizontal).
+622|Sekali per giliran, selama Fase Utamamu, jika kartu ini Dipanggil Khusus oleh efek "Allure Queen LV3", kamu bisa memilih 1 monster Level 5 atau lebih rendah di sisi arena lawan dan memasangkannya pada kartu ini. (Hanya 1 kartu pada satu waktu yang bisa dipasangkan karena efek ini.) Jika kartu ini akan dihancurkan dalam pertempuran, monster yang dipasangkan dihancurkan sebagai gantinya. Selama Fase Siagamu, dengan mengirim kartu ini ke Kuburan selagi memiliki kartu yang dipasangkan oleh efeknya, Panggil Khusus 1 "Allure Queen LV7" dari tangan atau Dekmu.
+623|Selama kartu ini di Kuburan, "Gazelle the King of Mythical Beasts" dan semua monster "Phantom Beast" di arena mendapat 300 ATK.
+624|Saat monster lawan menyatakan serangan, kamu bisa menyingkirkan kartu ini dari Kuburanmu untuk membuat Kerusakan Tempur yang diterima 1 "Gazelle the King of Mythical Beasts" atau monster "Phantom Beast" menjadi 0. Saat ini terjadi, monster itu tidak dihancurkan dalam pertempuran.
+625|Saat kartu ini Dipanggil Normal atau Khusus: Targetkan hingga 5 Kartu Sihir di Kuburan lawan; singkirkan target itu, dan jika berhasil, kartu ini mendapat 300 ATK untuk setiap kartu yang disingkirkan oleh efek ini.
+626|Kartu ini tidak bisa Dipanggil Khusus. Kartu ini tidak bisa Dipanggil Normal atau Dipasang kecuali dengan Menumbalkan 3 monster. Lawan tidak bisa mengaktifkan Kartu Sihir atau Jebakan hingga akhir gilirannya yang ke-2 setelah kartu ini Dipanggil Normal. ATK dan DEF kartu ini masing-masing 100 poin lebih tinggi dari ATK monster terbuka tertinggi di arena (kecuali "The Wicked Avatar").
+627|Kartu ini tidak bisa Dipanggil Khusus. Kartu ini tidak bisa Dipanggil Normal atau Dipasang kecuali dengan Menumbalkan 3 monster. ATK dan DEF kartu ini masing-masing sama dengan jumlah kartu yang dikendalikan lawan x 1000. Saat kartu ini dihancurkan dan dikirim ke Kuburan, hancurkan semua kartu di arena. Selama Fase Utamamu, kamu bisa menghancurkan kartu ini.
+628|Sekali per giliran, selama Fase Akhir, jika kartu ini menghancurkan monster lawan dalam pertempuran dan mengirimnya ke Kuburan giliran ini selagi kamu mengendalikannya: Kamu bisa menargetkan 1 dari monster yang dihancurkan itu di Kuburan; Panggil Khusus target itu.
+629|Kartu ini mendapat 500 ATK untuk setiap monster ANGIN terbuka yang kamu kendalikan. Selama kamu mengendalikan monster ANGIN terbuka lain, lawan tidak bisa memilih kartu ini sebagai target serangan.
+630|Jika kartu ini menghancurkan monster lawan dalam pertempuran, berikan 2000 kerusakan pada lawan.
+631|Kartu ini mendapat efek yang sesuai jika kamu Memanggil Normal kartu ini dengan Menumbalkan monster-monster ini.\n● Green Gadget: Kartu ini mendapat 300 ATK.\n● Red Gadget: Jika kartu ini memberikan kerusakan tempur pada lawan lewat serangan langsung: Berikan 500 kerusakan pada lawan.\n● Yellow Gadget: Jika kartu ini menghancurkan monster lawan dalam pertempuran: Berikan 700 kerusakan pada lawan.
+632|Jika kartu ini menyerang, lawan tidak bisa mengaktifkan Kartu Sihir/Jebakan apa pun hingga akhir Langkah Kerusakan. Kartu ini mendapat efek yang sesuai jika kamu Memanggil Normal kartu ini dengan Menumbalkan monster-monster ini.\n● Green Gadget: Jika kartu ini menyerang monster Posisi Bertahan, berikan kerusakan tembus pada lawan. \n● Red Gadget: Jika kartu ini memberikan kerusakan tempur pada lawan: Berikan 400 kerusakan pada lawan. \n● Yellow Gadget: Jika kartu ini menghancurkan monster lawan dalam pertempuran: Berikan 600 kerusakan pada lawan.
+633|Selama kamu mengendalikan monster "Gadget", kartu ini mendapat 2000 ATK.
+634|Kamu hanya bisa mengendalikan 1 "Grandmaster of the Six Samurai". Jika kamu mengendalikan monster "Six Samurai", kamu bisa Memanggil Khusus kartu ini (dari tanganmu). Jika kartu milikmu ini dihancurkan oleh efek kartu lawan: Targetkan 1 monster "Six Samurai" di Kuburanmu; tambahkan target itu ke tanganmu.
+635|Kartu ini diubah ke Posisi Bertahan saat Dipanggil Normal atau Dipanggil Balik. Monster dengan Penanda A tidak bisa menyatakan serangan.
+636|Di awal Langkah Kerusakan, jika kartu ini menyerang monster Posisi Bertahan tertutup: Hancurkan monster itu. Kamu harus mengendalikan monster "Six Samurai" terbuka dengan nama berbeda untuk mengaktifkan dan menyelesaikan efek ini. Jika kartu ini akan dihancurkan, kamu bisa menghancurkan monster "Six Samurai" terbuka lain yang kamu kendalikan sebagai gantinya.
+637|Jika kartu ini dibuang ke Kuburan oleh efek kartu: Targetkan 1 monster di arena; hancurkan target itu.
+638|Pilih 1 monster "Alien" terbuka yang kamu kendalikan. Hancurkan monster itu dan bagikan Penanda A baru sebanyak Level-nya di antara monster terbuka lawan.
+639|Selama kamu mengendalikan monster Tipe Peri selain "Freya, Spirit of Victory", monster lawan tidak bisa menargetkan kartu ini untuk serangan. Semua monster Tipe Peri yang kamu kendalikan mendapat 400 ATK dan DEF.
+640|Pasangkan hanya pada monster "Six Samurai". Monster itu mendapat 200 ATK dan DEF. Jika monster itu akan dihancurkan, hancurkan kartu ini sebagai gantinya.
+641|Kamu bisa membuang kartu ini ke Kuburan, lalu targetkan 1 monster Tipe Mesin atau Naga yang dikendalikan lawan; ambil kendali target itu hingga Fase Akhir.
+642|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan: Kamu bisa Memanggil Khusus 1 monster Peri CAHAYA dengan ATK 1500 atau kurang dari Dekmu. Jika "The Sanctuary in the Sky" ada di arena, kamu bisa Memanggil Khusus 1 "Airknight Parshath" sebagai gantinya.
+643|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan: Kamu bisa Memanggil Khusus 1 monster "Six Samurai" Level 3 atau lebih rendah dari Dekmu.
+644|Batalkan aktivasi dan efek Monster Efek yang efeknya aktif saat monster Dipanggil Normal (bahkan dirinya sendiri), dan hancurkan Monster Efek itu.
+645|Metabolisme monster ini membuatnya mampu menahan dingin dalam waktu lama, memanfaatkan kekuatan itu untuk menjadi makhluk es padat! Tak ada yang lain yang sanggup menahan suhu seperti itu, terutama korban amukan esnya.
+646|Saat kartu ini dikirim ke Kuburan (kecuali jika dihancurkan dalam pertempuran), dapatkan 1000 Poin Nyawa jika "The Sanctuary in the Sky" ada di arena.
+647|Kartu ini dipakai untuk Memanggil Ritual 1 Monster Ritual apa pun. Kamu juga harus mengirim Monster Normal dari Dekmu ke Kuburan yang total Level-nya sama dengan Level Monster Ritual itu.
+648|Targetkan 1 monster "Six Samurai" di Kuburanmu; Panggil Khusus target itu. Hancurkan selama Fase Akhir giliran ini.
+649|Tidak bisa dihancurkan dalam pertempuran. Jika kamu menerima kerusakan apa pun: Hancurkan kartu terbuka ini. Kartu ini bisa dianggap sebagai 2 Tumbal untuk Pemanggilan Tumbal monster Peri CAHAYA.
+650|Panggil Khusus 1 Monster Normal Level 5 atau lebih tinggi dari tanganmu.
+651|Hancurkan 1 Monster Ritual terbuka di arena.
+652|Sekali per giliran: Kamu bisa menargetkan 1 Kartu Sihir/Jebakan yang Dipasang; hancurkan target itu. Kamu harus mengendalikan monster "Six Samurai" terbuka dengan nama berbeda untuk mengaktifkan dan menyelesaikan efek ini. Kartu ini tidak bisa menyatakan serangan pada giliran efek ini diaktifkan. Jika kartu ini akan dihancurkan, kamu bisa menghancurkan monster "Six Samurai" terbuka lain yang kamu kendalikan sebagai gantinya.
+653|Hancurkan 1 Monster Fusi terbuka di arena.
+654|Saat monster "Six Samurai" diserang, monster penyerang kehilangan 500 ATK hanya selama perhitungan kerusakan.
+655|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan, hancurkan semua monster tertutup dan monster bukan API.
+656|Jika kartu ini menghancurkan monster lawan dalam pertempuran, lawan tidak bisa mengaktifkan Kartu Sihir selama giliran berikutnya.
+657|Aktifkan kartu ini dengan menargetkan 1 Monster Normal di Kuburanmu; Panggil Khusus target itu dalam Posisi Serang terbuka. Saat kartu ini meninggalkan arena, hancurkan monster itu. Saat monster itu meninggalkan arena, hancurkan kartu ini.
+658|Setiap giliran, setelah pertama kali monster "Six Samurai" yang kamu kendalikan bertempur, semua monster "Six Samurai" yang kamu kendalikan mendapat 300 ATK hingga akhir giliran ini.
+659|Sekali per giliran, selama Fase Siagamu: Kamu bisa mengocok 1 kartu dari tanganmu ke dalam Dek; ambil 1 kartu.
+660|Targetkan 2 kartu di Kuburan mana pun; kocok target-target itu ke dalam Dek pemiliknya.
+661|Sebutkan 1 nama Kartu Monster. Jika lawan Memanggil Normal, Memanggil Khusus, atau membalik monster itu menjadi terbuka, singkirkan monster itu dan kartu ini.
+662|Jika kartu ini menghancurkan monster lawan dalam pertempuran, lawan tidak bisa mengaktifkan Kartu Jebakan selama giliran berikutnya.
+663|Kamu bisa Memanggil Khusus kartu ini (dari tanganmu) dengan Menumbalkan 1 "Airknight Parshath". Jika kartu ini menyerang monster Posisi Bertahan, berikan kerusakan tembus. Jika kartu ini memberikan kerusakan tempur pada lawan: Ambil 1 kartu. Selama "The Sanctuary in the Sky" ada di arena dan LP-mu lebih tinggi dari lawan, kartu ini mendapat ATK/DEF sebesar selisih LP.
+664|Kamu bisa membuang kartu ini ke Kuburan, lalu targetkan 1 monster Tipe Prajurit atau Penyihir yang dikendalikan lawan; ambil kendali target itu hingga Fase Akhir.
+665|Jika kamu mengendalikan 2 monster "Six Samurai" terbuka atau lebih, kamu bisa Memanggil Khusus kartu ini (dari tanganmu). Lawan hanya bisa mengaktifkan 1 Kartu Sihir/Jebakan setiap giliran. Jika kartu ini akan dihancurkan, kamu bisa menghancurkan monster "Six Samurai" terbuka yang kamu kendalikan sebagai gantinya.
+666|Kartu ini hanya bisa Dipanggil Ritual dengan Kartu Sihir Ritual, Emblem of the Awakening. Sekali per giliran, kamu bisa menyingkirkan 1 Monster Normal di Kuburanmu. Kartu ini mendapat ATK sebesar ATK Monster Normal itu, hingga Fase Siaga giliranmu berikutnya.
+667|Aktifkan hanya setelah perhitungan kerusakan saat monster yang dikendalikan lawan melakukan serangan langsung. Sekarang menjadi Fase Akhir giliran ini.
+668|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan, hancurkan semua monster tertutup dan monster bukan BUMI.
+669|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan, hancurkan semua monster tertutup dan monster bukan KEGELAPAN.
+670|Kartu ini dipakai untuk Memanggil Ritual "Cu Chulainn the Awakened". Kamu juga harus Menumbalkan monster yang total Level-nya 4 atau lebih dari arena atau tanganmu.
+671|Dapatkan 3000 Poin Nyawa. Jika kartu terbuka ini disingkirkan dari arena, kamu menerima 3000 kerusakan.
+672|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan, hancurkan semua monster tertutup dan monster bukan CAHAYA.
+673|Bayar 500 LP, lalu targetkan 1 Sihir/Jebakan terbuka di arena; hancurkan target itu.
+674|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan, hancurkan semua monster tertutup dan monster bukan AIR.
+675|Sekali per giliran: Kamu bisa menargetkan 1 Kartu Sihir/Jebakan terbuka; hancurkan target itu. Kamu harus mengendalikan monster "Six Samurai" terbuka dengan nama berbeda untuk mengaktifkan dan menyelesaikan efek ini. Kartu ini tidak bisa menyatakan serangan pada giliran efek ini diaktifkan. Jika kartu ini akan dihancurkan, kamu bisa menghancurkan monster "Six Samurai" terbuka lain yang kamu kendalikan sebagai gantinya.
+676|(Efek Cepat): Kamu bisa membuang kartu ini ke Kuburan, lalu targetkan 1 kartu di Kuburan lawan; singkirkan target itu.
+677|Selama kamu mengendalikan monster "Six Samurai" terbuka dengan nama berbeda, kartu ini bisa menyerang lawan secara langsung. Jika kartu ini akan dihancurkan, kamu bisa menghancurkan monster "Six Samurai" terbuka lain yang kamu kendalikan sebagai gantinya.
+678|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan, hancurkan semua monster tertutup dan monster bukan ANGIN.
+679|Setiap kali Kartu Jebakan Balasan diaktifkan, segera setelah kartu itu diselesaikan, dapatkan 1000 LP, dan jika berhasil, jika "The Sanctuary in the Sky" ada di arena, hancurkan 1 kartu yang dikendalikan lawan.
+680|Selama kamu mengendalikan monster "Six Samurai" terbuka dengan nama berbeda, kartu ini bisa menyerang dua kali selama setiap Fase Tempur. Jika kartu ini akan dihancurkan, kamu bisa menghancurkan monster "Six Samurai" terbuka lain yang kamu kendalikan sebagai gantinya.
+681|Buang 1 Sihir, lalu targetkan 1 monster terbuka yang dikendalikan lawan; hancurkan target itu, lalu lihat tangan lawan dan kirim semua kartu di tangannya dengan nama yang sama dengan kartu yang dihancurkan itu ke Kuburan.
+682|Kamu bisa membuang kartu ini ke Kuburan, lalu targetkan 1 monster Iblis atau Zombi yang dikendalikan lawan; ambil kendali target itu hingga Fase Akhir.
+683|Saat kartu ini dihancurkan dalam pertempuran dan dikirim ke Kuburan: Kamu bisa menargetkan 1 Jebakan Balasan di Kuburanmu; tambahkan ke tanganmu.
+684|Di akhir Langkah Kerusakan, jika kartu ini menyerang: Hancurkan monster yang diserang kartu ini. Kamu harus mengendalikan monster "Six Samurai" terbuka dengan nama berbeda untuk mengaktifkan dan menyelesaikan efek ini. Jika kartu ini akan dihancurkan, kamu bisa menghancurkan monster "Six Samurai" terbuka lain yang kamu kendalikan sebagai gantinya.
+685|Jika kartu ini dibuang ke Kuburan oleh efek kartu: Targetkan 1 Kartu Sihir/Jebakan di arena; hancurkan target itu.
+686|Saat kartu ini Dipanggil Normal atau Khusus: Kamu bisa mengaktifkan 1 dari efek ini.\n● Hancurkan Sihir/Jebakan di arena, hingga sebanyak jumlah monster "HERO" yang kamu kendalikan, kecuali kartu ini.\n● Tambahkan 1 monster "HERO" dari Dek ke tanganmu.
+687|Saat kartu ini Dipanggil: Kamu bisa menambahkan 1 kartu "Blaze Accelerator" dari Dek atau Kuburanmu ke tanganmu.
+688|Kartu ini tidak bisa Dipanggil Normal atau Dipasang. Kartu ini tidak bisa Dipanggil Khusus kecuali dengan menyingkirkan 1 monster CAHAYA Tipe Peri dan 3 monster KEGELAPAN Tipe Iblis di Kuburanmu. Kamu bisa membayar 1000 Poin Nyawa untuk mengirim semua kartu di arena dan di tangan kedua pemain ke Kuburan, lalu kamu mengambil 1 kartu.
+689|Jika kartu ini Dipanggil Normal: Singkirkan 1 monster KEGELAPAN atau lebih dari Kuburanmu, dan jika berhasil, kartu ini mendapat 400 ATK untuk masing-masing, hingga akhir giliran ini.
+690|Sekali per giliran: Kamu bisa menargetkan 1 monster yang kamu kendalikan yang menyerang giliran ini; ubah target itu ke Posisi Bertahan. Jika kartu terbuka ini dihancurkan selagi di Zona Kartu Monster, kamu bisa meletakkannya terbuka di Zona Kartu Sihir & Jebakanmu sebagai Kartu Sihir Berkelanjutan, sebagai ganti mengirimnya ke Kuburan.
+691|Targetkan hingga 2 monster "Crystal Beast" di Kuburanmu; letakkan target-target itu terbuka di Zona Kartu Sihir & Jebakanmu sebagai Kartu Sihir Berkelanjutan.
+692|Setiap kali monster yang kamu kendalikan memberikan Kerusakan Tempur pada lawan, pilih 1 kartu dari Kuburan lawan dan kembalikan ke dasar Deknya.
+693|Jika kartu ini Dipanggil Tumbal: Targetkan 1 kartu di arena; letakkan target itu di atas Dek.
+694|Tumbalkan 1 monster KEGELAPAN dengan ATK 2500 atau lebih, dan sebutkan 1 jenis kartu (Sihir atau Jebakan); lihat tangan lawan, semua Sihir/Jebakan yang ia kendalikan, dan semua kartu yang ia ambil hingga akhir gilirannya yang ke-3 setelah kartu ini diaktifkan, dan hancurkan semua kartu dari jenis yang disebutkan.
+695|Kirim 1 kartu "Crystal Beast" dari Zona Kartu Sihir & Jebakanmu ke Kuburan untuk menargetkan 1 kartu yang dikendalikan lawan; hancurkan target itu.
+696|Kamu bisa Memanggil Normal kartu ini tanpa Menumbalkan. Sekali per giliran, selama Fase Akhir, jika kartu ini Dipanggil dengan cara ini: Hancurkan kartu ini, dan jika berhasil, kamu menerima 1000 kerusakan.
+697|Kamu bisa mengirim 1 Kartu Sihir Berkelanjutan terbuka yang kamu kendalikan ke Kuburan untuk menghancurkan 1 Kartu Sihir atau Jebakan yang dikendalikan lawan.
+698|Kartu ini tidak bisa Dipanggil Normal atau Dipasang. Kartu ini tidak bisa Dipanggil Khusus kecuali dengan menyingkirkan 3 monster CAHAYA Tipe Peri dan 1 monster Iblis KEGELAPAN di Kuburanmu. Sekali per giliran, kamu bisa menyingkirkan 1 monster terbuka di arena. Jika kamu mengaktifkan efek ini, kartu ini tidak bisa menyerang giliran ini.
+699|Sekali per giliran: Kamu bisa membuat ATK kartu ini menjadi dua kali ATK aslinya hingga akhir giliran ini. Sekali per giliran, selama Fase Akhir, jika efek ini diaktifkan: Hancurkan kartu ini.
+700|Saat monster lawan menyatakan serangan selagi ia mengendalikan 3 monster Posisi Serang atau lebih: Hancurkan semua monster Posisi Serang yang dikendalikan lawan.
+701|Kembalikan hingga 3 Kartu Monster "Volcanic" dari Kuburanmu ke Dekmu.
+702|Pasangkan hanya pada monster KEGELAPAN. Monster itu mendapat 400 ATK. Saat monster yang dipasangi Ditumbalkan dan kartu ini dikirim ke Kuburan, kembalikan kartu ini ke tanganmu.
+703|Aktifkan hanya dengan membayar 1000 Poin Nyawa saat lawan mengaktifkan Kartu Sihir. Lawan membuang 1 kartu acak.
+704|Targetkan 2 monster KEGELAPAN dengan 0 DEF di Kuburanmu; tambahkan target-target itu ke tanganmu.
+705|Pilih 1 monster "Six Samurai" yang kamu kendalikan. Jika monster yang dipilih menghancurkan monster lawan dalam pertempuran, "Great Shogun Shien" dan semua monster "Six Samurai" yang kamu kendalikan bisa menyerang lawan secara langsung selama Fase Tempur giliran ini.
+706|Bayar LP hingga tersisa 100 saja; Panggil Khusus sebanyak mungkin monster "Six Samurai" dengan nama berbeda dari Kuburanmu. Kamu tidak bisa Memanggil Khusus monster dengan nama yang sama dengan monster yang sudah kamu kendalikan.
+707|Targetkan 1 kartu "Crystal Beast" di Zona Kartu Sihir & Jebakanmu; Panggil Khusus target itu.
+708|Monster yang dipasangi mendapat 500 ATK. Jika kartu terbuka yang kamu kendalikan ini dihancurkan oleh efek kartu lawan dan dikirim ke Kuburanmu: Ambil 1 kartu.
+709|Aktifkan hanya saat lawan memiliki 5 kartu atau lebih di tangannya. Lawan membuang 1 kartu acak.
+710|Nama kartu ini menjadi "Harpie Lady" selama di arena atau di Kuburan. Kamu bisa membuang kartu ini ke Kuburan; tambahkan 1 "Harpies' Hunting Ground" dari Dek ke tanganmu.
+711|Kamu bisa membuang kartu ini ke Kuburan; tambahkan 1 "Skyscraper" dari Dek ke tanganmu. Jika "Skyscraper" tidak terbuka di arena, hancurkan kartu ini.
+712|Dua kali per giliran, kamu bisa mengirim 1 Kartu Sihir Berkelanjutan atau Jebakan Berkelanjutan terbuka yang kamu kendalikan ke Kuburan untuk memberikan 500 kerusakan pada lawan.
+713|Kamu bisa membuang kartu ini ke Kuburan; tambahkan 1 "Necrovalley" dari Dek ke tanganmu.
+714|Aktifkan hanya selama kamu mengendalikan monster "Alien". Pilih dan ambil kendali hingga 3 monster lawan yang masing-masing memiliki Penanda A. Kartu ini dihancurkan selama Fase Akhir giliran saat ia diaktifkan.
+715|Aktifkan hanya saat ada 3 kartu atau lebih di Zona Kartu Sihir & Jebakan lawan. Hancurkan 1 kartu di Zona Kartu Sihir & Jebakan lawan.
+716|Kamu bisa membuang kartu ini ke Kuburan; tambahkan 1 "A Legendary Ocean" dari Dek ke tanganmu.
+717|Kamu bisa membuang kartu ini ke Kuburan; tambahkan 1 "The Sanctuary in the Sky" dari Dek ke tanganmu. Jika "The Sanctuary in the Sky" tidak ada di arena, hancurkan kartu ini.
+718|Kirim 4 kartu "Crystal Beast" dari Zona Kartu Sihir & Jebakanmu ke Kuburan; kirim semua kartu di arena ke Kuburan, lalu Panggil Khusus sebanyak mungkin monster "Crystal Beast" dari Kuburanmu, hingga sebanyak jumlah kartu yang dikendalikan lawan yang dikirim ke Kuburan oleh efek kartu ini.
+719|Kartu Sihir Arena di arena tidak bisa dihancurkan. Tidak ada pemain yang bisa mengaktifkan Kartu Sihir Arena baru. Kamu hanya bisa mengendalikan 1 "Field Barrier".
+720|Kamu bisa membuang kartu ini ke Kuburan untuk menambahkan 1 "Pandemonium" dari Dek ke tanganmu. Jika kartu ini ada di arena tapi "Pandemonium" tidak ada di arena, hancurkan kartu ini.
+721|Kamu bisa mengirim 1 Kartu Sihir Berkelanjutan terbuka yang kamu kendalikan ke Kuburan, lalu targetkan 1 monster yang dikendalikan lawan; hancurkan target itu.
+722|Kartu ini tidak bisa Dipanggil Khusus. Jika kamu Memanggil Tumbal kartu ini dengan Menumbalkan 1 dari monster berikut, kartu ini mendapat efek yang sesuai:\n● Monster CAHAYA Tipe Peri: Batalkan efek semua Kartu Sihir.\n● Monster KEGELAPAN Tipe Iblis: Batalkan efek semua Kartu Jebakan.
+723|Selama setiap Fase Siagamu, letakkan 1 Penanda A pada 1 monster terbuka yang dikendalikan lawan.
+724|Setiap kali monster yang kamu kendalikan memberikan Kerusakan Tempur pada lawan, kembalikan 1 kartu di Zona Kartu Sihir & Jebakan lawan ke tangan pemiliknya.
+725|Saat kartu ini memberikan Kerusakan Tempur pada lawan: Lawan harus membuang 2 kartu acak. Lawan harus memiliki setidaknya 5 kartu di tangannya agar kamu bisa mengaktifkan dan menyelesaikan efek ini.
+726|Jika monster lawan bertempur dengan monster "Alien" yang kamu kendalikan, monster lawan kehilangan 300 ATK dan DEF hanya selama perhitungan kerusakan.
+727|Mendapat 300 ATK untuk setiap Sihir Berkelanjutan di Zona Sihir & Jebakanmu.
+728|Tidak bisa Dipanggil Khusus. Jika kamu Memanggil Tumbal kartu ini, Tumbalnya harus KEGELAPAN. Tidak bisa Ditumbalkan oleh efek kartu selama terbuka di arena. Sekali per giliran, selama Fase Ambil lawan, sebelum pengambilan normalnya: Lihat kartu teratas Dek lawan, dan jika berhasil, letakkan kartu itu di atas atau di dasar Deknya.
+729|Kamu bisa Menumbalkan kartu ini, lalu targetkan 1 Kartu Sihir Berkelanjutan atau Jebakan Berkelanjutan terbuka di arena; hancurkan target itu.

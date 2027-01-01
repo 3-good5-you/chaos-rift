@@ -502,6 +502,11 @@ PRIZES = [
     ("ach_dragon_hoard", lambda: p_gilded(441, art="74677422", metal_name="crimson", glowc='ff5a3a', kanji='6a0a08')),
     ("ach_king", lambda: p_prism(451, art="38033121", shift=0.75, kanji='c08aff')),
     ("ach_gauntlet", lambda: p_prism(461, shift=0.12, metal_name="gold", kanji='a0601a')),
+    # 3.0
+    ("ach_new_faces", lambda: p_prism(471, shift=0.45, metal_name="gold", kanji='3a8ac0')),
+    ("ach_legends", lambda: p_rift(481, seam=hexc('ff7a5a'), metal_name="crimson", accent=hexc('ffb08a'))),
+    ("ach_borrowed", lambda: p_gilded(491, metal_name="silver", glowc='5ac8ff', kanji='1a4a7a')),
+    ("ach_whole_map", lambda: p_shatter(495, core='fffbe8', glowc='ffc050', metal_name="gold")),
 ]
 
 STYLES = [

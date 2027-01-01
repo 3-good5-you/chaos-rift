@@ -27,6 +27,8 @@ public partial class TouchInput : Node
     public static bool FingerOnly { get; private set; }
     /// A finger is on the screen now (a hold is timed against it: RiftMenu.TapHold).
     public static bool Down { get; private set; }
+    /// Counts the fingers put down: tells a tap from the touch that made something appear under it (DuelField.TouchBar.cs).
+    public static int Touches { get; private set; }
     /// Set by a hold that fired: the finger's lift is then no tap.
     public static bool SwallowTap;
 
@@ -48,7 +50,8 @@ public partial class TouchInput : Node
             float k = args.FirstOrDefault(a => a.StartsWith("--phonescale="))?[13..] is { } ks ? float.Parse(ks, System.Globalization.CultureInfo.InvariantCulture) : 1f;
             if (args.Contains("--phone")) { DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed); DisplayServer.WindowSetSize((Vector2I)((Vector2)size * k)); }
         }
-        if (!On) { SetProcess(false); SetProcessInput(false); return; }
+        if (Settings.Filming) { DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed); DisplayServer.WindowSetSize(new Vector2I(1920, 1080)); FilmHand.GiveBackFocus(); FilmHand.Start(); }   // the movie writer crops any other shape
+        if (!On) { Cursors.Install(GetTree().Root); SetProcess(false); SetProcessInput(false); return; }
         Input.EmulateMouseFromTouch = false;
         ProcessMode = ProcessModeEnum.Always;
         root = GetTree().Root;
@@ -61,7 +64,7 @@ public partial class TouchInput : Node
         switch (e)
         {
             case InputEventScreenTouch { Pressed: true } t when finger < 0:
-                finger = t.Index; start = last = t.Position; LastTouch = Now; dragging = Dragging = false; Down = true; SwallowTap = false;
+                finger = t.Index; start = last = t.Position; LastTouch = Now; dragging = Dragging = false; Down = true; Touches++; SwallowTap = false;
                 Motion(t.Position, (MouseButtonMask)0);   // hover first: the game's _Process picks the card under it
                 break;
             case InputEventScreenDrag d when d.Index == finger:

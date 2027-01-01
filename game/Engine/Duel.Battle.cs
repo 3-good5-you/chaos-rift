@@ -3,13 +3,18 @@ namespace PoC.Engine;
 // Battle Phase: attack declaration, response window, damage step.
 public sealed partial class Duel
 {
-    async Flow BattlePhase(int round = 0)
+    async Flow BattlePhase(int round = 0, bool enter = true)
     {
         int tp = TurnPlayer;
+        if (enter) {
         TurnFlags.Add($"bp{tp}");   // this turn's Battle Phase was conducted
+        battleNo++;
         await Raise(new Ev { Kind = EvKind.BattleStart, Player = tp, Arg = round });   // round 1: Weather Report's second Battle Phase
+        }
         while (Phase == Phase.Battle && !TurnFlags.Contains("endbattle") && !TurnFlags.Contains("toend"))
         {
+            await OpenQueued();
+            if (TurnFlags.Contains("endbattle") || TurnFlags.Contains("toend")) break;
             var opts = BattleOptions(tp);
             var o = await Choose(tp, Ask.Battle, opts, "Battle Phase");
             if (o.Act == Act.ToMain2) break;
@@ -26,6 +31,10 @@ public sealed partial class Duel
         await Raise(new Ev { Kind = EvKind.BattleEnd, Player = tp });
     }
 
+    int battleNo;
+    /// It attacked or was attacked (`battled`: and it came to a battle) in the latest Battle Phase, this stay on the field.
+    public bool Fought(Card c, bool battled = false) => battleNo > 0 && c.Var(battled ? "battledbp" : "attackbp") == battleNo;
+
     public bool CanAttack(Card a)
     {
         if (a.Loc != Loc.Monster || !a.FaceUp || a.Controller != TurnPlayer) return false;
@@ -38,9 +47,15 @@ public sealed partial class Duel
         if (AttacksEach(a)) max = Math.Max(max, a.Attacks + (AttackTargets(a).Any() ? 1 : 0));
         if (a.Attacks >= max) return false;
         if (a.Var("noattack") >= Turn) return false;
-        if (CountActive("The Dark Door") > 0 && P(a.Controller).MonstersOnField.Any(m => m.Attacks > 0)) return false;
+        if (CountActive("The Dark Door") > 0 && (P(a.Controller).MonstersOnField.Any(m => m != a && m.Attacks > 0)
+            || TurnFlags.Any(f => f.StartsWith($"door{battleNo}:") && f != DoorKey(a)))) return false;
         return !Forbidden(Q.Attack, a);
     }
+
+    /// The Dark Door: the monsters that attacked in this Battle Phase, noted while it is on the field. One that left still counts
+    /// (2026-12-31), and back on the field it is another monster.
+    string DoorKey(Card a) => $"door{battleNo}:{a.Uid}:{a.Stint}";
+    bool NoteDoor(Card a) => FieldCards.Any(f => f.FaceUp && f.Name == "The Dark Door") && TurnFlags.Add(DoorKey(a));
 
     public List<Opt> BattleOptions(int tp)
     {
@@ -56,10 +71,9 @@ public sealed partial class Duel
         foreach (var c in P(tp).Hand.Concat(P(tp).SpellsOnField).Concat(P(tp).MonstersOnField).ToList())
             if (CanActivate(c, tp)) o.Add(new Opt(Act.Activate, c));
         o.AddRange(FxOptions(tp));
-        // Staunch Defender: every face-up monster that can attack the chosen one must do so before the Battle Phase ends.
-        // Amazoness Archers: monsters that must attack this turn, if able.
+        // Staunch Defender, Amazoness Archers: monsters that must attack this turn, if able.
         bool owed = o.Any(x => x.Act == Act.Attack && x.Card!.Var("mustattack") == Turn);
-        if ((must == null || !o.Any(x => x.Act == Act.Attack)) && !owed) o.Add(new Opt(Act.ToMain2));
+        if (!owed) o.Add(new Opt(Act.ToMain2));
         return o;
     }
 
@@ -71,7 +85,21 @@ public sealed partial class Duel
     bool AttacksEach(Card a) => (S(a)?.AttackEach == true && !Negated(a)) || a.Var("attackeach") == Turn;
 
     public readonly List<(Card a, Card t)> ForcedBattles = new();
+    Card? tookOver;       // the target of an attack taken over (TakeOverAttack)
+    int replayMons;       // the defender's monsters when this attack was declared: another number means a replay
+    /// `t` attacks `target` in place of the declared attacker (Mutant Mindmaster).
+    public void TakeOverAttack(Card t, Card target)
+    {
+        SetAttacker(t); AttackTarget = target; TargetWasSet = !target.FaceUp;
+        t.Vars[$"hit{target.Uid}"] = Turn; tookOver = target;
+        replayMons = P(1 - t.Controller).MonstersOnField.Count();
+    }
+    /// An effect moved the attack to `t` (Magic-Arm Shield): the monsters it moved don't make a replay.
+    public void RedirectAttack(Card t) { AttackTarget = t; TargetWasSet = !t.FaceUp; replayMons = P(t.Controller).MonstersOnField.Count(); }
+    /// The attack target can't be attacked by this monster any more (Hero Ring equipped to it): a replay before the Damage Step.
+    public void ReplayAttack() => replayMons = -1;
     bool attackCounted;   // the current attack was declared, so a.Attacks already includes it
+    public bool SetAtDamage;    // the attack target was face-down at the start of the Damage Step (Adhesive Explosive)
     public bool TargetWasSet;   // the attack target was face-down when the attack was declared (8-Claws Scorpion)
     public bool InDamageStep;   // UI: show the battling monsters' damage-calculation ATK/DEF (CalcAtk) on the field
     readonly List<Action> afterBattle = new();
@@ -101,14 +129,14 @@ public sealed partial class Duel
     /// ATK during damage calculation: continuous "during damage calculation only" changes (Skyscraper, Rampart Blaster).
     public int CalcAtk(Card c, Card? vs, int atk)
     {
-        foreach (var (sc, s) in Sources().ToList()) if (s.CalcAtk != null) atk = s.CalcAtk(X(sc), c, vs, atk);
+        foreach (var (sc, s) in Sources().ToList()) if (s.CalcAtk != null && s.CalcAtk(X(sc), c, vs, atk) is var now && now != atk && !Bars(c, sc)) atk = now;
         atk -= AlienDrain(c, vs);
         return Math.Max(0, atk);
     }
 
     public int CalcDef(Card c, Card? vs, int def)
     {
-        foreach (var (sc, s) in Sources().ToList()) if (s.CalcDef != null) def = s.CalcDef(X(sc), c, vs, def);
+        foreach (var (sc, s) in Sources().ToList()) if (s.CalcDef != null && s.CalcDef(X(sc), c, vs, def) is var now && now != def && !Bars(c, sc)) def = now;
         def -= AlienDrain(c, vs);
         return Math.Max(0, def);
     }
@@ -123,42 +151,49 @@ public sealed partial class Duel
     {
         int tp = a.Controller;
         BattleNo++;
-        Attacker = a; AttackTarget = t; AttackNegated = false; Flags.Remove("lastbdmg0"); Flags.Remove("lastbdmg1");
-        if (declared) a.Attacks++;
-        attackCounted = declared;
+        SetAttacker(a); AttackTarget = t; AttackNegated = false; Flags.Remove("lastbdmg0"); Flags.Remove("lastbdmg1");
+        if (declared) { a.Attacks++; a.Vars["atkturn"] = Turn; TurnFlags.Add($"attacked{tp}"); }
+        bool firstAtDoor = declared && NoteDoor(a);
+        attackCounted = declared; tookOver = null;
         if (t != null) a.Vars[$"hit{t.Uid}"] = Turn;
         TargetWasSet = t != null && !t.FaceUp;
         a.PositionChangedThisTurn = true;   // a monster that attacked can't change its battle position this turn
-        Card? flipped = null;
+        Card? flipped = null; int flippedStay = 0, stay0 = a.Stint;
         try
         {
-            int oppMons = P(1 - tp).MonstersOnField.Count();
+            replayMons = P(1 - tp).MonstersOnField.Count();
             if (declared) await Raise(new Ev { Kind = EvKind.AttackDeclared, Card = a, Other = t, Player = tp });
             // Replay (2026-12-03 playtest: Call of the Haunted in answer to an attack): the defender's monster count changed
             // before the Damage Step, so the attack is called off and the attacker may attack again (any target), or not.
-            if (declared && !AttackNegated && Attacker == a && a.Loc == Loc.Monster && a.Controller == tp && a.FaceUp
-                && P(1 - tp).MonstersOnField.Count() != oppMons)
+            // An attacker that left and was revived (2026-12-31: Mirror Force, then Call of the Haunted) is a new monster: nothing to give
+            // back, or it stood at -1 attacks and attacked twice.
+            if (declared && !AttackNegated && AttackerStays && Attacker is { Loc: Loc.Monster, FaceUp: true } now && now.Controller == tp && (now == a || tookOver != null)
+                && P(1 - tp).MonstersOnField.Count() != replayMons)
             {
-                a.Attacks--;
-                if (t != null) a.Vars.Remove($"hit{t.Uid}");
+                if (now == a) { a.Attacks--; if (firstAtDoor) TurnFlags.Remove(DoorKey(a)); }   // one that took over the attack isn't counted yet
+                if ((now == a ? AttackTarget ?? t : tookOver) is { } hit) now.Vars.Remove($"hit{hit.Uid}");
                 return;
             }
+            if (declared && a.Stint == stay0) a.Vars["attackbp"] = battleNo;   // attacked or was attacked, also if the attack was negated
+            if ((AttackTarget ?? t) is { Loc: Loc.Monster } struck) struck.Vars["attackbp"] = battleNo;
             if (!BattleValid(ref a, ref t)) return;
 
             // Damage step. A face-down defender is turned face-up; its flip effect resolves after damage
             // calculation, even if it was destroyed (recorded PoC duels: Man-Eater Bug, Hane-Hane).
-            InDamageStep = true;
+            InDamageStep = true; SetAtDamage = false;   // not the last battle's
+            var (t0, stint0) = (t, t?.Stint);
             await Raise(new Ev { Kind = EvKind.DamageStart, Card = a, Other = t, Player = tp });   // "at the start of the Damage Step" (Mystic Swordsman LV2)
-            if (!BattleValid(ref a, ref t)) return;
+            if (!BattleValid(ref a, ref t) || t != null && t == t0 && t.Stint != stint0) return;   // it left and came back (Sand Moth): no longer the monster attacked
+            SetAtDamage = t != null && !t.FaceUp;
             if (t != null && !t.FaceUp)
             {
                 await Flip(t, triggerFlip: false);
-                flipped = t;
-                if (!BattleValid(ref a, ref t)) return;
+                flipped = t; flippedStay = t.Stint;
+                if (!BattleValid(ref a, ref t)) goto turnedUp;   // 2026-12-23: the battle stops here, its Flip effect doesn't (Drillroid, Disc Fighter)
             }
             await Raise(new Ev { Kind = EvKind.DamageCalc, Card = a, Other = t, Player = tp });
-            if (!BattleValid(ref a, ref t)) return;
-            if (BattleFlags.Contains("nodamagecalc")) return;
+            if (!BattleValid(ref a, ref t)) goto turnedUp;
+            if (BattleFlags.Contains("nodamagecalc")) goto turnedUp;
 
             // Damage goes to each monster's controller (Mirror Gate swaps them mid-battle).
             int ca = a.Controller, ct = t?.Controller ?? 1 - ca;
@@ -212,6 +247,7 @@ public sealed partial class Duel
                     if (BattleFlags.Contains($"double{dmgTo}")) dmg *= 2;   // Cross Counter
                     if (src.Var("fixeddmgturn") == Turn && (t == null || src.Var("fixeddmg") == 0)) dmg = src.Var("fixeddmg");   // Dark Scorpion Combination: 400 on direct attacks; Union Attack: 0 on every battle
                     if (src.Var("halfdirect") == Turn && t == null) dmg /= 2;   // Pegasus Wing
+                    if (dmgTo != src.Controller && src.Loc == Loc.Monster && S(src)?.EffectDamage == true && !Negated(src)) { await Damage(dmgTo, dmg, src); dmg = 0; }   // Gravekeeper's Vassal: not battle damage
                     int before = P(dmgTo).Lp;
                     await Damage(dmgTo, dmg, src, battle: true);
                     int dealt = before - P(dmgTo).Lp;
@@ -228,25 +264,37 @@ public sealed partial class Duel
                     if (ShieldOf(l) is { } sh) { await Destroy(sh, l); continue; }
                     dead.Add(l);
                 }
+            muted = dead.Where(d => (d == a ? t : a) is { } w && (w.Var("mutekills") == Turn || Sources().ToList().Any(q => q.s.BattleNegate?.Invoke(X(q.c), w, d) == true))).ToList();
+            // asked before the first one leaves (Dark Lucius LV8 attacked in a tie)
+            bool toDeck = Sources().ToList().Any(q => q.s.BattleToDeck);
+            BothFall = dead.Count == 2;
+            var banned = dead.Where(d => toDeck && S(d)?.GraveToBanish?.Invoke(X(d), Loc.Monster, true, false) == true || (d == a ? t : a) is { Loc: Loc.Monster, FaceUp: true } w && !Negated(w) && S(w)?.BattleBanish?.Invoke(X(w), d) == true).ToList();
+            grouping++;
             foreach (var d in dead)
             {
+                Dying = dead.SkipWhile(k => k != d).Skip(1).ToList();
                 var winner = d == a ? t : a;
                 Flags[$"lastdef{d.Uid}"] = d.Defense ? 1 : 0;
                 var owner = d.Owner;
-                bool ban = winner != null && winner.Loc == Loc.Monster && winner.FaceUp && !Negated(winner) && S(winner)?.BattleBanish?.Invoke(X(winner), d) == true;
-                await Destroy(new[] { d }, winner, battle: true, banish: ban);
+                int stay = d.Stint;
+                await Destroy(new[] { d }, winner, battle: true, banish: banned.Contains(d), to: toDeck ? Loc.Deck : Loc.Grave);
+                if (d.Loc == Loc.Deck) Shuffle(owner);
+                if (d.Stint == stay) continue;   // saved (another card destroyed instead): nothing was destroyed by this battle
                 Flags[$"battledead{owner}_{d.Uid}"] = Turn;
                 if (winner != null) await Raise(new Ev { Kind = EvKind.BattleDestroyedMonster, Card = winner, Other = d, Player = winner.Controller, Battle = true });
             }
+            grouping--; await GroupGone();
+            foreach (var f in new[] { a, t }) if (f is { Loc: Loc.Monster }) f.Vars["attackbp"] = f.Vars["battledbp"] = battleNo;
             await Raise(new Ev { Kind = EvKind.AfterDamage, Card = a, Other = t, Player = tp });
         }
         finally
         {
-            Attacker = null; AttackTarget = null; InDamageStep = false; BattleFlags.Clear();
+            BothFall = false; Dying = Array.Empty<Card>(); muted.Clear(); Attacker = null; AttackTarget = null; InDamageStep = false; BattleFlags.Clear();
             foreach (var u in afterBattle.ToList()) u();
             afterBattle.Clear();
         }
-        if (flipped != null) await Flipped(flipped);
+        turnedUp:
+        if (flipped != null) await Flipped(flipped, stale: flipped.Stint != flippedStay);
     }
 
     /// Would `t` survive losing a battle against `a` (Marshmallon; "by monsters with 1900 or more ATK" cards read the two
@@ -280,30 +328,58 @@ public sealed partial class Duel
         return Reflects(a) ? 0 : guard - atk;
     }
 
+    /// The LP `a`'s controller pays to attack with it (Dark Elf, Toons, Toll); 0 = free.
+    public int AttackPrice(Card a)
+    {
+        int sum = 0;
+        foreach (var (sc, s) in Sources().ToList()) if (s.AttackPrice != null) sum += s.AttackPrice(X(sc), a);
+        return sum;
+    }
+
     /// Battle damage goes through a Defense Position monster.
     public bool Pierces(Card a) => Allowed(Q.Piercing, a) || a.Var("pierce") == Turn;
+
+    /// A field-wide "cannot attack" card activated on this very attack (Gravity Bind, 2026-12-26 user) stops it. Only that card
+    /// is asked: one that was already there, or a "cannot declare an attack" (Threatening Roar), doesn't call off a declared attack.
+    bool LockedNow(Card a)
+    {
+        foreach (var (src, s) in new SourceWalk(this, true))
+            if (src.Var("lockbattle") == BattleNo && s.Forbid?.Invoke(X(src), Q.Attack, a) == true && !PastLock(a, src, -1)) return true;
+        return false;
+    }
 
     /// The attack continues only while both monsters are still where they were.
     bool BattleValid(ref Card a, ref Card? t)
     {
-        if (Attacker != null && Attacker != a) { a = Attacker; a.Attacks++; } // Dark Spirit of the Silent
+        if (Attacker != null && Attacker != a && AttackerStays) { a = Attacker; a.Attacks++; a.Vars["atkturn"] = Turn; NoteDoor(a); } // Dark Spirit of the Silent
         // an attacker switched to Defense Position mid-attack (Kunai with Chain) stops attacking (user playtest 2026-11-14),
         // unless it may attack from Defense (Total Defense Shogun, Rampart Blaster): the same rule as declaring (CanAttack)
-        if (AttackNegated || a.Loc != Loc.Monster || (a.Controller != TurnPlayer && !BattleFlags.Contains("swapped")) || !a.FaceUp
+        if (!AttackStands || a.Loc != Loc.Monster || (a.Controller != TurnPlayer && !BattleFlags.Contains("swapped")) || !a.FaceUp
             || (a.Defense && !Allowed(Q.AttackFromDefense, a))) return false;
         // A lock put on the attacker mid-attack (Spellbinding Circle on the attack) stops this attack too, as the PoC CPU plays it.
         int lock_ = a.Uid + 1;
         if (FieldCards.Any(f => f.FaceUp && f.Var("target") == lock_) && Forbidden(Q.Attack, a)) return false;
-        if (AttackTarget != t) t = AttackTarget; // redirected (Shift, Magic-Arm Shield, Ancient Lamp...)
+        if (!InDamageStep && LockedNow(a)) return false;
+        if (AttackTarget != t)
+        {
+            if (AttackTarget == null) BattleFlags.Add("madedirect");   // an effect made it a direct attack (Toon Defense, Roulette Spider): it goes through whatever they control
+            t = AttackTarget; // redirected (Shift, Magic-Arm Shield, Ancient Lamp...)
+        }
         if (t == null)
         {
             // This attack is already counted: "once it attacked, no direct attack" (Chimeratech Overdragon, Wildedge) means an earlier attack.
             if (attackCounted) a.Attacks--;
-            try { return CanAttackDirectly(a) || Flags.GetValueOrDefault("forceddirect") > 0; }
+            try { return CanAttackDirectly(a) || BattleFlags.Contains("madedirect") || Flags.GetValueOrDefault("forceddirect") > 0; }
             finally { if (attackCounted) a.Attacks++; }
         }
         return t.Loc == Loc.Monster && (t.Controller != a.Controller || BattleFlags.Contains("redirectself"));
     }
+
+    /// The monster about to leave beside the one being destroyed now (both destroyed by the battle): gone for every choice
+    /// (2026-12-22: Kryuel and Newdoria could pick the monster dying beside them).
+    public bool BothFall;   // this battle destroys both monsters (D.D. Assailant)
+    public IReadOnlyList<Card> Dying = Array.Empty<Card>();
+    List<Card> muted = new();   // the losers whose effects are negated as they are destroyed (Script.BattleNegate)
 
     public List<Card> BattleDestroyedThisTurn(int owner) =>
         P(owner).Grave.Where(c => Flags.GetValueOrDefault($"battledead{owner}_{c.Uid}") == Turn).ToList();

@@ -43,9 +43,9 @@ void fragment() {
 }");
         var piv = new Node3D { Position = p }; grp.AddChild(piv);
         DAdd(piv, new CylinderMesh { TopRadius = 0.6f, BottomRadius = 0.08f, Height = h, RadialSegments = 20, Rings = 6, CapTop = false, CapBottom = false }, m, false).Position = Vector3.Up * h / 2;
-        var tw = piv.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine);
+        var tw = Twn(piv).SetLoops().SetTrans(Tween.TransitionType.Sine);
         tw.TweenProperty(piv, "position", p + new Vector3(Rf(r, -1.2f, 1.2f), 0, Rf(r, -1.5f, 1.5f)), 7); tw.TweenProperty(piv, "position", p, 7);
-        var spin = piv.CreateTween().SetLoops(); spin.TweenProperty(piv, "rotation:y", Mathf.Tau, 1.2).From(0f);
+        var spin = Twn(piv).SetLoops(); spin.TweenProperty(piv, "rotation:y", Mathf.Tau, 1.2).From(0f);
     }
 
     /// A wing (or tail) surface with its feathers painted on: rows of small rounded coverts near the leading edge,
@@ -198,7 +198,7 @@ void fragment() {
         }
         if (fly)
         {
-            var tw = b.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+            var tw = Twn(b).SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
             tw.TweenInterval(r.NextDouble() * 1.5);
             int beats = big ? 1 : kind == 4 ? 5 : 3;
             for (int k = 0; k < beats; k++)
@@ -228,7 +228,7 @@ void fragment() {
             double wait = 4 + r.NextDouble() * 5;
             foreach (var (sh, wr, sd) in shoulders)
             {
-                var ruff = sh.CreateTween().SetLoops(); ruff.TweenInterval(wait);
+                var ruff = Twn(sh).SetLoops(); ruff.TweenInterval(wait);
                 ruff.TweenProperty(sh, "rotation_degrees", new Vector3(0, -sd * 50, sd * 22), 0.18); ruff.TweenProperty(sh, "rotation_degrees", new Vector3(0, -sd * 78, -sd * 14), 0.25);
             }
         }
@@ -244,9 +244,9 @@ void fragment() {
             var piv = new Node3D { Position = p + Vector3.Up * Rf(r, -0.2f, 0.2f), RotationDegrees = new Vector3(0, i * 360f / n + Rf(r, -20, 20), 0) }; grp.AddChild(piv);
             var bob = new Node3D { Position = new Vector3(rad * Rf(r, 0.85f, 1.15f), 0, 0), RotationDegrees = new Vector3(0, cw ? 0 : 180, cw ? 22 : -22) }; piv.AddChild(bob);
             XBird(bob, col, s * Rf(r, 0.9f, 1.08f), true, r, vulture, kind);
-            var up = bob.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+            var up = Twn(bob).SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
             up.TweenProperty(bob, "position:y", 0.18f, Rf(r, 2.5f, 4f)); up.TweenProperty(bob, "position:y", -0.15f, Rf(r, 2.5f, 4f));
-            var circ = piv.CreateTween().SetLoops(); circ.TweenProperty(piv, "rotation:y", piv.Rotation.Y + (cw ? Mathf.Tau : -Mathf.Tau), Rf(r, 11, 17) * (vulture || kind == 2 ? 1.5f : 1));
+            var circ = Twn(piv).SetLoops(); circ.TweenProperty(piv, "rotation:y", piv.Rotation.Y + (cw ? Mathf.Tau : -Mathf.Tau), Rf(r, 11, 17) * (vulture || kind == 2 ? 1.5f : 1));
         }
     }
 
@@ -306,7 +306,7 @@ void fragment() {
         {
             var tw0 = DAdd(grp, new SphereMesh { Radius = 0.5f, Height = 1, RadialSegments = 20, Rings = 12 }, tumbleM);
             tw0.Scale = Vector3.One * 0.38f; tw0.Position = new Vector3(-7, 0.19f, z0);
-            var tw = tw0.CreateTween().SetLoops(); tw.TweenInterval(delay);
+            var tw = Twn(tw0).SetLoops(); tw.TweenInterval(delay);
             tw.TweenProperty(tw0, "position", new Vector3(7, 0.19f, z0 + 0.4f), 9.0).From(new Vector3(-7, 0.19f, z0));
             tw.Parallel().TweenProperty(tw0, "rotation:z", -Mathf.Tau * 6, 9.0).From(0f);
         }
@@ -769,7 +769,7 @@ void fragment() {
             var bub = DAdd(grp, new SphereMesh { Radius = 0.1f, Height = 0.1f, IsHemisphere = true, RadialSegments = 14, Rings = 6 }, bubM, false);
             Vector3 Spot() { float a = Rf(r, 0, Mathf.Tau), d = Rf(r, 0.1f, 0.55f); return pc + new Vector3(MathF.Cos(a) * d, 0.02f, MathF.Sin(a) * d); }
             bub.Position = Spot(); bub.Scale = Vector3.One * 0.01f;
-            var tw = bub.CreateTween().SetLoops(); tw.TweenInterval(Rf(r, 0.2f, 2.5f));
+            var tw = Twn(bub).SetLoops(); tw.TweenInterval(Rf(r, 0.2f, 2.5f));
             tw.TweenProperty(bub, "scale", Vector3.One * Rf(r, 0.7f, 1.4f), Rf(r, 0.8f, 1.5f)).SetTrans(Tween.TransitionType.Sine);
             tw.TweenProperty(bub, "scale", new Vector3(1.6f, 0.05f, 1.6f), 0.08); tw.TweenProperty(bub, "scale", Vector3.One * 0.01f, 0.05);
             tw.TweenCallback(Callable.From(() => bub.Position = Spot()));
@@ -968,7 +968,7 @@ void fragment() {
                 for (int i = 1; i <= 5; i++) fp.Add(fp[^1] + (dir + new Vector3(Rf(r, -0.8f, 0.8f), Rf(r, -0.8f, 0.4f), Rf(r, -0.8f, 0.8f))).Normalized() * 0.09f);
                 DAdd(piv, DTube(fp, t => 0.014f * (1 - t * 0.7f), 4), mf, false);
             }
-            var tw = piv.CreateTween().SetLoops(); tw.TweenInterval(every * 0.4 + r.NextDouble() * every + v * every * 0.5);
+            var tw = Twn(piv).SetLoops(); tw.TweenInterval(every * 0.4 + r.NextDouble() * every + v * every * 0.5);
             tw.TweenCallback(Callable.From(() => piv.Visible = true)); tw.TweenInterval(0.08); tw.TweenCallback(Callable.From(() => piv.Visible = false));
             tw.TweenInterval(0.06); tw.TweenCallback(Callable.From(() => piv.Visible = true)); tw.TweenInterval(0.05); tw.TweenCallback(Callable.From(() => piv.Visible = false));
         }
@@ -1031,9 +1031,9 @@ void fragment() {
         {
             var ring = new Node3D { Rotation = new Vector3(tilt, 0, tilt * 0.6f) }; orb.AddChild(ring);
             DAdd(ring, new TorusMesh { InnerRadius = rr - 0.025f, OuterRadius = rr, Rings = 64, RingSegments = 6 }, runeRing, false);
-            var spin = ring.CreateTween().SetLoops(); spin.TweenProperty(ring, "rotation:y", MathF.Sign(per) * Mathf.Tau, MathF.Abs(per)).From(0f);
+            var spin = Twn(ring).SetLoops(); spin.TweenProperty(ring, "rotation:y", MathF.Sign(per) * Mathf.Tau, MathF.Abs(per)).From(0f);
         }
-        var pulse = orb.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine); pulse.TweenProperty(orb, "scale", Vector3.One * 1.07f, 1.2); pulse.TweenProperty(orb, "scale", Vector3.One, 1.2);
+        var pulse = Twn(orb).SetLoops().SetTrans(Tween.TransitionType.Sine); pulse.TweenProperty(orb, "scale", Vector3.One * 1.07f, 1.2); pulse.TweenProperty(orb, "scale", Vector3.One, 1.2);
         foreach (var (p, h, rad) in spots)
         {
             var eye = XPillar(grp, p, h, rad, oc, r);
@@ -1067,7 +1067,7 @@ void fragment() {
         var pf = new List<Transform3D>();
         for (int i = 0; i < 520; i++) { float a = Rf(r, -Mathf.Pi, Mathf.Pi); var q = Rim(a) * Rf(r, 1.05f, 2.4f); float s2 = Rf(r, 0.8f, 2.0f); pf.Add(new Transform3D(Basis.FromScale(new Vector3(s2 * 1.4f, s2 * 0.6f, s2 * 1.4f)), new Vector3(q.X, Rf(r, -2.6f, -0.6f), q.Y))); }
         W3Many(swirl, new SphereMesh { Radius = 0.5f, Height = 1, RadialSegments = 24, Rings = 12 }, Shade(LPuffShader, ("lit", x2.PuffLit), ("shade", x2.PuffShade), ("deep", Hx("#1a1e28"))), pf, false);
-        var turn = swirl.CreateTween().SetLoops(); turn.TweenProperty(swirl, "rotation:y", Mathf.Tau, 90).From(0f);
+        var turn = Twn(swirl).SetLoops(); turn.TweenProperty(swirl, "rotation:y", Mathf.Tau, 90).From(0f);
         DMist(LG - 1.2f, Hx("#3a4050"), 0.8f, 0.35f, 2.5f);
         W3Particles(2, new Color(0.8f, 0.85f, 0.9f, 0.35f), 200, 3f, 1.6f, 0.02f, LG, LG + 1.5f, 0, new Vector3(1, 0, 0.3f), Vector2.Zero, new Vector2(7f, 5f));
         w3Fx[^1].VisibilityAabb = new Aabb(new Vector3(-10, -5, -8), new Vector3(20, 10, 16));

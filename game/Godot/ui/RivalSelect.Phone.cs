@@ -3,23 +3,26 @@ using PoC.Engine;
 
 namespace PoC.Game.UI;
 
-/// Rival select, phone and PC (PLAN_ANDROID_SCREENS §3.4, round 1, one layout; the PC uses it too since 2.6). One screen for every mode that picks a
-/// rival (REGULAR, LEGEND, CHAOS DUEL, PACK DUEL, LIMITED DUEL): only the mode name, its line and its reward change.
-/// Light side: back button + the mode's name; the rivals as the PC's head-and-shoulders cards (name + difficulty) in one
-/// swipe grid, DUEL MONSTERS then GX. A tap picks a rival (gold ring) and shows them on the dark side; tapping the
-/// picked one again, or NEXT, goes to setup. Dark side: bust, mode, name, difficulty, run; the mode's line, the climb
-/// to the next level, the reward; NEXT. RANDOM (2.6) leads the grid: NEXT rolls the portrait through the rivals and
-/// lands on the one chosen, played at your average level. Dev: `--pick=N` (roster index) or `--pick=random`,
-/// `--roll=S` (press NEXT on RANDOM after S seconds).
+/// Rival select, phone and PC (user's picks 2026-12-26). One screen for every mode that picks a rival (REGULAR, LEGEND,
+/// CHAOS DUEL, LIMITED DUEL): only the mode's name, its line and its reward change. By day: every rival's poster on a brick
+/// wall, in one grid you scroll, Duel Monsters then GX. The first tap picks a rival (gold frame), the next one, or NEXT, goes
+/// to setup. Beyond the rift: the picked rival at home at night (RiftMenu.Places.cs), standing behind a ledge (most portraits
+/// end at the waist), with the run, the climb to the next level and the reward under it. RANDOM (2.6) leads the grid: its
+/// night is the wall itself with a "?" poster; NEXT rolls the poster through the rivals and lands on the one chosen, played at
+/// your average level. Dev: `--pick=N` (roster index) or `--pick=random`, `--roll=S` (press NEXT on RANDOM after S seconds).
 public partial class RivalSelect
 {
 	Control page = null!;
+	PlaceLand land = null!;
 	readonly List<Action> redraw = new();
 	const int Rnd = -1;      // the RANDOM card's index in the grid (2.6)
 	bool rnd;                // RANDOM is the picked card
 	List<int> pool = new();  // the rivals RANDOM can land on (this mode's list)
+	static bool Ph => TouchInput.Phone;
+	float U => Ph ? 1 : H / 1200;   // the PC's sizes are given for a 1920 x 1200 screen
 
 	OpponentPick PickOf(int i) => Session.Mode == GameMode.Legend ? Modes.Legend(Session.Roster[i].File) : Session.Picks[i];
+	static Modes.Info Info => Modes.All.FirstOrDefault(m => m.Mode == Session.Mode) ?? Modes.All[0];
 
 	void PhoneBuild()
 	{
@@ -29,14 +32,15 @@ public partial class RivalSelect
 		if (!all.Contains(Session.Selected)) Session.Selected = all.FirstOrDefault();
 		pool = all;
 		if (Demo.Arg("pick") == "random") rnd = true;   // dev: RANDOM picked
-		Rift(0.6f, 0.55f);
-		var mode = Modes.All.FirstOrDefault(m => m.Mode == Session.Mode) ?? Modes.All[0];
-		BackChip(this, new Vector2(M, 24), mode.Name, true);
-		float lw = 0.55f * W - M - 30;
+		Rift(Ph ? 0.6f : 0.672f, Ph ? 0.55f : 0.609f);
+		land = Land("wall", rnd ? "wall" : PlaceOf(Session.Roster[Session.Selected].File));
+		Grid(all);
+		var halo = Ph ? new Vector2(0.24f, 0.2f) : new Vector2(0.17f, 0.15f);
+		LandCap(land, Ph ? 104 : 142 * U, halo);
+		TopBack(this, Info.Name);
 		page = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
 		page.SetMeta("dark", true);
 		AddChild(page);
-		Grid(all, lw);
 		Show(rnd ? Rnd : Session.Selected);
 		if (Demo.Arg("roll") != "") GetTree().CreateTimer(double.Parse(Demo.Arg("roll"), System.Globalization.CultureInfo.InvariantCulture)).Timeout += Roll;   // dev: press NEXT on RANDOM after N s
 	}
@@ -47,99 +51,127 @@ public partial class RivalSelect
 		if (!rnd) Session.Selected = i;
 		foreach (var c in page.GetChildren()) c.QueueFree();
 		foreach (var f in redraw) f();
+		land.Night(rnd ? "wall" : PlaceOf(Session.Roster[i].File));
 		if (rnd) RandomDetail(page); else Detail(page, i);
 	}
 
-	/// The PC's rival cards: bust, a dark plate with the name and the difficulty in its colour. Swipe for more.
-	void Grid(List<int> all, float lw)
+	/// The posters, each hung a little crooked (always the same way), the picked one straight and in a gold frame.
+	void Grid(List<int> all)
 	{
-		const float gx = 16, gy = 16;
-		int cols = Math.Max(3, (int)((lw + gx) / 160));
-		float iw = lw - 12, cw = (iw - (cols - 1) * gx) / cols, ch = cw * 1.35f;   // 6 u inside the scroll: the gold ring isn't clipped
-		var content = TouchScroll(this, new Rect2(M, 120, lw, H - 120), out var scroll);
-		float y = 6, selY = 0;
-		var dm = all.Where(i => DmEra.Contains(Session.Roster[i].File)).ToList();
-		var gx_ = all.Where(i => !DmEra.Contains(Session.Roster[i].File)).ToList();
-		// PC (user 2026-12-11): one grid, Duel Monsters then GX, no era headings: a row shorter, no lone card on a row
-		// RANDOM leads the grid (2.6, user 2026-12-11; phone too)
-		var groups = TouchInput.Phone ? new[] { ("DUEL MONSTERS", dm.Prepend(Rnd).ToList()), ("GX", gx_) } : new[] { ("", dm.Concat(gx_).Prepend(Rnd).ToList()) };
-		foreach (var (era, idx) in groups)
+		float x0 = Ph ? M : W * 0.031f, right = CrackX(H) - (Ph ? 16 : 14), top = Ph ? 116 : 154 * U;
+		int cols = Ph ? Math.Max(3, (int)MathF.Round((right - x0) / 168)) : Math.Clamp((int)MathF.Round((right - x0) / 186), 5, 9);
+		float pitch = (right - x0) / cols, pw = pitch * 0.9f, ph = pw * PosterRatio, row = ph * 1.09f, s = pw / 172;
+		var content = TouchScroll(this, new Rect2(0, 0, right + 24, H), out var scroll);
+		var rng = new Random(21);
+		// one grid, Duel Monsters then GX, no era headings (PC 2026-12-11, phone 2026-12-24); RANDOM leads it (2.6)
+		var idx = all.OrderBy(i => DmEra.Contains(Session.Roster[i].File) ? 0 : 1).Prepend(Rnd).ToList();
+		float selY = 0;
+		for (int k = 0; k < idx.Count; k++)
 		{
-			if (idx.Count == 0) continue;
-			if (era != "") { Put(content, era, Title, 16, Graphite, new Vector2(6, y)); y += 34; }
-			for (int k = 0; k < idx.Count; k++)
+			int i = idx[k];
+			float tilt = ((float)rng.NextDouble() - 0.5f) * 5;
+			var at = new Vector2(x0 + k % cols * pitch + (pitch - pw) / 2 + ((float)rng.NextDouble() - 0.5f) * 6 * s, top + k / cols * row + ((float)rng.NextDouble() - 0.5f) * 8 * s);
+			var root = new Control { Position = at, Size = new Vector2(pw, ph), PivotOffset = new Vector2(pw / 2, ph / 2) };
+			content.AddChild(root);
+			if (i == Session.Selected) selY = at.Y;
+			var ring = Plate(root, new Rect2(-6 * s, -6 * s, pw + 12 * s, ph + 12 * s), Box(Sun, new Color(0.35f, 0.23f, 0.03f), 2, 2, (int)(16 * s), Sun with { A = 0.55f }));
+			string key = i == Rnd ? "random" : Session.Roster[i].File; int level = i == Rnd ? RandomLv : PickOf(i).Level;
+			Poster(root, key, new Rect2(0, 0, pw, ph));
+			Exact(root, i == Rnd ? "RANDOM" : Session.Roster[i].Name.ToUpperInvariant(), Title, 21 * s, new Color(0.165f, 0.11f, 0.086f), new Rect2(5 * s, 176 * s, pw - 10 * s, 28 * s));
+			Exact(root, new OpponentPick("", "", level).Tier, Title, 14.5f * s, TierInk(level), new Rect2(5 * s, 202 * s, pw - 10 * s, 21 * s));
+			bool On() => i == Rnd ? rnd : i == Session.Selected && !rnd;
+			void Hang(bool hot)
 			{
-				int i = idx[k];
-				var root = new Control { Position = new Vector2(6 + k % cols * (cw + gx), y + k / cols * (ch + gy)), Size = new Vector2(cw, ch) };
-				content.AddChild(root);
-				if (i == Rnd) { RandomCard(root, cw, ch); continue; }
-				var r = Session.Roster[i];
-				var pick = PickOf(i);
-				if (i == Session.Selected) selY = root.Position.Y;
-				Pic(root, RivalPanels.Bust(r), Vector2.Zero, root.Size).Material = Kit.RoundedMat(cw / ch, 0.05f);
-				Plate(root, new Rect2(0, ch - 62, cw, 62), new StyleBoxFlat { BgColor = new Color(0.04f, 0.04f, 0.05f, 0.82f), CornerRadiusBottomLeft = (int)(cw * 0.05f), CornerRadiusBottomRight = (int)(cw * 0.05f), AntiAliasing = true });
-				Fit(root, r.Name.ToUpperInvariant(), Title, 18, 15, Silver, new Rect2(6, ch - 60, cw - 12, 30));
-				Mid(root, pick.Tier, Title, 15, Session.TierColor(pick.Level), new Rect2(0, ch - 30, cw, 24));
-				var ring = Plate(root, new Rect2(-4, -4, cw + 8, ch + 8), Box(new Color(0, 0, 0, 0), GoldC, 4, (int)(cw * 0.06f)));
-				redraw.Add(() => ring.Visible = i == Session.Selected && !rnd);
-				Click(root, () => { if (leaving) return; if (i == Session.Selected && !rnd) OnChoose(i); else { UiSound(false); Show(i); } });
+				ring.Visible = On();
+				root.RotationDegrees = On() ? 0 : tilt;
+				root.Scale = Vector2.One * (On() ? 1.05f : hot ? 1.03f : 1);
+				if (On()) root.MoveToFront();   // over its neighbours
 			}
-			y += (idx.Count + cols - 1) / cols * (ch + gy) + 18;
+			redraw.Add(() => Hang(false));
+			Click(root, () =>
+			{
+				if (leaving) return;
+				if (On()) { if (rnd) Roll(); else OnChoose(i); }
+				else { UiSound(false); Show(i); }
+			}, Hang);
 		}
-		content.CustomMinimumSize = new Vector2(lw, y + 20);
+		content.CustomMinimumSize = new Vector2(right + 24, top + (idx.Count + cols - 1) / cols * row + 20);
 		// the picked rival in view (a GX rival picked last time is further down)
-		Callable.From(() => { if (IsInstanceValid(scroll)) scroll.ScrollVertical = (int)Math.Max(0, selY - 40); }).CallDeferred();
+		Callable.From(() => { if (IsInstanceValid(scroll)) scroll.ScrollVertical = selY + ph < H - 20 ? 0 : (int)(selY - top - row * 0.5f); }).CallDeferred();
 	}
 
-	/// The picked rival: bust; the mode, name, difficulty and run beside it; then the mode's line, the climb to the
-	/// next level (not in LEGEND: that is always full strength) and the reward; NEXT at the bottom.
+	// the dark side: its words' left edge and width, the ledge the rival stands behind, the box under it
+	float SideX => Ph ? CrackX(H * 0.5f) + 60 : CrackX(H * 0.72f) + 70 * U;
+	float SideW => W - (Ph ? M : 70 * U) - SideX;
+	float LedgeY => H * (Ph ? 0.583f : 0.69f);
+
+	/// The picked rival in their place: name and how hard, the rival behind the ledge, then what counts, and NEXT.
 	void Detail(Control host, int i)
 	{
 		var r = Session.Roster[i];
 		var pick = PickOf(i);
-		var mode = Modes.All.FirstOrDefault(m => m.Mode == Session.Mode) ?? Modes.All[0];
-		bool pc = !TouchInput.Phone;   // PC (user 2026-12-11): the same panel with more room, so it isn't packed at the top
-		float x0 = CrackX(H * 0.5f) + 60, w = W - M - x0, y = pc ? 80 : 40, k = pc ? 1.3f : 1f;
-		float bh = pc ? 430 : w < 520 ? 220 : 290, bw = bh / 1.35f;
-		Pic(host, RivalPanels.Bust(r), new Vector2(x0, y), new Vector2(bw, bh)).Material = Kit.RoundedMat(bw / bh, 0.06f);
-		float tx = x0 + bw + (pc ? 40 : 26), tw = W - M - tx;
-		void Line(string t, Font f, int size, Color c, float dy, float h) => Fit(host, t, f, size, 15, c, new Rect2(tx, y + dy * k, tw, h)).HorizontalAlignment = HorizontalAlignment.Left;
-		Line(mode.Name, Title, 18, GoldLight, 0, 30);
-		Line(r.Name.ToUpperInvariant(), Title, pc ? 46 : 38, Silver, 34, pc ? 64 : 54);
-		Line($"{Lang.Tr(pick.Tier)}  ·  {Lang.Tr("LEVEL")} {pick.Level}", Title, 20, Session.TierColor(pick.Level), 98, 32);
+		float x0 = SideX, w = SideW, q = x0 + w / 2;
+		AtLedge(host, r, q);
+		float lh = (H - LedgeY) * 420 / 360, left = CrackX(H) - 24;
+		InTheDark(host, GD.Load<Texture2D>($"res://assets/regular/rail_{PlaceOf(r.File)}.webp"), new Rect2(left, H - lh, W - left, lh), foot: 0.72f);
+		NightName(host, x0, w, r.Name.ToUpperInvariant(), pick, true);
+
 		var rec = P.Of(r.File);
-		string run = rec.Streak == 0 ? Lang.Tr("NO DUELS YET") : Lang.F(rec.LastWon ? "{0} WINS IN A ROW" : "{0} LOSSES IN A ROW", rec.Streak);
-		Line(run, Title, 16, Mist, 140, 28);
-		// under the bust: the mode's line, the climb, the reward (a VBox: wrapped lines push the next one down)
-		var col = new VBoxContainer { Position = new Vector2(x0, y + bh + (pc ? 56 : 22)), Size = new Vector2(w, 0), MouseFilter = MouseFilterEnum.Ignore };
-		col.AddThemeConstantOverride("separation", pc ? 26 : 8);
-		host.AddChild(col);
-		Label Add(string t, Font f, int size, Color c)
-		{
-			var l = Put(col, t, f, size, c, Vector2.Zero);
-			l.CustomMinimumSize = new Vector2(w, 0);
-			l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-			return l;
-		}
-		Add(mode.Line, Body, 20, Silver);
-		if (Session.Mode != GameMode.Legend && Progression.HasLadder(r.File))
+		var rows = new List<(string Name, string Text, float Bar)>();
+		if (Session.Mode != GameMode.Regular) rows.Add(("", Info.Line, -1));
+		else rows.Add(("STREAK", rec.Streak == 0 ? Lang.Tr("NO DUELS YET") : Lang.F(rec.LastWon ? "{0} WINS IN A ROW" : "{0} LOSSES IN A ROW", rec.Streak), -1));
+		if (Session.Mode != GameMode.Legend && Progression.HasLadder(r.File))   // LEGEND is always full strength
 		{
 			int lv = Math.Clamp(rec.Level, 1, 7);
-			bool top = lv >= 7;
-			float f = top ? 1 : Math.Clamp(rec.Points / (float)Progression.UpPoints[lv], 0, 1);
-			var bar = new Control { CustomMinimumSize = new Vector2(w, 40), MouseFilter = MouseFilterEnum.Ignore };
-			col.AddChild(bar);
-			Put(bar, top ? "TOP LEVEL" : "NEXT LEVEL", Title, 15, Mist, new Vector2(0, 2));
-			bar.Draw += () =>
-			{
-				var track = new Rect2(0, 30, w, 8);
-				bar.DrawStyleBox(Box(Silver with { A = 0.15f }, default, 0, 4), track);
-				if (f > 0) bar.DrawStyleBox(Box(GoldC, default, 0, 4), new Rect2(track.Position, new Vector2(Math.Max(8, w * f), 8)));
-			};
+			rows.Add((lv >= 7 ? "TOP LEVEL" : "NEXT LEVEL", "", lv >= 7 ? 1 : Math.Clamp(rec.Points / (float)Progression.UpPoints[lv], 0, 1)));
 		}
-		string reward = Session.Mode == GameMode.Regular ? Lang.F("WIN: {0:N0} DP + CARDS", Shop.Earn(pick.Level, true)) : Lang.Tr(mode.Reward).ToUpperInvariant();
-		Add(reward, Title, 18, GoldLight);
-		PButton(host, new Rect2(x0, H - M - CH, w, CH), "NEXT", false, () => OnChoose(i), main: true);
+		rows.Add(("WIN", Reward(pick.Level), -1));
+		Rows(host, rows);
+		Solid(host, NextRect, "NEXT", () => OnChoose(i), true, Ph ? 0.38f : 0.42f);
+	}
+	Rect2 NextRect => Ph ? new Rect2(SideX, H - 24 - CH, SideW, CH) : new Rect2(SideX + SideW / 2 - 160 * U, H - 152 * U, 320 * U, 84 * U);
+
+	string Reward(int level) => Session.Mode == GameMode.Regular ? PrizeText((Shop.Earn(level, true), Rewards.For(level, false).Count)) : Lang.Tr(Info.Reward);
+
+	void AtLedge(Control host, RivalPanels.Rival r, float q) => BehindLedge(host, r, q, LedgeY, Ph ? 108 : 204 * U, Ph ? 124 : 204 * U, CrackX(LedgeY));
+
+	/// The box under the ledge: a name on the left, its value (or a bar) on the right; the last one, the prize, in gold. A row
+	/// without a name is a sentence.
+	Label? Rows(Control host, List<(string Name, string Text, float Bar)> rows)
+	{
+		float rh = Ph ? 40 : 40 * U, pad = 7 * (Ph ? 1 : U), line = rh * 1.5f, w = Ph ? SideW : Math.Min(SideW, 500 * U), x = SideX + (SideW - w) / 2;
+		float h = rows.Sum(r => r.Name == "" ? line : rh) + 2 * pad, y = NextRect.Position.Y - h - (Ph ? 14 : 34 * U);
+		Plate(host, new Rect2(x, y, w, h), Box(new Color(0.024f, 0.03f, 0.086f, 0.9f), new Color(0.79f, 0.63f, 0.29f, 0.45f), 1.5f, 14));
+		Label? said = null;
+		float fs = Ph ? 17 : 17 * U, a = 24 * (Ph ? 1 : U); y += pad;
+		for (int k = 0; k < rows.Count; k++)
+		{
+			var (name, text, bar) = rows[k];
+			bool gold = k == rows.Count - 1;
+			float hh = name == "" ? line : rh;
+			if (gold) Plate(host, new Rect2(x + 8, y + 2, w - 16, hh - 4), Box(Sun with { A = 0.18f }, Sun, 1.2f, 8));
+			if (name == "")
+			{
+				said = Put(host, text, BodyBold, Ph ? 15 : 14, Silver, new Vector2(x + a, y), new Vector2(w - 2 * a, hh), HorizontalAlignment.Center);
+				said.AutowrapMode = TextServer.AutowrapMode.WordSmart; said.VerticalAlignment = VerticalAlignment.Center;
+				said.AddThemeConstantOverride("line_spacing", -2);
+				said.Size = new Vector2(w - 2 * a, hh);   // it had grown to one long line
+			}
+			else
+			{
+				float nw = Math.Min(w * 0.42f, Title.GetStringSize(Lang.Tr(name), HorizontalAlignment.Left, -1, (int)MathF.Round(fs)).X + 6), vx = x + a + nw + 14, vw = w - 2 * a - nw - 14;
+				Exact(host, name, Title, fs, gold ? GoldLight : new Color(0.71f, 0.73f, 0.81f), new Rect2(x + a, y, nw, hh), HorizontalAlignment.Left);
+				if (bar >= 0)
+				{
+					float bw = Math.Min(vw, w * 0.5f), by = y + hh / 2 - 5, bx = x + w - a - bw;
+					Plate(host, new Rect2(bx, by, bw, 10), Box(Silver with { A = 0.18f }, default, 0, 5));
+					if (bar > 0) Plate(host, new Rect2(bx, by, Math.Max(10, bw * bar), 10), Box(Sun, default, 0, 5));
+				}
+				else Exact(host, text, BodyBold, Ph ? 20 : 20 * U, gold ? GoldLight : Silver, new Rect2(vx, y, vw, hh), HorizontalAlignment.Right);
+			}
+			y += hh;
+		}
+		return said;
 	}
 
 	// ---------------------------------------------------------------- RANDOM RIVAL (2.6, PC and phone)
@@ -147,70 +179,29 @@ public partial class RivalSelect
 	/// The level a random duel plays at: your average rival level, rounded up (LEGEND: always 7).
 	int RandomLv => Session.Mode == GameMode.Legend ? 7 : Session.RandomLevel;
 
-	/// RANDOM's picture (user pick 2026-12-11, over a die, a silhouette, rival strips and the card back): a gold "?" on
-	/// ink inside a thin gold frame.
-	Control Die(Control host, Vector2 at, Vector2 size)
-	{
-		var c = new Control { Position = at, Size = size, MouseFilter = MouseFilterEnum.Ignore };
-		host.AddChild(c);
-		int rad = (int)(size.X * 0.05f);
-		Plate(c, new Rect2(Vector2.Zero, size), Box(new Color(0.06f, 0.06f, 0.075f), GoldC with { A = 0.35f }, 1.5f, rad));
-		Plate(c, new Rect2(size * 0.08f, size * 0.84f), Box(new Color(0, 0, 0, 0), GoldC with { A = 0.5f }, 1.5f, rad));
-		Mid(c, "?", Title, (int)(size.X * 0.55f), GoldC, new Rect2(0, -size.Y * 0.08f, size.X, size.Y * 0.8f)).AutoTranslate = false;
-		return c;
-	}
-
-	/// The grid's RANDOM card: the die, RANDOM, and the tier it plays at.
-	void RandomCard(Control root, float cw, float ch)
-	{
-		Die(root, Vector2.Zero, root.Size);
-		Plate(root, new Rect2(0, ch - 62, cw, 62), new StyleBoxFlat { BgColor = new Color(0.04f, 0.04f, 0.05f, 0.82f), CornerRadiusBottomLeft = (int)(cw * 0.05f), CornerRadiusBottomRight = (int)(cw * 0.05f), AntiAliasing = true });
-		Fit(root, "RANDOM", Title, 18, 15, Silver, new Rect2(6, ch - 60, cw - 12, 30));
-		Mid(root, new OpponentPick("", "", RandomLv).Tier, Title, 15, Session.TierColor(RandomLv), new Rect2(0, ch - 30, cw, 24));
-		var ring = Plate(root, new Rect2(-4, -4, cw + 8, ch + 8), Box(new Color(0, 0, 0, 0), GoldC, 4, (int)(cw * 0.06f)));
-		redraw.Add(() => ring.Visible = rnd);
-		Click(root, () => { if (leaving) return; if (rnd) Roll(); else { UiSound(false); Show(Rnd); } });
-	}
-
-	// the RANDOM panel's parts the roll changes
+	// the RANDOM poster's parts the roll changes
 	TextureRect rollPic = null!;
-	Control rollSlot = null!, rollDie = null!;
+	ColorRect rollBack = null!;
+	Control rollSlot = null!;
 	Label rollName = null!, rollTier = null!, rollSub = null!;
 
-	/// RANDOM picked: the die where the bust goes, RANDOM RIVAL, the level it plays at and why; NEXT rolls.
+	/// RANDOM picked: the wall itself by night, a big "?" poster under the lamp, the level it plays at and why; NEXT rolls.
 	void RandomDetail(Control host)
 	{
-		var mode = Modes.All.FirstOrDefault(m => m.Mode == Session.Mode) ?? Modes.All[0];
-		bool pc = !TouchInput.Phone;   // the same sizes as Detail
-		float x0 = CrackX(H * 0.5f) + 60, w = W - M - x0, y = pc ? 80 : 40, k = pc ? 1.3f : 1f;
-		float bh = pc ? 430 : w < 520 ? 220 : 290, bw = bh / 1.35f;
-		rollSlot = new Control { Position = new Vector2(x0, y), Size = new Vector2(bw, bh), PivotOffset = new Vector2(bw, bh) / 2, MouseFilter = MouseFilterEnum.Ignore };
+		float q = SideX + SideW / 2, ph = Ph ? 344 : 690 * U, s = ph / 690, pw = 400 * s, top = Ph ? 74 : 112 * U;
+		rollSlot = new Control { Position = new Vector2(q - pw / 2, top), Size = new Vector2(pw, ph), PivotOffset = new Vector2(pw, ph) / 2, RotationDegrees = -1.2f, MouseFilter = MouseFilterEnum.Ignore };
 		host.AddChild(rollSlot);
-		rollDie = Die(rollSlot, Vector2.Zero, rollSlot.Size);
-		rollPic = Pic(rollSlot, null, Vector2.Zero, rollSlot.Size);
-		rollPic.Material = Kit.RoundedMat(bw / bh, 0.06f);
-		rollPic.Visible = false;
-		float tx = x0 + bw + (pc ? 40 : 26), tw = W - M - tx;
-		Label Line(string t, Font f, int size, Color c, float dy, float h) { var l = Fit(host, t, f, size, 15, c, new Rect2(tx, y + dy * k, tw, h)); l.HorizontalAlignment = HorizontalAlignment.Left; return l; }
-		Line(mode.Name, Title, 18, GoldLight, 0, 30);
-		rollName = Line("RANDOM RIVAL", Title, pc ? 46 : 38, Silver, 34, pc ? 64 : 54);
-		rollTier = Line($"{Lang.Tr(new OpponentPick("", "", RandomLv).Tier)}  ·  {Lang.Tr("LEVEL")} {RandomLv}", Title, 20, Session.TierColor(RandomLv), 98, 32);
-		rollSub = Line(Session.Mode == GameMode.Legend ? "FULL STRENGTH" : "YOUR AVERAGE LEVEL", Title, 16, Mist, 140, 28);
-		var col = new VBoxContainer { Position = new Vector2(x0, y + bh + (pc ? 56 : 22)), Size = new Vector2(w, 0), MouseFilter = MouseFilterEnum.Ignore };
-		col.AddThemeConstantOverride("separation", pc ? 26 : 8);
-		host.AddChild(col);
-		Label Add(string t, Font f, int size, Color c)
-		{
-			var l = Put(col, t, f, size, c, Vector2.Zero);
-			l.CustomMinimumSize = new Vector2(w, 0);
-			l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-			return l;
-		}
-		Add(mode.Line, Body, 20, Silver);
-		Add("Any rival, picked when you press NEXT.", Body, 20, Mist);
-		string reward = Session.Mode == GameMode.Regular ? Lang.F("WIN: {0:N0} DP + CARDS", Shop.Earn(RandomLv, true)) : Lang.Tr(mode.Reward).ToUpperInvariant();
-		Add(reward, Title, 18, GoldLight);
-		PButton(host, new Rect2(x0, H - M - CH, w, CH), "NEXT", false, Roll, main: true);
+		Pic(rollSlot, GD.Load<Texture2D>("res://assets/regular/random.webp"), new Vector2(-12, -12) * s, new Vector2(424, 714) * s);
+		var art = new Rect2(21 * s, 21 * s, 358 * s, 550 * s);
+		rollBack = new ColorRect { Position = art.Position, Size = art.Size, Visible = false, ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+		rollSlot.AddChild(rollBack);
+		rollPic = Pic(rollBack, null, new Vector2(0, art.Size.Y - art.Size.X * 1.35f), new Vector2(art.Size.X, art.Size.X * 1.35f));
+		var ink = new Color(0.165f, 0.11f, 0.086f);
+		rollName = Exact(rollSlot, "RANDOM", Title, Ph ? 27 : 50 * s, ink, new Rect2(14 * s, 578 * s, pw - 28 * s, 62 * s));
+		Hair(rollSlot, new Vector2(56 * s, 642 * s), 288 * s, new Color(0.72f, 0.525f, 0.17f), 2);
+		rollTier = Exact(rollSlot, $"{Lang.Tr(new OpponentPick("", "", RandomLv).Tier)}  ·  {Lang.Tr("LEVEL")} {RandomLv}", Title, Ph ? 15 : 21 * s, TierInk(RandomLv), new Rect2(14 * s, 644 * s, pw - 28 * s, 38 * s));
+		rollSub = Rows(host, new() { ("", "Any rival, picked when you press NEXT.", -1), ("LEVEL", Lang.Tr(Session.Mode == GameMode.Legend ? "FULL STRENGTH" : "YOUR AVERAGE LEVEL"), -1), ("WIN", Reward(RandomLv), -1) })!;
+		Solid(host, NextRect, "NEXT", Roll, true, Ph ? 0.38f : 0.42f);
 	}
 
 	/// NEXT on RANDOM: the rival is chosen now (Session.ChooseRandom: that rival at the random level, this duel only),
@@ -221,8 +212,15 @@ public partial class RivalSelect
 		leaving = true;
 		UiSound(true);
 		int target = Session.ChooseRandom(pool);
-		rollDie.Visible = false;
-		rollPic.Visible = true;
+		int size = rollName.GetThemeFontSize("font_size");
+		void NameIt(string n)   // long names smaller, on the same strip
+		{
+			int z = size;
+			while (z > 14 && rollName.GetThemeFont("font").GetStringSize(Lang.Tr(n), HorizontalAlignment.Left, -1, z).X > rollName.Size.X) z--;
+			rollName.AddThemeFontSizeOverride("font_size", z);
+			rollName.Text = n;
+		}
+		rollBack.Visible = true;
 		rollSub.Text = Lang.Tr("ROLLING...");
 		var rng = new Random();
 		const int steps = 24;
@@ -233,7 +231,8 @@ public partial class RivalSelect
 			if (s < steps - 1 && j == last && pool.Count > 1) j = pool[(pool.IndexOf(j) + 1) % pool.Count];
 			last = j;
 			rollPic.Texture = RivalPanels.Bust(Session.Roster[j]);
-			rollName.Text = Session.Roster[j].Name.ToUpperInvariant();
+			rollBack.Color = Color.FromHtml(Tournament.Get(Session.Roster[j].File).Color).Lightened(0.25f);
+			NameIt(Session.Roster[j].Name.ToUpperInvariant());
 			UiSound(false);
 			float t = s / (float)(steps - 1);
 			await ToSignal(GetTree().CreateTimer(0.05 + 0.42 * t * t * t), SceneTreeTimer.SignalName.Timeout);
@@ -242,10 +241,10 @@ public partial class RivalSelect
 		// landed: the tier it plays at, a pop and a gold ring
 		var pick = PickOf(target);
 		rollTier.Text = $"{Lang.Tr(pick.Tier)}  ·  {Lang.Tr("LEVEL")} {pick.Level}";
-		rollTier.AddThemeColorOverride("font_color", Session.TierColor(pick.Level));
+		rollTier.AddThemeColorOverride("font_color", TierInk(pick.Level));
 		rollSub.Text = Lang.Tr("YOUR RIVAL");
 		UiSound(true);
-		var ring = Plate(rollSlot, new Rect2(-5, -5, rollSlot.Size.X + 10, rollSlot.Size.Y + 10), Box(new Color(0, 0, 0, 0), GoldC, 5, (int)(rollSlot.Size.X * 0.07f)));
+		var ring = Plate(rollSlot, new Rect2(-5, -5, rollSlot.Size.X + 10, rollSlot.Size.Y + 10), Box(new Color(0, 0, 0, 0), GoldC, 5, 4));
 		ring.Modulate = new Color(1, 1, 1, 0);
 		var tw = CreateTween().SetParallel();
 		tw.TweenProperty(rollSlot, "scale", new Vector2(1.07f, 1.07f), 0.12).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);

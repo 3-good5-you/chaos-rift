@@ -1,0 +1,61 @@
+// Mai Valentine
+# mai 1 | Beautiful Headhuntress | Beautiful Headhuntress | Pretty faces, sharp swords
+3 Beautiful Headhuntress; 3 Kanan the Swordmistress; 2 Amazon of the Seas; 2 Hibikime; 3 Lady of Faith; 2 Unknown Warrior of Fiend; 2 Water Omotics; 2 Queen's Knight; 1 Sogen; 2 Legendary Sword; 2 Hero of the East; 1 Princess of Tsurugi
+# mai 1 | Crimson Sunbird | Crimson Sunbird | Two plain birds fuse into a red one that rules the mountain
+3 Faith Bird; 3 Skull Red Bird; 2 Polymerization; 1 Fusion Sage; 3 Harpie's Brother; 2 Queen Bird; 2 Peacock; 2 Sonic Duck; 2 Tornado Bird; 2 Mountain; 2 Follow Wind; 1 Tyhone #2
+F 2 Crimson Sunbird
+# mai 4 | Harpie's Pet Baby Dragon | Harpie's Pet Baby Dragon | Three Harpies on the field and the little dragon learns every trick
+3 Harpie's Pet Baby Dragon; 1 Harpie's Pet Dragon; 2 Masked Dragon; 2 Luster Dragon; 2 Harpie Lady 2; 1 Elegant Egotist; 2 Mountain; 2 Spear Dragon; 1 Rising Air Current; 1 Twin-Headed Behemoth; 1 Stamping Destruction; 3 Harpie Lady 1; 1 Harpie Lady Sisters
+C 42
+# mai 3 | Amazon Alliance | Amazoness Swords Woman | Mai's Battle City Amazons: Swords Woman reflects, Paladin and Tiger grow together.
+3 Amazoness Swords Woman; 3 Amazoness Paladin; 2 Amazoness Tiger; 2 Amazoness Fighter; 2 Amazoness Blowpiper; 2 Harpie's Brother; 2 Harpie Lady; 1 Marauding Captain; 2 Amazoness Archers; 1 Dramatic Rescue; 1 Mirror Wall; 1 Amazoness Call; 2 Reinforcement of the Army
+# mai 5 | Hysteric Party | Harpie Lady 3 | Fill the Graveyard with Harpies, then bring them all back with Hysteric Party.
+3 Harpie Lady 1; 2 Harpie Lady 2; 3 Harpie Lady 3; 3 Cyber Harpie; 3 Harpie Queen; 2 Harpie's Brother; 3 Hysteric Party; 2 Harpies' Hunting Ground; 1 Elegant Egotist; 1 Harpie Lady Sisters; 1 Harpie Lady
+C 42
+# mai 5 | Ride of the Valkyries | Ride of the Valkyries | Three riders come down together with swords drawn
+1 Ride of the Valkyries; 2 Valkyrie Brunhilde; 3 Valkyrie Dritte; 3 Valkyrie Erste; 3 Valkyrie Zweite; 1 Valkyrie's Embrace; 2 Shining Angel; 2 Dunames Dark Witch; 2 The Sanctuary in the Sky; 1 Command Knight; 1 Soul Exchange; 1 Reinforcement of the Army; 1 Hysteric Fairy; 1 Valhalla, Hall of the Fallen
+# mai 6 | Icarus Attack | Icarus Attack | One bird falls, two of your cards go with it
+3 Icarus Attack; 3 Sonic Shooter; 2 Harpie's Brother; 2 Winged Sage Falcos; 2 Sacred Crane; 2 Garuda the Wind Spirit; 2 Flying Kamakiri #1; 1 Swift Birdman Joe; 1 D.D. Crow; 1 Spiritual Wind Art - Miyabi; 1 Book of Moon; 1 Treeborn Frog; 1 Rising Air Current; 3 Harpie Lady 1; 1 Harpies' Hunting Ground; 1 Harpie Queen
+C 43
+# mai 7 | Raiza the Storm Monarch | Raiza the Storm Monarch | The storm returns your card to the top of your Deck
+3 Raiza the Storm Monarch; 2 Slate Warrior; 1 Treeborn Frog; 3 Flying Kamakiri #1; 2 Sonic Bird; 2 Harpie Lady 1; 1 Brain Control; 2 Soul Exchange; 2 Phoenix Wing Wind Blast; 1 Sinister Serpent; 1 Barrier Statue of the Stormwinds; 1 Compulsory Evacuation Device; 1 Foolish Burial; 1 Storm Shooter
+
+// Alexis Rhodes
+# alexis 1 | Freshman Skaters | Blade Skater | First-year Alexis: Blade Skater, Etoile Cyber and Normal warriors with equips.
+3 Blade Skater; 3 Etoile Cyber; 2 Cyber Tutu; 3 Beautiful Headhuntress; 3 Warrior Dai Grepher; 2 Kanan the Swordmistress; 2 Sonic Maid; 2 Dancing Fairy; 1 Polymerization; 2 Horn of Light; 1 Legendary Sword; 1 Fusion Weapon
+F 1 Cyber Blader
+# alexis 2 | White Magician Pikeru | White Magician Pikeru | Two little princesses: one heals, one hurts
+3 White Magician Pikeru; 3 Ebon Magician Curran; 1 Princess Pikeru; 1 Princess Curran; 3 Trial of the Princesses; 2 Pikeru's Circle of Enchantment; 1 Pikeru's Second Sight; 3 Mystical Elf; 3 Gemini Elf; 2 Maha Vailo; 1 Solemn Wishes; 1 Magician's Valkyria
+# alexis 3 | Warrior Lady of the Wasteland | Warrior Lady of the Wasteland | Each fighter who falls sends the next one in
+3 Warrior Lady of the Wasteland; 2 Command Knight; 1 Exiled Force; 2 Mystic Swordsman LV2; 2 Marauding Captain; 2 Combo Fighter; 1 Combo Master; 1 The A. Forces; 2 Little-Winguard; 1 D.D. Warrior Lady; 1 Fairy Meteor Crush; 1 Backup Soldier; 1 Reinforcement of the Army; 2 Goblin Attack Force; 1 Mystic Swordsman LV4
+# alexis 3 | Allure Queen LV3 | Allure Queen LV3 | The queen wears your monster as an accessory
+3 Allure Queen LV3; 2 Allure Queen LV5; 1 Allure Queen LV7; 2 Level Up!; 2 Magician of Faith; 2 Magician's Valkyria; 1 Mage Power; 2 Apprentice Magician; 1 Sage of Stillness; 1 Snatch Steal; 1 Maha Vailo; 1 Injection Fairy Lily; 2 Magical Exemplar; 2 Gemini Elf
+# alexis 5 | Dakini's Judgment | Cyber Petit Angel | Dakini makes the opponent give up a monster every time she arrives.
+3 Cyber Angel Dakini; 2 Cyber Angel Benten; 3 Manju of the Ten Thousand Hands; 2 Senju of the Thousand Hands; 2 Cyber Petit Angel; 3 Machine Angel Ritual; 1 Advanced Ritual Art; 2 Hysteric Fairy; 2 Shining Angel; 1 Honest; 1 Sangan
+# alexis 7 | White Night | White Night Queen | Alexis of the Society of Light: ice, White Night Dragon and White Veil.
+2 White Night Queen; 2 White Night Dragon; 2 White Veil; 3 Blizzard Dragon; 2 Warrior of Atlantis; 2 Mother Grizzly; 2 Etoile Cyber; 1 Mobius the Frost Monarch; 2 Abyss Soldier; 2 Shining Angel; 1 Salvage; 1 Marshmallon
+# alexis 6 | Prima Donna | Doble Passe | Tribute for Cyber Prima and the monarchs of light behind the Cyber warriors.
+2 Cyber Prima; 2 Kuraz the Light Monarch; 3 Etoile Cyber; 2 D.D. Warrior Lady; 2 Command Knight; 1 Marauding Captain; 1 D.D. Assailant; 1 Exiled Force; 2 Mystic Tomato; 1 Sangan; 2 Reinforcement of the Army; 1 Doble Passe; 2 Cyber Gymnast
+# alexis 5 | Majestic Mech - Goryu | Majestic Mech - Goryu | Gellenduo counts double and the Mechs arrive in one step
+2 Majestic Mech - Goryu; 2 Majestic Mech - Ohka; 1 Majestic Mech - Senku; 3 Gellenduo; 3 Shining Angel; 2 Nova Summoner; 2 Mystical Shine Ball; 2 Marshmallon; 1 Luminous Spark; 2 Hecatrice; 1 Valhalla, Hall of the Fallen; 1 Honest; 1 Soul Exchange
+
+// Odion Ishtar
+# odion 1 | Buried Treasure | Tutan Mask | Zombies from the tomb guarded by Tutan Mask and other old traps.
+3 The Snake Hair; 3 Armored Zombie; 2 Dragon Zombie; 2 Wandering Mummy; 2 Pharaonic Protector; 2 Pharaoh's Servant; 2 Giant Axe Mummy; 2 Mystical Elf; 2 Tutan Mask; 1 Pharaoh's Treasure; 1 Embodiment of Apophis; 2 Acid Trap Hole; 1 Yami
+# odion 3 | Swords of the Seal | Labyrinth Wall | Three turns of Swords, walls in front, and a trap for every attack.
+1 Nightmare Wheel; 1 Metal Reflect Slime; 3 Big Shield Gardna; 3 Giant Soldier of Stone; 2 Labyrinth Wall; 2 Mystic Tomato; 2 Mystical Elf; 2 Man-Eater Bug; 2 Millennium Golem; 2 Embodiment of Apophis; 2 Widespread Ruin; 1 Nightmare Wheel; 1 Magic Cylinder; 1 Temple of the Kings; 1 Metal Reflect Slime
+# odion 3 | Mystical Knight of Jackal | Mystical Knight of Jackal | The Pharaoh's jackals put your fallen back on your Deck
+2 Mystical Knight of Jackal; 3 Ghost Knight of Jackal; 3 Nubian Guard; 2 Sengenjin; 2 Chakra; 2 Resurrection of Chakra; 2 Pitch-Black Warwolf; 2 Wasteland; 1 Mystical Moon; 1 Enraged Battle Ox; 1 Soul Exchange; 2 Giant Rat
+# odion 1 | Statue Garden | Guardian Statue | Stone statues that flip back down and send monsters home every turn.
+2 Guardian Sphinx; 3 Guardian Statue; 2 Stealth Bird; 2 Medusa Worm; 3 Giant Soldier of Stone; 2 Hade-Hane; 2 Golem Sentry; 1 Moai Interceptor Cannons; 1 Canyon; 1 Embodiment of Apophis; 1 Gravity Bind; 1 Nightmare Wheel; 3 Big Shield Gardna
+# odion 4 | False Millennium Rod | Guardian Sphinx | Odion as the false Marik: Sphinx, Spellbinding Circles and a borrowed god's patience.
+2 Guardian Sphinx; 1 Exxod, Master of The Guard; 3 Giant Soldier of Stone; 2 Criosphinx; 2 Hieracosphinx; 2 Mystic Tomato; 2 Giant Rat; 2 Gravekeeper's Guard; 2 Embodiment of Apophis; 1 Temple of the Kings; 1 Spellbinding Circle; 1 Widespread Ruin; 1 Sangan; 2 Big Shield Gardna
+# odion 5 | Sphinx Riddle | Andro Sphinx | Andro Sphinx and Sphinx Teleia at the Pyramid of Light.
+2 Andro Sphinx; 2 Sphinx Teleia; 1 Theinen the Great Sphinx; 3 Pyramid of Light; 2 Guardian Sphinx; 3 Giant Rat; 2 Mystic Tomato; 1 Sangan; 2 Big Shield Gardna; 2 Embodiment of Apophis; 2 Spirit Reaper
+# odion 5 | Curse of the Pharaoh | Spirit of the Pharaoh | Zombies hold the field while the three sarcophagi call the Spirit of the Pharaoh.
+1 Spirit of the Pharaoh; 1 The First Sarcophagus; 1 The Second Sarcophagus; 1 The Third Sarcophagus; 3 Regenerating Mummy; 2 Zombie Master; 2 Spirit Reaper; 3 Pyramid Turtle; 2 Patrician of Darkness; 1 Ryu Kokki; 1 Sangan; 2 Royal Keeper; 1 Book of Life; 1 Call of the Mummy
+# odion 6 | Des Lacooda | Des Lacooda | The old camel lies down, stands up and hands him a card
+2 Des Lacooda; 3 Pyramid Turtle; 1 Wave-Motion Cannon; 3 Ryu Kokki; 2 Spirit Reaper; 2 Stealth Bird; 1 Swords of Revealing Light; 1 Royal Keeper; 2 Poison Mummy; 2 Double Coston; 2 Fear from the Dark; 1 Vampire Lord; 1 Book of Life; 1 Mystic Tomato
+# odion 7 | Secret Barrel | Secret Barrel | He never attacks. He lets the Traps count your cards
+1 Secret Barrel; 1 Nightmare Wheel; 1 Barrel Behind the Door; 1 Ojama Trio; 2 Chain Strike; 1 Ceasefire; 1 Magic Cylinder; 2 Dark Room of Nightmare; 2 Stealth Bird; 2 Solar Flare Dragon; 1 Gravity Bind; 2 Bowganian; 1 Level Limit - Area B; 2 Lava Golem; 1 Accumulated Fortune; 1 Morphing Jar; 2 Des Koala; 1 Wave-Motion Cannon; 1 Messenger of Peace; 1 Ring of Destruction; 1 Giant Germ
+C 41

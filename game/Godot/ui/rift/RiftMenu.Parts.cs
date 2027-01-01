@@ -20,7 +20,7 @@ public abstract partial class RiftMenu
         for (int i = 0; i < 2; i++)
         {
             int k = i;
-            var l = Mid(host, names[i], Title, size, i == on ? GoldLight : Ink * new Color(1, 1, 1, 0.6f), new Rect2(at + new Vector2(i * pw / 2, 0), new Vector2(pw / 2, h)));
+            var l = Fit(host, names[i], Title, size, 14, i == on ? GoldLight : Ink * new Color(1, 1, 1, 0.6f), new Rect2(at + new Vector2(i * pw / 2 + 6, 0), new Vector2(pw / 2 - 12, h)));
             if (pick != null) Click(l, () => { if (k != on) pick(k); });
         }
     }
@@ -131,12 +131,14 @@ public abstract partial class RiftMenu
                 var back = Pic(box, UI.Cosmetics.Back(P.Back, 256), at + new Vector2(b * cw * 0.05f, -b * cw * 0.04f), new Vector2(cw, ch));
                 back.PivotOffset = new Vector2(cw, ch) / 2; back.Rotation = b * 0.04f;
             }
-            if (d.CoverCard() >= 0) Card(box, Db.Get(d.CoverCard()), at + new Vector2(cw, ch) / 2, ch, -0.02f, on ? 1.3f : 0.6f);
+            if (d.CoverCard() >= 0) Card(box, Db.Get(d.CoverCard()), at + new Vector2(cw, ch) / 2, ch, -0.02f, on ? 1.3f : 0.6f).GetChildren().OfType<TextureRect>().Last().Material = UI.Cosmetics.RoundCard();
             int fs = 14;
             string nm = d.Name.ToUpperInvariant();
             while (fs > 11 && BodyBold.GetStringSize(nm, HorizontalAlignment.Left, -1, Z(fs)).X > cellW - 8) fs--;
             var name = Put(box, nm, BodyBold, fs, on ? GoldDeep : Ink, cell + new Vector2(4, ch + 18), new Vector2(cellW - 8, 24), HorizontalAlignment.Center);
-            name.ClipText = true;
+            if (BodyBold.GetStringSize(nm, HorizontalAlignment.Left, -1, Z(fs)).X > cellW - 8) Lines(name, cellW - 8, 36);   // still too long: two lines
+            else name.ClipText = true;
+            Edged(name, Sheet, 7);   // it may lie on a painting
             if (on) Pip(box, cell + new Vector2(cellW / 2, ch + 56), 8);
             if (pick == null) continue;
             var hit = new Control { Position = cell, Size = new Vector2(cellW, ch + 50) };

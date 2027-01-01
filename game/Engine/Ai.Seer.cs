@@ -218,7 +218,11 @@ public sealed partial class Ai
     /// ones still clear it (a 1600 into Big Shield Gardna's 2600 DEF turns it to its 100 ATK for the next attackers).
     double Bar(Duel d, Opt o, double margin)
     {
-        if (OldBattle || o is not { Act: Act.Attack, Card: { } a, Target: { } t }) return margin;
+        if (OldBattle || o is not { Act: Act.Attack, Card: { } a }) return margin;
+        // a price the rules would not pay (Dark Elf's 1000 LP): the same, it has to come back twice
+        int price = d.AttackPrice(a);
+        if (price > 0 && !WorthPrice(d, a, o.Target)) margin += price + (Me(d).Lp - price is var left && (left < 2 * price || left <= OppBestAtk(d)) ? 2000 : 0);
+        if (o.Target is not { } t) return margin;
         if (!t.FaceUp) return StakesDuel(d, a, t) ? margin + 1500 : margin;
         if (RemovesFirst(d, a, t) || d.BattleLoss(a, t) is not (> 0 and var loss)) return margin;   // the battle may never reach damage
         return margin + Math.Max(300, loss) + (Me(d).Lp - loss <= OppBestAtk(d) ? 2000 : 0);

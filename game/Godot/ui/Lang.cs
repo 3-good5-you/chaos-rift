@@ -9,7 +9,7 @@ namespace PoC.Game.UI;
 /// English where a card is missing. Card names stay English.
 public static class Lang
 {
-    public static readonly (string Code, string Name)[] All = { ("en", "ENGLISH"), ("es", "ESPAÑOL"), ("ar", "العربية") };
+    public static readonly (string Code, string Name)[] All = { ("en", "ENGLISH"), ("es", "ESPAÑOL"), ("ar", "العربية"), ("id", "INDONESIA") };
 
     public static string Code { get; private set; } = "en";
     public static int Index => Math.Max(0, Array.FindIndex(All, l => l.Code == Code));
@@ -28,14 +28,20 @@ public static class Lang
             var t = new Translation { Locale = code };
             foreach (var (k, v) in d) t.AddMessage(k, v);
             // the engine's own fixed text (challenge names and goals, Limited rules) shows on plain labels too
-            foreach (var (k, v) in duel ?? new()) if (!k.Contains("{0}") && !d.ContainsKey(k)) t.AddMessage(k, v);
+            var caps = System.Globalization.CultureInfo.GetCultureInfo(code);
+            foreach (var (k, v) in duel ?? new())
+                if (!k.Contains("{0}") && !d.ContainsKey(k))
+                {
+                    t.AddMessage(k, v);
+                    if (k.EndsWith(" Token")) t.AddMessage(k.ToUpperInvariant(), v.ToUpper(caps));   // Tokens are cards too: "OPTION TOKEN: CHOOSE A TARGET"
+                }
             // card names (user 2026-11-14): any label showing a name, as written or in capitals, shows the translated
             // one; the card art keeps its printed English name, the engine keeps using the English one
             foreach (var (k, v) in Read($"res://i18n/names.{code}.json") ?? new())
             {
                 if (!d.ContainsKey(k)) t.AddMessage(k, v);
                 var up = k.ToUpperInvariant();
-                if (!d.ContainsKey(up)) t.AddMessage(up, v.ToUpper(System.Globalization.CultureInfo.GetCultureInfo(code)));
+                if (!d.ContainsKey(up)) t.AddMessage(up, v.ToUpper(caps));
             }
             TranslationServer.AddTranslation(t);
             ui[code] = t;

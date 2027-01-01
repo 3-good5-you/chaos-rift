@@ -1,0 +1,69 @@
+// Zane
+# zane 1 | First-Year Zane | Cyber-Tech Alligator | Before the cyber dragons were his: plain machines and good manners.
+3 Proto-Cyber Dragon; 3 Cyber Falcon; 3 Cyber Soldier; 3 Cyber Commander; 3 Oni Tank T-34; 3 Mechanicalchaser; 2 Steel Ogre Grotto #2; 2 Machine Attacker; 1 Cyber-Tech Alligator; 2 Machine Conversion Factory; 1 Cyber Kirin; 1 Cyber Dragon
+C 41
+# zane 2 | Cyber Style Dojo | Cyber Phoenix | The dojo's teaching: protect the machine, then attack.
+1 Cyber Dragon; 3 Proto-Cyber Dragon; 2 Cyber Phoenix; 2 Cyber Kirin; 3 Robotic Knight; 3 Overdrive; 2 Cyber Falcon; 2 Cyber Soldier; 1 Polymerization; 1 Fusion Sage; 1 Machine Conversion Factory; 1 Attack Reflector Unit; 2 Cyber Raider
+F 1 Cyber Twin Dragon
+# zane 3 | Cyber Summon Blaster | Cyber Summon Blaster | Every Special Summon, his or yours, costs you 300
+2 Cyber Summon Blaster; 3 Cyber Dragon; 3 Proto-Cyber Dragon; 1 Inferno Reckless Summon; 2 Cyber Phoenix; 1 Scapegoat; 2 UFO Turtle; 2 Cannon Soldier; 3 Reflect Bounder; 2 Drillroid; 2 Steamroid; 1 Jinzo; 1 Limiter Removal
+# zane 4 | Masked Dragon | Masked Dragon | The small dragons that taught him to fight dirty
+3 Masked Dragon; 3 Exploder Dragon; 2 Twin-Headed Behemoth; 2 Hunter Dragon; 2 Troop Dragon; 2 Pitch-Dark Dragon; 1 Tyrant Dragon; 1 Mountain; 2 Stamping Destruction; 2 Creature Swap; 2 Spirit Ryu; 2 Luster Dragon
+# zane 5 | Hell Kaiser | Cyberdark Horn | The underground duels: Cyberdarks chained to stolen dragons.
+2 Cyberdark Horn; 2 Cyberdark Edge; 2 Cyberdark Keel; 1 Cyberdark Impact!; 2 Exploder Dragon; 2 Masked Dragon; 2 Hunter Dragon; 1 Troop Dragon; 2 Cyber Dragon; 1 Foolish Burial; 1 Limiter Removal; 1 Sangan; 1 Card Trooper; 1 Twin-Headed Behemoth
+F 1 Cyberdark Dragon; 1 Chimeratech Fortress Dragon
+# zane 5 | Chimeratech Overdragon | Chimeratech Overdragon | The Graveyard is a parts bin
+1 Overload Fusion; 1 Future Fusion; 1 Card Trooper; 2 Dekoichi the Battlechanted Locomotive; 3 Cyber Dragon; 1 Foolish Burial; 1 Machine King; 1 Mechanicalchaser; 1 Limiter Removal; 2 Dark Eruption; 1 Cyber Valley; 2 Cyber Phoenix; 2 UFO Turtle; 3 Reflect Bounder; 1 Proto-Cyber Dragon
+F 2 Chimeratech Overdragon
+# zane 6 | Royal Oppression | Royal Oppression | He Summons first; after that nobody else may
+1 Vanity's Fiend; 1 Royal Command; 2 Royal Oppression; 2 Cyber Dragon; 3 Doomcaliber Knight; 2 Spell Canceller; 2 Banisher of the Radiance; 2 Mechanicalchaser; 1 Solemn Judgment; 2 Zaborg the Thunder Monarch; 2 D.D. Assailant; 1 Solemn Wishes; 1 Breaker the Magical Warrior; 2 Dimensional Prison; 1 Dark Bribe; 1 Divine Wrath
+# zane 7 | Limiter Removal | Limiter Removal | Double everything, attack once, win
+1 Limiter Removal; 3 Cyber Dragon; 1 Jinzo; 3 Mechanicalchaser; 2 Drillroid; 2 X-Head Cannon; 1 Cyber Phoenix; 2 UFO Turtle; 2 Shrink; 1 Rush Recklessly; 2 Machine King; 2 Heavy Mech Support Platform; 1 Giant Trunade; 1 Royal Decree; 1 Card Trooper
+# zane 7 | Dark Horus | Dark Horus | Hell Kaiser's black dragons: your Spells call them back
+2 Dark Horus; 1 Dark Armed Dragon; 1 Red-Eyes Darkness Metal Dragon; 1 Armageddon Knight; 2 Dark Grepher; 1 Allure of Darkness; 2 Red-Eyes Wyvern; 1 Prometheus, King of the Shadows; 2 Trade-In; 2 Masked Dragon; 1 Infernal Dragon; 1 Dark Eruption; 1 Escape from the Dark Dimension; 1 Foolish Burial; 1 Necro Gardna; 1 Felgrand Dragon
+
+// Chazz
+# chazz 3 | Hellfire Chthonian | Infernal Incinerator | Chthonian Polymer and dark fiends from his days in blue.
+2 Chthonian Soldier; 1 Chthonian Alliance; 2 Chthonian Blast; 1 Infernal Incinerator; 3 Opticlops; 3 Zure, Knight of Dark World; 3 Gil Garth; 2 Archfiend Soldier; 2 Mystic Tomato; 1 Sangan; 2 Headless Knight; 1 The Earl of Demise; 1 Chthonian Emperor Dragon
+# chazz 2 | Three Ugly Brothers | Ojama Delta Hurricane!! | Yellow, Green and Black, whether he likes it or not.
+2 Ojama Yellow; 2 Ojama Green; 2 Ojama Black; 2 Polymerization; 2 Ojamagic; 1 Ojama Delta Hurricane!!; 1 Ojamuscle; 3 Archfiend Soldier; 2 Gil Garth; 2 Mystic Tomato; 1 Sangan; 2 Vorse Raider; 1 King of the Swamp; 1 Ojama Trio
+F 1 Ojama King; 1 Ojama Knight
+# chazz 4 | Level Modulation | Level Modulation | Swordsmen, queens and mimics that all level up
+1 Level Modulation; 2 Level Up!; 3 Mystic Swordsman LV2; 2 Mystic Swordsman LV4; 1 Mystic Swordsman LV6; 2 Dark Mimic LV1; 2 Dark Mimic LV3; 3 Dark Lucius LV4; 2 Dark Lucius LV6; 1 Dark Lucius LV8; 1 Level Conversion Lab; 2 Archfiend Soldier; 1 Mystic Tomato; 1 Sangan
+# chazz 5 | Ojama Trio | Ojama Trio | Your zones fill up with Ojamas and then the bill arrives
+3 Ojama Trio; 1 Token Feastevil; 1 Spell of Pain; 2 Dark Room of Nightmare; 1 Secret Barrel; 1 Ground Collapse; 1 Kaiser Colosseum; 2 Stealth Bird; 2 Lava Golem; 2 Giant Germ; 1 Ojama Black; 1 Ojama Green; 1 Ojama Yellow; 1 Gravity Bind; 1 Level Limit - Area B; 1 Coffin Seller; 1 Ceasefire; 2 Solar Flare Dragon; 1 Tremendous Fire
+# chazz 5 | Light and Darkness | Light and Darkness Dragon | The dragon that answers every effect until it falls.
+2 Light and Darkness Dragon; 2 Masked Dragon; 3 Luster Dragon; 2 Spear Dragon; 1 Treeborn Frog; 2 Archfiend Soldier; 1 Different Dimension Dragon; 1 Stamping Destruction; 1 Sangan; 1 Card Trooper; 1 Mystic Tomato; 1 Chthonian Emperor Dragon; 1 Armed Dragon LV3; 1 Armed Dragon LV5; 1 Armed Dragon LV7
+C 41
+# chazz 6 | Horus the Black Flame Dragon LV8 | Horus the Black Flame Dragon LV8 | Royal Decree seals your Traps, Horus seals your Spells
+2 Horus the Black Flame Dragon LV4; 2 Horus the Black Flame Dragon LV6; 2 Horus the Black Flame Dragon LV8; 2 Level Up!; 2 Royal Decree; 2 Masked Dragon; 1 The Graveyard in the Fourth Dimension; 1 Mystic Swordsman LV2; 2 Shrink; 2 Enemy Controller; 1 Creature Swap; 2 Rush Recklessly; 1 Cold Wave; 2 UFO Turtle; 1 Book of Moon; 1 Trade-In
+# chazz 6 | Dark Ruler Ha Des | Dark Ruler Ha Des | The underworld judge: whatever his fiends kill has no last words
+2 Dark Ruler Ha Des; 3 Mystic Tomato; 2 Mefist the Infernal General; 3 Archfiend Soldier; 2 Giant Orc; 1 Infernal Incinerator; 2 Polymerization; 2 Lesser Fiend; 2 Cave Dragon; 1 Skull Archfiend of Lightning; 1 Sangan; 2 Newdoria;  1 The Puppet Magic of Dark Ruler; 1 A Deal with Dark Ruler; 1 Bark of Dark Ruler; 1 Night Assailant
+F 2 Fiend Skull Dragon
+# chazz 7 | Dark Armed Dragon | Dark Armed Dragon | The black Armed Dragon needs exactly three dark souls
+1 Dark Armed Dragon; 1 Dark Grepher; 1 Armageddon Knight; 1 Allure of Darkness; 1 Destiny HERO - Malicious; 2 Caius the Shadow Monarch; 1 Dark Magician of Chaos; 1 Card Trooper; 1 D.D. Crow; 1 Necro Gardna; 2 Phantom of Chaos; 1 Foolish Burial; 1 Escape from the Dark Dimension; 1 Dark Eruption; 1 Sangan; 3 Mystic Tomato; 1 Strike Ninja; 1 Doomcaliber Knight; 1 Spirit Reaper
+# chazz 7 | VWXYZ-Dragon Catapult Cannon | VWXYZ-Dragon Catapult Cannon | Five machines, one cannon, a card gone every turn
+2 V-Tiger Jet; 2 W-Wing Catapult; 2 X-Head Cannon; 2 Y-Dragon Head; 2 Z-Metal Tank; 2 Frontline Base; 2 Formation Union; 1 Limiter Removal; 2 Cyber Dragon; 1 Future Fusion; 1 Heavy Mech Support Platform; 1 Union Rider; 1 Shining Angel; 1 Dimension Fusion; 1 Return from the Different Dimension
+F 1 VW-Tiger Catapult; 1 XYZ-Dragon Cannon; 1 VWXYZ-Dragon Catapult Cannon; 1 XZ-Tank Cannon
+
+// Mako
+# mako 1 | Morning Catch | 7 Colored Fish | The first nets of the day: fish, turtles and one good spear.
+3 7 Colored Fish; 3 Great White; 3 Tongyo; 3 High Tide Gyojin; 3 Wow Warrior; 2 Spike Seadra; 2 Bottom Dweller; 2 Akihiron; 1 Kairyu-Shin; 1 Umi; 2 Power of Kaishin; 1 Amazon of the Seas
+# mako 3 | Ferry Island | Fortress Whale's Oath | Fortress Whale, sworn over the open sea.
+1 Fortress Whale; 1 Fortress Whale's Oath; 3 Mermaid Knight; 1 7 Colored Fish; 2 Space Mambo; 3 Giant Red Seasnake; 2 Sonic Bird; 2 Amphibian Beast; 2 Great White; 2 Cure Mermaid; 1 Mother Grizzly; 2 Umi; 1 Tornado Wall; 1 Unshaven Angler; 1 Violent Rain
+# mako 2 | Penguin Soldier | Penguin Soldier | Penguins push your army back into your hand
+3 Penguin Soldier; 3 Penguin Knight; 2 Nightmare Penguin; 2 Penguin Torpedo; 2 Penguin Sword; 2 Oppressed People; 1 Umiiruka; 2 Giant Red Seasnake; 2 Hyosube; 2 High Tide Gyojin; 2 Ice Water; 1 Book of Taiyou
+# mako 4 | The Legendary Fisherman | A Legendary Ocean | The sea hides its hunter from Spells and from sight.
+2 The Legendary Fisherman; 3 A Legendary Ocean; 2 Warrior of Atlantis; 2 Terrorking Salmon; 3 Space Mambo; 2 Abyssal Kingshark; 2 Mermaid Knight; 2 Mother Grizzly; 1 Levia-Dragon - Daedalus; 1 Gora Turtle; 1 Salvage; 2 Unshaven Angler; 1 Sangan
+# mako 5 | Ocean Dragon Lord - Neo-Daedalus | Ocean Dragon Lord - Neo-Daedalus | The sea rises and takes everything with it
+1 Ocean Dragon Lord - Neo-Daedalus; 2 Levia-Dragon - Daedalus; 2 A Legendary Ocean; 1 Umi; 3 Mother Grizzly; 2 Kaiser Sea Horse; 2 Gora Turtle; 2 Maiden of the Aqua; 2 Yomi Ship; 1 Terraforming; 1 Salvage; 2 Spiral Serpent; 1 Big Wave Small Wave; 1 Aqua Spirit; 1 Snatch Steal
+# mako 5 | Frog Pond | Des Frog | Small frogs, big frogs, and the one that keeps coming back.
+3 Des Frog; 3 T.A.D.P.O.L.E.; 1 Treeborn Frog; 1 Substitoad; 2 Beelze Frog; 3 Unifrog; 2 Mother Grizzly; 2 Warrior of Atlantis; 2 Abyss Soldier; 1 Mobius the Frost Monarch; 1 Salvage; 1 Sangan; 1 A Legendary Ocean
+# mako 6 | Superancient Deepsea King Coelacanth | Superancient Deepsea King Coelacanth | The oldest fish calls the whole shoal
+2 Superancient Deepsea King Coelacanth; 2 Golden Flying Fish; 2 7 Colored Fish; 2 Abyssal Kingshark; 2 Phantom Dragonray Bronto; 2 Cranium Fish; 1 Terrorking Salmon; 1 Big Wave Small Wave; 2 Creeping Doom Manta; 2 Umiiruka; 1 Aqua Spirit; 1 Card Destruction; 2 Mother Grizzly; 1 Umi
+# mako 6 | Abyss Soldier | Abyss Soldier | One WATER card from the hand, one of yours off the field
+3 Abyss Soldier; 2 Salvage; 3 Mother Grizzly; 1 Penguin Soldier; 1 Tribe-Infecting Virus; 2 Compulsory Evacuation Device; 1 Sinister Serpent; 2 Aqua Spirit; 2 Phoenix Wing Wind Blast; 1 Legacy of Yata-Garasu; 2 Spiritual Water Art - Aoi; 1 Snipe Hunter; 1 Treeborn Frog; 1 Star Boy; 2 Warrior of Atlantis; 1 A Legendary Ocean
+# mako 7 | Warrior of Atlantis | Warrior of Atlantis | With the city risen, Mako's knights strike twice
+3 A Legendary Ocean; 3 Mermaid Knight; 3 Warrior of Atlantis; 3 Gemini Lancer; 2 Giga Gagagigo; 1 Gravity Bind; 2 Star Boy; 1 Big Shield Gardna; 1 Field Barrier; 1 Royal Decree; 1 Fairy Meteor Crush; 2 Amphibian Beast; 1 United We Stand
+# mako 7 | Mobius the Frost Monarch | Mobius the Frost Monarch | Two Spells or Traps frozen each time the ice king arrives
+3 Mobius the Frost Monarch; 1 Treeborn Frog; 2 Unifrog; 2 Abyss Soldier; 2 Substitoad; 2 Soul Exchange; 1 Brain Control; 1 Foolish Burial; 1 Raiza the Storm Monarch; 1 Penguin Soldier; 1 Cold Wave; 2 Enemy Controller; 3 Mother Grizzly; 1 Pot of Avarice; 1 Salvage

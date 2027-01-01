@@ -61,9 +61,10 @@ public partial class DuelField
         return l;
     }
 
-    void BuildHud()
+    /// The HUD, a piece per step (Prep), hidden until the duel opens.
+    IEnumerable<int> HudSteps()
     {
-        hud = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore, ZIndex = 10 };
+        hud = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore, ZIndex = 10, Visible = false };
         AddChild(hud);
         vignette = Mat(@"shader_type canvas_item;
 uniform vec4 col : source_color = vec4(1.0, 0.1, 0.05, 1.0);
@@ -71,21 +72,25 @@ uniform float amount = 0.0;
 void fragment() { float r = length((UV - 0.5) * vec2(1.6, 1.0)); COLOR = vec4(col.rgb, smoothstep(0.45, 1.0, r) * amount); }");
         hud.AddChild(new ColorRect { Size = new Vector2(W, H), Material = vignette, MouseFilter = MouseFilterEnum.Ignore });
 
+        yield return 0;
         BuildDetail();
+        yield return 0;
         float m = Phone ? 14 : 24;
         if (Phone)
         {
             profile[1] = Profile(1, new Vector2(W - ChipW - m, m));
+            yield return 0;
             profile[0] = Profile(0, new Vector2(m, H - ChipH - m));
         }
         else
         {
             profile[1] = Profile(1, new Vector2(W - ProfW - m, m));
+            yield return 0;
             profile[0] = Profile(0, new Vector2(m, H - ProfH - m));
         }
+        yield return 0;
         BuildPhase();
         BuildPrompt();
-        if (OS.GetCmdlineUserArgs().Contains("--nohud")) hud.Visible = false;   // dev: the bare field, for HUD design samples
     }
 
     // ---- card details (left)
@@ -123,6 +128,9 @@ void fragment() { float r = length((UV - 0.5) * vec2(1.6, 1.0)); COLOR = vec4(co
         // a text too long at the smallest readable size scrolls: the wheel, or a finger dragged over it
         detailRich.GuiInput += e =>
         {
+            // the info slid in under the finger that is still tapping its card: the tap is the card's
+            if (TouchInput.On && !TouchInput.Dragging && infoTouch == TouchInput.Touches && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } tap)
+            { _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = tap.GlobalPosition, GlobalPosition = tap.GlobalPosition }); return; }
             if (!detailRich.ScrollActive) return;
             var bar = detailRich.GetVScrollBar();
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wb) { bar.Value += wb.ButtonIndex == MouseButton.WheelDown ? 40 : -40; detailRich.AcceptEvent(); }
@@ -143,6 +151,7 @@ void fragment() { float r = length((UV - 0.5) * vec2(1.6, 1.0)); COLOR = vec4(co
     // focus (a rival's summon) only refreshes it: it never opens by itself.
     float DrawerOut => -DetailW - 40;
     bool drawerIn;
+    int infoTouch = -1;   // the touch that opened the card info on a card
     void Drawer(bool open)
     {
         if (!Phone || drawerIn == open) return;

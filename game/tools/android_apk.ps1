@@ -1,8 +1,14 @@
 # Android build (2026-12-06; split + patches 2026-12-11). Writes a release folder builds/android/<version>/:
 #   ChaosRift-<v>.apk                 code + small files (the "Android" preset leaves the art and audio out)
 #   apk.pck                           the same files as a plain pack: the base a later patch is made against
-#   ChaosRift-Android-Content.pck     with -Content: the art and audio ("Android Content" preset), downloaded by the
-#                                     game on its first start from GitHub release android-content-<n> (Updater.ContentVersion);
+#   ChaosRift-Android-Addon.pck       with -Content: the art and audio ("Android Content" preset) made or changed since
+#                                     the content pack phones have (builds/android/content-<n>/, exactly as uploaded to
+#                                     GitHub release android-content-<n>), by pck_addon.py. The game downloads it from
+#                                     GitHub release android-addon-<Updater.AddonVersion>: bump that number first when
+#                                     the one online has been released, then, before the APK goes out:
+#                                     gh release create android-addon-<n> -R 3-good5-you/chaos-rift --latest=false <the pack>
+#   ChaosRift-Android-Content.pck     with -Content and no builds/android/content-<n>/: a whole new content pack
+#                                     (after Updater.ContentVersion was bumped; every phone downloads it all again),
 #                                     made smaller by pck_shrink.py (WebP cards, 96 kbps music)
 #   ChaosRift-Android-Content-full.pck  the same as exported: the base later patches are made against (never uploaded)
 #   ChaosRift-<v>-Patch-Android.zip   with -Base <earlier release folder>: patch.pck (what changed since that base,
@@ -12,7 +18,7 @@
 # Needs (one-time, outside the repo): Android SDK at C:\Android\Sdk, .NET 9 SDK at C:\Android\dotnet9,
 # Godot 4.7.2 mono Android templates. PC builds are untouched (.NET 8, package.py).
 param(
-    [switch] $Content,   # also export the content pack (first release, or after Updater.ContentVersion was bumped)
+    [switch] $Content,   # also export the art and audio: the add-on pack (see above)
     [string] $Base,      # an earlier release folder made by this script: also make a patch against it
     [switch] $NoApk,     # skip the APK (patch only)
     [switch] $Test,      # internal test build: feature "android_test" (patches from GitHub release android-test), folder <v>-test
@@ -50,14 +56,36 @@ $keep = [IO.File]::ReadAllText($presets)
 if ($Test) { [IO.File]::WriteAllText($presets, [regex]::Replace($keep, '(name="Android"\r?\n(?:[^\[\r\n]*\r?\n){3})custom_features=""', '$1custom_features="android_test' + $(if ($Feature) { ",$Feature" }) + '"')) }
 try {
 if (-not $NoApk) {
+    # Godot's Android engine with one fault mended (graphics crash on Mali phones, 2026-12-27): see android_engine_patch.py
+    $mended = Join-Path $Out "engine-template.apk"
+    python (Join-Path $PSScriptRoot "android_engine_patch.py") -o $mended
+    if ($LASTEXITCODE) { throw "android_engine_patch failed" }
+    $now = [IO.File]::ReadAllText($presets)
+    [IO.File]::WriteAllText($presets, [regex]::Replace($now, '(name="Android"\r?\n[\s\S]*?\[preset\.\d+\.options\]\r?\n)', "`$1`ncustom_template/release=`"$($mended -replace '\\', '/')`"`n"))
     Export --export-release "Android" (Join-Path $Out "ChaosRift-$Version.apk")
+    python (Join-Path $PSScriptRoot "android_engine_patch.py") --check (Join-Path $Out "ChaosRift-$Version.apk")
+    if ($LASTEXITCODE) { throw "the APK has Godot's stock engine" }
     Export --export-pack "Android" (Join-Path $Out "apk.pck")
+    Remove-Item $mended
 }
 if ($Content) {
     $full = Join-Path $Out "ChaosRift-Android-Content-full.pck"
     Export --export-pack "Android Content" $full
-    python (Join-Path $PSScriptRoot "pck_shrink.py") $full (Join-Path $Out "ChaosRift-Android-Content.pck")
-    if ($LASTEXITCODE) { throw "pck_shrink failed" }
+    $updater = [IO.File]::ReadAllText((Join-Path $Proj "ui\Updater.cs"))
+    $n = [regex]::Match($updater, 'int ContentVersion = (\d+)').Groups[1].Value
+    $shipped = Join-Path $PSScriptRoot "..\..\builds\android\content-$n\ChaosRift-Android-Content.pck"
+    if (Test-Path $shipped) {
+        $addon = Join-Path $Out "ChaosRift-Android-Addon.pck"
+        python (Join-Path $PSScriptRoot "pck_addon.py") $full $shipped $addon
+        if ($LASTEXITCODE) { throw "pck_addon failed" }
+        # the first screen says how much it downloads
+        $mb = [math]::Round((Get-Item $addon).Length / 1MB); $said = [int][regex]::Match($updater, 'AddonMB = (\d+)').Groups[1].Value
+        if ([math]::Abs($mb - $said) -gt 5) { throw "the add-on is $mb MB, Updater.AddonMB says $said`: correct it and build again" }
+    } else {
+        Write-Host "no $shipped`: a whole new content pack"
+        python (Join-Path $PSScriptRoot "pck_shrink.py") $full (Join-Path $Out "ChaosRift-Android-Content.pck")
+        if ($LASTEXITCODE) { throw "pck_shrink failed" }
+    }
 }
 
 if ($Base) {
@@ -95,5 +123,5 @@ if ($Base) {
     # code in a patch ran old and new code side by side on a phone (2026-12-12 test): code changes ship as an APK
     if ($code) { Remove-Item $zip; throw "the code changed since $bv`: Android needs a new APK (build without -Base, push it to the android channel); no patch made" }
 }
-} finally { if ($Test) { [IO.File]::WriteAllText($presets, $keep) } }
+} finally { [IO.File]::WriteAllText($presets, $keep) }
 Get-ChildItem $Out -File | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB, 1)}}, LastWriteTime

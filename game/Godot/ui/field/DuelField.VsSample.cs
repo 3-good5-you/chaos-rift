@@ -22,7 +22,7 @@ public partial class DuelField
         float height = table ? 1.5f : 1.9f;
         bool high = vsView == "j";
         Medallion(Settings.Avatar, Session.Profile.Frame == Shop.DefaultFrame ? "gold" : Session.Profile.Frame, youAt + new Vector3(table ? -1.45f : 0, table ? 1.75f : height, table ? 0.3f : 0), Pm.You, table ? 1.4f : high ? 2.3f : 1.7f);
-        Medallion(Settings.PictureCard(5) is { } c ? CardArt.Picture(c) : null, "dark", themAt + new Vector3(table ? 0.6f : 0, table ? 2.4f : height, table ? -0.6f : 0), Pm.Them, table ? 2.3f : high ? 2.3f : 1.7f);
+        Medallion(Settings.PictureOf(105), "dark", themAt + new Vector3(table ? 0.6f : 0, table ? 2.4f : height, table ? -0.6f : 0), Pm.Them, table ? 2.3f : high ? 2.3f : 1.7f);
 
         cam.HOffset = 0;
         switch (vsView)
@@ -41,7 +41,7 @@ void fragment() { vec2 p = (UV - 0.5) * vec2(1.6, 1.0); COLOR = vec4(0.0, 0.0, 0
         float barY = H - 120;
         Plate(hud, Settings.Avatar, Session.Profile.Frame == Shop.DefaultFrame ? "gold" : Session.Profile.Frame, Settings.PlayerName.ToUpperInvariant(),
             "YOUR DECK  ·  " + (Session.Playing?.Name ?? "DRAGON FURY").ToUpperInvariant(), Pm.You, side ? new Vector2(70, barY - 230) : new Vector2(70, barY - 230), false);
-        Plate(hud, Settings.PictureCard(5) is { } c2 ? CardArt.Picture(c2) : null, "dark", "MARIK", "PICKING A DECK…", Pm.Them, new Vector2(W - 70 - 640, 60), true);
+        Plate(hud, Settings.PictureOf(105), "dark", "MARIK", "PICKING A DECK…", Pm.Them, new Vector2(W - 70 - 640, 60), true);
         var vs = Kit.Put(hud, "VS", Kit.Impact, 200, Colors.White, new Vector2(side ? W / 2 - 250 : table ? W * 0.27f - 250 : W * 0.24f - 250, side ? 70 : table ? 110 : 140), new Vector2(500, 260), HorizontalAlignment.Center, 22);
         vs.AddThemeColorOverride("font_outline_color", new Color(0.25f, 0.12f, 0.02f));
         hud.AddChild(new ColorRect { Position = new Vector2(0, barY), Size = new Vector2(W, 120), Material = Mat(RivalPanels.Bar), MouseFilter = MouseFilterEnum.Ignore });

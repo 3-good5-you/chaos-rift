@@ -41,6 +41,22 @@ public sealed class Card
     public int Var(string k) => Vars.TryGetValue(k, out var v) ? v : 0;
     public int Inc(string k) => Vars[k] = Var(k) + 1;
 
+    /// The same card in a copied duel (Duel.Copy); EquippedTo still points at the original's card.
+    internal Card Twin()
+    {
+        var c = new Card(Uid, Data, Owner)
+        {
+            Controller = Controller, Loc = Loc, Zone = Zone, FaceUp = FaceUp, Defense = Defense, Summoned = Summoned, SummonTurn = SummonTurn, SetTurn = SetTurn,
+            PositionChangedThisTurn = PositionChangedThisTurn, Attacks = Attacks, EquippedTo = EquippedTo, TempAtk = TempAtk, TempDef = TempDef, IsToken = IsToken,
+            SummonedBy = SummonedBy, AsMonster = AsMonster, Stint = Stint, TempName = TempName, negKey = negKey,
+        };
+        foreach (var v in Vars) c.Vars[v.Key] = v.Value;
+        return c;
+    }
+
+    /// What an effect finds of a target that left the field and came back before it resolved: the same card, nowhere.
+    internal Card Gone() { var c = Twin(); c.Loc = Loc.None; c.Zone = -1; return c; }
+
     internal void ResetFieldState()
     {
         Stint++;
@@ -77,7 +93,8 @@ public sealed class Player
     // Order also written out in Duel.SourceWalk, Duel.NegatedCore and Duel.AddReactors: change them together.
     public IEnumerable<Card> FieldCards => MonstersOnField.Concat(SpellsOnField);
     public int FreeMonsterZones => Monsters.Count(c => c == null);
-    public int FreeSpellZones => Spells.Count(c => c == null);
+    internal Func<int>? LockedSpells;          // set by Duel: free zones that can't be used
+    public int FreeSpellZones => Math.Max(0, Spells.Count(c => c == null) - (LockedSpells?.Invoke() ?? 0));
 }
 
 // ---- prompts and commands ----
@@ -135,6 +152,7 @@ public sealed class DuelSetup
     public bool Chaos;
     public int TurnLimit;                  // Challenges: when this turn ends without a winner, player 0 loses (0 = no limit)                     // Chaos Duel: every third turn the rift sets a new rule for both players (Duel.ChaosRule)                      // per-player starting LP (a Gauntlet carries yours over); null = StartingLp
     public int FirstPlayer = 0;
+    public Puzzles.Puzzle? Board;          // Challenges: the board laid before the first command (null = a normal duel)
     public bool Shuffle = true;            // false = decks keep their listed order (index 0 = top); for tests/puzzles
     public List<int>[] Main = { new(), new() }; // card idx lists
     public List<int>[] Extra = { new(), new() };

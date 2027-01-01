@@ -5,7 +5,6 @@ import os, re, json, glob, sys
 here = os.path.dirname(os.path.abspath(__file__))
 engine = os.path.join(here, "..", "..", "Engine")
 out = os.path.join(here, "prompts")
-os.makedirs(out, exist_ok=True)
 
 
 def literals(src):
@@ -56,19 +55,21 @@ def wanted(t):
     return True
 
 
-data = os.path.join(here, "..", "..", "..", "remake", "data")
-names = {c["name"] for c in json.load(open(os.path.join(data, "cards.json"), encoding="utf-8"))}
-names |= {c["name"] for c in json.load(open(os.path.join(engine, "pool_cards.json"), encoding="utf-8"))}
-names |= {c.get("archetype", "") for c in json.load(open(os.path.join(engine, "pool_cards.json"), encoding="utf-8"))}
-temps = {}
-for f in sorted(glob.glob(os.path.join(engine, "**", "*.cs"), recursive=True)):
-    if any(p in f for p in ("Engine.Check", os.sep + "bin" + os.sep, os.sep + "obj" + os.sep)): continue
-    src = open(f, encoding="utf-8-sig").read()
-    for t in literals(src):
-        t = t.replace('\\"', '"').replace("\\n", "\n")
-        if wanted(t) and t not in names: temps.setdefault(t, None)   # card names stay English
-items = [(f"p{k:04d}", t) for k, t in enumerate(temps)]
-size = int(sys.argv[1]) if len(sys.argv) > 1 else 300
-for b in range(0, len(items), size):
-    json.dump(dict(items[b:b + size]), open(os.path.join(out, f"batch_{b // size:02d}.en.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-print(f"templates {len(items)}, chars {sum(len(t) for _, t in items)}, with holes {sum('{0}' in t for _, t in items)}, batches {(len(items) + size - 1) // size}")
+if __name__ == "__main__":   # audit.py imports literals(): importing must not rewrite the batches
+    os.makedirs(out, exist_ok=True)
+    data = os.path.join(here, "..", "..", "..", "remake", "data")
+    names = {c["name"] for c in json.load(open(os.path.join(data, "cards.json"), encoding="utf-8"))}
+    names |= {c["name"] for c in json.load(open(os.path.join(engine, "pool_cards.json"), encoding="utf-8"))}
+    names |= {c.get("archetype", "") for c in json.load(open(os.path.join(engine, "pool_cards.json"), encoding="utf-8"))}
+    temps = {}
+    for f in sorted(glob.glob(os.path.join(engine, "**", "*.cs"), recursive=True)):
+        if any(p in f for p in ("Engine.Check", os.sep + "bin" + os.sep, os.sep + "obj" + os.sep)): continue
+        src = open(f, encoding="utf-8-sig").read()
+        for t in literals(src):
+            t = t.replace('\\"', '"').replace("\\n", "\n")
+            if wanted(t) and t not in names: temps.setdefault(t, None)   # card names stay English
+    items = [(f"p{k:04d}", t) for k, t in enumerate(temps)]
+    size = int(sys.argv[1]) if len(sys.argv) > 1 else 300
+    for b in range(0, len(items), size):
+        json.dump(dict(items[b:b + size]), open(os.path.join(out, f"batch_{b // size:02d}.en.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(f"templates {len(items)}, chars {sum(len(t) for _, t in items)}, with holes {sum('{0}' in t for _, t in items)}, batches {(len(items) + size - 1) // size}")

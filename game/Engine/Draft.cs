@@ -10,6 +10,8 @@ public sealed class Draft
     public readonly record struct Slot(int Card, int Src);   // Src: 0 = deck A, 1 = deck B
 
     public readonly string[] Source;
+    public readonly ulong Seed;
+    public readonly List<int[]> Moves = new();               // what was picked: player 0's, player 1's, round by round (the save: Again)
     public readonly List<Slot>[][] Packs;                    // [player][round]
     public readonly List<List<int>> Kits = new();            // the bonus pack; every kit the same size
     public readonly List<Slot>[] Kept = { new(), new() }, Got = { new(), new() };
@@ -23,7 +25,7 @@ public sealed class Draft
 
     public Draft(string a, string b, ulong seed)
     {
-        Source = new[] { a, b };
+        Source = new[] { a, b }; Seed = seed;
         var rng = new Rng(seed);
         var packs = Enumerable.Range(0, PackCount).Select(_ => new List<Slot>()).ToArray();
         var kits = new List<List<int>>[2];
@@ -32,7 +34,8 @@ public sealed class Draft
             var cards = Prepare(Source[s], out kits[s]);
             rng.Shuffle(cards);
             // copies next to each other, then round-robin: two copies never land in the same pack
-            var order = cards.GroupBy(N).SelectMany(g => g).ToList();
+            // (a deck over 40 cards leaves a few out, else a pack holds nine)
+            var order = cards.Take(PackCount * Keep).GroupBy(N).SelectMany(g => g).ToList();
             for (int i = 0; i < order.Count; i++) packs[i % PackCount].Add(new Slot(order[i], s));
         }
         Unclash(packs);
@@ -114,6 +117,21 @@ public sealed class Draft
             }
     }
 
+    /// A draft from the save, dealt and picked again the same way; null when it can't be (a deck a later version changed).
+    public static Draft? Again(string a, string b, ulong seed, IReadOnlyList<int[]> moves)
+    {
+        var have = Db.RemasteredDeckNames();
+        if (!have.Contains(a) || !have.Contains(b) || moves.Count % 2 != 0) return null;
+        var d = new Draft(a, b, seed);
+        try
+        {
+            for (int i = 0; i < moves.Count; i += 2)
+                if (d.Bonus) d.PickKit(moves[i].Single(), moves[i + 1].Single()); else d.Pick(moves[i], moves[i + 1]);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return null; }
+        return d;
+    }
+
     /// This round's pack for a player.
     public List<Slot> Pack(int p) => Packs[p][Round];
 
@@ -133,6 +151,7 @@ public sealed class Draft
             var pack = Pack(p);
             for (int i = 0; i < pack.Count; i++) (keep[p].Contains(i) ? Kept[p] : Got[1 - p]).Add(pack[i]);
         }
+        Moves.Add(keep0.ToArray()); Moves.Add(keep1.ToArray());
         Round++;
         if (Bonus && Kits.Count == 0) Round++;
     }
@@ -143,6 +162,7 @@ public sealed class Draft
         if (!Bonus) throw new InvalidOperationException("not the bonus round");
         if (k0 < 0 || k0 >= Kits.Count || k1 < 0 || k1 >= Kits.Count) throw new ArgumentException("kit");
         (Kit[0], Kit[1]) = (k0, k1);
+        Moves.Add(new[] { k0 }); Moves.Add(new[] { k1 });
         Round++;
     }
 

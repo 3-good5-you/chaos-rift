@@ -10,6 +10,8 @@ public static partial class Scripts
     static async Flow PayHalf(Ctx x) => x.D.Pay(x.Me, x.My.Lp / 2);
 
     static Script Continuous(string name) { var s = S(name); return s; }
+    /// "Cannot attack" card, as it resolves: it also stops the attack it answers (Duel.LockedNow).
+    static void StopsThisAttack(Ctx x) { if (x.D.Attacker != null) x.Self.Vars["lockbattle"] = x.D.BattleNo; }
 
     static void CardsB(CardDb db)
     {
@@ -43,12 +45,12 @@ public static partial class Scripts
                 var opp = x.Their;
                 await x.D.Destroy(x.OppMonsters().Where(m => (m.FaceUp ? x.Atk(m) : m.Data.Atk) >= 1500).ToList(), x.Self);
                 foreach (var c in opp.Hand.Where(c => c.Data.IsMonster && c.Data.Atk >= 1500).ToList()) await x.D.MoveTo(c, Loc.Grave, by: x.Self);
-                x.D.Flags[$"crush{x.Self.Uid}"] = x.D.Turn + 6;
+                x.D.Flags[$"crush{x.Self.Uid}"] = x.D.Turn + (x.D.TurnPlayer == x.Me ? 5 : 6);   // the end of their 3rd turn
                 x.D.Flags[$"crushp{x.Self.Uid}"] = x.Opp;
-            }, x => x.MyMonsters().Any(m => m.FaceUp && x.IsAttr(m, "DARK") && x.Atk(m) <= 1000),
+            }, x => x.MyTributes().Any(m => m.FaceUp && x.IsAttr(m, "DARK") && x.Atk(m) <= 1000),
             async x =>
             {
-                var t = await x.Pick(x.MyMonsters().Where(m => m.FaceUp && x.IsAttr(m, "DARK") && x.Atk(m) <= 1000), "Tribute a DARK monster with 1000 or less ATK");
+                var t = await x.Pick(x.MyTributes().Where(m => m.FaceUp && x.IsAttr(m, "DARK") && x.Atk(m) <= 1000), "Tribute a DARK monster with 1000 or less ATK");
                 if (t != null) await x.D.MoveTo(t, Loc.Grave);
             });
             s.On = async (x, e) =>
@@ -63,7 +65,7 @@ public static partial class Scripts
         {
             if (x.T0 is not { } t || !t.Valid() || t.FaceUp) return;
             await x.D.Flip(t, triggerFlip: false);
-            if (x.Def(t) <= 2000) await x.D.Destroy(t, x.Self); else await x.D.SetFaceDown(t);
+            if (x.Def(t) <= 2000) await x.D.Destroy(t, x.Self); else await x.D.SetFaceDown(t, x.Self);
         }, x => x.Targetable(x.AllMonsters().FaceDown()).Any(), async x => await x.Target(x.AllMonsters().FaceDown(), "Flip which face-down monster?"));
         {
             var s = Continuous("Goblin Fan");
@@ -79,7 +81,7 @@ public static partial class Scripts
         S("Jigen Bakudan").On = async (x, e) =>
         {
             if (e.Kind != EvKind.Standby || e.Player != x.Me || !x.OnFieldUp() || x.Self.Var("flipped") == 0) return;
-            if (!await x.Ask("Tribute Jigen Bakudan: destroy your monsters and deal half their ATK?")) return;
+            if (!x.MayTribute() || !await x.Ask("Tribute Jigen Bakudan: destroy your monsters and deal half their ATK?")) return;
             var mine = x.MyMonsters().ToList();
             int total = mine.Where(m => m.FaceUp && (x.Classic || m != x.Self)).Sum(m => x.Atk(m));
             await x.D.MoveTo(x.Self, Loc.Grave);
@@ -93,7 +95,7 @@ public static partial class Scripts
             s.Cost = async x => await x.Target(x.OppMonsters(), "Target which monster?");
             s.Run = async x =>
             {
-                int heads = x.D.TossCoins(x.Me, 3, x.Self);
+                int heads = await x.D.TossCoins(x.Me, 3, x.Self);
                 if (heads >= 2 && x.T0 is { } t && t.Valid()) await x.D.Destroy(t, x.Self);
             };
         }
@@ -103,12 +105,12 @@ public static partial class Scripts
             int atk = x.Atk(t);
             await x.D.Destroy(t, x.Self);
             if (name == "Ring of Destruction") await x.D.DamageBoth(x.Me, atk, x.Self);
-            if (skipDraw) x.D.Flags[$"skipdraw{x.Me}"] = 1;
+            if (skipDraw) x.D.SkipDraw(x.Me);
         }, x => x.Targetable(x.D.FaceUpMonsters).Any(), async x => await x.Target(x.D.FaceUpMonsters, "Destroy which face-up monster?"));
         RingOfDestruction("Ring of Destruction", false);
         RingOfDestruction("Offerings to the Doomed", true);
 
-        Spell("Negate Attack", async x => { x.D.AttackNegated = true; x.D.TurnFlags.Add("endbattle"); }, AttackOnMe);
+        TargetsEvent(Spell("Negate Attack", async x => { x.D.AttackNegated = true; x.D.TurnFlags.Add("endbattle"); }, AttackOnMe));
         Spell("Mesmeric Control", async x => { int opp = x.Opp; x.D.Linger(x.D.Turn + 1, (q, c, p) => q == Q.ChangePos && c != null && c.Controller == opp); });
         Spell("Gravedigger Ghoul", async x =>
         {
@@ -129,11 +131,34 @@ public static partial class Scripts
             x => AnyActivated(x, l => l.Card.Data.IsTrap && l.IsCardActivation && l.Card != x.Self) && x.My.Lp > 1000, async x => x.D.Pay(x.Me, 1000));
         Spell("Horn of Heaven", async x => { if (x.Ev!.Card!.Valid()) await x.D.Destroy(x.Ev.Card, x.Self); },
             x => OppSummoned(x) && x.MyMonsters().Any(m => !x.D.Forbidden(Q.Tribute, m)),
-            async x => { var t = await x.Pick(x.MyMonsters().Where(m => !x.D.Forbidden(Q.Tribute, m)), "Tribute 1 monster (cost)"); if (t != null) await x.D.MoveTo(t, Loc.Grave); });
+            async x => { var t = await x.Pick(x.MyMonsters().Where(m => !x.D.Forbidden(Q.Tribute, m)), "Tribute 1 monster (cost)"); if (t != null) await x.D.Tribute(t, x.Self); });
         Continuous("Royal Decree").Forbid = (x, q, c) => q == Q.Negate && c != null && c != x.Self && c.Data.IsTrap;
         Spell("Exile of the Wicked", async x => await x.D.Destroy(x.D.FaceUpMonsters.Where(m => x.IsRace(m, "Fiend")).ToList(), x.Self));
         S("Sword of Deep-Seated").On = async (x, e) => { if (e.Is(EvKind.ToGrave, x.Self)) await x.D.ToDeck(x.Self); };   // from anywhere: hand, Deck, field (playtest 11-22)
-        Spell("Block Attack", async x => { if (x.T0 is { } t && t.Valid() && t.Attack) await x.D.ChangePosition(t, true); },
+        // Equip Spells whose ATK/DEF come from effects.json; what they do on the way to the GY was never wired (user 2026-12-27).
+        // Set or face-up, but not when the activation was negated: it was never on the field (Resolving: Light and Darkness Dragon negates without destroying, its link has left the chain).
+        static bool Dropped(Ctx x, Ev e) => e.Is(EvKind.ToGrave, x.Self) && e.From == Loc.Spell && !x.D.Chain.Append(x.D.Resolving).Any(l => l is { IsCardActivation: true, ActivationNegated: true } && l.Card == x.Self);
+        // Back to the Deck once everything going on is over: not in the middle of a cost, a Fusion, a Dark Hole or "send all cards".
+        static Flow OnceGone(Ctx x, Ev e, Func<Flow> f) => !Dropped(x, e) ? Flow.Done : x.D.WhenGroupGone(() => x.D.Afterwards(x.Self, e, async () => { if (x.Self.Loc == Loc.Grave) await f(); }), x.Self, e);
+        static bool MayReturn(Ctx x) => !x.D.NecroLocked(x.Me) && !x.D.Forbidden(Q.GraveToDeck, x.Self);
+        S("Black Pendant").On = async (x, e) => { if (Dropped(x, e)) await x.D.Damage(x.Opp, 500, x.Self); };
+        S("Horn of the Unicorn").On = (x, e) => OnceGone(x, e, async () => { if (x.D.NecroLocked(x.Me)) return; x.D.Seq++; await x.D.ToDeck(x.Self); });   // Seq: a card going to the Deck raises nothing, so it never glowed
+        foreach (var name in new[] { "Horn of Light", "Malevolent Nuzzler" })
+            S(name).On = (x, e) => OnceGone(x, e, async () =>
+            {
+                if (x.My.Lp <= 500 || !MayReturn(x) || !await x.Ask($"Pay 500 LP to place {name} on top of your Deck?")) return;
+                x.D.Pay(x.Me, 500, x.Self);
+                await x.D.ToDeck(x.Self);
+            });
+        S("Axe of Despair").On = (x, e) => OnceGone(x, e, async () =>
+        {
+            var l = x.D.Tributable(x.Me).Except(x.D.Dying).ToList();
+            if (l.Count == 0 || !MayReturn(x) || !await x.Ask("Tribute 1 monster to place Axe of Despair on top of your Deck?")) return;
+            if (await x.Pick(l, "Tribute 1 monster") is not { } t) return;
+            await x.D.Tribute(t);   // the cost
+            if (x.Self.Loc == Loc.Grave) await x.D.ToDeck(x.Self);
+        });
+        Spell("Block Attack", async x => { if (x.T0 is { } t && t.Valid() && t.Attack) await x.D.ChangePosition(t, true, by: x.Self); },
             x => x.Targetable(x.OppMonsters().Where(m => m.Attack && m.FaceUp)).Any(),
             async x => await x.Target(x.OppMonsters().Where(m => m.Attack && m.FaceUp), "Change which monster to Defense?"));
         OnBattleDeath("The Unhappy Maiden", async x => x.D.TurnFlags.Add("endbattle"));
@@ -159,10 +184,10 @@ public static partial class Scripts
         }
         Spell("Share the Pain", async x =>
         {
-            var t = await x.D.PickOne(x.Opp, x.OppMonsters().Where(m => !x.D.Forbidden(Q.Tribute, m)), "Tribute 1 monster", x.Self);
-            if (t != null) await x.D.MoveTo(t, Loc.Grave);
+            var t = await x.D.PickOne(x.Opp, x.D.EffectTributes(x.Opp, x.Self).Where(m => m.Controller == x.Opp), "Tribute 1 monster", x.Self);
+            if (t != null) await x.D.Tribute(t);
         }, x => x.MyMonsters().Any() && x.OppMonsters().Any(),
-        async x => { var t = await x.Pick(x.MyMonsters().Where(m => !x.D.Forbidden(Q.Tribute, m)), "Tribute 1 monster (cost)"); if (t != null) await x.D.MoveTo(t, Loc.Grave); });
+        async x => { var t = await x.Pick(x.MyMonsters().Where(m => !x.D.Forbidden(Q.Tribute, m)), "Tribute 1 monster (cost)"); if (t != null) await x.D.Tribute(t, x.Self); });
         {
             var s = S("Stim-Pack");
             s.Stats = (x, c, st) => { if (x.Self.EquippedTo == c) st.Add(700 - 200 * x.Self.Var("steps"), 0); };
@@ -170,21 +195,25 @@ public static partial class Scripts
         }
         Spell("Heavy Storm", async x =>
         {
-            await x.D.Destroy(x.Spells(x.Opp).ToList(), x.Self);
-            await x.D.Destroy(x.Spells(x.Me).Where(c => c != x.Self).ToList(), x.Self);
+            await x.D.Destroy(x.Spells(x.Opp).Concat(x.Spells(x.Me)).Where(c => c != x.Self).ToList(), x.Self);
         }, x => x.AllSpells().Any(c => c != x.Self));
-        Continuous("Gravekeeper's Servant").On = async (x, e) =>
+        {
+        var gs = Continuous("Gravekeeper's Servant");
+        // nothing to send, as Macro Cosmos or Dimensional Fissure (an unknown card) banishes it: they cannot attack
+        gs.OnPlayer = true; gs.Forbid = (x, q, c) => q == Q.Attack && c != null && c.Controller == x.Opp && x.Their.Deck.Any(k => !x.MaySend(k));
+        gs.On = async (x, e) =>
         {
             // 2026-12-04: only while on the field (it kept milling from the GY after being destroyed)
             if (e.Kind == EvKind.AttackDeclared && x.Self.OnField && e.Player == x.Opp && x.Their.Deck.Count > 0) await x.D.MoveTo(x.Their.Deck[0], Loc.Grave, by: x.Self);
         };
+        }
         {
             var s = Spell("Curse of Fiend", async x =>
             {
                 foreach (var m in x.AllMonsters().ToList())
                 {
-                    if (!m.FaceUp) await x.D.ChangePosition(m, false, true);
-                    else await x.D.ChangePosition(m, !m.Defense);
+                    if (!m.FaceUp) await x.D.ChangePosition(m, false, true, by: x.Self);
+                    else await x.D.ChangePosition(m, !m.Defense, by: x.Self);
                 }
                 x.D.Linger(x.D.Turn, (q, c, p) => q == Q.ChangePos);
             }, x => x.D.Phase == Phase.Standby && x.Turn() && x.AllMonsters().Any());
@@ -193,7 +222,8 @@ public static partial class Scripts
         Spell("Upstart Goblin", async x => { await x.D.Draw(x.Me, 1); await x.D.Gain(x.Opp, 1000, x.Self); });
         {
             var s = Continuous("Toll");
-            s.Forbid = (x, q, c) => q == Q.Attack && c != null && x.D.P(c.Controller).Lp <= 500;
+            s.OnPlayer = true; s.Forbid = (x, q, c) => q == Q.Attack && c != null && x.D.P(c.Controller).Lp <= 500;
+            s.AttackPrice = (x, a) => 500;
             s.On = async (x, e) => { if (e.Kind == EvKind.AttackDeclared && x.Self.OnField) x.D.Pay(e.Player, 500); };   // 2026-12-04: not from the GY
         }
         Spell("Final Destiny", async x => await x.D.Destroy(x.D.FieldCards.Where(c => c != x.Self).ToList(), x.Self),
@@ -201,7 +231,7 @@ public static partial class Scripts
             async x => await x.D.Discard(x.Me, await x.PickN(x.My.Hand.Where(c => c != x.Self), 5, 5, "Discard 5 cards (cost)"), x.Self));
         {
             var s = S("Snatch Steal");
-            s.EquipOk = (x, m) => m.Controller == x.Opp;
+            s.EquipOk = (x, m) => m.Controller == x.Opp && x.D.MayChangeControl(m);
             s.Can = x => x.D.FreeMonsterZones(x.Me) > 0;
             s.Run = async x =>
             {
@@ -233,8 +263,8 @@ public static partial class Scripts
             var t = await x.D.PickOne(x.Opp, x.Their.Hand, "Discard 1 card", x.Self);
             if (t != null) await x.D.Discard(x.Opp, new[] { t }, x.Self);
         }, x => x.My.Lp > 1000 && x.Their.Hand.Count > 0, async x => x.D.Pay(x.Me, 1000));
-        Spell("Darkness Approaches", async x => { if (x.T0 is { } t && t.Valid() && t.FaceUp) { bool def = t.Defense; await x.D.SetFaceDown(t); t.Defense = def; } },
-            x => x.My.Hand.Count(c => c != x.Self) >= 2 && DarknessTargets(x).Any(),
+        Spell("Darkness Approaches", async x => { if (x.T0 is { } t && t.Valid() && t.FaceUp) { bool def = t.Defense; await x.D.SetFaceDown(t, x.Self); t.Defense = def; } },
+            x => x.D.MaySet(x.Me) && x.My.Hand.Count(c => c != x.Self) >= 2 && DarknessTargets(x).Any(),
             async x =>
             {
                 await x.D.Discard(x.Me, await x.PickN(x.My.Hand.Where(c => c != x.Self), 2, 2, "Discard 2 cards (cost)"), x.Self);
@@ -268,6 +298,7 @@ public static partial class Scripts
         }, x => x.Targetable(x.AllSpells().Where(c => c != x.Self)).Any(), async x => await x.Target(x.AllSpells().Where(c => c != x.Self), "Destroy which Spell/Trap?"));
         Spell("Giant Trunade", async x =>
         {
+            x.D.MarkNegated(x.AllSpells());
             foreach (var p in new[] { x.Opp, x.Me }) foreach (var c in x.Spells(p).Where(c => c != x.Self).ToList()) await x.D.ToHand(c, x.Self);
         }, x => x.AllSpells().Any(c => c != x.Self));
         Spell("Painful Choice", async x =>
@@ -290,12 +321,13 @@ public static partial class Scripts
             {
                 int free = x.D.FreeMonsterZones(p);
                 foreach (var c in top)
-                    if (c.Data.IsMonster && c.Data.Level <= 4 && !c.Data.IsFusion && !c.Data.IsRitual && free-- > 0)
+                    if (c.Data.IsMonster && c.Data.Level <= 4 && !c.Data.IsFusion && !c.Data.IsRitual && x.D.CanSpecialSummon(c, p, by: x.Self, ignoreZones: true) && free-- > 0)
                         plan.Add((c, p, await x.D.ChoosePosition(p, c, allowSet: true)));
             }
-            foreach (var (c, p, set) in plan) await x.D.SpecialSummon(c, p, set, faceUp: !set, by: x.Self);
+            foreach (var q in plan.ToList())
+                if (!await x.D.SpecialSummon(q.c, q.p, q.set, faceUp: !q.set, by: x.Self)) plan.Remove(q);   // a second Amazoness Tiger: to the hand with the rest (2026-12-24: it stayed in the Deck)
             foreach (var (_, top) in tops)
-                foreach (var c in top.Where(c => plan.All(q => q.c != c))) await x.D.MoveTo(c, Loc.Hand, by: x.Self);   // already shown: no second reveal (ToHand's)
+                foreach (var c in top.Where(c => plan.All(q => q.c != c))) { await x.D.MoveTo(c, Loc.Hand, by: x.Self); if (c.Loc == Loc.Hand) await x.D.Added(c, x.Self); }   // already shown: no second reveal (ToHand's)
         });
         OnBattleDeath("Giant Germ", async x =>
         {
@@ -353,7 +385,7 @@ public static partial class Scripts
                 var t = await x.D.PickOne(p, x.D.P(p).Grave.Where(c => c.Data.IsMonster && x.D.CanSpecialSummon(c, p, by: x.Self)), "Special Summon 1 monster face-down", x.Self);
                 if (t != null) await x.D.SpecialSummon(t, p, true, faceUp: false, by: x.Self);
             }
-        }, x => x.My.Grave.Any(c => c.Data.IsMonster) && (!x.Classic || x.Their.Grave.Any(c => c.Data.IsMonster)) && x.D.FreeMonsterZones(x.Me) > 0);
+        }, x => x.My.Grave.Any(c => c.Data.IsMonster && x.D.CanSpecialSummon(c, x.Me, by: x.Self)) && (!x.Classic || x.Their.Grave.Any(c => c.Data.IsMonster)));
         // 2026-12-03 playtest: Call of the Haunted listed monsters that can't be Special Summoned (Summoning conditions).
         static bool Revivable(Ctx x, Card c) => c.Data.IsMonster && x.D.CanSpecialSummon(c, x.Me, by: x.Self);
         static Script Burial(string name, bool payCost)
@@ -364,7 +396,8 @@ public static partial class Scripts
                 // with nothing tying it. A Burial gone before it resolves summons nothing (it would have to leave with it).
                 if (!x.Self.OnField) return;
                 var t = await x.Pick(x.My.Grave.Where(c => Revivable(x, c)), "Special Summon which monster?");
-                if (t == null || !await x.D.SpecialSummon(t, x.Me, false, by: x.Self)) return;
+                if (t == null || !await x.D.SpecialSummon(t, x.Me, false, by: x.Self)) { await Unbound(x); return; }   // nothing to hold: it leaves
+                x.D.Flags.Remove($"destroyed{x.Self.Uid}");   // destroyed and got back earlier this turn: a new copy
                 x.Self.Vars["stay"] = 1;
                 x.D.Flags[$"burial{x.Self.Uid}"] = t.Uid + 1;
                 if (name == "Premature Burial") await x.D.Equip(x.Self, t);
@@ -378,7 +411,9 @@ public static partial class Scripts
                 if (e.Is(EvKind.LeftField, x.Self))
                 {
                     x.D.Flags[$"burial{x.Self.Uid}"] = 0;
-                    if (m.Valid()) await x.D.Destroy(m, x.Self);
+                    // Premature Burial takes its monster along only when it is destroyed (ruling: Giant Trunade leaves the monster)
+                    // a negated one lets go (ruling: Call of the Haunted on Jinzo)
+                    if (m.Valid() && x.WasVar("negated") == 0 && (!payCost || x.D.Flags.GetValueOrDefault($"destroyed{x.Self.Uid}") == x.D.Turn)) await x.D.Destroy(m, x.Self);
                 }
                 else if (e.Is(EvKind.LeftField, m) && x.Self.OnField)
                 {
@@ -396,7 +431,7 @@ public static partial class Scripts
             foreach (var m in x.OppMonsters().FaceUp().ToList())
             {
                 if (x.Classic && jar && m.Defense && x.IsRace(m, "Dragon")) continue;
-                await x.D.ChangePosition(m, !m.Defense);
+                await x.D.ChangePosition(m, !m.Defense, by: x.Self);
             }
         }, x => x.OppMonsters().FaceUp().Any());
         Continuous("Anti-Spell Fragrance").Forbid = (x, q, c) =>
@@ -421,7 +456,7 @@ public static partial class Scripts
             s.AlwaysActive = true;   // its redirect works while it is face-down (Duel.RaiseCore skips face-down cards otherwise)
             s.On = async (x, e) =>
             {
-                if (e.Kind != EvKind.AttackDeclared || e.Other != x.Self || x.Self.FaceUp || !e.Card!.Valid()) return;
+                if (e.Kind != EvKind.AttackDeclared || e.Other != x.Self || x.Self.FaceUp || !x.D.AttackStands) return;
                 var others = x.D.P(e.Card.Controller).MonstersOnField.Where(m => m != e.Card).ToList();
                 if (others.Count == 0) return;
                 var t = await x.Pick(others, "Ancient Lamp: redirect the attack to which monster?", optional: true);
@@ -429,10 +464,10 @@ public static partial class Scripts
                 await x.D.Flip(x.Self, triggerFlip: false);   // using it reveals the Lamp
                 x.D.AttackTarget = t; x.D.BattleFlags.Add("redirectself");
             };
-            s.Can = x => x.My.Hand.Any(c => c.Name == "La Jinn the Mystical Genie of the Lamp") && x.D.FreeMonsterZones(x.Me) > 0;
+            s.Can = x => x.Summonable(x.My.Hand.Where(c => c.Name == "La Jinn the Mystical Genie of the Lamp")).Any() && x.D.FreeMonsterZones(x.Me) > 0;
             s.Run = async x =>
             {
-                var t = await x.Pick(x.My.Hand.Where(c => c.Name == "La Jinn the Mystical Genie of the Lamp"), "Special Summon La Jinn");
+                var t = await x.Pick(x.Summonable(x.My.Hand.Where(c => c.Name == "La Jinn the Mystical Genie of the Lamp")), "Special Summon La Jinn");
                 if (t != null) await x.D.SpecialSummon(t, x.Me, await x.D.ChoosePosition(x.Me, t), by: x.Self);
             };
         }
@@ -518,14 +553,16 @@ public static partial class Scripts
         }
         S("The Immortal of Thunder").On = async (x, e) =>
         {
-            if (e.Is(EvKind.Flipped, x.Self)) { x.D.Flags[$"immortal{x.Self.Uid}"] = 1; await x.D.Gain(x.Me, 3000, x.Self); }
-            else if (e.Is(EvKind.ToGrave, x.Self) && e.From == Loc.Monster && x.D.Flags.GetValueOrDefault($"immortal{x.Self.Uid}") == 1)
-            { x.D.Flags[$"immortal{x.Self.Uid}"] = 0; x.D.Pay(x.Self.Owner, 5000); }
+            // 2026-12-23, as Spear Cretin: flipped and destroyed by the same attack, it is in the GY before its Flipped event.
+            // The 3000 come first then, and the 5000 right after them.
+            bool toGy = e.Is(EvKind.ToGrave, x.Self) && e.From == Loc.Monster && x.WasVar("turnedup") == 1;
+            if (e.Is(EvKind.Flipped, x.Self)) { await x.D.Gain(x.Me, 3000, x.Self); if (e.Arg == 1 && x.Was().to == Loc.Grave) x.D.LoseLp(x.Self.Owner, 5000); }
+            else if (toGy && !(x.D.InDamageStep && x.D.SetAtDamage && x.D.AttackTarget == x.Self)) x.D.LoseLp(x.Self.Owner, 5000);
         };
         MyStandby("Sinister Serpent", async x => { if (await x.Ask("Return Sinister Serpent to your hand?")) await x.D.ToHand(x.Self); }, x => x.InGrave());
         S("Insect Soldiers of the Sky").Stats = (x, c, st) =>
         {
-            if (c == x.Self && x.D.Attacker == c && x.D.AttackTarget is { FaceUp: true } t && x.D.Attr(t) == "WIND") st.Add(1000, 0);
+            if (c == x.Self && x.D.Attacker == c && x.D.AttackTarget is { FaceUp: true } t && x.D.IsAttr(t, "WIND")) st.Add(1000, 0);
         };
         MyStandby("Patrol Robo", async x =>
         {
@@ -539,7 +576,7 @@ public static partial class Scripts
             {
                 var a = x.Ev!.Card!;
                 int choice = await x.D.ChooseText(x.Me, "Kunai with Chain", new[] { "Change the attacker to Defense Position", "Equip to one of your monsters (+500 ATK)" }, x.Self);
-                if (choice == 0) { if (a.Valid()) await x.D.ChangePosition(a, true); return; }
+                if (choice == 0) { if (a.Valid()) await x.D.ChangePosition(a, true, by: x.Self); return; }
                 var t = await x.Pick(x.MyMonsters().FaceUp(), "Equip to which monster?");
                 if (t != null) { x.Self.Vars["stay"] = 1; await x.D.Equip(x.Self, t); }
             }, AttackOnMe);

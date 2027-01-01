@@ -1,0 +1,128 @@
+// Rafael
+# rafael 2 | Guardian Weapons | Guardian Kay'est | A Guardian stands only beside its own weapon.
+1 Guardian Kay'est; 1 Rod of Silence - Kay'est; 1 Guardian Elma; 1 Butterfly Dagger - Elma; 1 Guardian Ceal; 1 Shooting Star Bow - Ceal; 3 Arsenal Summoner; 3 Vorse Raider; 3 Axe Raider; 2 Beautiful Headhuntress; 2 The Hunter with 7 Weapons; 3 Mystical Elf; 2 Warrior Dai Grepher; 1 Judge Man
+# rafael 1 | Tryce's Lightning | Guardian Tryce | Two swords of light and the giant who carries them.
+1 Guardian Tryce; 2 Twin Swords of Flashing Light - Tryce; 2 Arsenal Summoner; 3 Warrior Dai Grepher; 2 The Hunter with 7 Weapons; 3 Gearfried the Iron Knight; 3 Axe Raider; 2 Celtic Guardian; 2 Iron Blacksmith Kotetsu; 3 Big Shield Gardna; 1 Backup Soldier; 1 Legendary Sword
+# rafael 3 | Backup Soldier | Guardian Ceal | Fallen soldiers answer when he calls their names.
+2 Backup Soldier; 2 Guardian Ceal; 1 Shooting Star Bow - Ceal; 1 Guardian Tryce; 1 Twin Swords of Flashing Light - Tryce; 2 Arsenal Summoner; 3 Vorse Raider; 2 Queen's Knight; 2 Warrior Dai Grepher; 1 Jack's Knight; 2 Goblin Attack Force; 2 Marauding Captain; 1 Reinforcement of the Army; 1 Sangan
+# rafael 3 | Empty Graveyard | Guardian Eatos | Eatos comes at once while no friend lies in the Graveyard.
+2 Guardian Eatos; 1 Celestial Sword - Eatos; 2 Arsenal Summoner; 1 Guardian Statue; 3 Zombyra the Dark; 3 Gearfried the Iron Knight; 2 Goblin Attack Force; 2 Queen's Knight; 1 King's Knight; 2 Big Shield Gardna; 2 Axe of Despair; 1 Reinforcement of the Army; 1 Marauding Captain; 1 Marshmallon
+# rafael 4 | Grarl's Axe | Guardian Grarl | One card in hand is enough for the axe-bearer.
+3 Guardian Grarl; 2 Gravity Axe - Grarl; 2 Arsenal Summoner; 1 Guardian Tryce; 1 Twin Swords of Flashing Light - Tryce; 3 Sabersaurus; 2 Goblin Attack Force; 2 Gearfried the Iron Knight; 2 Marauding Captain; 1 Exiled Force; 2 Reinforcement of the Army; 1 Sangan; 1 Marshmallon
+# rafael 4 | Baou's Flame | Guardian Baou | A blade that cancels whatever it kills.
+2 Guardian Baou; 2 Wicked-Breaking Flamberge - Baou; 2 Arsenal Summoner; 3 Archfiend Soldier; 2 Goblin Attack Force; 2 Gearfried the Iron Knight; 2 Zombyra the Dark; 2 Marauding Captain; 2 Reinforcement of the Army; 1 Exiled Force; 1 Sangan; 1 Marshmallon; 1 D.D. Warrior Lady; 1 Guardian Tryce; 1 Twin Swords of Flashing Light - Tryce
+C 42
+# rafael 5 | United We Stand | United We Stand | Alone each one is small; together they hit for thousands
+1 United We Stand; 1 The A. Forces; 3 Marauding Captain; 1 Scapegoat; 2 Command Knight; 2 Mataza the Zapper; 1 Human-Wave Tactics; 1 Unity; 2 Little-Winguard; 1 Reinforcement of the Army; 2 Blindly Loyal Goblin; 1 Mage Power; 1 Union Attack; 2 Warrior Lady of the Wasteland; 1 Fairy Meteor Crush; 1 Backup Soldier; 1 Combination Attack
+# rafael 5 | Dreadscythe | Guardian Dreadscythe | What Eatos becomes when he stops believing.
+1 Guardian Dreadscythe; 1 Reaper Scythe - Dreadscythe; 1 Guardian Eatos; 3 Archfiend Soldier; 2 Doomcaliber Knight; 2 Mystic Tomato; 2 Arsenal Summoner; 2 Goblin Attack Force; 1 Caius the Shadow Monarch; 1 Sangan; 2 Newdoria; 1 The Seal of Orichalcos; 1 Card Trooper; 1 Marshmallon; 1 Exiled Force
+C 41
+# rafael 6 | Gilford the Legend | Gilford the Legend | Every broken weapon returns to one hero's hands
+2 Gilford the Legend; 1 Axe of Despair; 1 Divine Sword - Phoenix Blade; 2 Horn of the Unicorn; 1 Sword of Dark Destruction; 2 Zombyra the Dark; 1 Warrior Lady of the Wasteland; 1 Black Pendant; 1 Trade-In; 1 Card Destruction; 1 Card Trooper; 2 Magical Merchant; 1 Mausoleum of the Emperor; 1 Soul Exchange; 1 The Warrior Returning Alive; 2 Maha Vailo; 1 Malevolent Nuzzler; 1 Hidden Soldiers
+# rafael 6 | The Seal of Orichalcos | The Seal of Orichalcos | The Seal takes what is human and leaves only strength
+3 The Seal of Orichalcos; 2 Orichalcos Shunoros; 2 Orichalcos Sword of Sealing; 3 Gene-Warped Warwolf; 3 Vorse Raider; 3 Archfiend Soldier; 1 Terraforming; 1 Field Barrier; 2 Dark Blade; 1 Creature Swap; 1 Jinzo; 1 Rush Recklessly; 1 Mad Dog of Darkness; 1 Royal Decree
+# rafael 6 | Armed Samurai - Ben Kei | Armed Samurai - Ben Kei | One more attack for every weapon he carries
+3 Armed Samurai - Ben Kei; 1 Mage Power; 1 United We Stand; 1 Axe of Despair; 1 Black Pendant; 2 Fairy Meteor Crush; 1 Fusion Sword Murasame Blade; 2 Reinforcement of the Army; 1 Giant Trunade; 2 Iron Blacksmith Kotetsu; 1 Royal Decree; 3 Marauding Captain; 1 Divine Sword - Phoenix Blade; 1 Big Bang Shot; 2 Gearfried the Iron Knight; 1 Command Knight
+# rafael 7 | Grandmaster of the Six Samurai | Grandmaster of the Six Samurai | Brothers in arms: one steps in and dies for another
+1 Grandmaster of the Six Samurai; 2 The Six Samurai - Zanji; 2 The Six Samurai - Irou; 1 The Six Samurai - Yariza; 1 The Six Samurai - Nisashi; 1 The Six Samurai - Kamon; 2 Spirit of the Six Samurai; 1 Great Shogun Shien; 1 Enishi, Shien's Chancellor; 1 Reinforcement of the Army; 2 Six Samurai United; 1 Cunning of the Six Samurai; 1 Return of the Six Samurai; 1 Swift Samurai Storm!; 1 The Warrior Returning Alive; 2 Double-Edged Sword Technique; 1 Backs to the Wall
+# rafael 7 | Dimensional Fissure | Dimensional Fissure | Nothing he loves will ever lie in a Graveyard again
+1 Dimensional Fissure; 1 Macro Cosmos; 3 D.D. Survivor; 2 Banisher of the Radiance; 2 Guardian Eatos; 1 D.D. Warrior Lady; 2 D.D. Assailant; 1 D.D. Scout Plane; 1 Dimension Fusion; 1 Return from the Different Dimension; 1 Gold Sarcophagus; 2 Gren Maju Da Eiza; 2 Kycoo the Ghost Destroyer; 1 D.D.R. - Different Dimension Reincarnation; 1 Soul Absorption; 1 Strike Ninja; 1 Trade-In
+
+// Arkana
+# arkana 1 | Opening Act | Saggi the Dark Clown | A clown, a hat and a volunteer from the audience.
+3 Saggi the Dark Clown; 3 Rogue Doll; 3 Neo the Magic Swordsman; 3 Witty Phantom; 3 Mystic Clown; 3 Illusionist Faceless Mage; 2 Ill Witch; 1 Dark Magician; 2 Magical Ghost; 1 Magical Hats; 1 Yami; 2 Crass Clown
+# arkana 2 | Red Dark Magician | Dark Magician | His Dark Magician wears red and obeys out of fear.
+2 Dark Magician; 1 Dark Magic Curtain; 1 Thousand Knives; 2 Legion the Fiend Jester; 3 Neo the Magic Swordsman; 3 Rogue Doll; 3 Gemini Elf; 2 Apprentice Magician; 3 Mystical Elf; 2 Mystic Clown; 1 Magical Hats; 1 Nightmare's Steelcage; 1 Dream Clown
+# arkana 3 | Dark Magic Ritual | Dark Magic Ritual | The black ritual, performed for a paying audience
+3 Magician of Black Chaos; 3 Dark Magic Ritual; 3 Sonic Bird; 2 Senju of the Thousand Hands; 2 Manju of the Ten Thousand Hands; 1 Black Illusion Ritual; 1 Relinquished; 2 Dark Elf; 2 Dark Magician; 1 Ritual Weapon; 1 Ritual Foregone; 1 Black Magic Ritual; 1 Ritual Raven; 2 Gemini Elf; 1 Release from Stone
+# arkana 3 | The Tricky | The Tricky | Discard a card, and there he stands
+3 The Tricky; 2 Tricky Spell 4; 2 Peten the Dark Clown; 2 Night Assailant; 2 Hannibal Necromancer; 2 The Unhappy Girl; 1 Back to Square One; 2 Dark Magician; 1 Card Destruction; 2 Mask of Darkness; 1 Tribute to The Doomed; 2 Raigeki Break; 1 Soul Exchange; 2 Gil Garth; 1 Mystic Lamp; 1 Zero Gravity
+# arkana 4 | Magical Marionette | Magical Marionette | Every Spell pulls another string
+3 Magical Marionette; 2 Magical Plant Mandragola; 2 Mythical Beast Cerberus; 1 Royal Magical Library; 2 Magical Exemplar; 2 Blast Magician; 1 Pitch-Black Power Stone; 1 Mega Ton Magical Cannon; 1 Spell Absorption; 2 Book of Moon; 1 Emergency Provisions; 1 Rapid-Fire Magician; 1 Magical Dimension; 1 Spell Reproduction; 1 Rush Recklessly; 1 Swords of Concealing Light; 1 Upstart Goblin; 1 Soul Exchange
+# arkana 5 | Dark Red Enchanter | Dark Red Enchanter | He pays with counters and your hand disappears
+3 Dark Red Enchanter; 2 Soul Exchange; 1 Delinquent Duo; 1 The Forceful Sentry; 2 Don Zaloog; 2 Spirit Reaper; 1 Confiscation; 1 Mythical Beast Cerberus; 2 Witch Doctor of Chaos; 2 Masked Sorcerer; 1 Pitch-Black Power Stone; 2 Mystic Tomato; 1 Drop Off; 1 Robbin' Goblin; 1 Fiend's Sanctuary; 1 Card Destruction; 1 Hannibal Necromancer
+# arkana 5 | Royal Straight | Royal Straight | Queen, King, Jack: the winning hand was up his sleeve
+1 Royal Straight; 1 Royal Straight Slasher; 2 Queen's Knight; 2 King's Knight; 2 Jack's Knight; 1 Straight Flush; 2 Ancient Rules; 1 Reinforcement of the Army; 1 The A. Forces; 2 Shining Angel; 2 Card Shuffle; 1 Card of Sanctity; 1 Cup of Ace; 1 Gambler of Legend; 1 Queen's Double; 1 Marauding Captain; 1 Command Knight; 1 Double Attack; 1 The Warrior Returning Alive; 1 Freed the Matchless General
+# arkana 6 | Grand Illusion | Dark Magician of Chaos | The trick everyone came to see.
+2 Dark Magician; 3 Skilled Dark Magician; 2 Magician's Valkyria; 1 Dark Magic Attack; 1 Dark Renewal; 1 Magician's Circle; 3 Gemini Elf; 1 Breaker the Magical Warrior; 1 Kycoo the Ghost Destroyer; 1 Sangan; 1 Legion the Fiend Jester; 1 Dark Magician of Chaos; 1 Magical Dimension
+# arkana 6 | Dark Eradicator Warlock | Dark Eradicator Warlock | A thousand points of damage for every ordinary Spell
+1 Dark Eradicator Warlock; 1 Dark Magician; 1 Upstart Goblin; 1 Card Destruction; 1 Raigeki Break; 1 Tribute to The Doomed; 1 Fissure; 1 Giant Trunade; 1 Old Vindictive Magician; 2 Tremendous Fire; 1 Soul Taker; 2 Magician of Faith; 1 Apprentice Magician; 1 Skilled Dark Magician; 1 Magical Stone Excavation; 2 Dark Elf; 1 Mage Power; 1 Dark Magician of Chaos; 2 Gemini Elf; 2 Neo the Magic Swordsman; 1 Chaos Command Magician; 1 Kycoo the Ghost Destroyer
+# arkana 7 | Magical Explosion | Magical Explosion | Fill the Graveyard with Spells, then light it
+2 Magical Explosion; 1 Card Destruction; 1 Hand Destruction; 1 Upstart Goblin; 1 Giant Trunade; 1 Morphing Jar; 1 Sangan; 1 Spirit Reaper; 1 Cannon Soldier; 2 Tremendous Fire; 1 Chain Strike; 2 Cybernetic Magician; 1 Magical Stone Excavation; 2 Skilled Dark Magician; 1 Dark Magician of Chaos; 2 Magical Exemplar; 2 Dark Elf; 1 Magical Marionette; 1 Rapid-Fire Magician; 1 Royal Magical Library; 1 Dark Magician
+# arkana 7 | Chaos Sorcerer | Chaos Sorcerer | One light, one dark, and your monster is gone for good
+2 Chaos Sorcerer; 1 Dark Magician of Chaos; 1 Chaos Command Magician; 2 Magician's Valkyria; 2 Kycoo the Ghost Destroyer; 1 Breaker the Magical Warrior; 1 Tribe-Infecting Virus; 3 Shining Angel; 2 Mystic Tomato; 1 Sangan; 1 Asura Priest; 1 Dimension Fusion; 1 Magical Dimension; 1 Tsukuyomi; 1 Dedication through Light and Darkness; 1 Spirit Reaper; 1 Book of Moon; 2 Dark Magician
+C 41
+
+// Paradox Brothers
+# paradox 1 | Two Doors | Dungeon Worm | One brother lies, and so does the other.
+2 Dungeon Worm; 1 Monster Tamer; 3 Giant Soldier of Stone; 3 Battle Ox; 2 Tiger Axe; 3 Giga-Tech Wolf; 3 Stone Ogre Grotto; 1 Hunter Spider; 2 Labyrinth Wall; 3 Destroyer Golem; 2 Killer Needle; 1 Wasteland; 2 The Judgement Hand
+# paradox 2 | Labyrinth Tank | Labyrinth Tank | Something with a drill is coming down the hall.
+3 Giga-Tech Wolf; 2 Cannon Soldier; 2 Polymerization; 1 Fusion Sage; 2 Labyrinth Wall; 3 Dungeon Worm; 3 Monster Tamer; 2 Jirai Gumo; 3 Giant Soldier of Stone; 2 Patrol Robo; 2 Robotic Knight; 1 Riryoku; 1 Mechanicalchaser
+F 2 Labyrinth Tank
+# paradox 4 | Elemental Trio | Sanga of the Thunder | Thunder, water and wind stand at three gates.
+2 Sanga of the Thunder; 1 Kazejin; 1 Suijin; 3 Jirai Gumo; 2 Shadow Ghoul; 1 Kaiser Sea Horse; 3 Giant Rat; 2 Gigantes; 2 Labyrinth Wall; 1 Riryoku; 1 Mausoleum of the Emperor; 1 Sangan; 2 Vorse Raider; 1 Soul Exchange
+# paradox 4 | Adhesion Trap Hole | Adhesion Trap Hole | Every step in the corridor is a pit
+2 Adhesion Trap Hole; 1 Acid Trap Hole; 2 Trap Hole; 2 Eatgaboon; 1 Bottomless Trap Hole; 1 Gemini Trap Hole; 2 House of Adhesive Tape; 2 Bottomless Shifting Sand; 2 Mask of Darkness; 2 Jirai Gumo; 2 Gravekeeper's Guard; 1 Man-Eater Bug; 2 Goblin Attack Force; 2 Beta The Magnet Warrior; 2 Fossil Tusker; 2 Gigantes
+# paradox 3 | Labyrinth of Nightmare | Labyrinth of Nightmare | The corridors turn every turn, and so do your monsters
+3 Labyrinth of Nightmare; 3 Dream Clown; 3 Crass Clown; 1 Zero Gravity; 3 Goblin Recon Squad; 1 Labyrinth Wall; 2 Dungeon Worm; 2 Shadow Ghoul; 2 Goblin Attack Force; 2 Giant Orc; 2 The Bistro Butcher; 1 Marauding Captain
+# paradox 5 | Ordeal of a Traveler | Ordeal of a Traveler | One brother lies. Guess wrong and go back to the start
+3 Ordeal of a Traveler; 2 Golem Sentry; 2 Guardian Statue; 2 Guardian Sphinx; 2 Wall of Illusion; 2 Des Lacooda; 1 Statue of the Wicked; 2 Swarm of Locusts; 2 Moai Interceptor Cannons; 1 Compulsory Evacuation Device; 1 Penguin Soldier; 2 Medusa Worm; 2 Gravekeeper's Guard; 2 Berserk Gorilla; 1 Granmarg the Rock Monarch
+# paradox 5 | Two on Two | Goblin Attack Force | They only duel as a pair.
+3 Goblin Attack Force; 3 Jirai Gumo; 2 Gigantes; 2 Giant Rat; 2 Berserk Gorilla; 1 Enemy Controller; 1 Block Attack; 1 Exiled Force; 1 Sangan; 1 Card Trooper; 1 Breaker the Magical Warrior; 1 Riryoku; 1 Mechanicalchaser
+# paradox 6 | Gemini Summoner | Gemini Summoner | Two natures in every monster, and the second is worse
+2 Gemini Summoner; 2 Dark Valkyria; 2 Blazewing Butterfly; 2 Infinity Dark; 2 Gemini Trap Hole; 1 Unleash Your Power!; 1 Double Summon; 2 Goggle Golem; 1 Phantom Dragonray Bronto; 2 Gemini Lancer; 1 Energy-Absorbing Monolith; 1 Swing of Memories; 1 Birthright; 1 Ultimate Offering; 1 Chthonian Emperor Dragon; 1 Il Blud; 1 Dark Eruption; 1 Super Double Summon
+# paradox 6 | The Dark Door | The Dark Door | Only one may pass, and theirs is the biggest
+2 The Dark Door; 2 Goblin Attack Force; 1 Berserk Gorilla; 3 Giant Orc; 2 D.D. Assailant; 1 Zombyra the Dark; 1 Big Bang Shot; 1 Book of Moon; 1 Rivalry of Warlords; 1 Kaiser Colosseum; 1 Summoned Skull; 2 Rush Recklessly; 1 Skull Archfiend of Lightning; 1 Soul Exchange; 2 Vorse Raider; 2 Archfiend Soldier; 1 Jirai Gumo
+# paradox 7 | Soul Exchange | Soul Exchange | The trio returns as monarchs: storm, thunder and frost
+1 Gravekeeper's Guard; 2 Soul Exchange; 2 Raiza the Storm Monarch; 2 Zaborg the Thunder Monarch; 2 Mobius the Frost Monarch; 1 Treeborn Frog; 1 Brain Control; 1 Sangan; 2 Spirit Reaper; 1 Cyber Dragon; 1 Foolish Burial; 1 Pot of Avarice; 2 Gravekeeper's Spy; 1 Apprentice Magician; 1 Old Vindictive Magician; 1 Enemy Controller; 1 Dandylion; 1 Phoenix Wing Wind Blast
+# paradox 7 | Vanity's Ruler | Vanity's Ruler | The gate is closed. No one is summoned past it
+1 Kaiser Sea Horse; 2 Vanity's Ruler; 2 Vanity's Fiend; 1 Treeborn Frog; 2 Soul Exchange; 1 Brain Control; 2 Trade-In; 1 Kaiser Sea Horse; 1 Double Coston; 2 Hecatrice; 1 Mausoleum of the Emperor; 1 Terraforming; 1 Royal Oppression; 1 Solemn Wishes; 2 Mystic Tomato; 1 Shining Angel; 1 Sangan; 1 Dark Bribe; 1 Vanity's Call; 1 Zaborg the Thunder Monarch
+# paradox 7 | Catapult Turtle | Catapult Turtle | Their biggest monster is also the ammunition
+2 Catapult Turtle; 2 Millennium Scorpion; 1 Brain Control; 1 Mind Control; 1 Soul Exchange; 1 Change of Heart; 1 Megamorph; 1 Limiter Removal; 2 Cyber Dragon; 1 Cannon Soldier; 2 Mystic Tomato; 1 Barrel Dragon; 1 Jinzo; 2 Goblin Elite Attack Force; 1 Goblin Attack Force; 1 Giant Orc; 2 The Fiend Megacyber; 1 Sangan; 1 Kuraz the Light Monarch
+
+// Noah Kaiba
+# noah 2 | Origin of Species | Trakadon | From the first shell to the first claw.
+3 Trakadon; 3 Uraby; 3 Tongyo; 3 High Tide Gyojin; 3 Ancient Lizard Warrior; 2 Boulder Tortoise; 3 Skull Red Bird; 2 Silver Fang; 2 Leogun; 2 Kairyu-Shin; 1 Umi; 1 Wasteland
+# noah 3 | Spirits of Shinto | Asura Priest | The spirits come for one turn and go home.
+2 Asura Priest; 1 Great Long Nose; 1 Fushi No Tori; 2 Inaba White Rabbit; 2 Otohime; 3 Kelbek; 3 Mudora; 2 Giant Rat; 3 Dunames Dark Witch; 3 Mystical Elf; 2 Shining Angel; 1 Maharaghi; 1 Hysteric Fairy
+# noah 5 | Digital Ark | Shinato, King of a Higher Plane | Two of each, saved to disk.
+2 Shinato, King of a Higher Plane; 2 Shinato's Ark; 2 Garvas; 2 Senju of the Thousand Hands; 1 Sonic Bird; 3 Kelbek; 3 Mudora; 2 Giant Rex; 3 Mystical Elf; 2 Chiron the Mage; 2 Giant Rat; 1 Dunames Dark Witch; 1 Shining Angel; 1 Manju of the Ten Thousand Hands
+C 41
+# noah 1 | Huge Revolution | Huge Revolution | The people of history rise up, all at once
+2 Huge Revolution; 3 Oppressed People; 3 People Running About; 3 United Resistance; 1 Hero of the East; 2 Gaia Power; 3 Giant Soldier of Stone; 2 Backup Soldier; 2 Battle Warrior; 2 Celtic Guardian; 2 Command Knight; 3 Warrior Dai Grepher; 2 Marauding Captain
+# noah 4 | Ultra Evolution Pill | Ultra Evolution Pill | One pill, sixty million years
+2 Ultra Evolution Pill; 1 Big Evolution Pill; 2 Black Tyranno; 1 Ultimate Tyranno; 1 Super Conductor Tyranno; 2 Alien Shocktrooper; 2 Gagagigo; 2 Balloon Lizard; 2 Frostosaurus; 2 Sabersaurus; 1 Sinister Serpent; 2 Gale Lizard; 1 Jurassic World; 1 Granadora; 1 Monster Gate; 1 Trade-In
+# noah 3 | Yata Lock | Yata-Garasu | One small bird, and you never draw again.
+1 Yata-Garasu; 1 Spirit Reaper; 2 Berserk Gorilla; 3 Asura Priest; 2 Susa Soldier; 1 Great Long Nose; 2 Don Zaloog; 2 Mystic Tomato; 1 Sangan; 2 Giant Rex; 2 Chiron the Mage; 1 Hino-Kagu-Tsuchi; 1 Confiscation; 1 Tenkabito Shien
+# noah 2 | Two-Man Cell Battle | Two-Man Cell Battle | Life divides, and a new species appears every night
+2 Two-Man Cell Battle; 3 Gene-Warped Warwolf; 2 Gokibore; 3 Neo Bug; 3 Harpie's Brother; 3 Space Mambo; 2 Sabersaurus; 2 Violent Rain; 2 Birthright; 2 Common Charity; 1 Dark Factory of Mass Production; 1 Mad Dog of Darkness; 1 Order to Charge
+# noah 6 | Evolution's End | Super Conductor Tyranno | Every age of life, and the tyrant that ends it.
+3 Giant Rex; 3 Chiron the Mage; 3 Hydrogeddon; 2 Berserk Gorilla; 2 Giant Rat; 1 Spirit Reaper; 2 Kelbek; 1 Exiled Force; 1 Sangan; 1 Card Trooper; 1 Asura Priest; 2 Super Conductor Tyranno; 2 Sabersaurus
+C 41
+# noah 6 | Dark Dust Spirit | Dark Dust Spirit | A spirit falls, everything face-up falls, and it goes home
+3 Dark Dust Spirit; 1 Treeborn Frog; 2 Pyramid Turtle; 2 Hino-Kagu-Tsuchi; 1 Brain Control; 1 Soul Exchange; 2 Goblin Zombie; 1 Book of Life; 1 Call of the Mummy; 1 Vampire Lord; 1 Foolish Burial; 2 Spirit Reaper; 1 Card of Safe Return; 1 Ryu Kokki; 1 Dandylion; 1 Zombie Master; 1 Ultimate Offering; 1 Night Assailant
+# noah 5 | Yamata Dragon | Yamata Dragon | One bite from the old serpent fills his hand
+2 Yamata Dragon; 1 Mausoleum of the Emperor; 1 Soul Exchange; 1 Terraforming; 2 Fushi No Tori; 2 Dark Dust Spirit; 2 Susa Soldier; 2 Masked Dragon; 2 Spear Dragon; 1 Twin-Headed Behemoth; 1 Mountain; 1 Offerings to the Doomed; 1 Treeborn Frog; 1 Tyrant Dragon; 2 Luster Dragon; 2 Element Dragon
+# noah 7 | Spell Canceller | Spell Canceller | The administrator switches your Spells off
+3 Spell Canceller; 1 Imperial Order; 1 Horus the Black Flame Dragon LV6; 1 Horus the Black Flame Dragon LV8; 2 Soul Exchange; 1 Cyber Dragon; 2 UFO Turtle; 1 Treeborn Frog; 1 Dark Bribe; 2 Banisher of the Radiance; 2 Mechanicalchaser; 1 Anti-Spell Fragrance; 1 Royal Command; 1 Doomcaliber Knight; 1 Compulsory Evacuation Device; 1 Sangan; 1 Exiled Force; 2 Reflect Bounder; 1 Threatening Roar
+
+// Espa Roba
+# espa 1 | Psychic Duelist | Psychic Kappa | His brothers read your cards from the roof.
+2 Psychic Kappa; 3 Cyber Commander; 3 Cyber Soldier; 3 Overdrive; 3 Oni Tank T-34; 3 Machine Attacker; 2 Cyber Falcon; 2 Cyber Raider; 2 Giga-Tech Wolf; 1 Steel Ogre Grotto #2; 1 Machine Conversion Factory; 2 Robotic Knight
+# espa 2 | Cyber Raid | Cyber Raider | Your equipment is his equipment.
+3 Cyber Raider; 3 Mechanicalchaser; 3 Robotic Knight; 2 Overdrive; 2 Reflect Bounder; 3 Cyber Soldier; 1 The Fiend Megacyber; 2 Jinzo #7; 2 Cyber Esper; 1 Fake Trap; 2 Machine Attacker; 1 Inspection; 1 Machine Conversion Factory
+# espa 3 | Victory Viper XX03 | Victory Viper XX03 | A starfighter, its options and a whole arcade behind it
+3 Victory Viper XX03; 3 Gradius; 2 Gradius' Option; 1 Power Capsule; 1 Cyclon Laser; 2 B.E.S. Crystal Core; 2 Blue Thunder T-45; 1 Limiter Removal; 1 Heavy Mech Support Platform; 1 Spikebot; 3 Mechanicalchaser; 2 Space Mambo; 1 Machine Conversion Factory; 1 Cyber Dragon
+# espa 3 | Megacyber | The Fiend Megacyber | Two monsters behind? Then he walks straight in.
+3 The Fiend Megacyber; 1 Jinzo; 1 Mechanicalchaser; 2 Cyber Soldier of Darkworld; 2 Reflect Bounder; 2 Cyber Raider; 2 Marauding Captain; 2 Celtic Guardian; 1 Reinforcement of the Army; 2 Robotic Knight; 1 Fairy Meteor Crush; 1 Sangan; 1 Cannon Soldier; 1 Giant Germ; 1 Mind Control
+# espa 4 | Trap Search | Jinzo | Jinzo's eyes find every Trap on the field.
+1 Jinzo; 2 Jinzo - Returner; 1 Amplifier; 3 Mechanicalchaser; 3 Reflect Bounder; 2 The Fiend Megacyber; 1 Machine King; 1 Limiter Removal; 1 Brain Control; 2 Cyber Raider; 2 Mystic Tomato; 1 Sangan; 1 Card Trooper; 1 Emergency Provisions
+# espa 5 | Mind on Air | Mind on Air | He really can see your hand
+2 Mind on Air; 1 Mind Crush; 1 Trap Dustshoot; 2 Cyber Esper; 2 Great Phantom Thief; 1 Drop Off; 1 Jinzo; 2 Don Zaloog; 2 Spirit Reaper; 3 Mechanicalchaser; 2 Cyber Raider; 2 Reflect Bounder; 2 Mystic Tomato; 1 Sangan; 1 Cannon Soldier
+# espa 6 | Signal Boost | Red Gadget | All five brothers on one channel.
+1 Cannon Soldier; 3 Reflect Bounder; 2 Green Gadget; 2 Red Gadget; 2 Yellow Gadget; 2 Cyber Dragon; 1 Jinzo; 1 Limiter Removal; 1 Card Trooper; 1 Sangan; 1 Machine Duplication; 1 Brain Control; 1 Cannon Soldier
+# espa 7 | Overdrive | Overdrive | Machines that are simply bigger, and nothing to spring on them
+2 Royal Decree; 2 Cyber Dragon; 3 Mechanicalchaser; 2 Overdrive; 1 Limiter Removal; 2 X-Head Cannon; 2 Drillroid; 1 Heavy Mech Support Platform; 1 Machine King; 1 Reflect Bounder; 2 Shrink; 2 Enemy Controller; 1 Cold Wave; 1 Giant Trunade; 1 Card Trooper; 1 Perfect Machine King; 1 Spell Canceller
+# espa 7 | Chimeratech Fortress Dragon | Chimeratech Fortress Dragon | Every machine on the table, yours included, becomes one dragon
+3 Cyber Dragon; 3 Cyber Phoenix; 2 Proto-Cyber Dragon; 1 Ojama Trio; 1 Megamorph; 1 Overload Fusion; 1 Future Fusion; 2 UFO Turtle; 1 Fusion Gate; 1 Machine Duplication; 1 Cyber Valley; 2 Machine King Prototype; 1 De-Fusion; 1 Card Trooper; 1 Clockwork Night; 1 Pot of Avarice; 2 Reflect Bounder
+F 2 Chimeratech Fortress Dragon; 1 Chimeratech Overdragon; 1 Cyber Twin Dragon

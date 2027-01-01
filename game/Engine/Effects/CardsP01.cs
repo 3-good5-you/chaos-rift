@@ -24,15 +24,17 @@ public static partial class Scripts
     }
 
     /// "Original ATK becomes N" until the end of this turn.
-    internal static void SetBaseAtk(Ctx x, Card c, int atk) { c.Vars["baseatk"] = atk + 1; c.Vars["baseatkturn"] = x.D.Turn; x.D.Seq++; }
+    internal static void SetBaseAtk(Ctx x, Card c, int atk) { if (x.Spares(c)) return; c.Vars["baseatk"] = atk + 1; c.Vars["baseatkturn"] = x.D.Turn; x.D.Seq++; }
 
     /// Put a monster card face-up in your Spell & Trap Zone, treated as a Continuous Spell (Crystal Beasts).
     internal static async Flow<bool> PlaceAsSpell(Ctx x, Card c)
     {
         if (x.My.FreeSpellZones == 0) return false;
+        var worn = c.Loc == Loc.Monster ? x.D.EquipsOf(c).ToList() : new();   // they lose their monster (2026-12-23: they stayed on the field)
         if (c.OnField) c.ResetFieldState();
         if (!x.D.Place(c, x.Me, Loc.Spell)) return false;
         c.FaceUp = true; c.Vars["asspell"] = 1;
+        foreach (var e in worn) await x.D.MoveTo(e, Loc.Grave);
         await x.D.Raise(new Ev { Kind = EvKind.Placed, Card = c, Player = x.Me });
         return true;
     }
@@ -63,7 +65,8 @@ public static partial class Scripts
             var s = S("8-Claws Scorpion");
             s.OncePerTurn = true;
             s.Note = "Its ATK is 2400 in damage calculation when the monster it attacks was face-down when the attack was declared.";
-            s.Run = async x => { if (Up(x)) await x.D.SetFaceDown(x.Self); };
+            s.Can = x => Up(x) && x.D.MaySet(x.Me);
+            s.Run = async x => { if (Up(x)) await x.D.SetFaceDown(x.Self, x.Self); };
             s.CalcAtk = (x, c, vs, atk) => c == x.Self && x.D.Attacker == x.Self && x.D.TargetWasSet && vs != null ? 2400 : atk;
         }
         {
@@ -93,8 +96,8 @@ public static partial class Scripts
         {
             var s = S("A Legendary Ocean");
             s.TreatedAs = "Umi"; s.TreatedAlways = true;
-            s.Stats = (x, c, st) => { if (st.Attr == "WATER") st.Add(200, 200); };
-            s.LevelMod = (x, c) => (c.Loc == Loc.Hand ? c.Data.Attribute : x.D.Attr(c)) == "WATER" ? -1 : 0;
+            s.Stats = (x, c, st) => { if (st.IsAttr("WATER")) st.Add(200, 200); };
+            s.LevelMod = (x, c) => (c.Loc == Loc.Hand ? c.Data.Attribute == "WATER" : x.D.IsAttr(c, "WATER")) ? -1 : 0;
             s.Note = "Its name is always \"Umi\" (cards that need Umi count it).";
         }
         Spell("A Rival Appears!", async x =>
@@ -113,7 +116,7 @@ public static partial class Scripts
         {
             var s = S("A-Team: Trap Disposal Unit");
             s.Speed = 2; s.AnyTurn = true;
-            s.Can = x => Up(x) && OppCardActivation(x, c => c.Data.IsTrap) != null;
+            s.Can = x => Up(x) && x.MayTribute() && OppCardActivation(x, c => c.Data.IsTrap) != null;
             s.Cost = async x => await x.D.Tribute(x.Self, x.Self);
             s.Run = async x => await x.D.Negate(x.Ev!.Link!);
         }
@@ -137,13 +140,13 @@ public static partial class Scripts
             var s = AdvancedCrystalBeast("Advanced Crystal Beast Amber Mammoth", async (x, e) =>
             {
                 if (e.Kind == EvKind.AttackDeclared && e.Player == x.Opp && e.Other is { Loc: Loc.Monster } t && t.Controller == x.Me && t.In("Advanced Crystal Beast")
-                    && Up(x) && x.Self.Var("atknegturn") != x.D.Turn && await x.Ask("Negate that attack (Amber Mammoth)?"))
+                    && Up(x) && x.D.AttackStands && x.Self.Var("atknegturn") != x.D.Turn && await x.Ask("Negate that attack (Amber Mammoth)?"))
                 { x.Self.Vars["atknegturn"] = x.D.Turn; x.D.AttackNegated = true; }
             });
             s.Speed = 2; s.AnyTurn = true; s.OncePerTurn = true;
             s.Can = x => Up(x) && x.Ev is { Kind: EvKind.Activated, Link: { } l } && l.Player == x.Opp
                 && l.X.T.Any(t => t.Controller == x.Me && t.OnField && (t.In("Advanced Crystal Beast") || t.Name == "Advanced Dark"));
-            s.Run = async x => await x.D.Negate(x.Ev!.Link!, destroy: false);
+            s.Run = async x => await x.D.Negate(x.Ev!.Link!, destroy: false, activation: true);
             s.Note = "Negating an attack on an Advanced Crystal Beast is applied at once when you say yes (no chain).";
         }
         {
@@ -155,8 +158,8 @@ public static partial class Scripts
         {
             var s = AdvancedCrystalBeast("Advanced Crystal Beast Cobalt Eagle");
             static Flow DarkSearch(Ctx x) => x.Search(c => c.Name == "Advanced Dark", "Add Advanced Dark to your hand");
-            s.AddFx(f => { f.Label = "Search Advanced Dark"; f.FromHand = true; f.Can = x => x.My.Deck.Any(c => c.Name == "Advanced Dark"); f.Cost = async x => await x.D.ToGrave(x.Self, x.Self); f.Run = DarkSearch; });
-            s.AddFx(f => { f.Label = "Search Advanced Dark"; f.Can = x => x.My.Deck.Any(c => c.Name == "Advanced Dark"); f.Cost = async x => await x.D.ToGrave(x.Self, x.Self); f.Run = DarkSearch; });
+            s.AddFx(f => { f.Label = "Search Advanced Dark"; f.FromHand = true; f.Can = x => x.MaySend(x.Self) && x.My.Deck.Any(c => c.Name == "Advanced Dark"); f.Cost = async x => await x.D.ToGrave(x.Self, x.Self); f.Run = DarkSearch; });
+            s.AddFx(f => { f.Label = "Search Advanced Dark"; f.Can = x => x.MaySend(x.Self) && x.My.Deck.Any(c => c.Name == "Advanced Dark"); f.Cost = async x => await x.D.ToGrave(x.Self, x.Self); f.Run = DarkSearch; });
             s.AddFx(f =>
             {
                 f.Label = "Return a Crystal Beast"; f.OncePerTurn = true;
@@ -175,7 +178,7 @@ public static partial class Scripts
             s.Speed = 2; s.AnyTurn = true; s.OncePerTurn = true;
             s.Can = x => Up(x) && x.Targetable(x.D.FaceUpMonsters).Any();
             s.Cost = async x => await x.Target(x.D.FaceUpMonsters, "Change the battle position of which monster?");
-            s.Run = async x => { if (x.T0 is { } t && t.Valid() && t.FaceUp) await x.D.ChangePosition(t, !t.Defense); };
+            s.Run = async x => { if (x.T0 is { } t && t.Valid() && t.FaceUp) await x.D.ChangePosition(t, !t.Defense, by: x.Self); };
         }
         {
             var s = AdvancedCrystalBeast("Advanced Crystal Beast Ruby Carbuncle");
@@ -225,7 +228,7 @@ public static partial class Scripts
             {
                 f.Label = "No battle damage"; f.Speed = 2;
                 f.Can = x => x.Ev is { Kind: EvKind.DamageCalc } e && new[] { e.Card, e.Other }.Any(m => m != null && m.Controller == x.Me && m.In("Crystal Beast"))
-                    && WouldTakeBattleDamage(x.D, x.Me) && x.My.Deck.Any(c => c.Data.IsMonster && c.In("Crystal Beast"));
+                    && WouldTakeBattleDamage(x.D, x.Me) && x.My.Deck.Any(c => c.Data.IsMonster && c.In("Crystal Beast") && x.MaySend(c));
                 f.Cost = async x => { var c = await x.Pick(x.My.Deck.Where(c => c.Data.IsMonster && c.In("Crystal Beast")), "Send which Crystal Beast to the GY?"); if (c != null) await x.D.ToGrave(c, x.Self); };
                 f.Run = async x => x.D.BattleFlags.Add($"nodamage{x.Me}");
             });
@@ -246,7 +249,7 @@ public static partial class Scripts
         Spell("Alchemy Cycle", async x =>
         {
             var hit = new HashSet<int>();
-            foreach (var m in x.MyMonsters().FaceUp().ToList()) { SetBaseAtk(x, m, 0); hit.Add(m.Uid); }
+            foreach (var m in x.MyMonsters().FaceUp().Where(m => !x.Spares(m)).ToList()) { SetBaseAtk(x, m, 0); hit.Add(m.Uid); }
             int me = x.Me, turn = x.D.Turn; var d = x.D;
             d.Watch(turn, async e => { if (e.Kind == EvKind.Destroyed && e.Battle && hit.Contains(e.Card!.Uid) && e.Card.Loc == Loc.Grave) await d.Draw(me, 1); });
         });
@@ -265,9 +268,9 @@ public static partial class Scripts
         S("Amazoness Archers").Note = "The monsters it changes must attack this turn: their controller's Battle Phase can't end while one of them can still attack.";
         Spell("Amazoness Archers", async x =>
         {
-            foreach (var m in x.OppMonsters().ToList())
+            foreach (var m in x.OppMonsters().Where(m => !x.Spares(m)).ToList())
             {
-                if (m.Defense || !m.FaceUp) await x.D.ChangePosition(m, false, true, flipEffect: false);
+                if (m.Defense || !m.FaceUp) await x.D.ChangePosition(m, false, true, flipEffect: false, by: x.Self);
                 m.Vars["modatk"] = m.Var("modatk") - 500;
                 m.Vars["mustattack"] = x.D.Turn;
             }
@@ -275,7 +278,7 @@ public static partial class Scripts
         MyStandby("Amazoness Blowpiper", async x =>
         {
             var t = await x.Pick(x.OppMonsters().FaceUp(), "Select 1 face-up monster your opponent controls (-500 ATK this turn)");
-            if (t != null) x.D.Boost(t, -500);
+            if (t != null) x.Boost(t, -500);
         });
         {
             var s = Spell("Amazoness Call", async x =>
@@ -325,9 +328,8 @@ public static partial class Scripts
         S("Amazoness Swords Woman").ReflectBattleDamage = true;
         {
             var s = SelfBoost("Amazoness Tiger", x => 400 * x.MyMonsters().FaceUp().Count(m => m.In("Amazoness")));
-            s.Forbid = (x, q, c) => c != null && c != x.Self && Up(x) && (
-                (q is Q.NormalSummon or Q.SetMonster or Q.SpecialSummon or Q.FlipSummon && c.Name == "Amazoness Tiger" && c.Controller == x.Me)
-                || (q == Q.BeAttacked && c.Controller == x.Me && c.FaceUp && c.In("Amazoness")));
+            s.Forbid = (x, q, c) => q == Q.BeAttacked && c != null && c != x.Self && c.Controller == x.Me && c.FaceUp && c.In("Amazoness") && Up(x);
+            OnlyOne(s, "Amazoness Tiger");
         }
         {
             var s = S("Ambulance Rescueroid");
@@ -391,8 +393,8 @@ public static partial class Scripts
             {
                 f.Label = "Negate a Spell/Trap"; f.Speed = 2;
                 f.Can = x => Beasts(x) >= 3 && x.Ev is { Kind: EvKind.Activated, Link: { IsCardActivation: true } l } && !l.Card.Data.IsMonster && l.Card != x.Self
-                    && x.MyMonsters().Any(m => m.FaceUp && m.In("Crystal Beast"));
-                f.Cost = async x => { var c = await x.Pick(x.MyMonsters().Where(m => m.FaceUp && m.In("Crystal Beast")), "Send which Crystal Beast to the GY?"); if (c != null) await x.D.ToGrave(c, x.Self); };
+                    && x.MyMonsters().Any(m => m.FaceUp && m.In("Crystal Beast") && x.MaySend(m));
+                f.Cost = async x => { var c = await x.Pick(x.MyMonsters().Where(m => m.FaceUp && m.In("Crystal Beast") && x.MaySend(m)), "Send which Crystal Beast to the GY?"); if (c != null) await x.D.ToGrave(c, x.Self); };
                 f.Run = async x => { if (Beasts(x) >= 3) await x.D.Negate(x.Ev!.Link!); };
             });
             s.AddFx(f => { f.Label = "Draw 1"; f.OncePerTurn = true; f.Can = x => Beasts(x) >= 4; f.Run = async x => { if (Beasts(x) >= 4) await x.D.Draw(x.Me, 1); }; });
@@ -419,10 +421,11 @@ public static partial class Scripts
             var s = S("Ancient Gear Beast");
             s.SummonOk = (x, by, k) => false;
             s.Forbid = (x, q, c) => q == Q.Activate && c != null && c.Controller == x.Opp && !c.Data.IsMonster && x.D.Attacker == x.Self;
-            s.On = async (x, e) => { if (e.Kind == EvKind.BattleDestroyedMonster && e.Card == x.Self && e.Other!.Controller != x.Me) x.D.Flags[$"neg{e.Other.Uid}"] = 1; };
+            s.BattleNegate = (x, w, d) => w == x.Self && d.Controller == x.Opp;
         }
         {
             var s = S("Ancient Gear Cannon");
+            s.Can = x => Up(x) && x.MayTribute();
             s.Cost = async x => await x.D.Tribute(x.Self, x.Self);
             s.Run = async x =>
             {
@@ -445,7 +448,7 @@ public static partial class Scripts
         Spell("Ancient Gear Drill", async x =>
         {
             var c = await x.Pick(x.My.Deck.Where(c => c.Data.IsSpell && (c.Data.Is("Field") ? x.My.FieldZone == null : x.My.FreeSpellZones > 0)), "Set which Spell from your Deck?");
-            if (c != null && x.D.Place(c, x.Me, c.Data.Is("Field") ? Loc.Field : Loc.Spell))
+            if (c != null && x.D.MaySet(x.Me) && x.D.Place(c, x.Me, c.Data.Is("Field") ? Loc.Field : Loc.Spell))
             {
                 c.FaceUp = false; c.SetTurn = x.D.Turn; c.Vars["noactturn"] = x.D.Turn;
                 await x.D.Raise(new Ev { Kind = EvKind.Set, Card = c, Player = x.Me });
@@ -458,7 +461,7 @@ public static partial class Scripts
             s.Forbid = (x, q, c) => q == Q.Activate && c != null && c.Controller == x.Opp && !c.Data.IsMonster && x.D.Attacker == x.Self;
             s.On = async (x, e) =>
             {
-                if (e.Kind == EvKind.Activated && e.Link is { } l && l.Card.Data.IsTrap && l.X.T.Contains(x.Self) && Up(x)) await x.D.Negate(l);
+                if (e.Kind == EvKind.Activated && e.Link is { } l && l.Card.Data.IsTrap && l.X.T.Contains(x.Self) && Up(x)) await x.D.Negate(l, activation: false);
                 if (e.Kind == EvKind.AfterDamage && e.Card == x.Self && x.Self.Loc is Loc.Monster or Loc.Grave)
                 {
                     var t = await x.Pick(x.Targetable(x.Spells(x.Opp)), "Destroy which Spell/Trap your opponent controls?");

@@ -71,6 +71,10 @@ public partial class DuelField
         foreach (var n in uiTemp) if (IsInstanceValid(n)) n.QueueFree();
         uiTemp.Clear();
         cam.Position = camHome;
+        foreach (var bm in blockMarks) bm.Visible = false;
+        ClockGone(0); ClockGone(1);
+        foreach (var z in seals.Keys.ToList()) SealGone(z);
+        foreach (var u in cannons.Keys.ToList()) CannonGone(u);
         foreach (var l in banishMarks) foreach (var m in l) m.Visible = false;
         SetLp(0, 8000, false); SetLp(1, 8000, false);
         foreach (var n in labHidden) if (IsInstanceValid(n)) n.Visible = true;
@@ -105,7 +109,7 @@ public partial class DuelField
     {
         void Add(string group, string name, params (string, Func<Task>)[] vars) => labEvents.Add((group, name, vars));
         const string L = "LOCKED";
-        if (uiLab) { UiLabRift(); return; }   // round 9 (DuelField.UiLabRift.cs); rounds 3-8 are picked and built live
+        if (uiLab) { UiLabRift(); return; }   // round 9 (DuelField.UiLabRift.cs); rounds 3-8 and 12 are picked and built live
         if (fxLab) { FxLabEvents(); return; }
 
         // ---- locked: as they play
@@ -240,8 +244,8 @@ public partial class DuelField
     const int LabMax = 10;   // options per event
     static bool labPlayed;
 
-    string PicksFile => labGroup != null ? $"user://card_lab_{TestGroups.Slug(labGroup)}.json" : cardLab ? "user://card_lab_picks_pool.json" : fxLab ? "user://fx_lab_picks.json" : uiLab ? "user://ui_lab_picks_round11.json" : "user://sfx_lab_picks_round4.json";   // a new file per round of options, so old answers never sit on new options
-    string PicksName => labGroup != null ? $"labs/picks/{TestGroups.Slug(labGroup)}.txt" : cardLab ? "card_picks.txt" : fxLab ? "fx_picks.txt" : uiLab ? "ui_picks_round11.txt" : "sfx_picks.txt";
+    string PicksFile => worldLab ? "user://field_worlds_picks.json" : labGroup != null ? $"user://card_lab_{TestGroups.Slug(labGroup)}.json" : cardLab ? "user://card_lab_picks_pool.json" : fxLab ? "user://fx_lab_picks.json" : uiLab ? "user://ui_lab_picks_round11.json" : "user://sfx_lab_picks_round4.json";   // a new file per round of options, so old answers never sit on new options
+    string PicksName => worldLab ? "labs/picks/field-worlds.txt" : labGroup != null ? $"labs/picks/{TestGroups.Slug(labGroup)}.txt" : cardLab ? "card_picks.txt" : fxLab ? "fx_picks.txt" : uiLab ? "ui_picks_round11.txt" : "sfx_picks.txt";
     string PicksText => ProjectSettings.GlobalizePath("res://").TrimEnd('/') + "/../" + PicksName;
 
     void VfxLab()
@@ -251,7 +255,7 @@ public partial class DuelField
         detail.Visible = false;   // the card details sit where the event list is
         LoadPicks();   // before the events: the card lab leaves out what is already judged
         LabEvents();
-        if (!cardLab) labEvents.Sort((a, b) => int.Parse(a.Name.Split(' ')[0]).CompareTo(int.Parse(b.Name.Split(' ')[0])));   // in event order: --labplay=N plays event N (the card lab keeps its family order)
+        if (!cardLab && !worldLab) labEvents.Sort((a, b) => int.Parse(a.Name.Split(' ')[0]).CompareTo(int.Parse(b.Name.Split(' ')[0])));   // in event order: --labplay=N plays event N (the card lab keeps its family order)
         Button Btn(Control parent, string text, Action press, float w)
         {
             var b = new Button { Text = text, Alignment = HorizontalAlignment.Left, CustomMinimumSize = new Vector2(w, 36), FocusMode = FocusModeEnum.None,

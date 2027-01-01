@@ -26,13 +26,29 @@ public partial class DuelField
         public Color Tint = Colors.White, Info;
         public Vector2 Lay = new(0.2f, CFh);
         public float Len;
-        public CMesh()
+        readonly bool bare;
+        /// `bare`: position, normal and UV only, for shaders that read just the UV (rivers, paths, lava). With more beside it in
+        /// the mesh the shader is compiled again, and WarmLooks prepares it for this (2026-12-25).
+        public CMesh(bool bare = false)
         {
+            this.bare = bare;
             St.Begin(Mesh.PrimitiveType.Triangles);
+            if (bare) return;
             St.SetCustomFormat(0, SurfaceTool.CustomFormat.RgbaFloat);
             St.SetCustomFormat(1, SurfaceTool.CustomFormat.RgbaFloat);
         }
-        void V(Vector3 p, Vector2 uv, Vector3 n) { St.SetNormal(n); St.SetUV(uv); St.SetUV2(Lay); St.SetColor(Tint); St.SetCustom(0, Info); St.SetCustom(1, new Color(Len, 0, 0, 0)); St.AddVertex(p); }
+        // a baked world's: the corners are only noted, the mesh is made if a part that moves is drawn with it
+        readonly List<(Vector3 P, Vector2 Uv, Vector3 N, Vector2 Lay, Color Tint, Color Info, float Len)>? held = stub != null ? new() : null;
+        public Mesh Now() { if (held != null) { foreach (var (p, uv, nr, lay, tint, info, len) in held) { (Lay, Tint, Info, Len) = (lay, tint, info, len); Put(p, uv, nr); } held.Clear(); } return St.Commit(); }
+        /// Puts the mesh into `n`.
+        public MeshInstance3D On(MeshInstance3D n)
+        {
+            if (held == null) { n.Mesh = St.Commit(); return n; }
+            stubFill.Add((n, () => n.Mesh = Now()));
+            return n;
+        }
+        void V(Vector3 p, Vector2 uv, Vector3 n) { if (held != null) held.Add((p, uv, n, Lay, Tint, Info, Len)); else Put(p, uv, n); }
+        void Put(Vector3 p, Vector2 uv, Vector3 n) { St.SetNormal(n); St.SetUV(uv); if (!bare) { St.SetUV2(Lay); St.SetColor(Tint); St.SetCustom(0, Info); St.SetCustom(1, new Color(Len, 0, 0, 0)); } St.AddVertex(p); }
         public void Tri(Vector3 a, Vector3 b, Vector3 c, Vector2 ua, Vector2 ub, Vector2 uc, Vector3 n)
         {
             if ((b - a).Cross(c - a).Dot(n) > 0) { (b, c) = (c, b); (ub, uc) = (uc, ub); }   // Godot: clockwise is the front
@@ -1512,7 +1528,7 @@ void fragment() {
                 var hp = new Node3D(); piv.AddChild(hp);
                 W3Prop(hp, new BoxMesh { Size = new Vector3(wd, len, 0.006f) }, handM, new Vector3(0, len / 2 - 0.02f * S, 0), null, null, false);
                 hp.Rotation = new Vector3(0, 0, -(float)(new Random((int)(secs * 7 + x * 10)).NextDouble() * Mathf.Tau));
-                hp.CreateTween().SetLoops().TweenProperty(hp, "rotation:z", -Mathf.Tau, secs).AsRelative();
+                Twn(hp).SetLoops().TweenProperty(hp, "rotation:z", -Mathf.Tau, secs).AsRelative();
             }
             k.Lights.Add(new Vector3(x, fy, z) + n * (hc + 0.25f * S));
         }
@@ -1566,18 +1582,15 @@ void fragment() {
     /// on polished slabs). plazaMode 1 = rings of setts, 2 = concrete with a helipad ring.
     void CGrounds(string street, string top, string plaza, float wet, int plazaMode = 1, int streetMode = 0, int topMode = -1, float grid = 0)
     {
-        var st = Shade(CStreetShader, ("mode", streetMode), ("stone", Hx(street)), ("wet_amt", wet), ("grid_glow", grid));
-        Tmp(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(44, 34) }, MaterialOverride = st, Position = new Vector3(0, CG, -3) }, world);
-        var tp = Shade(CStreetShader, ("mode", topMode < 0 ? streetMode : topMode), ("stone", Hx(top)), ("wet_amt", wet));
-        Tmp(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(2 * CPX, 2 * CPZ) }, MaterialOverride = tp, Position = new Vector3(0, CPTop + 0.001f, 0) }, world);
+        Ground(new PlaneMesh { Size = new Vector2(44, 34) }, new Vector3(0, CG, -3), ("mode", streetMode), ("stone", Hx(street)), ("wet_amt", wet), ("grid_glow", grid));
+        Ground(new PlaneMesh { Size = new Vector2(2 * CPX, 2 * CPZ) }, new Vector3(0, CPTop + 0.001f, 0), ("mode", topMode < 0 ? streetMode : topMode), ("stone", Hx(top)), ("wet_amt", wet));
         var zones = new List<Vector2>();
         foreach (int sd in new[] { 0, 1 })
         {
             for (int i = 0; i < 5; i++) foreach (var l in new[] { Loc.Monster, Loc.Spell }) { var z = ZonePos(l, i, sd); zones.Add(new Vector2(z.X, z.Z)); }
             foreach (var l in new[] { Loc.Field, Loc.Grave, Loc.Deck, Loc.Extra }) { var z = ZonePos(l, 0, sd); zones.Add(new Vector2(z.X, z.Z)); }
         }
-        var sq = Shade(CStreetShader, ("mode", plazaMode), ("is_plaza", true), ("grid_glow", plazaMode == 5 ? grid : 0f), ("stone", Hx(plaza)), ("wet_amt", wet), ("open_half", new Vector2(OpenHX, OpenHZ)), ("open_r", OpenR), ("zones", zones.ToArray()), ("zone_count", zones.Count));
-        Tmp(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(OpenHX * 2 + 0.1f, OpenHZ * 2 + 0.1f) }, MaterialOverride = sq, Position = new Vector3(0, CZoneY, 0) }, world);
+        Ground(new PlaneMesh { Size = new Vector2(OpenHX * 2 + 0.1f, OpenHZ * 2 + 0.1f) }, new Vector3(0, CZoneY, 0), ("mode", plazaMode), ("is_plaza", true), ("grid_glow", plazaMode == 5 ? grid : 0f), ("stone", Hx(plaza)), ("wet_amt", wet), ("open_half", new Vector2(OpenHX, OpenHZ)), ("open_r", OpenR), ("zones", zones.ToArray()), ("zone_count", zones.Count));
     }
 
     /// Rows of houses round the square, a ring street between, lamps. Landmarks go where the camera sees them stand
@@ -1951,7 +1964,7 @@ void fragment() { float d = length(UV - 0.5) * 2.0; ALBEDO = vec3(0.75, 0.84, 1.
         // it swings to and fro over the city on its own side, toward the far side and a little outward (never across the cards)
         float yaw = Mathf.RadToDeg(MathF.Atan2(-at.X, 0)), sw = 40;
         piv.RotationDegrees = new Vector3(0, yaw - sw, 0);
-        var tw = piv.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        var tw = Twn(piv).SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         tw.TweenProperty(piv, "rotation_degrees:y", yaw + sw, 4.0 + phase * 0.5); tw.TweenProperty(piv, "rotation_degrees:y", yaw - sw, 4.0 + phase * 0.5);
     }
 
@@ -1959,11 +1972,12 @@ void fragment() { float d = length(UV - 0.5) * 2.0; ALBEDO = vec3(0.75, 0.84, 1.
     /// bold dark outline (an inverted hull grown in world units, so tiny and big parts get the same line).
     static Material Toonify(Material m, bool on)
     {
-        if (!on) return m;
+        if (!on || m == stubMat || m is ShaderMaterial { Shader: { } own } && SourceOf(own) == PlainCode) return m;   // what glows (W3M) stays as it is
+        if (stubLater.TryGetValue(m, out var make)) return StubMaterial(() => Toonify(make(), true));
         ShaderMaterial t;
         if (m is ShaderMaterial sm)
         {
-            string code = sm.Shader.Code;
+            string code = SourceOf(sm.Shader);
             if (!code.Contains("void light()")) code += ToonLight;
             t = new ShaderMaterial { Shader = ShaderOf(code) };
             foreach (var u in sm.Shader.GetShaderUniformList()) { var n = (string)((Godot.Collections.Dictionary)u)["name"]; t.SetShaderParameter(n, sm.GetShaderParameter(n)); }
@@ -1982,7 +1996,7 @@ void vertex() {
   VERTEX += inverse(mat3(MODEL_MATRIX)) * wn * 0.028;
 }
 void fragment() { ALBEDO = vec3(0.09, 0.06, 0.08); }") };
-        if (WorldTag != null) ShaderOf(toonLine.Shader.Code);   // made once above: still on this world's warm list
+        if (WorldTag != null) ShaderOf(SourceOf(toonLine.Shader));   // made once above: still on this world's warm list
         return t;
     }
     static ShaderMaterial? toonLine;
@@ -2015,8 +2029,8 @@ void light() {
     {
         var walls = Toonify(Shade(CWallShader, ("gild", k.Gilded ? 1f : 0f), ("lit_col", k.LitCol ?? new Color(1f, 0.7f, 0.36f))), k.Toon);
         var roofs = Toonify(Shade(CRoofShader, ("gild", k.Gilded ? 1f : 0f)), k.Toon);
-        grp.AddChild(new MeshInstance3D { Mesh = k.Walls.St.Commit(), MaterialOverride = walls });
-        grp.AddChild(new MeshInstance3D { Mesh = k.Roofs.St.Commit(), MaterialOverride = roofs });
+        grp.AddChild(k.Walls.On(new MeshInstance3D { MaterialOverride = walls }));
+        grp.AddChild(k.Roofs.On(new MeshInstance3D { MaterialOverride = roofs }));
         var box = new BoxMesh { Size = Vector3.One };
         var pyr = new CylinderMesh { TopRadius = 0, BottomRadius = 0.5f, Height = 1, RadialSegments = 4, Rings = 1 };
         var cyl = new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.5f, Height = 1, RadialSegments = 10, Rings = 1 };
@@ -2316,24 +2330,21 @@ void fragment() {
     /// square inside the table (the card zones).
     void CLand(int gMode, string g, int pMode, string pl, Vector2 ell, int tMode, string t, bool ground = true, float glow = 0, Color? glowCol = null)
     {
-        var gm = Shade(CStreetShader, ("mode", gMode), ("stone", Hx(g)), ("wet_amt", -1f), ("grid_glow", glow), ("glow_col", glowCol ?? new Color(1, 0.3f, 0.1f)));
-        if (ground) Tmp(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(44, 34) }, MaterialOverride = gm, Position = new Vector3(0, LG, -3) }, world);
-        var pm = Shade(CStreetShader, ("mode", pMode), ("stone", Hx(pl)), ("wet_amt", -1f), ("ell", ell), ("grid_glow", glow), ("glow_col", glowCol ?? new Color(1, 0.3f, 0.1f)));
-        Tmp(new MeshInstance3D { Mesh = new PlaneMesh { Size = ell * 2.3f }, MaterialOverride = pm, Position = new Vector3(0, LG + 0.006f, 0) }, world);
+        if (ground) Ground(new PlaneMesh { Size = new Vector2(44, 34) }, new Vector3(0, LG, -3), ("mode", gMode), ("stone", Hx(g)), ("wet_amt", -1f), ("grid_glow", glow), ("glow_col", glowCol ?? new Color(1, 0.3f, 0.1f)));
+        Ground(new PlaneMesh { Size = ell * 2.3f }, new Vector3(0, LG + 0.006f, 0), ("mode", pMode), ("stone", Hx(pl)), ("wet_amt", -1f), ("ell", ell), ("grid_glow", glow), ("glow_col", glowCol ?? new Color(1, 0.3f, 0.1f)));
         var zones = new List<Vector2>();
         foreach (int sd in new[] { 0, 1 })
         {
             for (int i = 0; i < 5; i++) foreach (var l in new[] { Loc.Monster, Loc.Spell }) { var z = ZonePos(l, i, sd); zones.Add(new Vector2(z.X, z.Z)); }
             foreach (var l in new[] { Loc.Field, Loc.Grave, Loc.Deck, Loc.Extra }) { var z = ZonePos(l, 0, sd); zones.Add(new Vector2(z.X, z.Z)); }
         }
-        var sq = Shade(CStreetShader, ("mode", tMode), ("is_plaza", true), ("stone", Hx(t)), ("wet_amt", -1f), ("open_half", new Vector2(OpenHX, OpenHZ)), ("open_r", OpenR), ("zones", zones.ToArray()), ("zone_count", zones.Count));
-        Tmp(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(OpenHX * 2 + 0.1f, OpenHZ * 2 + 0.1f) }, MaterialOverride = sq, Position = new Vector3(0, CZoneY, 0) }, world);
+        Ground(new PlaneMesh { Size = new Vector2(OpenHX * 2 + 0.1f, OpenHZ * 2 + 0.1f) }, new Vector3(0, CZoneY, 0), ("mode", tMode), ("is_plaza", true), ("stone", Hx(t)), ("wet_amt", -1f), ("open_half", new Vector2(OpenHX, OpenHZ)), ("open_r", OpenR), ("zones", zones.ToArray()), ("zone_count", zones.Count));
     }
 
     /// A ribbon on the ground along a centre line (paths, rivers): UV.x across 0..1, UV.y along in metres.
     void CRibbon(IList<Vector2> pts, float w, float y, Material mat, bool closed = false)
     {
-        var m = new CMesh();
+        var m = new CMesh(bare: true);
         int n = pts.Count; float along = 0;
         var L = new List<Vector3>(); var R = new List<Vector3>(); var A = new List<float>();
         for (int i = 0; i < n; i++)
@@ -2349,7 +2360,7 @@ void fragment() {
             int j = (i + 1) % n; float aj = j == 0 ? along + (pts[0] - pts[n - 1]).Length() : A[j];
             m.Quad(L[i], L[j], R[j], R[i], new(0, A[i]), new(0, aj), new(1, aj), new(1, A[i]), Vector3.Up);
         }
-        Tmp(new MeshInstance3D { Mesh = m.St.Commit(), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, world);
+        Tmp(m.On(new MeshInstance3D { MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }), world);
     }
 
     /// A winding line from a to b (paths), `wig` sideways.
@@ -3008,6 +3019,8 @@ void fragment() {
         var rect = new ColorRect { Size = new Vector2(W, H), Material = m, MouseFilter = Control.MouseFilterEnum.Ignore };
         Tmp(rect, hud); hud.MoveChild(rect, 0);
         m.SetMeta("rect", rect);
+        // the picture of the whole screen goes with it (10 MB on a phone), not whenever .NET next collects: +11 MB a world
+        rect.TreeExiting += () => { m.SetShaderParameter("still", default(Variant)); if (still is Texture2Drd copy) { var rid = copy.TextureRdRid; copy.TextureRdRid = default; RenderingServer.GetRenderingDevice().FreeRid(rid); } still.Dispose(); };
         return m;
     }
 
@@ -3033,7 +3046,7 @@ void fragment() {
 
     /// The built world standing round the table: its nodes (Tmp into `world` lands under Root while it is up) and what
     /// to put back (lighting, the mat's material, the hidden slabs and depths).
-    sealed class FieldWorldUp { public Node3D Root = null!; public string Card = ""; public int Side; public ulong Born; public readonly List<Node3D> Hidden = new(); public readonly List<Action> Restore = new(); }
+    sealed class FieldWorldUp { public Node3D Root = null!; public bool Baked, Built; public int Frame, Seed; public string Card = ""; public int Side; public ulong Born; public readonly List<Node3D> Hidden = new(); public readonly List<Action> Restore = new(); }
     FieldWorldUp? fwUp;
     bool recordWorlds;
     string? showWorld;
@@ -3056,7 +3069,14 @@ void fragment() {
     {
         if (fxLab || bisectRunning) return;   // the lab plays its own worlds; the bisect holds Umi up
         var f = Settings.FieldWorlds ? views.Values.FirstOrDefault(v => v.S is { Loc: Loc.Field, Up: true } && FieldWorlds().ContainsKey(v.Card.Name)) : null;   // OFF (Options): the plain table
+        worldSoon = f != null && WorldFirst(f.Card.Name) ? f.Card.Name : views.Values.FirstOrDefault(v => v.S is { Loc: Loc.Hand } && WorldFirst(v.Card.Name))?.Card.Name;   // prepared next (WarmLooks)
+        var about = views.Values.Where(v => v.S is { Loc: Loc.Hand } or { Loc: Loc.Field }).Select(v => v.Card.Name).ToHashSet(); BakedAhead(about);
         if (f?.Card.Name == fwUp?.Card) return;
+        // Not prepared yet (played seconds into the first duel after an install): the duel goes on, and the world comes at one
+        // of the next steps. Waiting here was a still picture for 11 s on a PC (2026-12-24). Its own shaders only, and they go
+        // first: until 2026-12-24 it waited for every world of both decks, and Umi came two turns late or not at all.
+        if (f != null && !Settings.Filming && worldSoon == f.Card.Name) return;
+        if (f != null) await BakedReady(f.Card.Name);   // before anything stands still
         var shatter = await FieldWorldOff(snap: true);   // the old world's last frame over the screen: it breaks away, not vanishes
         if (f == null)
         {
@@ -3076,15 +3096,24 @@ void fragment() {
     /// uploads) happens behind the still, so the hitch on slow GPUs is a held frame, not a jump in the shatter.
     async Task FieldWorldOn(string card, Action<Random> build, string mood, int side, ShaderMaterial? shatter = null)
     {
+        bool baked = await BakedReady(card);
+        // A baked world's few shaders are through (FieldWorldSync asked). What the workers do now is for other cards: waiting
+        // for that, here and once more behind the still, was most of the 2-3 s a phone stood still (Galaxy A54, 2026-12-25).
+        if (!baked || WorldFirst(card)) { if (!await Compiled()) return; }   // its shaders, if WarmLooks isn't through yet: the table stays alive meanwhile
         var up = new FieldWorldUp { Card = card, Side = side, Born = Time.GetTicksMsec() };
+        worldRest = Time.GetTicksMsec() + 20000;   // to its first picture, below
         WorldTag = card;   // editor: shaders made from here to FieldWorldOff go on this world's warm list (MenuBase)
         ulong t0 = Time.GetTicksMsec();
         var hidden = up.Hidden; var restore = up.Restore;
         void Hide(Node3D? n) { if (n != null && n.Visible) { n.Visible = false; hidden.Add(n); } }
-        w3Rise.Clear(); w3Grow.Clear(); w3Fx.Clear();
+        if (!baked) { w3Rise.Clear(); w3Grow.Clear(); w3Fx.Clear(); }   // a worker may be filling them for the next one (PartsOf)
         var org = ZonePos(Loc.Field, 0, side);
         {
             shatter ??= CShatter(await Snap(), org);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);   // the still is on screen
+            // Nothing of the table is drawn behind it until all is compiled: one new thing drawn meanwhile waits for the
+            // whole world's pipelines (28 s for Umi in a first duel on a PC, 2026-12-24)
+            var table = world; table.Visible = false; TableShow(false);
             if (world.GetChildren().OfType<WorldEnvironment>().FirstOrDefault()?.Environment is { } env)
             {
                 bool fog = env.FogEnabled; float amb = env.AmbientLightEnergy; var ambC = env.AmbientLightColor;
@@ -3098,6 +3127,13 @@ void fragment() {
                 var (sc, se) = mood switch { "day" => ("#fff1d8", 1.0f), "warm" => ("#ffe0b0", 0.85f), "golden" => ("#fff0d8", 0.8f), "toon" => ("#fff4e0", 0.75f), "rain" => ("#8090b8", 0.2f), "dungeon" => ("#ffe2d2", 0.75f), "heaven" => ("#ffe8c8", 0.66f), "crystal" => ("#fff4ff", 0.85f), "gold" => ("#ffe2b0", 0.7f), "abyss" => ("#e0b0c8", 0.5f), "hell" => ("#ffb070", 0.7f), "gloom" => ("#c8c0d8", 0.55f), "blood" => ("#ffa090", 0.55f), "cave" => ("#e8d0ff", 0.55f), "swamp" => ("#c8d0a0", 0.55f), "gem" => ("#d8c8ff", 0.55f), "desert" => ("#ffd8a8", 0.78f), "tomb" => ("#9ab0e0", 0.35f), "volcano" => ("#ffd2b8", 0.45f), "storm" => ("#c8d0e0", 0.5f), "forest" => ("#fff0c8", 0.85f), "meadow" => ("#fff4dc", 0.95f), "alpine" => ("#fff8f0", 0.95f), "gaia" => ("#f0ffd0", 0.65f), "jungle" => ("#ffe8b8", 0.85f), "sky" => ("#ffffff", 0.95f), "sea" => ("#fff4e4", 0.95f), "lagoon" => ("#fff8e8", 1.0f), "deep" => ("#a0d8ff", 0.55f), "space" => ("#f0ecff", 0.75f), "plasma" => ("#c8b8ff", 0.45f), "gate" => ("#e0d0ff", 0.5f), "seal" => ("#b8e8c8", 0.35f), "spark" => ("#fff8f0", 0.7f), "mist" => ("#c4b4ff", 0.5f), "radiant" => ("#ffecd0", 0.8f), "hunt" => ("#ffcc90", 0.72f), "arena" => ("#ffd0a8", 0.55f), "canyon" => ("#fff0d8", 0.72f), "acid" => ("#c0a4f0", 0.5f), "array" => ("#ffd4a8", 0.55f), "vortex" => ("#ffe0c0", 0.62f), "nebula" => ("#f0f8d8", 0.6f), "marsh" => ("#dfe6e0", 0.5f), _ => ("#8ea4e8", 0.32f) };
                 sun.LightColor = Hx(sc); sun.LightEnergy = se;
                 restore.Add(() => { sun.LightColor = c; sun.LightEnergy = e; });
+            }
+            // the table's rim lights still tint the world, but no longer mirror in its polished floor: over the rival's middle
+            // back-row zone that was a white spot hiding a Set card (Realm of Light, trailer test 2026-12-23)
+            foreach (var l in world.GetChildren().OfType<OmniLight3D>())
+            {
+                float spec = l.LightSpecular; l.LightSpecular = 0;
+                restore.Add(() => { if (IsInstanceValid(l)) l.LightSpecular = spec; });
             }
             // the scene's own depths (haze, the far floor at -4.2, the big floor and rune plates) would cover the streets
             foreach (var n in world.GetChildren().OfType<Node3D>().Where(n => n.Visible && (n is GpuParticles3D || n is MeshInstance3D { Mesh: PlaneMesh { Size.X: >= 80 } } || n is MeshInstance3D { Mesh: QuadMesh { Size.X: >= 15 } })))
@@ -3115,22 +3151,40 @@ void fragment() {
                 restore.Add(() => { if (IsInstanceValid(n)) n.Position = at; });
             }
             mask.SetShaderParameter("reveal", 1f);
-            build(new Random(card.GetHashCode() & 0x7fff));
+            up.Frame = up.Root.GetChildCount(); up.Seed = OS.GetCmdlineUserArgs().Contains("--bake") ? (int)(Fnv(card) & 0x7fff) : card.GetHashCode() & 0x7fff;
+            var (grow, fx) = (w3Grow, w3Fx); if (baked) (grow, fx) = BakedOn(BakedOf(card)!); else build(new Random(up.Seed));
+            if (fwUp != up) return;
+            up.Built = true; GetViewport().Scaling3DScale = Scale3D;
             ulong tb = Time.GetTicksMsec();
-            foreach (var g in w3Grow) g.Scale = Vector3.One;
-            foreach (var p in w3Fx) if (IsInstanceValid(p)) p.Emitting = true;
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);   // Godot queues them as this frame is drawn
+            bool here = baked ? IsInstanceValid(this) && IsInsideTree() : await Compiled();
+            await groundPaint;   // phones: behind the still too
+            if (IsInstanceValid(table)) table.Visible = true;
+            if (!here || fwUp != up) return;
+            foreach (var g in grow) if (IsInstanceValid(g)) g.Scale = Vector3.One;
+            foreach (var p in fx) if (IsInstanceValid(p)) p.Emitting = true;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);   // the world draws once, hidden
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             // logged in release too (logcat): where a slow world went, on the device that was slow (Umi, S23 2.6.5 test)
             GD.Print($"fieldworld {card} (side {side}): still+build {tb - t0} ms, first draw {Time.GetTicksMsec() - tb} ms");
+            worldRest = Time.GetTicksMsec() + 2000;   // the tiles fall smoothly
             ShatterAway(shatter);
         }
     }
 
-    async Task<Texture2D> Snap()
+    async Task<Texture2D> Snap(bool pixels = false)
     {
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        return ImageTexture.CreateFromImage(GetViewport().GetTexture().GetImage());
+        // copied on the graphics chip: reading a whole screen back to send it out again held the frame
+        if (!pixels && RenderingServer.GetRenderingDevice() is { } rd && RenderingServer.TextureGetRdTexture(GetViewport().GetTexture().GetRid()) is { IsValid: true } from)
+        {
+            var f = rd.TextureGetFormat(from);
+            var to = rd.TextureCreate(new RDTextureFormat { Width = f.Width, Height = f.Height, Format = f.Format, UsageBits = RenderingDevice.TextureUsageBits.SamplingBit | RenderingDevice.TextureUsageBits.CanCopyToBit }, new RDTextureView());
+            if (to.IsValid && rd.TextureCopy(from, to, Vector3.Zero, Vector3.Zero, new Vector3(f.Width, f.Height, 1), 0, 0, 0, 0) == Error.Ok) return new Texture2Drd { TextureRdRid = to };
+            if (to.IsValid) rd.FreeRid(to);
+        }
+        using var img = GetViewport().GetTexture().GetImage();
+        return ImageTexture.CreateFromImage(img);
     }
 
     /// The still on screen breaks into tiles (1.8 s), then its rect goes.
@@ -3138,7 +3192,10 @@ void fragment() {
     {
         R3Tween(shatter, "reveal", 0, 1, 1.8, Tween.TransitionType.Sine);
         Sfx("SE_FIELD_MAT032_PHASE4_P");
-        After(1.9, () => { if (IsInstanceValid(shatter.GetMeta("rect").AsGodotObject())) ((Node)shatter.GetMeta("rect").AsGodotObject()).QueueFree(); });
+        After(1.9, () =>
+        {
+            if (IsInstanceValid(shatter.GetMeta("rect").AsGodotObject())) ((Node)shatter.GetMeta("rect").AsGodotObject()).QueueFree();
+        });
     }
 
     /// The world goes and the table comes back as it was.
@@ -3161,9 +3218,10 @@ void fragment() {
         Texture2D? still = snap ? await Snap() : null;
         if (fwUp != up) return null;
         var shatter = still == null ? null : CShatter(still, ZonePos(Loc.Field, 0, up.Side));   // up before the world goes
-        fwUp = null; WorldTag = null;
+        fwUp = null; WorldTag = null; GetViewport().Scaling3DScale = Scale3D;
         foreach (var r in up.Restore) r();
         foreach (var n in up.Hidden) if (IsInstanceValid(n)) n.Visible = true;
+        TableShow(true);
         if (IsInstanceValid(up.Root)) up.Root.QueueFree();
         return shatter;
     }

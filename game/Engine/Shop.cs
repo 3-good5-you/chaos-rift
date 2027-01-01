@@ -49,6 +49,8 @@ public static class Shop
         new("ach_duelist", "Duelist's Rift", -1, Cosmetic.Back), new("ach_grudge", "Grudge Rift", -1, Cosmetic.Back), new("ach_chaos", "Rift of Chaos", -1, Cosmetic.Back),
         new("ach_forbidden", "Forbidden Laurel", -1, Cosmetic.Back), new("ach_dragon_hoard", "Dragon's Laurel", -1, Cosmetic.Back),
         new("ach_king", "King's Prism", -1, Cosmetic.Back), new("ach_gauntlet", "Gauntlet Prism", -1, Cosmetic.Back),
+        new("ach_new_faces", "Rainbow Prism", -1, Cosmetic.Back), new("ach_legends", "Legend's Rift", -1, Cosmetic.Back),   // 3.0
+        new("ach_borrowed", "Borrowed Laurel", -1, Cosmetic.Back), new("ach_whole_map", "Envoy's Rift", -1, Cosmetic.Back),
     };
 
     // ponytail: rank-style frames (bronze..master) are bought too; ranked play would award them instead.
@@ -65,6 +67,8 @@ public static class Shop
         new("ach_comeback", "Comeback Rift", -1, Cosmetic.Frame), new("ach_puzzle_master", "Puzzle Rift", -1, Cosmetic.Frame),
         new("ach_matches", "Match Laurel", -1, Cosmetic.Frame), new("ach_legend", "Legend Laurel", -1, Cosmetic.Frame),
         new("ach_untouched", "Untouched Prism", -1, Cosmetic.Frame), new("ach_decksmith", "Decksmith Prism", -1, Cosmetic.Frame),
+        new("ach_streak", "Blazing Rift", -1, Cosmetic.Frame), new("ach_experts", "Expert's Crown", -1, Cosmetic.Frame),   // 3.0
+        new("ach_new_horizons", "Horizon Rift", -1, Cosmetic.Frame), new("ach_drafter", "Drafter's Prism", -1, Cosmetic.Frame),
     };
 
     public static Item[] All(Cosmetic k) => k switch { Cosmetic.Mat => Mats, Cosmetic.Back => Backs, _ => Frames };

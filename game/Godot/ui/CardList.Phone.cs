@@ -4,11 +4,11 @@ using Cosmetic = PoC.Engine.Shop.Cosmetic;
 
 namespace PoC.Game.UI;
 
-/// Collection on a phone (PLAN_ANDROID_SCREENS §3.10, round 1): the Records pattern. Light side: back button +
-/// CARDS | BACKS | MATS | FRAMES, then a search capsule and FILTERS (a bottom sheet: kind, attribute, card type, monster
-/// type, sort), then one swipe grid (no pages; only the rows on screen are built). Dark side: the chosen card large,
-/// its text, what you own, and BUY (asks first, price in the question). Cosmetics: a grid, the chosen one large with
-/// EQUIP / BUY. Dev: `--tab=cards|backs|mats|frames`, `--state=filters` (sheet open), `--state=buy` (the question).
+/// Collection on a phone (PLAN_ANDROID_SCREENS §3.10; the stage 2026-12-26). Light side: back pennant + CARDS | BACKS | MATS | FRAMES, then a ticket
+/// with the search and FILTERS (a bottom sheet: kind, attribute, card type, monster type, sort), then one swipe grid (no pages; only the rows on
+/// screen are built) down to the boards, how many on them. Night side: the picked card in its frame, its text, what you own, and BUY (asks
+/// first, price in the question). Cosmetics: a grid, the picked one large with EQUIP / BUY.
+/// Dev: `--tab=cards|backs|mats|frames`, `--state=filters` (sheet open), `--state=buy` (the question).
 public partial class CardList
 {
 	static readonly string[] PTabs = { "CARDS", "BACKS", "MATS", "FRAMES" };
@@ -24,21 +24,25 @@ public partial class CardList
 		{
 			keepN = GetChildCount();
 			tab = Demo.Arg("tab", "cards");
+			Rift(0.6f, 0.555f);
+			Curtain();
+			keepN = GetChildCount();   // the stage stays, what stands on it is built again
 		}
-		for (int i = GetChildCount() - 1; i >= keepN; i--) GetChild(i).QueueFree();
-		CloseSheet = null;
-		Rift(0.6f, 0.55f);
-		float lw = LW;
-		BackChip(this, new Vector2(M, 24), "", true);
+		for (int i = GetChildCount() - 1; i >= keepN; i--) { var gone = GetChild(i); gone.Name = "Gone"; gone.QueueFree(); }   // its name is free for the new one ("Back")
+		CloseSheet = null; pdark = null;
+		TopBack(this);
 		int on = Math.Max(0, Array.FindIndex(Tabs, x => x.Key == tab));
-		Seg(this, new Rect2(M + CH + 20, 24, Math.Min(640, lw - CH - 20), CH), new PRow("", PTabs, () => on, i => { if (i != on) { tab = Tabs[i].Key; pdark = null; PhoneBuild(); } }), true);
-		Put(this, Lang.F("{0:N0} DP", P.Dp), Title, 26, GoldLight, new Vector2(W - M - 320, 46), new Vector2(320, 40), HorizontalAlignment.Right);
-		if (tab == "cards") PCards(); else PCos(tab switch { "backs" => Cosmetic.Back, "mats" => Cosmetic.Mat, _ => Cosmetic.Frame });
+		float x = HeadX, gap = 14, w = (M + LW - x - 3 * gap) / 4;
+		Pennants(this, PTabs, on, x, w, gap, 102, 24, i => { tab = Tabs[i].Key; PhoneBuild(); });
+		dp = NightText(this, Lang.F("{0:N0} DP", P.Dp), Title, 30, NightGold, new Rect2(W - M - 320, Floor(66) - 6, 320, 40), HorizontalAlignment.Right);
+		if (tab == "cards") PCards(); else Late.While(() => PCos(tab switch { "backs" => Cosmetic.Back, "mats" => Cosmetic.Mat, _ => Cosmetic.Frame }));   // 40 pictures cut to size one by one froze the tab for 2 s
 	}
 
 	float LW => 0.55f * W - M - 30;
+	/// A height of the painting (of 720) on this screen.
+	float Floor(float y = 650) => y * H / 720;
 
-	/// The dark side's box (under the DP line), rebuilt on every pick.
+	/// The night side's box (under the DP line), rebuilt on every pick.
 	Control Dark()
 	{
 		pdark?.QueueFree();
@@ -49,32 +53,36 @@ public partial class CardList
 	}
 
 	float X0 => CrackX(H * 0.5f) + 60;
+	Rect2 Foot => new(X0, H - 14 - CH, W - M - X0, CH);
+	/// How many there are and how many are yours, on the boards.
+	Label OnBoards(string s) => Exact(this, s, Title, 21, StageInk, new Rect2(M + 4, Floor(), LW - 8, H - Floor()), HorizontalAlignment.Left);
 
 	// ---------------------------------------------------------------- cards
 
 	void PCards()
 	{
-		float lw = LW;
-		// row 2: search capsule + FILTERS (gold with a count when any is on)
-		float fw = 210, sw = lw - fw - 16;
+		// row 2: search + FILTERS on one ticket (red with a count when any is on)
+		float lw = LW, y = 122, fw = Math.Min(230, lw * 0.36f), cut = lw - fw;
+		Ticket(this, new Rect2(M, y, lw, CH), cut);
 		Label count = null!;
-		SearchCap(new Rect2(M, 128, sw, CH), pq.Text, t => { pq.Text = t; PGrid(); count.Text = Lang.F("{0:N0} CARDS", grid.List.Count); });
+		string Told(IReadOnlyList<CardData> l) => Lang.F("{0:N0} CARDS", l.Count) + "  ·  " + Lang.F("{0:N0} OWNED", l.Count(c => P.Count(c.Idx) > 0));
+		SearchCap(new Rect2(M + 8, y, cut - 18, CH), pq.Text, t => { pq.Text = t; PGrid(); count.Text = Told(grid.List); }, stone: true);
 		int n = FilterCount(pq, psort);
-		PButton(this, new Rect2(M + sw + 16, 128, fw, CH), n > 0 ? $"{Lang.Tr("FILTERS")}  {n}" : "FILTERS", true, PFilters, main: n > 0);
-		count = Put(this, "", Thin, 18, Graphite, new Vector2(M + 4, 222));
-		Put(this, Lang.F("OWNED {0} / {1}", cards.Count(c => P.Count(c.Idx) > 0), cards.Count), Thin, 18, Graphite, new Vector2(M, 222), new Vector2(lw, 30), HorizontalAlignment.Right);
-		grid = new TouchCards(this, this, new Rect2(M, 256, lw, H - 256))
+		var tap = new Control { Position = new Vector2(M + cut, y), Size = new Vector2(fw, CH) };
+		AddChild(tap);
+		StoneChoice(tap, new Rect2(16, 14, fw - 40, CH - 28), n > 0 ? $"{Lang.Tr("FILTERS")}  {n}" : "FILTERS", n > 0, null, 23);
+		Click(tap, () => { UiSound(true); PFilters(); });
+		count = OnBoards(Told(cards));
+		const float pad = 12;
+		grid = new TouchCards(this, this, new Rect2(M - pad, 212, lw + 2 * pad, Floor() - 212), 160, pad)
 		{
 			Faded = d => P.Count(d.Idx) == 0,
-			Decorate = (hit, d, size) =>
-			{
-				if (P.Fresh.Contains(d.Idx)) NewMark.Tag(hit, size, seen: () => { if (P.Fresh.Remove(d.Idx)) Session.Save(); });
-				for (int k = 0; k < Math.Min(3, P.Count(d.Idx)); k++) Pip(hit, new Vector2(size.X - 12 - k * 16, -8), 8);
-			},
-			Tap = d => { if (grid.Selected == d) return; UiSound(false); var old = grid.Selected; grid.Selected = psel = d; grid.Redraw(old); grid.Redraw(d); PDetail(d); },
+			Decorate = (hit, d, size) => { if (P.Fresh.Contains(d.Idx)) NewMark.Tag(hit, size, seen: () => { if (P.Fresh.Remove(d.Idx)) Session.Save(); }); },
+			Tap = d => { if (grid.Selected == d) return; UiSound(false); grid.Selected = psel = d; PDetail(d); grid.Marks(); },
 		};
+		grid.Behind = (d, card, _) => RingCard(card, d == grid.Selected);
 		PGrid();
-		count.Text = Lang.F("{0:N0} CARDS", grid.List.Count);
+		count.Text = Told(grid.List);
 		if (Demo.Arg("state") == "filters") PFilters();
 	}
 
@@ -86,94 +94,131 @@ public partial class CardList
 	{
 		var l = SortBy(cards.Where(pq.Match), PSorts[psort]).ToList();
 		grid.Selected = psel = psel != null && l.Contains(psel) ? psel : l.FirstOrDefault(c => P.Count(c.Idx) > 0) ?? l.FirstOrDefault();
+		if (psel != null && P.Fresh.Remove(psel.Idx)) Session.Save();   // you are looking at it: no NEW (one just bought)
 		grid.Set(l);
 		if (grid.Selected != null) PDetail(grid.Selected);
 	}
 
-	/// The chosen card on the dark side: art + name / type / ATK DEF beside it, its text under, BUY at the bottom.
+	/// The chosen card on the night side: in its frame, name / type / ATK DEF beside it, its text under, BUY on the boards.
 	void PDetail(CardData d)
 	{
 		var host = Dark();
 		if (P.Fresh.Remove(d.Idx)) Session.Save();
-		float x0 = X0, w = W - M - x0, y = 100;
-		float ch = w < 520 ? 230 : 280, cw = ch * 0.686f;
-		Card(host, d, new Vector2(x0 + cw / 2, y + ch / 2), ch, 0, 1f, large: true);
-		float tx = x0 + cw + 26, tw = W - M - tx;
-		var name = Put(host, d.Name.ToUpperInvariant(), Title, 24, Silver, new Vector2(tx, y), new Vector2(tw, 100));
-		name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		float nh = Title.GetMultilineStringSize(Lang.Tr(d.Name.ToUpperInvariant()), HorizontalAlignment.Left, tw, Z(24)).Y;
-		float ty = y + nh + 10;
-		string type = d.IsMonster ? $"{Lang.Tr(d.Attribute)}  ·  {Lang.Tr(d.Race)}" : $"{Lang.Tr(d.Frame)} {Lang.Tr(d.Kind.ToString())}";
-		Fit(host, type.ToUpperInvariant(), Thin, 18, 15, Mist, new Rect2(tx, ty, tw, 28)).HorizontalAlignment = HorizontalAlignment.Left;
-		ty += 34;
+		const float rim = 16;
+		float x0 = X0, w = W - M - x0, y = Floor(66) + 44, ch = w < 520 ? 230 : 286, cw = ch * 0.686f;
+		var at = new Rect2(x0 + rim, y, cw, ch);
+		Gilded(host, at, rim / 26);
+		Card(host, d, at.GetCenter(), ch, 0, 0, large: true);
+		float tx = at.End.X + rim + 24, tw = W - M - tx, ty = y - 6, end = at.End.Y + rim;
+		string name = Lang.Tr(d.Name.ToUpperInvariant()); int own = P.Count(d.Idx), price = Shop.Price(d);
+		int lines = (d.IsMonster ? 4 : 1) + 1; const float lh = 31;
+		int ns = 27; Font f = Title; float nh; float Room() => end - ty - lines * lh - 6;
+		while ((nh = f.GetMultilineStringSize(name, HorizontalAlignment.Left, tw, ns).Y) > Room() && ns > 18) ns--;
+		if (nh > Room()) { f = BodyBold; ns = 25; while ((nh = f.GetMultilineStringSize(name, HorizontalAlignment.Left, tw, ns).Y) > Room() && ns > 15) ns--; }   // Title's letters are spaced wide
+		var nl = Edged(Lines(Kit.Put(host, name, f, ns, NightGold, new Vector2(tx, ty), new Vector2(tw, nh)), tw, nh), NightEdge, 8); nl.MouseFilter = MouseFilterEnum.Ignore;
+		ty += nh + 4;
+		void Say(string s, Color c, Font? set = null) { NightText(host, s, set ?? Body, 23, c, new Rect2(tx, ty, tw, lh), HorizontalAlignment.Left); ty += lh; }
 		if (d.IsMonster)
 		{
-			Fit(host, $"{Lang.Tr("LEVEL")} {d.Level}", Thin, 18, 15, Mist, new Rect2(tx, ty, tw, 28)).HorizontalAlignment = HorizontalAlignment.Left; ty += 34;
-			Fit(host, $"{Lang.Tr("ATK")} {d.AtkText}   {Lang.Tr("DEF")} {d.DefText}", Title, 22, 15, GoldLight, new Rect2(tx, ty, tw, 32)).HorizontalAlignment = HorizontalAlignment.Left; ty += 42;
+			Say(Lang.Tr(d.Attribute), Night2); Say(Lang.Tr(d.Race), Night2); Say(Lang.Duel($"Level {d.Level}"), Night2);
+			Say($"{Lang.Tr("ATK")} {d.AtkText}   {Lang.Tr("DEF")} {d.DefText}", Colors.White, BodyBold);
 		}
-		int own = P.Count(d.Idx), price = Shop.Price(d);
-		Fit(host, own > 0 ? Lang.F("OWNED ×{0}", own) : Lang.Tr("NOT OWNED YET"), Title, 18, 15, own > 0 ? Silver : Mist, new Rect2(tx, ty, tw, 28)).HorizontalAlignment = HorizontalAlignment.Left;
-		float by = H - M - CH, textY = y + ch + 20;
-		CardText(host, d, new Vector2(x0, textY), new Vector2(w, by - textY - 16), 20, light: false, min: 15);
+		else Say($"{Lang.Tr(d.Frame)} {Lang.Tr(d.Kind.ToString())}", Night2);
+		ty = Math.Max(ty, end - lh);
+		Say(Lang.F("You own {0} of 3", own), Night1);
+		float textY = end + 18;
+		reader = Reader(host, d, new Rect2(x0, textY, w, Foot.Position.Y - textY - 20), 23, false);
 		bool sold = d.PackMask != 0 || P.Seen.Contains(d.Idx);
-		var foot = new Rect2(x0, by, w, CH);
-		if (!sold) Mid(host, "NOT SOLD", Title, 20, Mist, foot);
-		else if (own >= 3) Mid(host, "YOU HAVE ALL THREE", Title, 20, Mist, foot);
-		else if (price > P.Dp) Mid(host, Lang.F("{0:N0} DP", price) + "  ·  " + Lang.Tr("NOT ENOUGH DP"), Title, 20, Mist, foot);
-		else PButton(host, foot, $"{Lang.Tr("BUY")}  ·  {Lang.F("{0:N0} DP", price)}", false, () => PBuyCard(d), main: true);
+		if (!sold) PClosed(host, "NOT SOLD", Night2);
+		else if (own >= 3) PClosed(host, "YOU HAVE ALL THREE", NightGold);
+		else PPay(host, price, () => PBuyCard(d));
 		if (Demo.Arg("state") == "buy" && sold && own < 3 && price <= P.Dp) PBuyCard(d);
 	}
 
-	/// BUY asks first on a phone (a stray tap must not spend DP): the card and the price in the question.
-	void PBuyCard(CardData d) => Ask(Lang.F("Buy {0} for {1:N0} DP?", Lang.Tr(d.Name), Shop.Price(d)), ("BUY", () =>
+	void PClosed(Control host, string s, Color c) => NightText(host, s, Title, 27, c, Foot);
+	void PPay(Control host, int price, Action buy)
+	{
+		if (price > P.Dp) PClosed(host, Lang.F("{0:N0} DP", price) + "  ·  " + Lang.Tr("NOT ENOUGH DP"), NightRed);
+		else Solid(host, Foot, $"{Lang.Tr("BUY")}  ·  {Lang.F("{0:N0} DP", price)}", buy, true, 0.33f);
+	}
+
+	/// BUY asks first on a phone (a stray tap must not spend DP): a ticket with what it is, its price, BUY and CANCEL. Back closes it too.
+	void PAskBuy(string name, int price, Action<Control, Rect2> picture, float aspect, Action buy)
 	{
 		CloseToast();
+		var root = toast = new Control { Name = "Sheet", Size = new Vector2(W, H), ZIndex = 15 };
+		root.SetMeta("dark", true);
+		AddChild(root);
+		void Close() { if (toast == root) CloseToast(); CloseSheet = null; }
+		CloseSheet = Close;
+		var dim = new ColorRect { Size = root.Size, Color = new Color(0.07f, 0.04f, 0.11f, 0.62f), MouseFilter = MouseFilterEnum.Stop };
+		root.AddChild(dim); Click(dim, Close);
+		float pw = Math.Min(W - 2 * M, 800), ph = 360; var box = new Control { Position = new Vector2((W - pw) / 2, (H - ph) / 2), Size = new Vector2(pw, ph), MouseFilter = MouseFilterEnum.Stop };
+		root.AddChild(box);
+		Ticket(box, new Rect2(Vector2.Zero, box.Size));
+		float h = Math.Min(268, 230 / aspect), w = h * aspect, x = 50 + 230 + 26, tw = pw - x - 46;
+		picture(box, new Rect2(50 + (230 - w) / 2, (ph - h) / 2, w, h));
+		string ask = Lang.F("Buy {0} for {1:N0} DP?", name, price); int n = 29; while (n > 18 && Body.GetMultilineStringSize(ask, HorizontalAlignment.Left, tw, n).Y > 160) n--;
+		var l = Lines(Kit.Put(box, ask, Body, n, StageInk, new Vector2(x, 46), new Vector2(tw, 160)), tw, 160); l.VerticalAlignment = VerticalAlignment.Center; l.MouseFilter = MouseFilterEnum.Ignore;
+		float bw = (tw - 14) / 2;
+		Solid(box, new Rect2(x, ph - 46 - CH, bw, CH), "BUY", () => { Close(); buy(); }, true, 0.3f);
+		Solid(box, new Rect2(x + bw + 14, ph - 46 - CH, bw, CH), "CANCEL", Close, false, 0.3f);
+	}
+
+	void PBuyCard(CardData d) => PAskBuy(Lang.Tr(d.Name), Shop.Price(d), (host, r) => Card(host, d, r.GetCenter(), r.Size.Y, 0, 0.6f, large: true), 0.686f, () =>
+	{
 		if (!Shop.Buy(P, d)) { Ask("Not enough DP."); return; }
 		Settings.Buzz(40);
-		Bought();
 		var keep = grid.Scroll.ScrollVertical;
 		PhoneBuild();
 		grid.Scroll.SetDeferred("scroll_vertical", keep);
-	}), ("CANCEL", CloseToast));
+		Bought();
+	});
 
-	void PFilters() => FilterSheet(pq, PSorts, () => psort, i => psort = i, () => cards.Count(pq.Match), PhoneBuild);
+	void PFilters() => FilterSheet(pq, PSorts, () => psort, i => psort = i, () => cards.Count(pq.Match), PhoneBuild, stone: true);
 
 	// ---------------------------------------------------------------- card backs / playmats / frames
 
 	void PCos(Cosmetic kind)
 	{
 		float lw = LW;
-		var all = Shop.All(kind).OrderByDescending(it => Shop.Owns(P, it)).ThenBy(it => !Shop.Owns(P, it) && !Shop.Sold(it)).ThenBy(it => it.Price).ToList();
+		var all = Sorted(kind);
 		bool mat = kind == Cosmetic.Mat, frame = kind == Cosmetic.Frame;
-		Put(this, Lang.F("OWNED {0} / {1}", all.Count(it => Shop.Owns(P, it)), all.Count), Thin, 18, Graphite, new Vector2(M + 4, 132));
-		const float gx = 24;
+		OnBoards(Lang.F("OWNED {0} / {1}", all.Count(it => Shop.Owns(P, it)), all.Count));
+		const float gx = 36, pad = 14;
 		int n = mat ? 2 : Math.Max(3, (int)((lw + gx) / 190));   // a cell wide enough for its name (16:9 = 3)
-		float tw = (lw - (n - 1) * gx) / n, th = mat ? tw / UI.Cosmetics.MatAspect : frame ? tw : tw * 1.458f, stepY = th + 66;
-		var content = TouchScroll(this, new Rect2(M - 8, 172, lw + 16, H - 172), out _);   // 8 u spare each side for the chosen one's outline
-		content.CustomMinimumSize = new Vector2(lw + 16, (all.Count + n - 1) / n * stepY + 30);
-		var eq = Shop.Equipped(P, kind);
-		var pick = all.FirstOrDefault(it => it.Key == (pickKey ?? eq)) ?? all[0];
-		for (int i = 0; i < all.Count; i++)
+		float tw = (lw - (n - 1) * gx) / n, th = mat ? tw / UI.Cosmetics.MatAspect : frame ? tw : tw * 1.458f, stepY = th + (mat ? 84 : 80);
+		var content = TouchScroll(this, new Rect2(M - pad, 124, lw + 2 * pad, Floor() - 124), out _, kind);   // `pad` spare each side for the picked one's ring
+		content.CustomMinimumSize = new Vector2(lw + 2 * pad, (all.Count + n - 1) / n * stepY + 24);
+		var pick = all.FirstOrDefault(it => it.Key == (pickKey ?? Shop.Equipped(P, kind))) ?? all.First(it => it.Key == Shop.Equipped(P, kind));
+		Vector2 Cell(int i) => new(pad + i % n * (tw + gx), i / n * stepY + 16);
+		var ring = Ring(content, new Rect2(Cell(all.IndexOf(pick)), new Vector2(tw, th)), frame); var off = ring.Position - Cell(all.IndexOf(pick));
+		void Row(int r)
 		{
-			var it = all[i];
-			var at = new Vector2(8 + i % n * (tw + gx), i / n * stepY + 16);
-			bool have = Shop.Owns(P, it), on = it.Key == eq;
-			Control pic;
-			if (frame) { pic = UI.Cosmetics.Framed(Avatar, it.Key, tw); pic.Position = at; content.AddChild(pic); }
-			else
-			{
-				var tex = Pic(content, mat ? UI.Cosmetics.MatPreview(it.Key) : UI.Cosmetics.Back(it.Key, 256), at, new Vector2(tw, th));
-				if (mat) tex.Material = Kit.RoundedMat(tw / th, 0.04f);
-				pic = tex;
-			}
-			if (!have) pic.Modulate = new Color(1, 1, 1, 0.4f);
-			string label = have || !Shop.Sold(it) ? Lang.Cosmetic(it.Name).ToUpperInvariant() : Lang.F("{0:N0} DP", it.Price);
-			Fit(content, label, BodyBold, 18, 15, it == pick || on ? GoldDeep : Graphite, new Rect2(at.X, at.Y + th + 10, tw, 28));   // inside its tile: the list clips at its edges
-			if (on) Pip(content, at + new Vector2(tw / 2, -10), 10);
-			if (it == pick) content.Draw += () => content.DrawStyleBox(Box(default, GoldDeep, 3, 12), new Rect2(at - new Vector2(4, 4), new Vector2(tw + 8, th + 8)));
-			var hit = new Control { Position = at, Size = new Vector2(tw, th + 40), MouseFilter = MouseFilterEnum.Pass };
+			for (int i = r * n; i < Math.Min(all.Count, (r + 1) * n); i++) One(i);
+		}
+		void One(int i)
+		{
+			var it = all[i]; int k = i;
+			Hung(content, it, kind, Cell(i), new Vector2(tw, th), tw + gx - 6, 19);
+			var hit = new Control { Position = Cell(i), Size = new Vector2(tw, th + 40), MouseFilter = MouseFilterEnum.Pass };
 			content.AddChild(hit);
-			Click(hit, () => { UiSound(false); pickKey = it.Key; PhoneBuild(); });
+			Click(hit, () =>
+			{
+				if (it == pick) return;
+				UiSound(false);
+				pickKey = it.Key; pick = it; ring.Position = Cell(k) + off;
+				Late.While(() => PPreview(it, kind));   // only the preview: building the whole screen again on every tap was a 0.1-0.3 s hitch on a phone
+			});
+		}
+		// the rows on the screen now, the others one a frame: all 42 at once was a hitch on every tab
+		int at = (int)(kept.GetValueOrDefault(kind) / stepY), seen = (int)((Floor() - 124) / stepY) + 2;
+		var order = Enumerable.Range(0, (all.Count + n - 1) / n).OrderBy(r => r >= at && r < at + seen ? 0 : 1 + Math.Abs(r - at)).ToList();
+		foreach (int r in order.Take(seen)) Row(r);
+		Later(order.Skip(seen).ToList());
+		async void Later(List<int> rows)
+		{
+			foreach (int r in rows) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(this) || !IsInstanceValid(content) || content.IsQueuedForDeletion()) return; Row(r); }
 		}
 		PPreview(pick, kind);
 	}
@@ -183,31 +228,25 @@ public partial class CardList
 	void PPreview(Shop.Item it, Cosmetic kind)
 	{
 		var host = Dark();
-		bool mat = kind == Cosmetic.Mat, frame = kind == Cosmetic.Frame, have = Shop.Owns(P, it), on = Shop.Equipped(P, kind) == it.Key;
-		float x0 = X0, w = W - M - x0, cx = x0 + w / 2;
-		float pw = mat ? w : frame ? 260 : 220, ph = mat ? pw / UI.Cosmetics.MatAspect : frame ? pw : pw * 1.458f;
-		var at = new Vector2(cx - pw / 2, 110);
-		if (frame) { var f = UI.Cosmetics.Framed(Avatar, it.Key, pw); f.Position = at; host.AddChild(f); }
-		else
+		bool mat = kind == Cosmetic.Mat, frame = kind == Cosmetic.Frame, have = Shop.Owns(P, it), prize = !have && !Shop.Sold(it);
+		float x0 = X0, w = W - M - x0, top = Floor(66) + 42, room = Foot.Position.Y - top - 62 - (prize ? 100 : 0), aspect = mat ? UI.Cosmetics.MatAspect : frame ? 1 : 1 / 1.458f;
+		if (mat) { top += 14; room -= 30; }
+		float ph = Math.Min(room, frame ? 330 : 420), pw = ph * aspect, most = mat ? w - 44 : w; if (pw > most) { pw = most; ph = pw / aspect; }
+		Large(host, it, kind, new Rect2(x0 + (w - pw) / 2, top, pw, ph));
+		float y = top + ph + (mat ? 28 : 12);
+		NightText(host, Lang.Cosmetic(it.Name).ToUpperInvariant(), Title, 31, NightGold, new Rect2(x0, y, w, 44));
+		if (Shop.Equipped(P, kind) == it.Key) PClosed(host, "EQUIPPED", NightGold);
+		else if (have) Solid(host, Foot, "EQUIP", () => { if (Shop.Equip(P, it)) { Session.Save(); PhoneBuild(); } }, true, 0.33f);
+		else if (prize)
 		{
-			Shadow(host, at, new Vector2(pw, ph), 0.5f, new Color(0.35f, 0.36f, 0.45f));
-			var pic = Pic(host, mat ? UI.Cosmetics.MatPreview(it.Key) : UI.Cosmetics.Back(it.Key), at, new Vector2(pw, ph));
-			if (mat) pic.Material = Kit.RoundedMat(pw / ph, 0.03f);
+			NightText(host, Shop.EarnedBy(it) != null ? "A prize, never for sale. Achievement:" : "A prize, never for sale.", Body, 23, Night1, new Rect2(x0, Foot.Position.Y - 84, w, 32));
+			NightText(host, Shop.EarnedBy(it) is { } a ? Lang.Tr(a.Name) : "WIN A TOURNAMENT TO EARN IT", Title, 30, NightGold, new Rect2(x0, Foot.Position.Y - 52, w, 46));
 		}
-		float y = at.Y + ph + 24;
-		Fit(host, Lang.Cosmetic(it.Name).ToUpperInvariant(), Title, 30, 16, Silver, new Rect2(x0, y, w, 44));
-		var foot = new Rect2(x0, H - M - CH, w, CH);
-		if (on) Mid(host, "✓  " + Lang.Tr("EQUIPPED"), Title, 22, GoldLight, foot);
-		else if (have) PButton(host, foot, "EQUIP", false, () => { if (Shop.Equip(P, it)) { Session.Save(); UiSound(true); PhoneBuild(); } }, main: true);
-		else if (Shop.EarnedBy(it) is { } a) Fit(host, Lang.F("ACHIEVEMENT: {0}", Lang.Tr(a.Name)), Title, 20, 15, Mist, foot);
-		else if (it.Price < 0) Fit(host, "WIN A TOURNAMENT TO EARN IT", Title, 20, 15, Mist, foot);
-		else if (it.Price > P.Dp) Fit(host, Lang.F("{0:N0} DP", it.Price) + "  ·  " + Lang.Tr("NOT ENOUGH DP"), Title, 20, 15, Mist, foot);
-		else PButton(host, foot, $"{Lang.Tr("BUY")}  ·  {Lang.F("{0:N0} DP", it.Price)}", false, () => Ask(Lang.F("Buy {0} for {1:N0} DP?", Lang.Cosmetic(it.Name), it.Price), ("BUY", () =>
+		else PPay(host, it.Price, () => PAskBuy(Lang.Cosmetic(it.Name), it.Price, (h, r) => Large(h, it, kind, mat ? r.Grow(-18) : r), aspect, () =>
 		{
-			CloseToast();
 			if (!Shop.Buy(P, it)) return;
 			Settings.Buzz(40);
-			Bought(); PhoneBuild();
-		}), ("CANCEL", CloseToast)), main: true);
+			PhoneBuild(); Bought();
+		}));
 	}
 }

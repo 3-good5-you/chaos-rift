@@ -38,10 +38,21 @@ public static partial class Scripts
     }
 
     internal static bool AttackOnMe(Ctx x) => x.Ev is { Kind: EvKind.AttackDeclared } e && e.Player == x.Opp && e.Card!.Valid();
+    /// ...and nobody negated that attack yet: for the cards that only negate it.
+    internal static bool AttackToNegate(Ctx x) => AttackOnMe(x) && !x.D.AttackNegated;
     /// The event's monster can be targeted by this card ("Target the attacking / that monster"): not Obelisk, Lord of D.'s
     /// Dragons... (2026-12-17: Sakuretsu Armor was offered against Obelisk, whose text says neither player can target it).
     internal static bool EvTargetable(Ctx x) => x.Ev?.Card is { } c && x.Targetable(new[] { c }).Any();
     internal static bool AttackOnMeTargetable(Ctx x) => AttackOnMe(x) && EvTargetable(x);
+
+    /// "Target that / the attacking monster" on an original card: it counts as targeted (Coelacanth, Lord of D.). The Classic
+    /// rules keep offering it as Power of Chaos did.
+    internal static void TargetsEvent(Script s)
+    {
+        var can = s.Can!;
+        s.Can = x => can(x) && (x.Classic || EvTargetable(x));
+        s.Cost = async x => x.T.Add(x.Ev!.Card!);
+    }
 
     /// Flip effect monster.
     internal static Script Flip(string name, Func<Ctx, Flow> run)
@@ -114,7 +125,7 @@ public static partial class Scripts
         Draw("Pot of Greed", 2); Draw("Jar of Greed", 1);
         Flip("Skelengel", x => x.D.Draw(x.Me, 1));
 
-        SummonTrap("Trap Hole", (x, c) => x.Atk(c) >= 1000);
+        TargetsEvent(SummonTrap("Trap Hole", (x, c) => x.Atk(c) >= 1000));
         SummonTrap("House of Adhesive Tape", (x, c) => x.Def(c) <= 500);
         SummonTrap("Eatgaboon", (x, c) => x.Atk(c) <= 500);
 

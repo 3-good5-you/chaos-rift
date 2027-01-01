@@ -259,7 +259,7 @@ void fragment() {
 }");
         DAdd(fun, XSheet((u, v) => FP(u, v, 1f), 40, 24), cloud, false);
         DAdd(fun, XSheet((u, v) => FP(u, v, 0.45f), 24, 24), Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + "\nvoid fragment() { float n = w3fbm(vec2(UV.x * 6.0 + UV.y * 3.0 - TIME * 2.0, UV.y * 6.0)); ALBEDO = vec3(0.7, 0.55, 1.0) * smoothstep(0.45, 0.8, n) * smoothstep(0.0, 0.1, UV.y) * 0.8; }"), false);
-        var spin = fun.CreateTween().SetLoops(); spin.TweenProperty(fun, "rotation:y", -Mathf.Tau, 6).From(0f);
+        var spin = Twn(fun).SetLoops(); spin.TweenProperty(fun, "rotation:y", -Mathf.Tau, 6).From(0f);
         XBolt(grp, tw + new Vector3(0.8f, 2.4f, -0.3f), tw + new Vector3(0.05f, 0.02f, 0), r, 1.4f, Hx("#f4ecff"), violet);
         XBolt(grp, tw + new Vector3(0.45f, 1.9f, -0.2f), tw + new Vector3(-0.3f, 0.6f, 0.2f), r, 2.1f, Hx("#f4ecff"), violet);
         DAdd(grp, new CylinderMesh { TopRadius = 0.85f, BottomRadius = 0.85f, Height = 0.01f, RadialSegments = 32 }, Shade("shader_type spatial;\nrender_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, shadows_disabled;\n" + W3Noise + "\nvarying vec3 lp; void vertex() { lp = VERTEX; }\nvoid fragment() { float rr = length(lp.xz) / 0.85; float a = atan(lp.z, lp.x); float sw = w3fbm(vec2(a * 2.0 + rr * 4.0 + TIME * 2.0, rr * 3.0)); ALBEDO = vec3(0.6, 0.35, 1.0) * smoothstep(1.0, 0.2, rr) * smoothstep(0.45, 0.8, sw) * 0.7; }"), false).Position = tw + Vector3.Up * 0.02f;
@@ -356,7 +356,7 @@ void fragment() {
             }
             float off = Rf(r, 0, 1);
             Put(off);
-            var mv = tn.CreateTween().SetLoops(); mv.TweenMethod(Callable.From<float>(Put), off, 1f, per * (1 - off)); mv.TweenMethod(Callable.From<float>(Put), 0f, off, per * off);
+            var mv = Twn(tn).SetLoops(); mv.TweenMethod(Callable.From<float>(Put), off, 1f, per * (1 - off)); mv.TweenMethod(Callable.From<float>(Put), 0f, off, per * off);
         }
         // ruined walls and an arch on the vortex's rim
         var blocks = new List<Transform3D>();

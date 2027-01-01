@@ -99,7 +99,7 @@ void fragment() {
             if (!IsInstanceValid(q)) return;
             q.Visible = true;
             var l = Tmp(new OmniLight3D { Position = p + new Vector3(0, CG + size, 0), LightColor = col, LightEnergy = 0.9f, OmniRange = size * 6, OmniAttenuation = 1.3f, ShadowEnabled = false }, world);
-            var tw = l.CreateTween().SetLoops();
+            var tw = Twn(l).SetLoops();
             tw.TweenProperty(l, "light_energy", 1.2f, 0.13); tw.TweenProperty(l, "light_energy", 0.75f, 0.17); tw.TweenProperty(l, "light_energy", 1.05f, 0.11);
         });
     }
@@ -120,7 +120,7 @@ void fragment() {
     static void DSwing(Node3D n, Vector3 deg, float period, float delay = 0)
     {
         var r0 = n.RotationDegrees;
-        var tw = n.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        var tw = Twn(n).SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         if (delay > 0) tw.TweenInterval(delay);
         tw.TweenProperty(n, "rotation_degrees", r0 + deg, period / 2); tw.TweenProperty(n, "rotation_degrees", r0 - deg * 0.4f, period / 2);
     }
@@ -226,7 +226,7 @@ void fragment() {
         var m = W3M(col.Darkened(0.7f), 0.3f, 0, col, 4f);
         foreach (int sd in new[] { -1, 1 })
             piv.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.5f, Height = 1, RadialSegments = 12, Rings = 6 }, MaterialOverride = m, Position = side * sd * s * 0.9f, Scale = new Vector3(s, s * 0.35f, s * 0.6f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        var tw = piv.CreateTween().SetLoops();
+        var tw = Twn(piv).SetLoops();
         tw.TweenInterval(2 + r.NextDouble() * 4);
         tw.TweenProperty(piv, "scale", new Vector3(1, 0.05f, 1), 0.09); tw.TweenProperty(piv, "scale", Vector3.One, 0.12);
     }
@@ -237,7 +237,7 @@ void fragment() {
         {
             if (!IsInstanceValid(world)) return;
             var l = Tmp(new OmniLight3D { Position = p + new Vector3(0, CG, 0), LightColor = c, LightEnergy = e, OmniRange = range, OmniAttenuation = 1.2f, ShadowEnabled = false }, world);
-            if (pulse) { var tw = l.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine); tw.TweenProperty(l, "light_energy", e * 0.4f, 1.6); tw.TweenProperty(l, "light_energy", e, 1.6); }
+            if (pulse) { var tw = Twn(l).SetLoops().SetTrans(Tween.TransitionType.Sine); tw.TweenProperty(l, "light_energy", e * 0.4f, 1.6); tw.TweenProperty(l, "light_energy", e, 1.6); }
         });
     }
 
@@ -337,9 +337,9 @@ void fragment() {
         {
             var q0 = SE(a, ell.X + 0.3f, ell.Y + 0.3f); var q1 = Rim(a) * 1.02f;
             CRibbon(new List<Vector2> { q0, q1 }, 0.16f, LG + 0.006f, DLavaMat(0.6f));
-            var m = new CMesh(); var o = new Vector3(q1.X, 0, q1.Y).Normalized(); var sd = Vector3.Up.Cross(o) * 0.1f; var b = new Vector3(q1.X, LG + 0.006f, q1.Y);
+            var m = new CMesh(bare: true); var o = new Vector3(q1.X, 0, q1.Y).Normalized(); var sd = Vector3.Up.Cross(o) * 0.1f; var b = new Vector3(q1.X, LG + 0.006f, q1.Y);
             for (int s = 0; s < 8; s++) { float y0 = -s * 0.45f, y1 = -(s + 1) * 0.45f; var c0 = b + Vector3.Up * y0 + o * (0.04f * s); var c1 = b + Vector3.Up * y1 + o * (0.04f * (s + 1)); m.Quad(c0 - sd, c0 + sd, c1 + sd, c1 - sd, new(0, -y0), new(1, -y0), new(1, -y1), new(0, -y1), o); }
-            Tmp(new MeshInstance3D { Mesh = m.St.Commit(), MaterialOverride = DLavaMat(1.4f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, world);
+            Tmp(m.On(new MeshInstance3D { MaterialOverride = DLavaMat(1.4f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }), world);
         }
         for (int i = 0; i < 8; i++)
         {
@@ -465,7 +465,7 @@ void fragment() {
         DAdd(tongue, new BoxMesh { Size = new Vector3(0.006f, 0.004f, 0.06f) }, tm, false).Position = F * 0.03f;
         foreach (int sd in new[] { -1, 1 }) DAdd(tongue, new BoxMesh { Size = new Vector3(0.004f, 0.004f, 0.03f) }, tm, false).Transform = new Transform3D(new Basis(Vector3.Up, sd * 0.35f), F * 0.07f + S * sd * 0.006f);
         tongue.Scale = new Vector3(1, 1, 0.01f);
-        var flick = tongue.CreateTween().SetLoops();
+        var flick = Twn(tongue).SetLoops();
         flick.TweenInterval(1.5); for (int i = 0; i < 2; i++) { flick.TweenProperty(tongue, "scale", Vector3.One, 0.08); flick.TweenProperty(tongue, "scale", new Vector3(1, 1, 0.01f), 0.08); }
         DSwing(hp, new Vector3(6, 18, 0), 3.4f);
         // the terrace's heaved, broken marble edge
@@ -582,12 +582,12 @@ void fragment() {
                 lash.Transform = new Transform3D(new Basis(new Quaternion(Vector3.Up, dir)), new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * 0.56f * s + dir * 0.07f * s);
             }
             lid.RotationDegrees = new Vector3(sd * -55, 0, 0);
-            var tw = lid.CreateTween().SetLoops();
+            var tw = Twn(lid).SetLoops();
             tw.TweenInterval(2.5f + (float)r.NextDouble() * 3.5f);
             tw.TweenProperty(lid, "rotation_degrees", new Vector3(sd * -2, 0, 0), 0.1).SetTrans(Tween.TransitionType.Quad);
             tw.TweenProperty(lid, "rotation_degrees", new Vector3(sd * -55, 0, 0), 0.16).SetTrans(Tween.TransitionType.Quad);
         }
-        var gaze = ball.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        var gaze = Twn(ball).SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         for (int i = 0; i < 4; i++) { gaze.TweenInterval(0.6 + r.NextDouble() * 1.5); gaze.TweenProperty(ball, "rotation_degrees", new Vector3(Rf(r, -18, 18), Rf(r, -28, 28), 0), 0.35); }
     }
 
@@ -758,7 +758,7 @@ void fragment() {
             }
         var qWeb = sp.Quaternion;
         Quaternion Ground(Vector3 d) { d = d.Normalized(); return new Basis(Vector3.Up.Cross(d), Vector3.Up, d).GetRotationQuaternion(); }
-        var walk = sp.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        var walk = Twn(sp).SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         void Go(Vector3 to, Quaternion q, float dur) { walk.TweenProperty(sp, "position", to, dur); walk.Parallel().TweenProperty(sp, "quaternion", q, MathF.Min(dur, 1.0f)); }
         Go(OnWeb(2.2f, 0.25f), qWeb, 5.5f); walk.TweenInterval(1.2);
         Go(OnWeb(0.35f, 0.3f), qWeb, 5.0f);
@@ -842,7 +842,7 @@ void fragment() {
         {
             var lg = DAdd(grp, new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.5f, Height = 1, RadialSegments = 12 }, Shade(DBarkShader, ("col", Hx("#3a3224"))));
             lg.Transform = lt;
-            var tw = lg.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine); float ph = (float)r.NextDouble();
+            var tw = Twn(lg).SetLoops().SetTrans(Tween.TransitionType.Sine); float ph = (float)r.NextDouble();
             tw.TweenInterval(ph * 2); tw.TweenProperty(lg, "position:y", lt.Origin.Y + 0.05f, 1.6); tw.TweenProperty(lg, "position:y", lt.Origin.Y - 0.03f, 1.6);
         }
         // a rowboat tied to the deck, rocking: hull, gunwale, thwarts, an oar, the rope to a post
@@ -852,7 +852,7 @@ void fragment() {
         var gun = DAdd(boat, new TorusMesh { InnerRadius = 0.46f, OuterRadius = 0.5f, Rings = 32, RingSegments = 6 }, W3M(Hx("#3a2a1a"), 0.8f)); gun.Scale = new Vector3(0.62f, 1, 1.5f); gun.Position = Vector3.Up * 0.01f;
         foreach (float z in new[] { -0.25f, 0.2f }) DAdd(boat, new BoxMesh { Size = new Vector3(0.56f, 0.03f, 0.1f) }, plank).Position = new Vector3(0, -0.04f, z);
         DAdd(boat, new BoxMesh { Size = new Vector3(0.03f, 0.02f, 1.1f) }, W3M(Hx("#6a5034"), 0.8f)).Transform = new Transform3D(new Basis(Vector3.Up, 0.4f), new Vector3(0.12f, 0.0f, 0.1f));
-        var bob = boat.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine);
+        var bob = Twn(boat).SetLoops().SetTrans(Tween.TransitionType.Sine);
         bob.TweenProperty(boat, "rotation_degrees", new Vector3(4, 82, -5), 1.8); bob.TweenProperty(boat, "rotation_degrees", new Vector3(-3, 74, 4), 1.8);
         DAdd(grp, DTube(DBez(new Vector3(-2.75f, wy + 0.05f, 3.75f), new Vector3(-2.7f, wy - 0.02f, 3.55f), new Vector3(-2.6f, -0.05f, 3.45f), new Vector3(-2.55f, 0.0f, 3.38f), 10), t => 0.012f, 5), W3M(Hx("#8a7a5a"), 0.9f), false);
         // barrels, crates, a coil of rope on the deck's corners
@@ -870,7 +870,7 @@ void fragment() {
             var q = SE(Rf(r, -Mathf.Pi, Mathf.Pi), deck.X + Rf(r, 0.3f, 2.2f), deck.Y + Rf(r, 0.3f, 1.6f));
             var b = DAdd(grp, new SphereMesh { Radius = 0.5f, Height = 0.5f, IsHemisphere = true, RadialSegments = 12, Rings = 6 }, W3M(new Color(0.45f, 0.6f, 0.25f, 0.55f), 0.05f, 0.3f, null, 1, true), false);
             b.Position = new Vector3(q.X, wy, q.Y); b.Scale = Vector3.One * 0.001f;
-            var tw = b.CreateTween().SetLoops(); float s = Rf(r, 0.06f, 0.16f);
+            var tw = Twn(b).SetLoops(); float s = Rf(r, 0.06f, 0.16f);
             tw.TweenInterval(r.NextDouble() * 4); tw.TweenProperty(b, "scale", Vector3.One * s, 1.2 + r.NextDouble()); tw.TweenProperty(b, "scale", Vector3.One * s * 1.25f, 0.1); tw.TweenProperty(b, "scale", Vector3.One * 0.001f, 0.06);
         }
         var cat = new List<Transform3D>();

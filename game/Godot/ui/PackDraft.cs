@@ -5,15 +5,21 @@ namespace PoC.Game.UI;
 
 /// Pack Duel (PLAN_PACK_DUEL.md): the draft against the AI (Engine/Draft.cs), then ONE DUEL or BEST OF 3 with the
 /// drafted decks. The draft lives in Session.Draft, so REMATCH from Results comes back here to the finished decks.
-/// Screenshot args (`draftlab.bat`): --a=yugi/x_lv3 --b=kaiba/x_lv3 --seed=N --auto=N.
+/// It takes place in the stone observatory (user's pick 2026-12-26, RiftMenu.Observatory.cs), PC and phone alike: the cards by
+/// day, the one you touched (or point at) by night. Every round opens a pack of its own; on a PC the packs still to come stand on
+/// the ledge. Once the draft is done it is done: no new one from here (user).
+/// Screenshot args: --a=yugi/x_lv3 --b=kaiba/x_lv3 --seed=N --auto=N (5 = bonus, 6 = decks), --state=picked.
 public partial class PackDraft : RiftMenu
 {
     Draft d = null!;
     readonly HashSet<int> sel = new();
-    int kit = -1;
-    static bool first = true;
-    Control layer = null!, prev = null!;
+    int kit = -1, round = -1;
+    CardData? shown;
+    static bool first = true, pickedOnce;
+    Control layer = null!, night = null!;
+    Control? opening;
 
+    static bool Ph => TouchInput.Phone;
     protected override string? MusicPath => Md("solo_gate");
     protected override void OnBack() { if (lan) { Transition.Go(this, "res://ui/LanLobby.tscn"); return; } Session.ClearMode(); Transition.Go(this, "res://ui/DuelModes.tscn"); }
 
@@ -26,10 +32,12 @@ public partial class PackDraft : RiftMenu
     {
         Demo.Ensure();
         if (!lan) Session.Mode = GameMode.Pack;
-        if (TouchInput.Phone) Rift(0.6f, 0.55f);   // PackDraft.Phone.cs: back button drawn with each page
-        else { Rift(0.66f, 0.6f); Back(lan ? "LAN DUEL" : "MODES"); }
+        var (top, bottom) = ObservatoryRift;
+        Rift(top, bottom);
+        ((CanvasItem)GetChild(GetChildCount() - 1)).Visible = false;   // its smoke is the dearest part of a menu
+        bg = Observatory(this);
         if (lan) { d = Lan.Draft ??= Draft.Random(new Rng(Lan.DraftSeed)); Redraw(d.Round == 0); }
-        else if (Session.Draft is { } kept) { d = kept; Redraw(false); }
+        else if ((Session.Draft ??= P.Draft) is { } kept) { d = kept; Redraw(false); }
         else NewDraft();
     }
 
@@ -40,93 +48,117 @@ public partial class PackDraft : RiftMenu
         first = false;
         var rng = new Rng(seed != "" ? ulong.Parse(seed) : Session.Rng.Next());
         d = Session.Draft = a != "" && b != "" ? new Draft(a, b, rng.Next()) : Draft.Random(rng);
-        sel.Clear(); kit = -1;
         for (int r = 0; r < skip && !d.Done; r++)
         {
             if (d.Bonus) { d.PickKit(d.AutoKit(0), d.AutoKit(1)); continue; }
             d.Pick(d.Auto(0), d.Auto(1));
         }
+        P.Draft = d; Session.Save();   // these packs, until a duel with them is played to its end: leaving can't deal better ones (user 2026-12-27)
         Redraw(true);
     }
 
-    float DarkX => W * 0.7f;
+    // ---------------------------------------------------------------- the page
 
-    void Redraw(bool reveal)
+    /// The light side the cards may use.
+    float Left => Ph ? M + 4 : 84 * Sx;
+    float Right => Ph ? CrackX(H) - 36 : CrackX(LedgeY) - 70 * Sx;
+    float Foot => Ph ? H - 20 : LedgeY - 28 * Sy;
+
+    void Redraw(bool open)
     {
-        if (TouchInput.Phone) { PhoneRedraw(reveal); return; }
-        if (layer != null) layer.QueueFree();
+        opening = null;
+        if (layer != null) { RemoveChild(layer); layer.QueueFree(); }
         layer = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(layer);
-        prev = new Control { Position = new Vector2(DarkX, 70), MouseFilter = MouseFilterEnum.Ignore };
-        layer.AddChild(prev);
-        Put(layer, "PACK DRAFT", Title, 40, Ink, new Vector2(80, 58));
-        Hair(layer, new Vector2(82, 108), 140, GoldC);
-        if (d.Done) Final();
-        else if (d.Bonus) BonusRound();
-        else PackRound(reveal);
+        night = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
+        night.SetMeta("dark", true);
+        layer.AddChild(night);
+        if (round != d.Round) { shown = null; round = d.Round; }
+        TopBack(layer, "PACK DRAFT");
+        if (d.Done) Final(); else if (d.Bonus) BonusRound(open); else PackRound(open);
+    }
+
+    void Show(CardData c) { shown = c; ShowCard(night, c); }
+
+    /// A tap area over a card or a row: touch shows what it is, a mouse shows it by pointing.
+    Control Hit(Control host, Rect2 r, CardData c, Action tap)
+    {
+        var hit = new Control { Position = r.Position, Size = r.Size };
+        host.AddChild(hit);
+        Click(hit, () => { if (Ph) shown = c; tap(); }, Ph ? null : hv => { if (hv && opening == null) Show(c); });
+        return hit;
+    }
+
+    /// The packs standing on the ledge: the one just opened lies torn, those still to come behind it. PC only: a phone has no room.
+    Vector2 Slot(int i) => new((i == 0 ? 146 : 184 + 102 * i) * Sx, H - 84 * Sx);
+    void Packs(bool open)
+    {
+        if (Ph) return;
+        int last = d.Kits.Count > 0 ? Draft.Rounds : Draft.Rounds - 1;
+        float[] lean = { -7, -2, 2, -1, 3, 0 };
+        for (int k = d.Round; k <= last; k++)
+        {
+            int i = k - d.Round;
+            var p = Pack(layer, k, Slot(i), 148 * Sx, i == 0, Mathf.DegToRad(lean[i]));
+            p.Name = $"Pack{k}";
+            if (i == 0 && open) { p.Modulate = new Color(1, 1, 1, 0); fresh = p; } else if (i == 0) fresh = null;
+        }
+    }
+    Booster? fresh;   // the opened one, back on the ledge once its cards lie on the table
+
+    void Opened()
+    {
+        opening = null;
+        if (fresh != null && IsInstanceValid(fresh)) fresh.CreateTween().TweenProperty(fresh, "modulate:a", 1f, 0.25);
+        if (shown != null) ShowCard(night, shown);
     }
 
     // ---------------------------------------------------------------- rounds 1-5
 
-    void PackRound(bool reveal)
+    void PackRound(bool open)
     {
         var pack = d.Pack(S);
-        int need = Math.Min(Draft.Keep, pack.Count);
-        Put(layer, Lang.F("SELECT {0} TO KEEP", need), Title, 22, Graphite, new Vector2(82, 196));   // short (user 2026-11-17)
-        float h = 250, w = h * 0.686f, gx = 28, gy = 44, x0 = 90, y0 = 250;
-        var back = UI.Cosmetics.Back(P.Back, 256);
+        int need = Math.Min(Draft.Keep, pack.Count), left = pack.Count;
+        if (!pickedOnce && Demo.Arg("state") == "picked") { pickedOnce = true; sel.UnionWith(d.Auto(S).Take(2)); }
+        float x0 = Left, x1 = Right, y0 = Prompts(layer, Lang.F("SELECT {0} TO KEEP", need), Lang.F("ROUND {0} / {1}", d.Round + 1, Draft.Rounds), x0, x1, "PACK DRAFT");
+        var at = Places(new Rect2(x0, y0, x1 - x0, Foot - y0), pack.Count, pack.Count <= 8 ? 4 : 5, Ph ? 14 : 22 * Sx, Ph ? 18 : 22 * Sy);
+        Packs(open);
+        shown ??= Db.Get(pack[0].Card);
+        var cards = new List<Control>();
         for (int i = 0; i < pack.Count; i++)
         {
-            int at = i;
+            int k = i;
             var c = Db.Get(pack[i].Card);
             bool on = sel.Contains(i);
-            var centre = new Vector2(x0 + i % 4 * (w + gx) + w / 2, y0 + i / 4 * (h + gy) + h / 2 - (on ? 8 : 0));
-            var card = Card(layer, c, centre, h, 0, on ? 1.3f : 0.7f);
-            if (!on && sel.Count == need) card.Modulate = new Color(1, 1, 1, 0.45f);
-            if (on) Picked(centre, w, h);
-            if (reveal)
-            {
-                var face = card.GetChildren().OfType<TextureRect>().Last();
-                var real = face.Texture;
-                face.Texture = back;
-                card.Modulate = new Color(1, 1, 1, 0);
-                var tw = CreateTween();
-                tw.TweenProperty(card, "modulate:a", 1f, 0.12).SetDelay(0.15 + i * 0.12);
-                tw.TweenProperty(card, "scale:x", 0f, 0.08);
-                tw.TweenCallback(Callable.From(() => face.Texture = real));
-                tw.TweenProperty(card, "scale:x", 1f, 0.08);
-            }
-            var hit = new Control { Position = centre - new Vector2(w, h) / 2, Size = new Vector2(w, h) };
-            layer.AddChild(hit);
-            Click(hit, () => Toggle(at, need), hv => { if (hv) Show(c); });
+            var r = on ? new Rect2(at[i].Position - new Vector2(0, 7), at[i].Size) : at[i];
+            var card = Card(layer, c, r.GetCenter(), r.Size.Y, 0, 0.5f);
+            cards.Add(card);
+            if (!on && sel.Count == need) card.Modulate = Passed;
+            if (on) Chosen(layer, r, card);
+            // a tap keeps / un-keeps it; on a phone it shows it too, and with the pack full a tap on another card only shows it
+            Hit(layer, at[i], c, () => { if (!Ph || sel.Contains(k) || sel.Count < need) Toggle(k, need); else { UiSound(false); Redraw(false); } });
         }
-        // the round on the prompt's line, right end of the cards (user 2026-11-17: off the dark side, no KEPT counts)
-        Put(layer, Lang.F("ROUND {0} / {1}", d.Round + 1, Draft.Rounds), Title, 20, Graphite, new Vector2(x0, 198), new Vector2(4 * (w + gx) - gx, 30), HorizontalAlignment.Right);
-        Button(layer, "AUTO", new Vector2(W - 470, H - 90), () => { sel.Clear(); sel.UnionWith(d.Auto(S)); Redraw(false); });
-        Button(layer, "LOCK IN", new Vector2(W - 200, H - 90), () =>
+        ShowCard(night, open ? null : shown);
+        if (open)
+        {
+            foreach (var c in cards) c.Modulate = new Color(1, 1, 1, 0);
+            opening = OpenPack(layer, d.Round, Ph ? new Vector2(x1 / 2, H + 200) : Slot(0), Ph ? H * 0.3f : 148 * Sx, pack.Count, at, UI.Cosmetics.Back(P.Back, 512), i =>
+            {
+                var c = cards[i];
+                if (!IsInstanceValid(c)) return;
+                c.Modulate = Colors.White; c.Scale = new Vector2(0, 1);
+                c.CreateTween().TweenProperty(c, "scale:x", 1f, 0.1);
+                if (--left == 0) Opened();
+            }, () => Redraw(false));
+        }
+        NightButtons(layer, ("AUTO", () => { sel.Clear(); sel.UnionWith(d.Auto(S)); Redraw(false); }), $"{Lang.Tr("LOCK IN")}  {Ltr($"{sel.Count}/{need}")}", () =>
         {
             if (sel.Count != need) { Flash(Lang.F("Keep {0} cards", need)); return; }
             if (S == 0) d.Pick(sel.ToArray(), d.Auto(1)); else d.Pick(d.Auto(0), sel.ToArray());
+            if (!lan) Session.Save();
             sel.Clear();
             Redraw(true);
         });
-    }
-
-    /// A picked card (user 2026-11-17: the small diamond wasn't clear, then the thick glowing frame too loud): a thin
-    /// gold outline and a small gold check badge on its top right corner.
-    void Picked(Vector2 centre, float w, float h)
-    {
-        var frame = new Panel { Position = centre - new Vector2(w, h) / 2 - new Vector2(4, 4), Size = new Vector2(w + 8, h + 8), MouseFilter = MouseFilterEnum.Ignore };
-        frame.AddThemeStyleboxOverride("panel", Box(new Color(0, 0, 0, 0), GoldC, 2, 10, 6, GoldC with { A = 0.25f }));
-        layer.AddChild(frame);
-        var at = centre + new Vector2(w / 2 - 4, -h / 2 + 4);
-        var badge = new Control { Position = at - new Vector2(13, 13), Size = new Vector2(26, 26), MouseFilter = MouseFilterEnum.Ignore };
-        badge.Draw += () =>
-        {
-            badge.DrawCircle(new Vector2(13, 13), 12, GoldC);
-            badge.DrawPolyline(new[] { new Vector2(7, 13), new Vector2(11, 17), new Vector2(19, 8) }, Ink, 2.5f, true);
-        };
-        layer.AddChild(badge);
     }
 
     void Toggle(int i, int need)
@@ -142,38 +174,60 @@ public partial class PackDraft : RiftMenu
 
     // ---------------------------------------------------------------- bonus pack
 
-    void BonusRound()
+    void BonusRound(bool open)
     {
-        Put(layer, "BONUS PACK   ·   PICK ONE", Title, 22, Graphite, new Vector2(82, 196));
-        float h = 165, w = h * 0.686f, y0 = 240;
-        for (int k = 0; k < d.Kits.Count; k++)
+        float x0 = Left - 6, x1 = Right + 6, y0 = Prompts(layer, "BONUS PACK", "PICK ONE", Left, Right, "PACK DRAFT") - 6, foot = Foot + (Ph ? 8 : 14);
+        int n = d.Kits.Count;
+        float gap = 8, rh = Math.Min((foot - y0 - (n - 1) * gap) / n, Ph ? 190 : 260 * Sy), top = y0 + (foot - y0 - n * rh - (n - 1) * gap) / 2;
+        Packs(open);
+        shown ??= Db.Get(d.Kits[Math.Max(kit, 0)][0]);
+        var rows = new List<Control>();
+        for (int k = 0; k < n; k++)
         {
             int at = k;
             bool on = kit == k;
-            float y = y0 + k * (h + 30);
-            if (on) Hair(layer, new Vector2(70, y), 4, GoldC, h);
+            var row = new Control { Position = new Vector2(x0, top + k * (rh + gap)), Size = new Vector2(x1 - x0, rh), MouseFilter = MouseFilterEnum.Ignore };
+            layer.AddChild(row); rows.Add(row);
+            Plate(row, new Rect2(Vector2.Zero, row.Size), on ? Box(new Color(0.99f, 0.965f, 0.91f, 0.93f), new Color(0.88f, 0.65f, 0.24f), 4, 14, 10, new Color(1, 0.76f, 0.24f, 0.55f)) : Box(new Color(0.99f, 0.965f, 0.91f, 0.66f), new Color(0.73f, 0.6f, 0.44f), 1.5f, 14));
+            var main = Db.Get(d.Kits[k][0]);   // the Fusion or Ritual Monster leads its kit
+            void Take() { kit = at; UiSound(false); Redraw(false); }
+            Hit(row, new Rect2(Vector2.Zero, row.Size), main, Take);
             var adds = d.KitAdds(S, k, known: true);
-            for (int j = 0; j < d.Kits[k].Count; j++)
+            int m = d.Kits[k].Count;
+            float pad = Ph ? 9 : 11, nw = Math.Max(Ph ? 140 : 250 * Sx, row.Size.X * 0.26f), h = rh - 2 * pad, w = Math.Min(h * 0.686f, (row.Size.X - nw - 3 * pad) / Math.Min(m, 5)), g = m < 2 ? 0 : Math.Min(Ph ? 9 : 12, (row.Size.X - nw - 3 * pad - m * w) / (m - 1));
+            h = w / 0.686f;
+            for (int j = 0; j < m; j++)
             {
                 var c = Db.Get(d.Kits[k][j]);
-                var centre = new Vector2(100 + j * (w + 12) + w / 2, y + h / 2);
-                var card = Card(layer, c, centre, h, 0, on ? 1.2f : 0.6f);
-                if (kit >= 0 && !on) card.Modulate = new Color(1, 1, 1, 0.45f);
+                var r = new Rect2(pad + 2 + j * (w + g), (rh - h) / 2, w, h);
+                var card = Card(row, c, r.GetCenter(), h, 0, on ? 1f : 0.6f);
                 if (!adds[j])
                 {
                     card.Modulate = new Color(1, 1, 1, 0.25f);
-                    Put(layer, "HAVE 2", Title, 16, GoldDeep, centre - new Vector2(w / 2, 12), new Vector2(w, 24), HorizontalAlignment.Center);
+                    Edged(Exact(row, "HAVE 2", BodyBold, Ph ? 17 : 19, GoldDeep, new Rect2(r.Position.X, r.GetCenter().Y - 16, j < m - 1 ? w + Math.Min(g, 0) : w, 32)), Sheet, 6);   // on the part the next card leaves free
                 }
-                var hit = new Control { Position = centre - new Vector2(w, h) / 2, Size = new Vector2(w, h) };
-                layer.AddChild(hit);
-                Click(hit, () => { kit = at; UiSound(false); Redraw(false); }, hv => { if (hv) Show(c); });
+                Hit(row, r, c, Take);
             }
+            float nx = pad + 2 + (m - 1) * (w + g) + w + pad, room = row.Size.X - nx - pad;
+            TagWords(row, main.Name.ToUpperInvariant(), new Rect2(nx, rh / 2 - rh * 0.34f, room, rh * 0.42f), Ph ? 20 : 25);
+            Exact(row, main.IsFusion ? "FUSION" : "RITUAL", Title, Ph ? 16 : 18, GoldDeep, new Rect2(nx, rh / 2 + rh * 0.12f, room, 28));
         }
-        Button(layer, "AUTO", new Vector2(W - 470, H - 90), () => { kit = d.AutoKit(S); Redraw(false); });
-        Button(layer, "LOCK IN", new Vector2(W - 200, H - 90), () =>
+        ShowCard(night, open ? null : shown);
+        if (open)
+        {
+            foreach (var r in rows) r.Modulate = new Color(1, 1, 1, 0);
+            opening = OpenPack(layer, Draft.Rounds, Ph ? new Vector2(x1 / 2, H + 200) : Slot(0), Ph ? H * 0.3f : 148 * Sx, d.Kits[0].Count, System.Array.Empty<Rect2>(), UI.Cosmetics.Back(P.Back, 512), i =>
+            {
+                if (i != 0) return;
+                for (int k = 0; k < rows.Count; k++) if (IsInstanceValid(rows[k])) rows[k].CreateTween().TweenProperty(rows[k], "modulate:a", 1f, 0.3).SetDelay(k * 0.08);
+                Opened();
+            }, () => Redraw(false));
+        }
+        NightButtons(layer, ("AUTO", () => { kit = d.AutoKit(S); shown = Db.Get(d.Kits[kit][0]); Redraw(false); }), "LOCK IN", () =>
         {
             if (kit < 0) { Flash("Pick a kit"); return; }
             if (S == 0) d.PickKit(kit, d.AutoKit(1)); else d.PickKit(d.AutoKit(0), kit);
+            if (!lan) Session.Save();
             Redraw(false);
         });
     }
@@ -183,27 +237,41 @@ public partial class PackDraft : RiftMenu
     void Final()
     {
         var me = d.Deck(S, "PACK DECK");
-        Put(layer, Lang.F("YOUR DECK   ·   {0} CARDS", me.Main.Count + me.Extra.Count), Title, 22, Graphite, new Vector2(82, 196));
-        var shown = me.Main.Concat(me.Extra).ToList();
-        foreach (var s in d.Got[S]) shown.Remove(s.Card);   // received cards stay face down until you draw them
-        var cards = shown.Select(Db.Get)
-            .OrderBy(c => c.IsFusion ? 3 : c.IsMonster ? 0 : c.IsSpell ? 1 : 2).ThenByDescending(c => c.Level).ThenBy(c => c.Name).ToList();
-        float h = 118, w = h * 0.686f;
+        float x0 = Left, x1 = Right, y0 = Prompts(layer, "YOUR DECK", Lang.F("{0} CARDS", me.Main.Count + me.Extra.Count), x0, x1, "PACK DRAFT");
+        var mine = me.Main.Concat(me.Extra).ToList();
+        foreach (var s in d.Got[S]) mine.Remove(s.Card);   // received cards stay face down until you draw them
+        var cards = mine.Select(Db.Get).OrderBy(c => c.IsFusion ? 3 : c.IsMonster ? 0 : c.IsSpell ? 1 : 2).ThenByDescending(c => c.Level).ThenBy(c => c.Name).ToList();
         var back = UI.Cosmetics.Back(P.Back, 256);
-        for (int i = 0; i < cards.Count + d.Got[S].Count; i++)
+        int down = d.Got[S].Count;
+        shown ??= cards.FirstOrDefault();
+        void Back(Control host, Rect2 r) => Pic(host, back, r.Position, r.Size).Name = "Down";
+        if (Ph)
         {
-            var centre = new Vector2(90 + i % 12 * (w + 6) + w / 2, 240 + i / 12 * (h + 14) + h / 2);
-            if (i >= cards.Count) { Pic(layer, back, centre - new Vector2(w, h) / 2, new Vector2(w, h)); continue; }
-            var c = cards[i];
-            Card(layer, c, centre, h, 0, 0.4f);
-            var hit = new Control { Position = centre - new Vector2(w, h) / 2, Size = new Vector2(w, h) };
-            layer.AddChild(hit);
-            Click(hit, () => { }, hv => { if (hv) Show(c); });
+            // a grid to swipe: yours, then the received ones
+            const int cols = 7; const float g = 9;
+            float lw = x1 - x0, w = (lw - 10 - (cols - 1) * g) / cols, h = w / 0.686f;
+            var content = TouchScroll(layer, new Rect2(x0 - 4, y0 - 6, lw + 8, H - y0 + 6), out _, d);
+            Rect2 Cell(int i) => new(8 + i % cols * (w + g), 8 + i / cols * (h + g), w, h);
+            for (int i = 0; i < cards.Count; i++) { var c = cards[i]; Card(content, c, Cell(i).GetCenter(), h, 0, 0.4f); Hit(content, Cell(i), c, () => { UiSound(false); Show(c); }); }
+            for (int i = 0; i < down; i++) Back(content, Cell(cards.Count + i));
+            content.CustomMinimumSize = new Vector2(lw + 8, (cards.Count + down + cols - 1) / cols * (h + g) + 34);
         }
-        if (lan) { Button(layer, "USE THIS DECK", new Vector2(W - 260, H - 90), () => { Lan.PackDeck = me; Transition.Go(this, "res://ui/LanLobby.tscn"); }); return; }
-        Button(layer, "NEW DRAFT", new Vector2(260, H - 90), NewDraft);
-        Button(layer, "ONE DUEL", new Vector2(W - 520, H - 90), () => Play(false));
-        Button(layer, "BEST OF 3", new Vector2(W - 200, H - 90), () => Play(true));
+        else
+        {
+            // your own cards in three rows, the received ones in one overlapped row under them
+            int cols = Math.Max(9, (cards.Count + 2) / 3);
+            float g = 10 * Sx, gy = 12 * Sy, gap = 20 * Sy, h = Math.Min((x1 - x0 - (cols - 1) * g) / cols / 0.686f, (Foot - y0 - 2 * gy - gap) / 4), w = h * 0.686f;
+            float used = cols * w + (cols - 1) * g, at = x0 + (x1 - x0 - used) / 2;
+            for (int i = 0; i < cards.Count; i++)
+            {
+                var c = cards[i]; var r = new Rect2(at + i % cols * (w + g), y0 + i / cols * (h + gy), w, h);
+                Card(layer, c, r.GetCenter(), h, 0, 0.5f); Hit(layer, r, c, () => { });
+            }
+            for (int i = 0; i < down; i++) Back(layer, new Rect2(at + i * (used - w) / Math.Max(1, down - 1), y0 + 3 * h + 2 * gy + gap, w, h));
+        }
+        ShowCard(night, shown);
+        if (lan) { NightButtons(layer, null, "USE THIS DECK", () => { Lan.PackDeck = me; Transition.Go(this, "res://ui/LanLobby.tscn"); }); return; }
+        NightButtons(layer, ("ONE DUEL", () => Play(false)), "BEST OF 3", () => Play(true));
     }
 
     void Play(bool match)
@@ -225,18 +293,5 @@ public partial class PackDraft : RiftMenu
         Session.Save();
         Session.RpsCall = true;
         Transition.Go(this, "res://ui/field/DuelField.tscn");
-    }
-
-    // ---------------------------------------------------------------- dark side: the card preview
-
-    void Show(CardData c)
-    {
-        foreach (var n in prev.GetChildren()) n.QueueFree();
-        // the card big in the dark column, its name, stats and text under it (user 2026-11-17: it was squeezed)
-        float cw = W - DarkX - 60, h = 480, w = h * 0.686f, ty = h + 22;
-        Card(prev, c, new Vector2(cw / 2, h / 2), h, 0, 1f, large: true);
-        Put(prev, c.Name.ToUpperInvariant(), Title, 22, Silver, new Vector2(0, ty), new Vector2(cw, 30)).ClipText = true;
-        if (c.IsMonster) { Put(prev, $"★{c.Level}   {Lang.Tr("ATK")} {c.AtkText}  {Lang.Tr("DEF")} {c.DefText}", BodyBold, 18, GoldLight, new Vector2(0, ty + 38)); ty += 34; }
-        CardText(prev, c, new Vector2(0, ty + 42), new Vector2(cw, H - 160 - (70 + ty + 42)), 17, light: false, min: 13);
     }
 }

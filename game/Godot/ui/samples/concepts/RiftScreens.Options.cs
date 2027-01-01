@@ -45,11 +45,11 @@ public partial class RiftScreens
         C(this, "PICTURE", Title, 18, Graphite, new Vector2(W * 0.22f - 300, y));
         for (int i = 0; i < 6; i++)
         {
-            var pc = Settings.PictureCard(i);
+            var pc = Settings.PictureOf(Settings.FirstPicture + i);
             if (pc == null) continue;
-            var f = Cosmetics.Framed(CardArt.Picture(pc), Shop.DefaultFrame, 64);
+            var f = Cosmetics.Framed(pc, Shop.DefaultFrame, 64);
             f.Position = new Vector2(W * 0.22f - 300 + 140 + i * 72, y - 18); AddChild(f);
-            if (i == Settings.Picture) Pip(new Vector2(f.Position.X + 32, y + 56), 8);
+            if (Settings.FirstPicture + i == Settings.Picture) Pip(new Vector2(f.Position.X + 32, y + 56), 8);
         }
         y += 90;
         C(this, "FRAME", Title, 18, Graphite, new Vector2(W * 0.22f - 300, y));

@@ -39,6 +39,25 @@ Fiend شيطان, Fairy جنية, Insect حشرة, Dinosaur ديناصور, Rept
 Thunder رعد, Rock صخر, Plant نبات, Machine آلة, Divine-Beast وحش إلهي.
 Use Western digits (0-9), not Arabic-Indic.
 
+## Indonesian (Bahasa Indonesia; no official text exists, be consistent; the player is "kamu")
+Normal Summon = Panggil Normal (noun Pemanggilan Normal) · Special Summon = Panggil Khusus · Flip Summon = Panggil Balik ·
+Fusion Summon = Panggil Fusi · Ritual Summon = Panggil Ritual · Tribute Summon = Panggil Tumbal · Tribute = tumbalkan / Tumbal ·
+Set = Pasang · Graveyard / GY = Kuburan · Deck = Dek · Extra/Fusion Deck = Dek Fusi · hand = tangan · field = arena ·
+banish = singkirkan · destroy = hancurkan · negate = batalkan · target = targetkan · activate = aktifkan · discard = buang ·
+Chain = Rantai · Spell Card = Kartu Sihir · Trap Card = Kartu Jebakan · Quick-Play = Cepat · Continuous = Berkelanjutan ·
+Equip = Perlengkapan (verb: pasangkan) · Field Spell = Sihir Arena · Counter Trap = Jebakan Balasan ·
+face-up/face-down = terbuka/tertutup · Attack/Defense Position = Posisi Serang/Posisi Bertahan · Draw Phase = Fase Ambil ·
+Standby Phase = Fase Siaga · Main Phase = Fase Utama · Battle Phase = Fase Tempur · End Phase = Fase Akhir ·
+Damage Step = Langkah Kerusakan · damage calculation = perhitungan kerusakan · battle damage = kerusakan tempur ·
+piercing = kerusakan tembus · opponent = lawan · you control = yang kamu kendalikan · take control = ambil kendali ·
+once per turn = sekali per giliran · Level = Level · Type = Tipe · Attribute = Atribut · Token = Token · counter = Penanda ·
+FLIP: = BALIK: · Life Points = Poin Nyawa · Quick Effect = Efek Cepat. ATK/DEF/LP stay.
+"You can" = kamu bisa (a choice) · "must" = harus · "then" = lalu · "also" = juga · "and if you do" = dan jika berhasil.
+Attributes: DARK KEGELAPAN, LIGHT CAHAYA, EARTH BUMI, WATER AIR, FIRE API, WIND ANGIN, DIVINE ILAHI ·
+Types: Dragon Naga, Spellcaster Penyihir, Zombie Zombi, Warrior Prajurit, Beast-Warrior Prajurit Binatang, Beast Binatang,
+Winged Beast Binatang Bersayap, Fiend Iblis, Fairy Peri, Insect Serangga, Dinosaur Dinosaurus, Reptile Reptil, Fish Ikan,
+Sea Serpent Ular Laut, Aqua Aqua, Pyro Piro, Thunder Petir, Rock Batu, Plant Tumbuhan, Machine Mesin, Divine-Beast Binatang Ilahi.
+
 ## Output
 A JSON object with the SAME keys as the input batch (t0000…), values = translations. Valid JSON, UTF-8, every key present,
 no extra keys. Escape inner double quotes as \" and line breaks as \n exactly like the input.

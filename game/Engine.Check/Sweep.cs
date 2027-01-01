@@ -86,7 +86,7 @@ static class Sweep
         return crashes == 0 && problems.Count == 0 ? 0 : 1;
     }
 
-    static void Check(Duel d, string tag, Action<string, string> note)
+    internal static void Check(Duel d, string tag, Action<string, string> note)
     {
         var seen = new Dictionary<Card, string>();
         foreach (var pl in d.Players)
@@ -149,7 +149,13 @@ static class Sweep
             || text.Contains("must be special summoned") && !text.Contains("must be special summoned (from your hand)") && !text.Contains("properly")
             || text.Contains("cannot be special summoned from the graveyard") || text.Contains("can only be special summoned")
             || text.Contains("must first be special summoned") || text.Contains("cannot be special summoned except") || (d.IsRitual && !text.Contains("properly"));
-        bool okNs, okSet, okRevive;
+        // Another card's effect from the hand: judged on the official text, not on the wording the engine's rule reads (2026-12-24:
+        // Perfectly Ultimate Great Moth's PoC text is worded its own way, Pinch Hopper brought it).
+        string tcg = System.Text.RegularExpressions.Regex.Replace((d.TcgDesc ?? d.Desc).ToLowerInvariant(), @"\s+", " ");
+        bool noEffect = new[] { "must first be special summoned", "must be special summoned", "can only be special summoned", "cannot be special summoned except", "must be ritual summoned", "can only be ritual summoned" }.Any(tcg.Contains)
+            && !tcg.Contains("special summoned by a card effect");
+        noRevive |= noEffect && !d.Modern;   // PoC cards: the PoC text words it loosely
+        bool okNs, okSet, okRevive, okEffect;
         try
         {
             var s = new DuelSetup { Seed = 11, Classic = false, Shuffle = false };
@@ -164,6 +170,7 @@ static class Sweep
             okNs = opts.Any(o => o.Card == card && o.Act == Act.Summon);
             if (Environment.GetEnvironmentVariable("SUMMONS_DEBUG") == "1") Console.WriteLine($"  {x.Pending} | hand {string.Join(",", me.Hand)} | opts {string.Join(" | ", opts)}");
             okSet = opts.Any(o => o.Card == card && o.Act == Act.Set);
+            okEffect = x.CanSpecialSummon(card, 0, SummonKind.Special, by: me.Deck.First(c => c.Data.Idx == elf));
             var gy = me.Hand.Last(c => c.Data.Idx == d.Idx);
             me.Hand.Remove(gy); me.Grave.Add(gy); gy.Loc = Loc.Grave;
             var reborn = me.Deck.First(); // any card of ours as the source; Monster Reborn has no summon condition of its own
@@ -173,6 +180,7 @@ static class Sweep
         var notes = new List<string>();
         if (okNs == noNs) notes.Add(okNs ? "Normal Summon offered, text forbids it?" : "no Normal Summon, text allows it?");
         if (okSet && noNs) notes.Add("Set offered, text forbids it?");
+        if (okEffect && noEffect) notes.Add("any effect may Special Summon it from the hand, text forbids it?");
         if (okRevive == noRevive) notes.Add(okRevive ? "revive allowed, text forbids it?" : "revive refused, text allows it?");
         return notes;
     }

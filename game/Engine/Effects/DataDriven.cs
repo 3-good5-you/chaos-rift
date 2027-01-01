@@ -9,7 +9,7 @@ public static partial class Scripts
     static readonly HashSet<string> Attributes = new() { "LIGHT", "DARK", "WATER", "FIRE", "EARTH", "WIND" };
 
     static bool Fits(Duel d, Card m, string? sel) =>
-        sel == null || (Attributes.Contains(sel) ? d.Attr(m) == sel : d.Race(m) == sel);
+        sel == null || (Attributes.Contains(sel) ? d.IsAttr(m, sel) : d.Race(m) == sel);
 
     static void DataDriven(CardDb db)
     {
@@ -44,14 +44,14 @@ public static partial class Scripts
                     foreach (var b in bonus)
                     {
                         if (b.defPos) { if (c.Defense) st.Add(0, b.def); }
-                        else if (Attributes.Contains(b.sel) ? st.Attr == b.sel : st.Race == b.sel) st.Add(b.atk, b.def);
+                        else if (Attributes.Contains(b.sel) ? st.IsAttr(b.sel) : st.Race == b.sel) st.Add(b.atk, b.def);
                     }
                 };
             }
             else if (e.Trig == "continuous (monster)")
             {
                 var map = v.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32());
-                S(name).Stats = (x, c, st) => { if (map.TryGetValue(st.Attr, out var n)) st.Add(n, 0); };
+                S(name).Stats = (x, c, st) => { foreach (var (a, n) in map) if (st.IsAttr(a)) st.Add(n, 0); };
             }
         }
     }

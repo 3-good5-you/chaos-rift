@@ -30,33 +30,34 @@ public partial class DuelField
 
         var dim = Add(new ColorRect { Size = new Vector2(W, H), Color = new Color(0, 0, 0, 0), MouseFilter = MouseFilterEnum.Ignore });
         CreateTween().TweenProperty(dim, "color:a", 0.8f, 0.7);
+        var files = native ? MdRead() : null;
+        foreach (var v in p) CardArt.LargeAsync(v.Card.Data, _ => { });   // read on workers: each was a stutter as its card rose
         await Wait(0.4);
         var (big, _) = await ExodiaAssemble(p, Pic);
-        if (native) { await ExodiaNative(big, dim, Add); return; }
+        if (files != null) { await ExodiaNative(big, dim, Add, files); return; }
 
         // The first frames are flames on black, added over the cards while MD's black backdrop fades in (2.6-3.0s).
         var brack = Add(new ColorRect { Size = new Vector2(W, H), Color = new Color(0, 0, 0, 0), MouseFilter = MouseFilterEnum.Ignore });
         CreateTween().TweenProperty(brack, "color:a", 0.98f, MdOpaqueFrom / MdFps).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-        var tex = ImageTexture.CreateFromImage(ResImage(MdFrame(0)));
-        var film = Add(new TextureRect { Texture = tex, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Size = new Vector2(W, H), Material = AddMat, MouseFilter = MouseFilterEnum.Ignore });
+        var pictures = new PictureFilm(MdFrame, MdFrames);
+        var film = Add(new TextureRect { Texture = pictures.Texture, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Size = new Vector2(W, H), Material = AddMat, MouseFilter = MouseFilterEnum.Ignore });
 
         // MD's one sound for the whole cutscene (SE_EV_EXODIA) starts at 0.3s, so it is picked up 2.283s in.
         var snd = new AudioStreamPlayer { Stream = GD.Load<AudioStream>(MdSound), VolumeDb = -4, Bus = "Sound" };
         AddChild(snd);
         snd.Play((float)(MdT0 - 0.3));
 
-        // Frames are decoded one at a time into a single texture (all 211 at once would be ~780 MB of VRAM).
         ulong start = Time.GetTicksUsec();
-        for (int shown = 0; ;)
+        while (true)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             int i = (int)((Time.GetTicksUsec() - start) / 1e6 * MdFps);
             if (i >= MdFrames) break;
-            if (i == shown) continue;
-            shown = i;
-            tex.Update(ResImage(MdFrame(i)));
+            pictures.Show(i);
             if (i >= MdOpaqueFrom && film.Material != null) { film.Material = null; foreach (var r in big) r.Visible = false; }
         }
+
+        pictures.Close();
 
         // MD's Fade layer: white at WinStart (9.6s), fading back to the field over 1.8s.
         var white = Add(new ColorRect { Size = new Vector2(W, H), Color = Colors.White, MouseFilter = MouseFilterEnum.Ignore });

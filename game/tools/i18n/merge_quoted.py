@@ -4,12 +4,12 @@ Run after merge_names.py (export_quoted.py lists what is left)."""
 import json, os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(here, "quoted"))
-from translations import T   # noqa: E402
+from translations import T, ID   # noqa: E402
 dest = os.path.join(here, "..", "..", "Godot", "i18n")
 code = re.compile(r"[\\\[\]|^$]|\(\?|^[a-z]")   # regexes / ids / English rule patterns the code matches, never shown
-TOKEN = {"es": ("Ficha {}", "Fichas {}", "Ficha", "Fichas"), "ar": ("رمز {}", "رموز {}", "رمز", "رموز")}
-for i, lang in enumerate(("es", "ar")):
-    swap = {k: v[i] for k, v in T.items() if v and v[i] != k}
+TOKEN = {"es": ("Ficha {}", "Fichas {}", "Ficha", "Fichas"), "ar": ("رمز {}", "رموز {}", "رمز", "رموز"), "id": ("Token {}", "Token {}", "Token", "Token")}
+for lang in sys.argv[1:] or ["es", "ar", "id"]:
+    swap = {k: v for k, v in (ID if lang == "id" else {k: v and v["es ar".split().index(lang)] for k, v in T.items()}).items() if v and v != k}
     bare_keys = [k for k in swap if len(k) > 1 and k not in ("roid", "LV", "NEX", "{0}")]
     names = [v for v in json.load(open(os.path.join(dest, f"names.{lang}.json"), encoding="utf-8")).values() if len(v) > 2]
     keep = set(names) - set(bare_keys)   # translated card names that hold an English word ("Buster Blader") stay whole

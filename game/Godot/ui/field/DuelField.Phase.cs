@@ -48,7 +48,7 @@ public partial class DuelField
         int now = (int)p;
         bool newTurn = turn != lastTurn;
         lastTurn = turn;
-        phaseTurn.Text = Lang.F("TURN {0}", turn);
+        phaseTurn.Text = D?.Setup.Board is { } board ? Lang.F("TURN {0} OF {1}", Math.Clamp((turn - 1) / 2, 1, board.Turns), board.Turns) : Lang.F("TURN {0}", turn);   // a Challenge counts your turns (it starts on the engine's turn 3)
         phaseTurn.AddThemeColorOverride("font_color", c);
         phaseName.Text = PhaseNames[now];
         int ps = 32;   // "PRINCIPAL 1" / Arabic touched the circle's edge: measured as the label draws it

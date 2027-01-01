@@ -15,17 +15,50 @@ public partial class DuelField
     /// Counter kinds as the engine names them (Card.Vars "ctr:<kind>") -> Master Duel's icon (game/Godot/assets/counters).
     static readonly Dictionary<string, string> CounterIcons = new()
     {
-        ["spell"] = "magic", ["clock"] = "clock", ["fog"] = "fog", ["venom"] = "venom", ["guard"] = "guard",
-        ["chronicle"] = "chronicle", ["phantasm"] = "phantasm", ["d"] = "d", ["WATER"] = "ocean",
+        ["spell"] = "magic", ["clock"] = "clock", ["fog"] = "fog", ["venom"] = "venom", ["hyper"] = "venom", ["guard"] = "guard",
+        ["chronicle"] = "chronicle", ["phantasm"] = "phantasm", ["d"] = "d", ["WATER"] = "ocean", ["shine"] = "shine",
+        ["a"] = "alien", ["bushido"] = "bushido",   // Master Duel's Icon_Counter_ALIEN / _BUSHIDO
     };
 
     /// An imported picture (png/webp under res://) as an Image. Exported builds ship only Godot's imported copy, not the
     /// file itself, so it is read through the resource loader (Image.LoadFromFile on the file works in the editor only).
     static Image ResImage(string res)
     {
-        var img = GD.Load<Texture2D>(res).GetImage();
+        var img = Cosmetics.ResImage(res)!;
         if (img.IsCompressed()) img.Decompress();
         return img;
+    }
+
+    static ImageTexture ResTexture(string res) { using var img = ResImage(res); return ImageTexture.CreateFromImage(img); }
+
+    /// A film kept as numbered pictures, played into one texture. The next few are decoded on workers while one shows, and
+    /// each is dropped once it is in the texture. A device too slow for that skips pictures instead of stopping.
+    sealed class PictureFilm
+    {
+        public readonly ImageTexture Texture;
+        readonly Func<int, string> path;
+        readonly int count;
+        readonly Queue<(int N, Task<Image> Picture)> next = new();
+        int asked;
+
+        public PictureFilm(Func<int, string> path, int count) { this.path = path; this.count = count; Texture = ResTexture(path(0)); }
+
+        /// Every frame, with the picture that is due.
+        public void Show(int due)
+        {
+            while (next.TryPeek(out var x) && x.N <= due && x.Picture.IsCompleted)
+            {
+                next.Dequeue();
+                if (x.Picture.IsCompletedSuccessfully) using (var img = x.Picture.Result) Texture.Update(img);
+            }
+            for (asked = Math.Max(asked, due); next.Count < 3 && asked + 1 < count;)
+            {
+                int n = ++asked;
+                next.Enqueue((n, Task.Run(() => ResImage(path(n)))));
+            }
+        }
+
+        public void Close() { foreach (var (_, p) in next) p.ContinueWith(t => { if (t.IsCompletedSuccessfully) t.Result.Dispose(); }); }
     }
 
     static readonly Dictionary<string, Texture2D> icons = new();
@@ -62,7 +95,7 @@ public partial class DuelField
     sealed class Mk
     {
         public Node3D Box = null!;   // follows the card's visibility
-        public Sprite3D CtrIcon = null!, LvIcon = null!, Badge = null!;
+        public Sprite3D CtrIcon = null!, LvIcon = null!, Badge = null!, Corner = null!, Ward = null!;
         public Label3D CtrNum = null!, LvNum = null!;
     }
     readonly Dictionary<View, Mk> mks = new();
@@ -81,9 +114,10 @@ public partial class DuelField
             OutlineSize = 10, Modulate = c, OutlineModulate = new Color(0, 0, 0, 0.95f), RenderPriority = 4, OutlineRenderPriority = 3,
             HorizontalAlignment = HorizontalAlignment.Left, Offset = new Vector2(20, 0), Visible = false,
         };
-        m = new Mk { Box = new Node3D(), CtrIcon = Spr(Icon("normal"), 3), CtrNum = Num(Colors.White), LvIcon = Spr(Icon("level_star"), 3), LvNum = Num(LvUp), Badge = Spr(BadgeTex(), 1) };
-        m.Badge.PixelSize = 0.0026f;
-        foreach (var n in new Node3D[] { m.CtrIcon, m.CtrNum, m.LvIcon, m.LvNum, m.Badge }) m.Box.AddChild(n);
+        m = new Mk { Box = new Node3D(), CtrIcon = Spr(Icon("normal"), 3), CtrNum = Num(Colors.White), LvIcon = Spr(Icon("level_star"), 3), LvNum = Num(LvUp), Badge = Spr(BadgeTex(), 1), Corner = Spr(Icon("gemini"), 3), Ward = Spr(Icon("ward"), 3) };
+        m.CtrIcon.PixelSize = 0.0032f; m.CtrNum.Offset = new Vector2(16, -12);
+        m.Badge.PixelSize = 0.0026f; m.Corner.PixelSize = m.Ward.PixelSize = 0.0036f;
+        foreach (var n in new Node3D[] { m.CtrIcon, m.CtrNum, m.LvIcon, m.LvNum, m.Badge, m.Corner, m.Ward }) m.Box.AddChild(n);
         world.AddChild(m.Box);
         return mks[v] = m;
     }
@@ -102,6 +136,9 @@ public partial class DuelField
         m.LvIcon.Visible = m.LvNum.Visible = lv;
         if (lv) { m.LvNum.Text = s.Lv.ToString(); m.LvNum.Modulate = s.Lv < s.LvWas ? Bad : LvUp; }
         m.Badge.Visible = v.Count.Visible;
+        m.Corner.Visible = on && s.Mark.StartsWith("gemini"); m.Ward.Visible = on && s.Mark.EndsWith("ward");
+        m.Corner.Modulate = s.Mark.StartsWith("gemini0") ? new Color(0.7f, 0.7f, 0.74f, 0.9f) : Colors.White;
+        PlaceMarks(v);   // at once: a mark just shown drew one frame in the middle of the table
     }
 
     /// Each frame: the marks ride on the card (its own frame, so a rival card's bottom-right is its owner's).
@@ -113,9 +150,19 @@ public partial class DuelField
         Vector3 At(float x, float z) => t * new Vector3(x, 0, z) + new Vector3(0, 0.12f, 0);
         bool badge = v.Count.Visible;
         if (badge) { var b = At(CW * 0.38f, CH * 0.4f); v.Count.Position = b; m.Badge.Position = b; }
-        if (m.CtrIcon.Visible) { var c = At(badge ? -CW * 0.12f : CW * 0.12f, CH * 0.33f); m.CtrIcon.Position = c; m.CtrNum.Position = c; }
+        // in the corner like the turn count, the number beside its lower right edge (on the icon it was hard to read)
+        if (m.CtrIcon.Visible) { var c = At(badge ? -CW * 0.38f : CW * 0.27f, CH * 0.38f); m.CtrIcon.Position = c; m.CtrNum.Position = c; }
         if (m.LvIcon.Visible) { var c = At(-CW * 0.3f, -CH * 0.36f); m.LvIcon.Position = c; m.LvNum.Position = c; }
+        if (m.Corner.Visible) m.Corner.Position = At(CW * 0.34f, -CH * 0.38f);
+        if (m.Ward.Visible) m.Ward.Position = At(CW * 0.34f, -CH * (m.Corner.Visible ? 0.2f : 0.38f));
     }
+
+    int wardAtk = int.MinValue;   // the highest ATK on the field while Pole Position is active (Snap)
+    /// The signs in a face-up monster's top-right corner: a Gemini monster without / with its effect ("gemini0" / "gemini"), then "ward":
+    /// unaffected by Spells through Pole Position.
+    string MarkOf(Card c) =>
+        (c.AsMonster == null && Scripts.Get(c.Data)?.Gemini == true ? c.Var("gemini") == 1 ? "gemini" : "gemini0" : "")
+        + (wardAtk != int.MinValue && D.Atk(c) == wardAtk ? "ward" : "");
 
     /// "spell=3,fog=2" for St.Ctr.
     static string CountersOf(Card c) => string.Join(",", c.Vars.Where(kv => kv.Key.StartsWith("ctr:") && kv.Value > 0).Select(kv => $"{kv.Key[4..]}={kv.Value}"));
@@ -170,18 +217,19 @@ public partial class DuelField
         string? name = c.Loc == Loc.Monster && c.FaceUp ? c.TempName ?? from?.Name : null;
         if (name == null) return 0;
         var x = DetailExtra();
-        Put(x, Lang.F("AS {0}  ·  until End Phase", name.ToUpperInvariant()), Cond, 20, Borrowed, new Vector2(20, y), new Vector2(DetailW - 40, 26)).ClipText = true;
+        if (Put(x, Lang.F("AS {0}  ·  until End Phase", name.ToUpperInvariant()), Cond, 20, Borrowed, new Vector2(20, y), new Vector2(DetailW - 40, 26)) is var head) { FitText(head, 20, 14); head.ClipText = true; }
         if (from == null) return 30;
         float tw = (DetailW - 48) / 2;
         for (int i = 0; i < 2; i++)
         {
             int k = i;
             bool on = i == borrowTab;
-            var tab = new Panel { Position = new Vector2(20 + i * (tw + 8), y + 32), Size = new Vector2(tw, 36), MouseFilter = MouseFilterEnum.Stop };
+            var tab = new Panel { Position = new Vector2(20 + i * (tw + 8), y + 32), Size = new Vector2(tw, 36), MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
             tab.AddThemeStyleboxOverride("panel", Pill(on ? new Color(Borrowed, 0.2f) : new Color(1, 1, 1, 0.04f), on ? Borrowed : new Color(1, 1, 1, 0.15f), 10, 0, null, 0, on ? 2 : 1));
             x.AddChild(tab);
-            var l = Put(tab, i == 0 ? Lang.F("NOW  ·  {0}", from.Name.ToUpperInvariant()) : "OWN TEXT", Cond, 17, Colors.White, Vector2.Zero, tab.Size, HorizontalAlignment.Center);
+            var l = Put(tab, i == 0 ? Lang.F("NOW  ·  {0}", from.Name.ToUpperInvariant()) : "OWN TEXT", Cond, 17, Colors.White, new Vector2(8, 0), tab.Size - new Vector2(16, 0), HorizontalAlignment.Center);
             l.VerticalAlignment = VerticalAlignment.Center; l.ClipText = true;
+            FitText(l, 17, 12);   // a long copied name ran out of its tab over the other one (lab 2026-12-31)
             tab.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && borrowTab != k) { borrowTab = k; UiSound("cursor"); Focus(c); } };
         }
         return 30 + 46;
@@ -217,11 +265,7 @@ public partial class DuelField
 
     // ---------------------------------------------------------------- a hand kept revealed (U6)
 
-    readonly bool[] handShown = new bool[2];   // per player: kept revealed (Mind on Air, Clear World with a LIGHT monster)
-
-    bool HandShown(int p) =>
-        D.Cards.Any(c => c.OnField && c.FaceUp && c.Name == "Mind on Air" && c.Controller != p)
-        || D.Cards.Any(c => c.OnField && c.FaceUp && c.Name == "Clear World") && D.Cards.Any(c => c.Loc == Loc.Monster && c.FaceUp && c.Controller == p && D.Attr(c) == "LIGHT");
+    readonly bool[] handShown = new bool[2];   // per player: kept revealed (Mind on Air, Thousand-Eyes Jellyfish, Clear World with a LIGHT monster)
 
     // ---------------------------------------------------------------- a raised hand stays up for its pick (U3)
 
@@ -246,7 +290,7 @@ public partial class DuelField
         if (l.Go != null && IsInstanceValid(l.Go)) l.Go.QueueFree();
         const float w = 200, h = 46;
         var go = l.Go = Track(Box(hud, new Rect2(c.Position.X + c.Size.X / 2 - w / 2, c.Position.Y + c.Size.Y + 22, w, h), Pill(new Color(0.03f, 0.03f, 0.05f, 0.94f), RivalPanels.Gold, 23, 0, new Color(RivalPanels.Gold, 0.5f), 12, 2)), 0);
-        go.MouseFilter = MouseFilterEnum.Stop;
+        go.MouseFilter = MouseFilterEnum.Stop; go.MouseDefaultCursorShape = CursorShape.PointingHand;
         Put(go, PickVerb(p), Impact, 22, RivalPanels.Gold, Vector2.Zero, new Vector2(w, h), HorizontalAlignment.Center, 4).VerticalAlignment = VerticalAlignment.Center;
         go.GuiInput += e => { if (ask == p && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Answer(opt); };
         FadeIn(go, 0.15f, new Vector2(0, -10));
@@ -267,7 +311,7 @@ public partial class DuelField
     /// False = not one of those (the plain list shows).
     bool DeclareSheet(Prompt p)
     {
-        if (!p.Text.StartsWith("Declare", StringComparison.OrdinalIgnoreCase) || p.Options.Count < 2) return false;
+        if (!p.Text.Contains("declare", StringComparison.OrdinalIgnoreCase) || p.Options.Count < 2) return false;   // also "Prohibition: declare a card name" (2026-12-31: 3,000 buttons, no search)
         var texts = p.Options.Select(o => o.Text ?? "").ToList();
         var races = CardDb.Shared.ByIdx.Values.Where(d => d.IsMonster).Select(d => d.Race).ToHashSet();
         if (texts.All(t => Attributes.Contains(t))) AttrSheet(p, texts);
@@ -293,6 +337,7 @@ public partial class DuelField
     {
         var go = Box(p, r, Pill(new Color(0.03f, 0.03f, 0.05f, 0.95f), RivalPanels.Gold, (int)(r.Size.Y / 2), 0, new Color(RivalPanels.Gold, 0.4f), 12, 2));
         go.MouseFilter = MouseFilterEnum.Stop;
+        go.MouseEntered += () => go.MouseDefaultCursorShape = pick() >= 0 ? CursorShape.PointingHand : CursorShape.Forbidden;   // nothing chosen yet
         var l = Put(go, "", Impact, 20, RivalPanels.Gold, Vector2.Zero, r.Size, HorizontalAlignment.Center, 3);
         l.VerticalAlignment = VerticalAlignment.Center;
         go.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && pick() >= 0) Answer(pick()); };
@@ -300,7 +345,7 @@ public partial class DuelField
     }
     static void OnClick(Control c, Action a)
     {
-        c.MouseFilter = MouseFilterEnum.Stop;
+        c.MouseFilter = MouseFilterEnum.Stop; c.MouseDefaultCursorShape = CursorShape.PointingHand;
         c.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) a(); };
     }
     static Panel Ring(Control parent, Rect2 r, Color c)
@@ -316,7 +361,8 @@ public partial class DuelField
     {
         const float cw = 150, gap = 16; const int cols = 5, rows = 2;
         float w = cols * cw + (cols - 1) * gap + 56, h = 172 + rows * (cw * CardH + gap) + 64;
-        var s = DeclareBase(p, Lang.Duel(p.Text), w, h);
+        string sub = Lang.Duel(p.Text); sub = sub[(sub.IndexOf(": ") is >= 0 and var at ? at + 2 : 0)..];   // the card's name is the title already
+        var s = DeclareBase(p, char.ToUpper(sub[0]) + sub[1..], w, h);
         // Names the prompt offers (in its order); other options (e.g. "(a card not in your Deck)") become a chip.
         var names = texts.Select((t, i) => (t, i)).Where(x => CardDb.Shared.ByName.ContainsKey(x.t)).ToList();
         var other = texts.Select((t, i) => (t, i)).Where(x => !CardDb.Shared.ByName.ContainsKey(x.t)).ToList();
@@ -349,7 +395,8 @@ public partial class DuelField
                 var (t, i) = hits[k];
                 var cell = new Vector2(k % cols * (cw + gap), k / cols * (ch + gap));
                 if (i == sel) Ring(grid, new Rect2(cell - new Vector2(5, 5), new Vector2(cw + 10, ch + 10)), RivalPanels.Gold);
-                var pic = new TextureRect { Texture = CardArt.Small(CardDb.Shared.Named(t)), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, Position = cell, Size = new Vector2(cw, ch), TextureFilter = TextureFilterEnum.LinearWithMipmaps };
+                var pic = new TextureRect { Texture = CardArt.Back, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, Position = cell, Size = new Vector2(cw, ch), TextureFilter = TextureFilterEnum.LinearWithMipmaps };
+                CardArt.SmallAsync(CardDb.Shared.Named(t), tex => { if (IsInstanceValid(pic)) pic.Texture = tex; }, () => IsInstanceValid(pic));   // ten pictures per typed letter: decoded off the main thread
                 if (i != sel) pic.Modulate = new Color(0.8f, 0.8f, 0.8f);
                 grid.AddChild(pic);
                 OnClick(pic, () => { sel = i; Draw(); });
@@ -453,6 +500,69 @@ public partial class DuelField
                 if (Theirs(0) is { } t0) t0.Vars["ctr:venom"] = 2;
                 if (Theirs(1) is { } t1) t1.Vars["modlevel"] = -1;
                 Refresh();
+                break;
+            case "wave" or "wavefire":   // charged as each Standby Phase would, then fired for real
+                if (card == null) break;
+                card.FaceUp = true; Refresh();
+                for (int n = 1; n <= 3; n++) { card.Vars["wave"] = n; await Play(Snap(null)); await Wait(1); }
+                D.RefreshPrompt();
+                if (what == "wavefire" && ask is { } fire && fire.Options.FindIndex(o => o.Card == card && o.Act == Act.Activate) is >= 0 and var f) Answer(f);
+                break;
+            case "theirs":   // the tried card on the rival's side: zones it holds there, a cannon firing at you
+                if (card == null) break;
+                (card.Loc == Loc.Monster ? D.P(Me).Monsters : D.P(Me).Spells)[card.Zone] = null;
+                (card.Loc == Loc.Monster ? D.P(1 - Me).Monsters : D.P(1 - Me).Spells)[card.Zone = 0] = card;
+                card.Controller = 1 - Me; card.FaceUp = true;
+                await Play(Snap(null)); await Wait(1.5);
+                if (card.Name != Cannon)
+                {
+                    // an effect that announces itself must leave the marks alone
+                    D.Flags[$"blocked{Me}"] = 0b10000; await Play(Snap(null)); await Wait(1);
+                    var kept = seals.Values.Select(v => v.Node).ToHashSet();
+                    Triggered(card, D.Seq, new Ev()); var told = steps[^1]; steps.RemoveAt(steps.Count - 1); await Play(told);
+                    GD.Print($"gapdemo: after a trigger {seals.Values.Count(v => kept.Contains(v.Node))}/{kept.Count} seals kept, closed zone still marked: {blockMarks[0, 4].Visible}");
+                    break;
+                }
+                for (int n = 1; n <= 3; n++) { card.Vars["wave"] = n; await Play(Snap(null)); await Wait(1); }
+                await Play(Snap(new Ev { Kind = EvKind.Damage, Player = Me, Amount = 3000, Other = card }));
+                break;
+            case "decks":   // Convulsion of Nature activated for real, the turn ended (the rival draws from its turned Deck), then turned back
+                await Wait(1);
+                if (ask is { } mp && mp.Options.FindIndex(o => o.Card == card && o.Act == Act.Activate) is >= 0 and var cn) Answer(cn);
+                await Wait(4);
+                await Play(Snap(new Ev { Kind = EvKind.Shuffled, Player = Me })); await Wait(0.6);
+                await Play(Snap(new Ev { Kind = EvKind.Revealed, Player = Me, Cards = D.P(Me).Deck.Skip(1).Take(2).ToList() })); await Wait(1);   // below the top: still shown
+                if (ask is { } et && et.Options.FindIndex(o => o.Act == Act.EndTurn) is >= 0 and var en) Answer(en);
+                await Wait(4);
+                foreach (var pl in D.Players) pl.Deck.Reverse();
+                D.Flags.Remove("decksturned"); await Play(Snap(null));
+                break;
+            case "blocked": D.Flags["blocked0"] = 0b110 << 8; D.Flags["blocked1"] = 0b1001 << 8 | 1; await Play(Snap(null)); break;   // the next steps keep them
+            case "countdown": foreach (int p in new[] { 0, 1 }) D.Flags[$"countdown{p}"] = D.Turn + (p == Me ? 19 : 2); await Play(Snap(null)); break;
+            case "use":   // the tried card, played for real: activated, or Summoned (again: Gemini)
+                await Wait(1.5);
+                if (ask is { } main && main.Options.FindIndex(o => o.Card?.Name == tried && o.Act is Act.Activate or Act.Summon) is >= 0 and var i) Answer(i);
+                for (int w = 0; w < 40 && ask is not { Kind: PoC.Engine.Ask.Choose }; w++) await Wait(0.25);
+                if (ask is { Kind: PoC.Engine.Ask.Choose } q && sheet?.GetChildren().OfType<LineEdit>().FirstOrDefault() is { } box)   // the name search: what it shows for a few typed letters, and how long a letter takes
+                {
+                    List<Label> Words() => sheet!.FindChildren("*", "Label", true, false).OfType<Label>().ToList();
+                    foreach (var typed in new[] { "", "pot", "pot of g", "zzzz" })
+                    {
+                        var clock = System.Diagnostics.Stopwatch.StartNew();
+                        box.Text = typed; box.EmitSignal(LineEdit.SignalName.TextChanged, typed); double ms = clock.Elapsed.TotalMilliseconds;
+                        await Wait(0.6);
+                        GD.Print($"gapdemo: '{q.Text}' {q.Options.Count} names, typed '{typed}': {sheet!.FindChildren("*", "TextureRect", true, false).Count} cards, {string.Join(" / ", Words().Select(l => l.Text))}, {ms:0.0} ms");
+                    }
+                    box.Text = "pot of greed"; box.EmitSignal(LineEdit.SignalName.TextChanged, box.Text); await Wait(0.3);
+                    var go = sheet!.GetChildren().OfType<Panel>().First(g => g.GetChildren().OfType<Label>().Any(l => l.Text.StartsWith("DECLARE")));
+                    go.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left });
+                    await Wait(1); GD.Print($"gapdemo: declared {q.Options[Math.Max(0, D.Cards.First(c => c.Name == tried && c.OnField).Var("name") - 1)].Text}");
+                }
+                else GD.Print($"gapdemo: no search box ({ask?.Kind} {ask?.Text})");
+                break;
+            case "unaffected":   // its Trap is activated for real first
+                if (ask is { } win && win.Options.FindIndex(o => o.Card == card && o.Act == Act.Activate) is >= 0 and var k) { Answer(k); await Wait(6); }
+                await Play(Snap(new Ev { Kind = EvKind.Unaffected, Card = Theirs(0), Other = card }));
                 break;
             case "coin":
                 if (card != null) { card.Vars["arcana"] = 1; Refresh(); Focus(card); }

@@ -23,16 +23,16 @@ public static class Lan
     /// Pack draft (both draft from the same two rival decks, each against the AI, then duel with what they drafted).
     public enum Kind { Duel, Chaos, Limited, Pack, Duplicate, RivalDecks }   // sent by number: add at the end
 
-    /// The LAN mode list (LanModes screen, 2026-11-19): name, rule line, a card for the dark side.
+    /// The LAN mode list (LanModes screen, 2026-11-19): name, rule line.
     /// SINGLE DUEL and MATCH merged into DUEL (2026-11-30): best of three is a lobby toggle for every type.
-    public static readonly (Kind Kind, string Name, string Line, string Art)[] Kinds =
+    public static readonly (Kind Kind, string Name, string Line)[] Kinds =
     {
-        (Kind.Duel, "DUEL", "A duel with your own decks. The host can make it best of three in the lobby.", "Dark Magician"),
-        (Kind.RivalDecks, "RIVAL DECKS", "You both choose a rival's deck and play with it. You don't need to own its cards.", "Blue-Eyes Ultimate Dragon"),
-        (Kind.Chaos, "CHAOS DUEL", "Every third turn the rift sets a new rule for both players.", "Chaos Emperor Dragon - Envoy of the End"),
-        (Kind.Limited, "LIMITED DUEL", "Today's rule decides what your deck may hold.", "Kuriboh"),
-        (Kind.Pack, "PACK DUEL", "You both draft a deck from the same two rival decks, then duel with it.", "Card of Sanctity"),
-        (Kind.Duplicate, "DUPLICATE DECK", "A random rival and one of their decks, the same for both players. Best of three.", "Mirror Wall"),
+        (Kind.Duel, "DUEL", "A duel with your own decks. The host can make it best of three in the lobby."),
+        (Kind.RivalDecks, "RIVAL DECKS", "You both choose a rival's deck and play with it. You don't need to own its cards."),
+        (Kind.Chaos, "CHAOS DUEL", "Every third turn the rift sets a new rule for both players."),
+        (Kind.Limited, "LIMITED DUEL", "Today's rule decides what your deck may hold."),
+        (Kind.Pack, "PACK DUEL", "You both draft a deck from the same two rival decks, then duel with it."),
+        (Kind.Duplicate, "DUPLICATE DECK", "A random rival and one of their decks, the same for both players. Best of three."),
     };
     public static string KindName => Kinds.First(k => k.Kind == Mode).Name;
     public static Kind Mode;
@@ -40,6 +40,7 @@ public static class Lan
     public static ulong DraftSeed;           // Pack: the same packs on both PCs
     public static Deck? PackDeck;            // Pack: what you drafted
     public static Deck? RivalDeck;           // Rival Decks: the one you chose (kept for the next duel)
+    public static Deck? LimitedDeck;         // Limited: the one you picked, saved or built for the rule; Session.Playing stays yours
     public static bool TheyReady;            // their deck is here; kept while you are on the draft / deck choice screen
     public static Draft? Draft;              // Pack: the draft in progress (kept while you look at the lobby)
     public static int Wins, Losses;          // Match / Duplicate score
@@ -59,10 +60,10 @@ public static class Lan
     public static string RollDup(Rng rng)
     {
         var rival = Rivals[rng.Int(Rivals.Length)].File;
-        var keys = CardDb.Shared.RemasteredDeckNames().Where(k => k.StartsWith($"{rival}/x_lv")).Order(StringComparer.Ordinal).ToList();
+        var keys = Enumerable.Range(1, 7).SelectMany(l => Progression.LadderDecks(rival, l)).ToList();
         return keys[rng.Int(keys.Count)];
     }
-    public static string DeckTitle(string key) => $"{Session.Roster.FirstOrDefault(r => r.File == key.Split('/')[0])?.Name.ToUpperInvariant() ?? key}  ·  {Lang.Tr("LEVEL")} {key[^1]}";
+    public static string DeckTitle(string key) => $"{Lang.Tr(Session.Roster.FirstOrDefault(r => r.File == key.Split('/')[0])?.Name.ToUpperInvariant() ?? key)}  ·  {Lang.Tr("LEVEL")} {key[^1]}";
     public static bool MatchOver => Wins >= 2 || Losses >= 2;
     public static Modes.Rule Rule => Modes.LimitedRules[RuleIndex % Modes.LimitedRules.Length];
 
@@ -115,14 +116,19 @@ public static class Lan
     public static LanLink.Msg ModeMsg() => new() { T = "mode", Mode = (int)Mode, Rule = RuleIndex, Seed = DraftSeed, Bo3 = Bo3 };
 
     /// Decks you may bring under the duel type (Limited: only cards the rule allows, at most its copies).
-    public static bool Allowed(Deck d) => Mode != Kind.Limited || d.Main.Concat(d.Extra).All(i => Rule.Allowed(CardDb.Shared.Get(i)))
-        && d.Main.Concat(d.Extra).GroupBy(i => CardDb.Shared.Get(i).Name).All(g => g.Count() <= Modes.MaxCopies(Rule));
+    public static bool Allowed(Deck d) => Keeps(d.Main.Concat(d.Extra));
+    /// A Main and Fusion Deck, yours or the one that arrived, keep to today's rule (any other duel type has none).
+    public static bool Keeps(IEnumerable<int> cards) => Mode != Kind.Limited || Modes.Fits(Rule, cards);
+    /// Why a link was dropped outside the lobby, which says it once.
+    public static string Parting = "";
+    public const string Broke = "Your opponent's deck breaks today's rule.";
 
     /// The deck you are taking into this duel.
     public static Deck? MyDeck => Mode switch
     {
         Kind.Pack => PackDeck,
         Kind.RivalDecks => Session.MatchDeck ?? RivalDeck,
+        Kind.Limited => Session.MatchDeck ?? LimitedDeck,
         Kind.Duplicate => DupKey != "" ? FromKey(DupKey, "DUPLICATE") : null,
         _ => Session.MatchDeck ?? Session.Playing,   // mid-match: the side-decked copy
     };
@@ -131,7 +137,7 @@ public static class Lan
 
     public static string Name => Settings.PlayerName.ToUpperInvariant();
     public static string TheirName => Them?.Name.ToUpperInvariant() ?? "OPPONENT";
-    public static Texture2D? TheirAvatar => Them != null && Settings.PictureChoices.Contains(Them.Pic) && Settings.PictureCard(Them.Pic) is { } c ? CardArt.Picture(c) : null;
+    public static Texture2D? TheirAvatar => Them != null && Settings.PictureChoices.Contains(Them.Pic) && Settings.PictureOf(Them.Pic) is { } t ? t : null;
 
     /// The opponent's icon frame (classic before they greet).
     public static string TheirFrame => Them?.Frame ?? Shop.DefaultFrame;

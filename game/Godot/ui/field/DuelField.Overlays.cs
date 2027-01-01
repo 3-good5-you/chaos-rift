@@ -11,7 +11,7 @@ public partial class DuelField
     {
         "turn", "phase", "phasemenu", "actionchip", "toast", "yesno", "choose", "respond", "pickfield", "pickhidden",
         "attack", "pile", "discard", "coincall", "coin", "dice", "boost", "links", "lp", "burn", "shatter", "shield",
-        "swords", "spark", "rays", "menu", "win", "effectlong", "chooselong", "sheetlong",
+        "swords", "spark", "rays", "menu", "win", "effectlong", "chooselong", "sheetlong", "respondmany",
     };
 
     void Overlay(string name)
@@ -40,6 +40,7 @@ public partial class DuelField
             case "yesno": ShowSheet($"USE {card.Name.ToUpperInvariant()}'S EFFECT?", null, new() { ("YES", none, true), ("NO", none, true) }); break;
             case "choose": ShowSheet("CHOOSE AN EFFECT", null, new() { ("DESTROY 1 MONSTER", none, true), ("DRAW 1 CARD", none, true), ("GAIN 1000 LP", none, true) }); break;
             case "respond": ShowSheet("CHAIN TO SUMMON?", null, new() { ("ACTIVATE: TRAP HOLE", none, true), ("PASS", none, true) }); break;
+            case "respondmany": RespondTiles(new Prompt { Player = Me, Kind = Ask.Respond, Options = hand.Take(3).Select(v => new Opt(Act.Activate, v.Card)).Append(new Opt(Act.Pass)).ToList() }); break;
             case "pickfield": ShowSheet("SELECT 1 MONSTER TO DESTROY  ·  CHOOSE 1", null, new(), top: true); foreach (var v in theirs) hints[v.Card.Uid] = Hint.Target; foreach (var v in views.Values) Aura(v); break;
             case "pickhidden": ShowSheet("SPECIAL SUMMON WHICH MONSTER?  ·  CHOOSE 1", grave, new() { ("CONFIRM", none, false) }); break;
             case "attack": ShowSheet($"{anyMon.Card.Name.ToUpperInvariant()}: CHOOSE A TARGET", null, new() { ("DIRECT ATTACK", none, true), ("CANCEL", none, true) }, top: true); break;

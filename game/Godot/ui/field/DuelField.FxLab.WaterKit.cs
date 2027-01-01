@@ -137,7 +137,7 @@ void fragment() {
             piv.Position = p; piv.Basis = Basis.LookingAt(q.Normalized(), Vector3.Up) * new Basis(Vector3.Forward, MathF.Sin(t * 3) * 0.1f);
         }
         Pose(0);
-        var tw = piv.CreateTween().SetLoops();
+        var tw = Twn(piv).SetLoops();
         tw.TweenInterval(delay);
         tw.TweenMethod(Callable.From<float>(Pose), 0f, 0.12f, 0.25);
         tw.TweenCallback(Callable.From(() => { if (IsInstanceValid(s1)) s1.Restart(); }));
@@ -192,8 +192,8 @@ void fragment() {
             l.Add(new Transform3D(Basis.LookingAt(-tangent, Vector3.Up) * Basis.FromScale(Vector3.One * size * Rf(r, 0.85f, 1.15f)), p));
         }
         W3Many(piv, NFishMesh(), Shade(NFishShader, ("back", Hx(back)), ("stripe", Hx(stripe))), l, false);
-        var tw = piv.CreateTween().SetLoops(); tw.TweenProperty(piv, "rotation:y", -Mathf.Tau, period).From(0f);
-        var bob = piv.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine); bob.TweenProperty(piv, "position:y", c.Y + 0.2f, 3.5); bob.TweenProperty(piv, "position:y", c.Y - 0.1f, 3.5);
+        var tw = Twn(piv).SetLoops(); tw.TweenProperty(piv, "rotation:y", -Mathf.Tau, period).From(0f);
+        var bob = Twn(piv).SetLoops().SetTrans(Tween.TransitionType.Sine); bob.TweenProperty(piv, "position:y", c.Y + 0.2f, 3.5); bob.TweenProperty(piv, "position:y", c.Y - 0.1f, 3.5);
     }
 
     /// Moves `body` (facing -Z) round a rounded-square loop about c, nose along the path, banked into the turn, rising
@@ -208,7 +208,7 @@ void fragment() {
             body.Position = p; body.Rotation = new Vector3(0, MathF.Atan2(-d.X, -d.Z), bank * dir);
         }
         Put(0);
-        body.CreateTween().SetLoops().TweenMethod(Callable.From<float>(Put), 0f, Mathf.Tau, period);
+        Twn(body).SetLoops().TweenMethod(Callable.From<float>(Put), 0f, Mathf.Tau, period);
     }
 
     /// A sea turtle cruising a loop: a domed shell in scutes, a pale plastron, a head, four flippers that row.
@@ -225,7 +225,7 @@ void fragment() {
         {
             var f = new Node3D { Position = new Vector3(x * 0.3f, 0, z) }; t.AddChild(f);
             DAdd(f, new SphereMesh { Radius = 0.5f, Height = 1, RadialSegments = 12, Rings = 6 }, skin).Transform = new Transform3D(new Basis(Vector3.Up, -x * (front ? 0.5f : 0.9f)) * Basis.FromScale(new Vector3(len, 0.03f, len * 0.35f)), new Vector3(x * len * 0.45f, 0, len * 0.15f));
-            var tw = f.CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine); tw.TweenProperty(f, "rotation:z", x * (front ? 0.45f : 0.2f), 1.1); tw.TweenProperty(f, "rotation:z", -x * (front ? 0.3f : 0.15f), 1.1);
+            var tw = Twn(f).SetLoops().SetTrans(Tween.TransitionType.Sine); tw.TweenProperty(f, "rotation:z", x * (front ? 0.45f : 0.2f), 1.1); tw.TweenProperty(f, "rotation:z", -x * (front ? 0.3f : 0.15f), 1.1);
         }
         NCruise(mv, c, rx, rz, period, true, 0.12f, 0.12f, 0.8f);
     }

@@ -245,7 +245,7 @@ void fragment() {
             wenv.GlowBloom = 0f; wenv.TonemapMode = Godot.Environment.ToneMapper.Linear; wenv.TonemapExposure = 1f;   // the painting's own colours
             restore.Add(() => { wenv.GlowBloom = bloom; wenv.TonemapMode = tm; wenv.TonemapExposure = expo; });
         }
-        foreach (var n in world.GetChildren().OfType<Node3D>().Where(n => n.Visible && (n is GpuParticles3D || n is MeshInstance3D { Mesh: PlaneMesh, MaterialOverride: ShaderMaterial hm } && hm.Shader?.Code == HazeShader)))
+        foreach (var n in world.GetChildren().OfType<Node3D>().Where(n => n.Visible && (n is GpuParticles3D || n is MeshInstance3D { Mesh: PlaneMesh, MaterialOverride: ShaderMaterial hm } && hm.Shader is { } hs && SourceOf(hs) == HazeShader.Replace("\r\n", "\n"))))
         { n.Visible = false; restore.Add(() => { if (IsInstanceValid(n)) n.Visible = true; }); }
     }
 

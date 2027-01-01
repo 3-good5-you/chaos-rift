@@ -21,6 +21,8 @@ namespace PoC.Game.UI;
 /// mutualtrap — the same with a set Call Of The Haunted on their side (a window after the first destruction): response windows split the battle's steps.
 /// exodia  — four pieces in hand; Kaiba ends his turn and your draw brings the fifth: the Exodia finish.
 /// fusion  — Flame Manipulator and Masaki on your field, Polymerization activated: the Fusion plays live.
+/// jar2    — Morphing Jar #2 flips beside Battle Ox: both dug-up Spirits show side by side, then go to the GY.
+/// scout   — Kaiba attacks your set Hiro's Shadow Scout and draws 3 monsters: the revealed cards go back before his next move.
 /// servant — Battle Ox attacks with Kaiba's Gravekeeper's Servant up: your top card is sent Deck -> GY.
 /// robbin / robbingy — Battle Ox attacks directly with Robbin' Goblin face-up (Kaiba discards 1) or in your GY (no discard).
 /// Test hooks: `--point=Card Name` moves the mouse onto that card, `--click=Card Name` clicks it once your
@@ -52,18 +54,21 @@ public partial class DuelField
             case "barrel": you = new[] { "Mystical Elf", "Silver Fang", "Barrel Dragon", "Battle Ox", "Celtic Guardian" }; them = new[] { "Gemini Elf" }; break;
             case "timewizard": you = new[] { "Time Wizard", "Mystical Elf", "Silver Fang", "Battle Ox", "Celtic Guardian" }; them = new[] { "Gemini Elf" }; break;
             case "dice": you = new[] { "Celtic Guardian", "Graceful Dice", "Mystical Elf", "Silver Fang", "Battle Ox" }; them = new[] { "Gemini Elf" }; break;
+            case "scout": you = new[] { "Hiro's Shadow Scout", "Mystical Elf", "Silver Fang", "Feral Imp", "Battle Ox" }; them = new[] { "Gemini Elf", "Gemini Elf", "Battle Ox", "Silver Fang", "Feral Imp", "Battle Ox", "Silver Fang", "Mystical Elf", "Feral Imp", "Battle Ox" }; break;
             case "search": you = new[] { "Sangan", "Trap Hole", "Battle Ox", "Mystical Elf", "Feral Imp" }; them = new[] { "Gemini Elf" }; break;
             case "sangan": you = new[] { "Gemini Elf", "Battle Ox", "Mystical Elf", "Feral Imp", "Silver Fang" }; them = new[] { "Sangan", "Mystical Elf", "Battle Ox", "Silver Fang", "Feral Imp" }; break;   // Sangan dies in battle, live (its trigger)
             case "mutualtrap": you = new[] { "Celtic Guardian", "Mystical Elf", "Silver Fang", "Battle Ox", "Feral Imp" }; them = new[] { "Celtic Guardian", "Call Of The Haunted" }; break;
             case "mutual": you = new[] { "Celtic Guardian", "Mystical Elf", "Silver Fang", "Battle Ox", "Feral Imp" }; them = new[] { "Celtic Guardian" }; break;
             case "exodia": you = new[] { "Exodia the Forbidden One", "Left Arm of the Forbidden One", "Right Arm of the Forbidden One", "Left Leg of the Forbidden One", "Celtic Guardian", "Mystical Elf", "Right Leg of the Forbidden One" }; them = new[] { "Gemini Elf", "Battle Ox" }; break;
             case not null when scenario.StartsWith("sig:"): you = new[] { scenario[4..], "Battle Ox", "Silver Fang", "Mystical Elf", "Battle Ox" }; them = new[] { "Gemini Elf" }; break;
+            case not null when scenario.StartsWith("reel:"): you = new[] { "Mystical Elf" }; them = new[] { "Mystical Elf" }; break;   // the trailer's scenes (DuelField.Trailer.cs)
             case "reborn": you = new[] { "Mystical Elf", "Dark Hole", "Monster Reborn", "Battle Ox", "Feral Imp" }; them = new[] { "Gemini Elf", "Battle Ox" }; break;
             case "fiberjar2": you = new[] { "Fiber Jar", "Bottomless Trap Hole", "Silver Fang", "Soul Release", "Mystical Elf", "Feral Imp", "Battle Ox" }; them = new[] { "Gemini Elf", "Battle Ox", "Gemini Elf", "Mystical Elf", "Silver Fang" }; break;
             case "fiberjar": you = new[] { "Fiber Jar", "Silver Fang", "Dark Hole", "Mystical Elf", "Battle Ox", "Feral Imp" }; them = new[] { "Gemini Elf", "Battle Ox" }; break;
             case "direct": you = new[] { "Battle Ox", "Mystical Elf", "Silver Fang", "Feral Imp", "Celtic Guardian" }; them = new[] { "Mystical Space Typhoon" }; break;   // D3: an empty rival field
             case "robbin" or "robbingy": you = new[] { "Robbin' Goblin", "Battle Ox", "Mystical Elf", "Silver Fang", "Feral Imp" }; them = scenario == "robbingy" ? new[] { "Mystical Space Typhoon" } : new[] { "Mystical Elf" }; break;   // 2026-12-04: Robbin' Goblin on the field vs in the GY
             case "servant": you = new[] { "Battle Ox", "Mystical Elf", "Silver Fang", "Feral Imp", "Celtic Guardian" }; them = new[] { "Gravekeeper's Servant" }; break;   // 2026-12-04: the milled card must fly Deck -> GY
+            case "jar2": you = new[] { "Morphing Jar #2", "Jar of Greed", "Battle Ox" }.Concat(Enumerable.Repeat("Asura Priest", 37)).ToArray(); them = new[] { "Gemini Elf" }; break;   // 2026-12-31: dug-up Spirits go to the GY although your Set Jar of Greed asks for an answer
             case "fusion": you = new[] { "Flame Manipulator", "Masaki the Legendary Swordsman", "Polymerization", "Mystical Elf", "Silver Fang" }; them = new[] { "Gemini Elf" }; break;
             case not null when stage != null: you = stage.You; them = stage.Them; break;
             default: you = new[] { "Feral Imp", "Sword of Dark Destruction", "Yami", "Celtic Guardian", "Axe of Despair", "Mystical Elf" }; them = new[] { "Shining Abyss" }; break;
@@ -105,8 +110,11 @@ public partial class DuelField
             Do(Is(Act.EndTurn));                       // your turn 1
             if (!stage.CpuLive) Do(Is(Act.EndTurn));   // the rival's turn 2, skipped: you start on turn 3
             if (scenario!.StartsWith("sandbox")) SandboxStart();
+            if (stage.Then is { } then) { EmptyHands(); then(this); D.RefreshPrompt(); }
             return;
         }
+        if (ReelChecking && DisplayServer.GetName() == "headless") Settings.FieldWorlds = false;   // no frames are drawn there, and a world waits for one
+        if (scenario!.StartsWith("reel:")) { ReelPlay(scenario[5..]); return; }
         if (scenario!.StartsWith("sig:")) { SigScenario(scenario[4..]); return; }
         switch (scenario)
         {
@@ -169,6 +177,10 @@ public partial class DuelField
                 Do(Is(Act.Summon, "Celtic Guardian")); Do(Is(Act.EndTurn));
                 Do(Is(Act.Summon, "Gemini Elf"));               // Kaiba plays on live; your next draw is the last piece
                 break;
+            case "jar2":   // your Morphing Jar #2 is Flip Summoned beside Battle Ox, live: 2 Spirits come up and go to the GY
+                Do(Is(Act.Set, "Morphing Jar #2")); Do(Is(Act.SetSpell, "Jar of Greed")); Do(Is(Act.EndTurn)); Do(Is(Act.EndTurn));
+                Do(Is(Act.Summon, "Battle Ox")); liveMove = Is(Act.FlipSummon, "Morphing Jar #2");
+                break;
             case "fusion":
                 Do(Is(Act.Summon, "Flame Manipulator")); Do(Is(Act.EndTurn));
                 Do(Is(Act.Summon, "Gemini Elf")); Do(Is(Act.EndTurn));
@@ -213,6 +225,11 @@ public partial class DuelField
                 Do(Is(Act.Summon, "Silver Fang")); Do(Is(Act.EndTurn));
                 Do(Is(Act.Summon, "Battle Ox")); Do(Is(Act.ToBattle)); Do(Is(Act.Attack, "Gemini Elf", "Silver Fang"));
                 liveMove = Is(Act.Attack, "Battle Ox", "Fiber Jar");   // Silver Fang is in the GY; the flip plays live
+                break;
+            case "scout":
+                Do(Is(Act.Set, "Hiro's Shadow Scout")); Do(Is(Act.EndTurn));
+                Do(Is(Act.Summon, "Gemini Elf")); Do(Is(Act.EndTurn)); Do(Is(Act.EndTurn));
+                Do(Is(Act.Summon, "Gemini Elf")); Do(Is(Act.ToBattle));   // Kaiba attacks on by himself
                 break;
             case "sangan":
                 Do(Is(Act.EndTurn)); Do(Is(Act.Summon, "Sangan")); Do(Is(Act.EndTurn));

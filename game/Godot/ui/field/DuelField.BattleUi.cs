@@ -74,7 +74,7 @@ public partial class DuelField
         var to = new Transform3D(new Basis(Vector3.Right, Mathf.DegToRad(31)).Scaled(Vector3.One * scale), (from ?? home.Origin) + by);
         v.Tw?.Kill();
         Lit(v, false);
-        if (v.S.Up || v.Front) v.Face.AlbedoTexture = CardArt.Large(v.Card.Data);
+        if (v.S.Up || v.Front) CardArt.LargeAsync(v.Card.Data, t => v.Face.AlbedoTexture = t);   // the sharp scan decodes off the main thread (~30 ms hitch)
         v.Face.Emission = Colors.Black;
         // Unlit white under the field's glow (threshold 0.9) bloomed into a thin white haze over the art; the
         // coins dim their faces the same way. Place / SetFace restores the colour.
@@ -140,7 +140,7 @@ public partial class DuelField
     }
 
     /// Field words for a turn or a phase, smaller for long names so they stay on the mat.
-    void FieldTitle(string text, int side, Color c, int max) { text = Lang.Tr(text); FieldWords(text, side, c, Math.Min(max, 1400 / Math.Max(1, text.Length)), 0); }   // sized by the shown (translated) words
+    void FieldTitle(string text, int side, Color c, int max) { if (OS.GetCmdlineUserArgs().Contains("--nohud")) return; text = Lang.Tr(text); FieldWords(text, side, c, Math.Min(max, 1400 / Math.Max(1, text.Length)), 0); }   // sized by the shown (translated) words
 
     // ---------------------------------------------------------------- activation: the card glows in place
 
@@ -158,22 +158,53 @@ public partial class DuelField
     /// A card you can click: dark cell, gold edge on hover (the card's text shows in the left panel), a label under it.
     Panel CardButton(Control parent, Card c, Vector2 at, float cw, string label, System.Action press)
     {
-        var cell = new Panel { Position = at, Size = new Vector2(cw + 28, cw * CardH + 52), MouseFilter = MouseFilterEnum.Stop };
+        float top = CellTop;
+        var cell = new Panel { Position = at, Size = new Vector2(cw + 28, cw * CardH + CellFoot + top), MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
         StyleBox Look(bool hot) => Pill(new Color(0, 0, 0, 0.4f), hot ? RivalPanels.Gold : new Color(RivalPanels.Gold, 0.45f), 10, 0, hot ? new Color(RivalPanels.Gold, 0.5f) : null, hot ? 14 : 0, 2);
         cell.AddThemeStyleboxOverride("panel", Look(false));
-        cell.AddChild(new TextureRect { Texture = CardArt.Large(c.Data), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Position = new Vector2(14, 10), Size = new Vector2(cw, cw * CardH), StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.LinearWithMipmaps });
-        Put(cell, label, Cond, 19, RivalPanels.Gold, new Vector2(0, cw * CardH + 16), new Vector2(cw + 28, 26), HorizontalAlignment.Center);
+        cell.AddChild(new TextureRect { Texture = CardArt.Large(c.Data), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Position = new Vector2(14, top), Size = new Vector2(cw, cw * CardH), StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.LinearWithMipmaps });
+        CellWord(cell, label, RivalPanels.Gold, cw);
         cell.MouseEntered += () => { cell.AddThemeStyleboxOverride("panel", Look(true)); Focus(c); UiSound("cursor"); };
         cell.MouseExited += () => cell.AddThemeStyleboxOverride("panel", Look(false));
-        cell.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) press(); };
+        cell.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && FreshTouch) press(); };
         parent.AddChild(cell);
         return cell;
     }
+
+    const float CellTop = 14, CellFoot = 56;   // over the card in its cell (as much as beside it); under it, for its word
+
+    /// The word under a card in its cell, in the middle of the foot; long ones shrink to the cell.
+    void CellWord(Control cell, string text, Color c, float cw)
+    {
+        var box = new Vector2(cw + 12, CellFoot);
+        var l = Put(cell, text, Cond, 30, c, new Vector2(8, CellTop + cw * CardH), box, HorizontalAlignment.Center);
+        l.VerticalAlignment = VerticalAlignment.Center;
+        FitWrap(l, box, 30, 15);
+    }
+
+    /// PASS as a card beside the ones you can chain: the same cell, your card back, as if you leave yours face-down.
+    void PassCard(Control parent, Vector2 at, float cw, System.Action press)
+    {
+        float ch = cw * CardH, top = CellTop;
+        var cell = new Panel { Position = at, Size = new Vector2(cw + 28, ch + CellFoot + top), MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
+        StyleBox Look(bool hot) => Pill(new Color(0, 0, 0, 0.4f), new Color(1, 1, 1, hot ? 0.9f : 0.4f), 10, 0, hot ? new Color(1, 1, 1, 0.3f) : null, hot ? 14 : 0, 2);
+        cell.AddThemeStyleboxOverride("panel", Look(false));
+        cell.AddChild(new TextureRect { Texture = backs[0], ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Position = new Vector2(14, top), Size = new Vector2(cw, ch), StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.LinearWithMipmaps });
+        CellWord(cell, "PASS", Colors.White, cw);
+        cell.MouseEntered += () => { cell.AddThemeStyleboxOverride("panel", Look(true)); UiSound("cursor"); };
+        cell.MouseExited += () => cell.AddThemeStyleboxOverride("panel", Look(false));
+        cell.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && FreshTouch) press(); };
+        parent.AddChild(cell);
+    }
+
+    int sheetTouch = -1;   // the finger already down when the prompt opened: lifting it answers nothing (as barTouch, DuelField.TouchBar.cs)
+    bool FreshTouch => sheetTouch != TouchInput.Touches;
 
     /// The sheet the prompt pieces sit on (closed by CloseSheet like any other).
     Panel PromptSheet(float w, float h, string title)
     {
         CloseSheet();
+        sheetTouch = TouchInput.Down ? TouchInput.Touches : -1;
         sheet = Box(hud, new Rect2(W / 2 - w / 2, H * 0.45f - h / 2, w, h), Glass(RivalPanels.Gold * new Color(1, 1, 1, 0.8f), 0.25f));
         sheet.MouseFilter = MouseFilterEnum.Stop;
         Draggable(sheet);
@@ -188,7 +219,7 @@ public partial class DuelField
 
     void SheetChip(Control parent, string label, Vector2 at, Vector2 size, System.Action press, int font = 20)
     {
-        parent.AddChild(Chips.Make(label, at, size, press, font));
+        parent.AddChild(Chips.Make(label, at, size, () => { if (FreshTouch) press(); }, font));
         sheetChips.Add(press); sheetLabels.Add(label);
     }
 
@@ -212,7 +243,7 @@ public partial class DuelField
             // The zone's outline on screen: its four corners projected.
             var pts = new[] { new Vector3(-CW / 2, 0, -CH / 2), new Vector3(CW / 2, 0, -CH / 2), new Vector3(CW / 2, 0, CH / 2), new Vector3(-CW / 2, 0, CH / 2) }.Select(o => cam.UnprojectPosition(at + o)).ToArray();
             var r = new Rect2(pts[0], Vector2.Zero); foreach (var q in pts) r = r.Expand(q);
-            var cell = new Panel { Position = r.Position, Size = r.Size, MouseFilter = MouseFilterEnum.Stop };
+            var cell = new Panel { Position = r.Position, Size = r.Size, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
             StyleBox Look(bool hot) => Pill(new Color(FxRed, hot ? 0.35f : 0.12f), hot ? FxRed : new Color(FxRed, 0.6f), 8, 0, hot ? new Color(FxRed, 0.5f) : null, hot ? 12 : 0, 2);
             cell.AddThemeStyleboxOverride("panel", Look(false));
             cell.MouseEntered += () => { cell.AddThemeStyleboxOverride("panel", Look(true)); UiSound("cursor"); };
@@ -236,7 +267,7 @@ public partial class DuelField
             int k = i;
             bool def = p.Options[i].Arg == 1, down = def && p.Options[i].Text == "Face-down Defense";
             var size = def ? new Vector2(ch, cw) : new Vector2(cw, ch);
-            var cell = new Panel { Position = new Vector2(def ? 60 + cw + 40 : 40, 58), Size = new Vector2(size.X + 28, cellH), MouseFilter = MouseFilterEnum.Stop };
+            var cell = new Panel { Position = new Vector2(def ? 60 + cw + 40 : 40, 58), Size = new Vector2(size.X + 28, cellH), MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
             StyleBox Look(bool hot) => Pill(new Color(0, 0, 0, 0.4f), hot ? (def ? FxIce : RivalPanels.Gold) : new Color(RivalPanels.Gold, 0.45f), 10, 0, hot ? new Color(def ? FxIce : RivalPanels.Gold, 0.5f) : null, hot ? 14 : 0, 2);
             cell.AddThemeStyleboxOverride("panel", Look(false));
             // Turned 90° about its centre, centred in the cell's card area (ch tall).
@@ -255,24 +286,32 @@ public partial class DuelField
         }
     }
 
-    /// Chain? Each card you can chain is a button (one: big; several: tiles in a row), PASS under them.
+    /// Chain? Each card you can chain is a button (one: big; several: tiles in a row). PASS is a card of its
+    /// own beside them, as big as they are, one gap everywhere (user 2026-12-27: a missed PASS button played a card).
     void RespondTiles(Prompt p)
     {
         var opts = Enumerable.Range(0, p.Options.Count).Where(i => p.Options[i].Act != Act.Pass && p.Options[i].Card != null).ToList();
         int pass = p.Options.FindIndex(o => o.Act == Act.Pass);
         int n = opts.Count;
-        float cw = n == 1 ? 200 : Math.Min(130, (W * 0.8f - 60) / n - 44), cellW = cw + 28, cellH = cw * CardH + 52, gap = 16;
-        float rowW = n * cellW + (n - 1) * gap, w = Math.Max(n == 1 ? 380 : 560, rowW + 60);
-        var sh = PromptSheet(w, 52 + cellH + 16 + 46 + 18, Lang.F("CHAIN TO {0}?", Lang.Tr(What(D.Window))));
+        int cells = pass >= 0 ? n + 1 : n;
+        const float gap = 24, y = 60;
+        float cw = n == 1 ? 200 : Math.Min(130, (W * 0.8f - 2 * gap) / cells - 28 - gap), cellW = cw + 28, cellH = cw * CardH + CellFoot + CellTop;
+        float rowW = cells * cellW + (cells - 1) * gap, w = rowW + 2 * gap;
+        var sh = PromptSheet(w, y + cellH + gap, Lang.F("CHAIN TO {0}?", Lang.Tr(What(D.Window))));
         for (int j = 0; j < n; j++)
         {
             int i = opts[j];
             var o = p.Options[i];
             System.Action press = () => Answer(i);
-            CardButton(sh, o.Card!, new Vector2(w / 2 - rowW / 2 + j * (cellW + gap), 52), cw, ActName(o), press);
+            CardButton(sh, o.Card!, new Vector2(w / 2 - rowW / 2 + j * (cellW + gap), y), cw, ActName(o), press);
             sheetChips.Add(press); sheetLabels.Add(o.Card!.Name);
         }
-        if (pass >= 0) SheetChip(sh, "PASS", new Vector2(w / 2 - 100, 52 + cellH + 16), new Vector2(200, 46), () => Answer(pass));
+        if (pass >= 0)
+        {
+            System.Action press = () => Answer(pass);
+            PassCard(sh, new Vector2(w / 2 + rowW / 2 - cellW, y), cw, press);
+            sheetChips.Add(press); sheetLabels.Add("PASS");
+        }
     }
 
     /// Yes / No and "choose an effect" around the card: the big card on top (its full text is in the left panel),
@@ -378,14 +417,14 @@ public partial class DuelField
     {
         var l = handLine!;
         if (l.Cap != null) l.Cap.QueueFree();
-        l.Cap = Caption($"{(p.Source?.Name ?? Lang.Duel(p.Text)).ToUpperInvariant()}  ·  {Lang.F("CHOOSE {0}", 1)}", RivalPanels.Gold, l.Side == 1 ? 0.5f : 0.3f);
+        l.Cap = Caption($"{(p.Source is { } src ? Lang.Tr(src.Name) : Lang.Duel(p.Text)).ToUpperInvariant()}  ·  {Lang.F("CHOOSE {0}", 1)}", RivalPanels.Gold, l.Side == 1 ? 0.5f : 0.3f);
         sheetCards.Clear();
         for (int i = 0; i < l.Flats.Count; i++)
         {
             var c = l.Flats[i]; var card = l.Views[i].Card;
             int opt = p.Options.FindIndex(o => o.Card == card);
             if (opt < 0) continue;
-            c.MouseFilter = MouseFilterEnum.Stop;
+            c.MouseFilter = MouseFilterEnum.Stop; c.MouseDefaultCursorShape = CursorShape.PointingHand;
             float y0 = c.Position.Y;
             c.SetMeta("y0", y0);
             var edge = new Panel { Position = new Vector2(-5, -5), Size = c.Size + new Vector2(10, 10), MouseFilter = MouseFilterEnum.Ignore };
@@ -418,7 +457,7 @@ public partial class DuelField
         {
             var v = l.Views[i]; var c = l.Flats[i];
             v.Tw?.Kill(); Lit(v, false);
-            v.Face.AlbedoTexture = CardArt.Large(v.Card.Data); v.Face.AlbedoColor = new Color(0.84f, 0.84f, 0.84f); v.Face.Emission = Colors.Black;
+            CardArt.LargeAsync(v.Card.Data, t => v.Face.AlbedoTexture = t); v.Face.AlbedoColor = new Color(0.84f, 0.84f, 0.84f); v.Face.Emission = Colors.Black;
             v.Root.GlobalTransform = new Transform3D(cam.GlobalBasis * new Basis(Vector3.Right, Mathf.Pi / 2), cam.ProjectPosition(c.Position + c.Size / 2, CW * px / l.Cw));
             v.Root.Visible = true;
             c.QueueFree();

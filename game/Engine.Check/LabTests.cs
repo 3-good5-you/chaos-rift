@@ -6,7 +6,7 @@ namespace PoC.Check;
 /// `labtest [filter]`: card-lab cards checked against their official text and rulings on stacked decks
 /// (what the user would otherwise click through in the card lab). A pass = the card behaves as its text says
 /// in the tested cases, not every interaction.
-static class LabTests
+static partial class LabTests
 {
     const string Neo = "Neo the Magic Swordsman";   // 1700/1000 Level 4 vanilla
     const string Elf = "Mystical Elf";              // 800/2000, the Sc filler
@@ -39,11 +39,15 @@ static class LabTests
 
     public static int Run(string filter)
     {
+        // LAB_PART=i/n: every n-th test, to run the shards side by side (like AUDIT_PART)
+        var part = (Environment.GetEnvironmentVariable("LAB_PART") ?? "0/1").Split('/').Select(int.Parse).ToArray();
+        int shard = part[0], shards = part[1], seen = 0;
         int ok = 0, total = 0, fails = 0;
         void Check(bool good, string what) { if (!good) { fails++; Console.WriteLine("  FAIL " + what); } }
         void T(string card, Action<Action<bool, string>> a)
         {
             if (!card.Contains(filter, StringComparison.OrdinalIgnoreCase)) return;
+            if (shards > 1 && seen++ % shards != shard) return;
             total++;
             int before = fails;
             try { a(Check); }
@@ -423,12 +427,12 @@ static class LabTests
         {
             // 2026-12-04: the GY gets every event (for "sent to the GY" effects), so a continuous Spell/Trap's
             // reaction must check it is on the field (Gravekeeper's Servant, Toll, Kotodama kept working from the GY).
-            // Cards whose text works from the GY are listed, and cards that only keep bookkeeping there (Darkblaze Dragon:
-            // "came from the GY"; Man Beast of Ares: chain size; Tualatin: destroyed count for its hand effect).
+            // Cards whose text works from the GY are listed, and cards that only keep bookkeeping there
+            // (Man Beast of Ares: chain size; Tualatin: destroyed count for its hand effect).
             // A new hit is either a bug or belongs here. Fusion monsters (Extra Deck) are not covered.
             var gyText = new HashSet<string> { "Destiny HERO - Departed", "Malice Ascendant", "Marie the Fallen One", "Samsara Lotus",
                 "Sinister Serpent", "Treeborn Frog", "Volcanic Counter", "Magical Blast",
-                "Darkblaze Dragon", "Man Beast of Ares", "Tualatin" };
+                "Man Beast of Ares", "Tualatin" };
             var db = CardDb.Shared;
             foreach (var name in db.ByName.Keys.OrderBy(n => n))
             {
@@ -977,6 +981,416 @@ static class LabTests
             s.EndTurn();
             c(fs!.Loc == Loc.Extra, $"returned to the Fusion Deck at end of turn ({fs.Loc})");
         });
+        // It ignored Summoning conditions, though its text doesn't say so (2026-12-24).
+        T("Magical Scientist: not a \"Must be Fusion Summoned\" monster", c =>
+        {
+            const string n = "Magical Scientist";
+            Sc With(params string[] extra) { var s = new Sc(new[] { n }, none, classic: false, extra0: extra); Put(s, 0, n); s.EndTurn().EndTurn(); s.D.RefreshPrompt(); return s; }
+            c(!Acts(With("Elemental HERO Flame Wingman"), n), "nothing it may summon: not offered");
+            var t = With("Elemental HERO Flame Wingman", "Flame Swordsman"); t.Do(Act.Activate, n).PassAll();
+            c(t.Has(Ask.Pick) ? !Offers(t, "Elemental HERO Flame Wingman") && Offers(t, "Flame Swordsman") : t.Mon(0, "Flame Swordsman") != null, "only Flame Swordsman to pick");
+        });
+
+        // 2026-12-24 playtest: Pinch Hopper brought Perfectly Ultimate Great Moth from the hand (its PoC text is worded
+        // "is summoned by offering", which the Summoning-condition rule didn't know).
+        const string Pug = "Perfectly Ultimate Great Moth", Petit = "Petit Moth", Cocoon = "Cocoon of Evolution";
+        foreach (var (moth, may) in new[] { ("Larvae Moth", false), ("Great Moth", false), (Pug, false), ("Basic Insect", true) })
+            T($"Summon conditions: Pinch Hopper and {moth}", c =>
+            {
+                var s = new Sc(new[] { "Pinch Hopper", moth }, new[] { "Raigeki" }, classic: false);
+                s.Do(Act.Summon, "Pinch Hopper").EndTurn();
+                s.Do(Act.Activate, "Raigeki"); Go(s, moth);
+                c(InGy(s, 0, "Pinch Hopper"), "the Hopper was destroyed");
+                c((s.Mon(0, moth) != null) == may, $"{moth} on the field: {s.Mon(0, moth) != null}");
+            });
+        T("Summon conditions: Perfectly Ultimate Great Moth by its own way, then revived", c =>
+        {
+            foreach (var from in new[] { Loc.Hand, Loc.Deck })
+            {
+                var s = T3(new[] { Petit, Cocoon, Pug, "Monster Reborn", "Raigeki" }, none);
+                Put(s, 0, Petit); if (from == Loc.Hand) Hand(s, 0, Cocoon, Pug); else Hand(s, 0, Cocoon);
+                Use(s, Cocoon, Petit);
+                for (int i = 0; i < 5; i++) Until(s, 0);
+                s.D.RefreshPrompt(); c(!s.D.Pending!.Options.Any(o => o.Act == Act.Special && o.Card?.Name == Pug), $"{from}: not on the 5th turn");
+                Until(s, 0); s.D.RefreshPrompt(); s.Do(Act.Special, Pug); Go(s);
+                c(s.Mon(0, Pug) != null && InGy(s, 0, Petit), $"{from}: summoned on the 6th turn");
+                var m = s.Mon(0, Pug)!; s.D.P(0).Monsters[Array.IndexOf(s.D.P(0).Monsters, m)] = null; m.Loc = Loc.Grave; s.D.P(0).Grave.Add(m);
+                Hand(s, 0, "Monster Reborn"); Use(s, "Monster Reborn", Pug); c(s.Mon(0, Pug) != null, $"{from}: once properly Summoned, Monster Reborn may");
+            }
+            var t = T3(new[] { Pug, "Monster Reborn" }, none); Gy(t, 0, Pug); Hand(t, 0, "Monster Reborn"); t.D.RefreshPrompt(); c(!Acts(t, "Monster Reborn"), "never Summoned: not from the GY");
+        });
+        // "...unless you control X": the player who Summons it, not the one whose GY it lies in.
+        T("Summon conditions: Guardian Grarl from either GY", c =>
+        {
+            const string G = "Guardian Grarl", Axe = "Gravity Axe - Grarl";
+            foreach (int owner in new[] { 0, 1 }) foreach (int holder in new[] { -1, 0, 1 })
+            {
+                var s = T3(new[] { G, "Monster Reborn", Axe }, new[] { G, Axe });
+                Gy(s, owner, G); if (holder >= 0) SetTrap(s, holder, Axe, up: true);
+                Hand(s, 0, "Monster Reborn"); s.D.RefreshPrompt();
+                c(Acts(s, "Monster Reborn") == (holder == 0), $"player {owner}'s Guardian, Axe with {holder}: offered {Acts(s, "Monster Reborn")}");
+            }
+        });
+        // "...a monster that can be Normal Summoned/Set": a Toon with Toon World up is one; one that may not be Special Summoned ends
+        // the dig and goes to the GY (Monster Gate ruling: Mare Mare), or to its owner's hand (Conscription).
+        T("Summon conditions: Monster Gate, Tribute Doll, Quick Summon and Conscription", c =>
+        {
+            const string Mer = "Toon Mermaid", Gate = "Monster Gate", Con = "Conscription", Asura = "Asura Priest", Ryu = "Manga Ryu-Ran", World = "Toon World", Doll = "Tribute Doll", Quick = "Quick Summon";
+            foreach (bool world in new[] { true, false })
+            {
+                var g = T3(new[] { Gate, Mer, "Kuriboh", World, Neo }, none); if (world) SetTrap(g, 0, World, up: true); Put(g, 0, "Kuriboh"); Hand(g, 0, Gate); OnTop(g, 0, Mer, Neo); Use(g, Gate, "Kuriboh");
+                c((g.Mon(0, Mer) != null) == world && InGy(g, 0, Mer) == !world && g.Mon(0, Neo) == null, $"Monster Gate, Toon World {world}: Mermaid on the field {g.Mon(0, Mer) != null}, in the GY {InGy(g, 0, Mer)}, next one {g.Mon(0, Neo) != null}");
+                var d = T3(new[] { Doll, Ryu, "Kuriboh", World }, none); if (world) SetTrap(d, 0, World, up: true); Put(d, 0, "Kuriboh"); Hand(d, 0, Doll, Ryu); d.D.RefreshPrompt(); c(Acts(d, Doll) == world, $"Tribute Doll, Toon World {world}: offered {Acts(d, Doll)}");
+                var v = T3(new[] { Con, World }, new[] { Mer }); if (world) SetTrap(v, 0, World, up: true); SetTrap(v, 0, Con); OnTop(v, 1, Mer); Use(v, Con);
+                c((v.Mon(0, Mer) != null) == world && v.D.P(1).Hand.Any(x => x.Name == Mer) == !world, $"Conscription, Toon World {world}: on my field {v.Mon(0, Mer) != null}, in their hand {v.D.P(1).Hand.Any(x => x.Name == Mer)}");
+            }
+            var a = T3(new[] { Gate, Asura, "Kuriboh", Neo }, none); Put(a, 0, "Kuriboh"); Hand(a, 0, Gate); OnTop(a, 0, Asura, Neo); Use(a, Gate, "Kuriboh"); c(InGy(a, 0, Asura) && a.Mon(0, Neo) == null, "Monster Gate: Asura Priest ends the dig, in the GY");
+            foreach (var (n, may) in new[] { (Ryu, true), ("Gate Guardian", false) })
+            {
+                var q = T3(new[] { Quick, n }, none); Gy(q, 0, Quick); Gy(q, 0, n); foreach (var x in q.D.P(0).Deck.Where(x => x.Data.IsMonster && x.Data.Level >= 5).ToList()) q.D.Banish(x);
+                q.D.RefreshPrompt(); c(Acts(q, Quick) == may, $"Quick Summon and {n}: offered {Acts(q, Quick)}");
+            }
+        });
+        // "Cannot be Normal Summoned" with an exception still can be Normal Summoned/Set (review 2026-12-24): Set only, "while you control
+        // a monster", "unless you have an Archfiend", "except by Tributing 3 monsters".
+        T("Summon conditions: monsters with a limited Normal Summon count as Normal Summonable", c =>
+        {
+            const string Gate = "Monster Gate", Quick = "Quick Summon", Con = "Conscription";
+            foreach (var n in new[] { "Mystic Swordsman LV4", "Cave Dragon", "Terrorking Archfiend" })
+            {
+                var g = T3(new[] { Gate, n, "Kuriboh", Neo }, none); Put(g, 0, "Kuriboh"); Hand(g, 0, Gate); OnTop(g, 0, n, Neo); Use(g, Gate, "Kuriboh"); c(g.Mon(0, n) != null && g.Mon(0, Neo) == null, $"Monster Gate: {n} on the field {g.Mon(0, n) != null}");
+                var k = T3(new[] { Con }, new[] { n, Neo }); SetTrap(k, 0, Con); OnTop(k, 1, n); Use(k, Con); c(k.Mon(0, n) != null, $"Conscription: {n} on my field {k.Mon(0, n) != null}");
+            }
+            var w = T3(new[] { Gate, "The Wicked Avatar", "Kuriboh", Neo }, none); Put(w, 0, "Kuriboh"); Hand(w, 0, Gate); OnTop(w, 0, "The Wicked Avatar", Neo); Use(w, Gate, "Kuriboh"); c(InGy(w, 0, "The Wicked Avatar") && w.Mon(0, Neo) == null, "Monster Gate: The Wicked Avatar ends the dig, in the GY");
+            foreach (var (n, can) in new[] { ("Mystic Swordsman LV4", true), ("Mystic Swordsman LV6", true), ("Cave Dragon", true), ("Terrorking Archfiend", true), ("The Wicked Avatar", true), ("Rare Metal Dragon", false), ("Orichalcos Shunoros", false), ("Gate Guardian", false), ("Asura Priest", true), ("Armed Dragon LV7", false), ("Archlord Zerato", false) })
+                c(Scripts.CanNormalSummonData(CardDb.Shared.Named(n)) == can, $"{n}: can be Normal Summoned/Set {can}");
+        });
+        T("Summon conditions: Last Turn takes any monster that can be Normal Summoned", c =>
+        {
+            var s = T3(new[] { "Last Turn", Neo }, new[] { "Dark Ruler Ha Des", "Gate Guardian", "Asura Priest" }); Put(s, 0, Neo); SetTrap(s, 0, "Last Turn"); Hand(s, 1); s.D.P(0).Lp = 1000;
+            s.D.RefreshPrompt(); s.Do(Act.EndTurn); for (int g = 0; g < 40 && !Acts(s, "Last Turn"); g++) { if (s.Has(Ask.Respond)) s.Pass(); else if (s.Has(Ask.Main)) s.Do(Act.EndTurn); else break; }
+            c(Acts(s, "Last Turn"), "BOARD: Last Turn offered"); s.Do(Act.Activate, "Last Turn"); while (s.Has(Ask.Respond) || s.D.Pending is { Kind: Ask.Pick, Player: 0 }) { if (s.Has(Ask.Pick)) s.Pick(Neo); else s.Pass(); }
+            c(Offers(s, "Dark Ruler Ha Des") && !Offers(s, "Gate Guardian") && !Offers(s, "Asura Priest"), $"the rival's choice: Ha Des {Offers(s, "Dark Ruler Ha Des")}, Gate Guardian {Offers(s, "Gate Guardian")}, Asura Priest {Offers(s, "Asura Priest")}");
+        });
+        T("Summon conditions: Jam Breeding Machine and a Flip Summon", c =>
+        {
+            foreach (int up in new[] { 0, 1 }) { var s = T3(new[] { "Jam Breeding Machine", Neo }, new[] { "Jam Breeding Machine" }); SetTrap(s, up, "Jam Breeding Machine", up: true); Put(s, 0, Neo, set: true); s.D.RefreshPrompt(); c(s.D.Pending!.Options.Any(o => o.Act == Act.FlipSummon) == (up == 1), $"the Machine with player {up}"); }
+        });
+        // An effect that ignores Summoning conditions brings one back only if it was properly Summoned before.
+        foreach (var n in new[] { Pug, "Great Moth", "Gate Guardian", "Dark Necrofear" })
+            T($"Summon conditions: Illusion Gate and {n}", c =>
+            {
+                foreach (bool was in new[] { false, true })
+                {
+                    var s = T3(new[] { "Illusion Gate" }, new[] { n, "Kuriboh" }); var m = Gy(s, 1, n); Put(s, 1, "Kuriboh"); if (was) s.D.Flags[$"proper{m.Uid}"] = 1;
+                    Hand(s, 0, "Illusion Gate"); Use(s, "Illusion Gate", n); c((s.Mon(0, n) != null) == was, $"properly Summoned {was}: on my field {s.Mon(0, n) != null}");
+                }
+            });
+        // "You can only control 1" and Jam Breeding Machine look at who Summons / whose field, not at the GY's owner.
+        foreach (var (holder, card) in new[] { ("Amazoness Tiger", "Amazoness Tiger"), ("Gravekeeper's Chief", "Gravekeeper's Chief"), ("Jam Breeding Machine", Neo) })
+            T($"Summon conditions: Monster Reborn under {holder}", c =>
+            {
+                foreach (int up in new[] { 0, 1 }) foreach (int gy in new[] { 0, 1 })
+                {
+                    var s = T3(new[] { "Monster Reborn", holder, card }, new[] { holder, card });
+                    if (holder == "Jam Breeding Machine") SetTrap(s, up, holder, up: true); else Put(s, up, holder);
+                    Gy(s, gy, card); Hand(s, 0, "Monster Reborn"); s.D.RefreshPrompt();
+                    c(Acts(s, "Monster Reborn") == (up == 1), $"{holder} with player {up}, {card} in player {gy}'s GY: offered {Acts(s, "Monster Reborn")}");
+                }
+            });
+        T("Summon conditions: Dimension Fusion, Distortion and Explosion with nothing they may bring", c =>
+        {
+            foreach (var (n, may) in new[] { (Pug, false), ("Gate Guardian", false), ("Toon Mermaid", false), (Neo, true) })
+                foreach (var spell in new[] { "Dimension Fusion", "Dimension Distortion", "Dimension Explosion" })
+                {
+                    var s = new Sc(new[] { spell, n }, new[] { n }, classic: false, extra0: new[] { "Flame Swordsman" }); Go(s); s.EndTurn(); Go(s); s.EndTurn(); Go(s);
+                    if (spell == "Dimension Explosion") { Put(s, 0, "Flame Swordsman"); s.D.Banish(s.D.P(1).Deck.Concat(s.D.P(1).Hand).First(x => x.Name == n)); }
+                    s.D.Banish(s.D.P(0).Deck.Concat(s.D.P(0).Hand).First(x => x.Name == n)); Hand(s, 0, spell); s.D.RefreshPrompt();
+                    c(Acts(s, spell) == may, $"{spell} with only {n} banished: offered {Acts(s, spell)}");
+                }
+        });
+        // "If Toon World on the field is destroyed, destroy this card" (2026-12-24): Toon Kingdom counts, returned to the hand doesn't,
+        // nor does a Set copy; Toon Ancient Gear Golem's text doesn't say it.
+        const string Golem = "Toon Ancient Gear Golem";
+        foreach (var toon in new[] { "Manga Ryu-Ran", "Toon Mermaid", "Toon Summoned Skull", "Blue-Eyes Toon Dragon", "Toon Dark Magician Girl", "Toon Masked Sorcerer", "Toon Gemini Elf", "Toon Goblin Attack Force", "Toon Cannon Soldier", Golem })
+            T($"Toon World destroyed: {toon}", c =>
+            {
+                foreach (var world in new[] { "Toon World", "Toon Kingdom" }) foreach (int side in new[] { 0, 1 }) foreach (var how in new[] { "Mystical Space Typhoon", "Giant Trunade", "Set copy" })
+                {
+                    if (world == "Toon Kingdom" && how == "Set copy") continue;
+                    var with = how == "Set copy" ? "Mystical Space Typhoon" : how; bool dies = how == "Mystical Space Typhoon" && toon != Golem;
+                    var s = T3(new[] { toon, world, with }, new[] { world }); var m = Put(s, 0, toon); var w = SetTrap(s, side, world, up: how != "Set copy"); Hand(s, 0, with); Use(s, with, world);
+                    c(!w.OnField, $"BOARD: {world} left the field"); c((m.Loc == Loc.Grave) == dies, $"player {side}'s {world}, {how}: at {m.Loc}");
+                }
+            });
+        T("Toon World destroyed: a face-down Toon stays", c =>
+        {
+            var s = T3(new[] { "Toon Mermaid", "Toon World", "Mystical Space Typhoon" }, none); var m = Put(s, 0, "Toon Mermaid", set: true); SetTrap(s, 0, "Toon World", up: true); Hand(s, 0, "Mystical Space Typhoon"); Use(s, "Mystical Space Typhoon", "Toon World");
+            c(m.Loc == Loc.Monster, $"at {m.Loc}");
+        });
+        T("Toon World destroyed: several Toons, banished instead, replaced, and the CPU keeps its own", c =>
+        {
+            const string Mer = "Toon Mermaid", Elf2 = "Toon Gemini Elf", King = "Toon Kingdom", World = "Toon World", Storm = "Heavy Storm", Mst = "Mystical Space Typhoon";
+            Sc Mk(params string[] more) { var s = T3(new[] { Mer, Elf2, King, King, World }.Concat(more).ToArray(), none); Put(s, 0, Mer); Put(s, 0, Elf2); return s; }
+            bool Both(Sc s) => s.Mon(0, Mer) == null && s.Mon(0, Elf2) == null;
+            var a = Mk(Storm); SetTrap(a, 0, World, up: true); SetTrap(a, 0, King, up: true); Hand(a, 0, Storm); Use(a, Storm); c(Both(a) && a.D.P(0).Grave.Count == 5, $"Heavy Storm on both: GY {a.D.P(0).Grave.Count}");
+            var m = Mk(Mst, "Macro Cosmos"); SetTrap(m, 0, "Macro Cosmos", up: true); SetTrap(m, 0, King, up: true); Hand(m, 0, Mst); Use(m, Mst, King); c(Both(m) && m.D.P(0).Banished.Any(x => x.Name == King), "destroyed and banished (Macro Cosmos)");
+            var u = Mk("Umi"); SetTrap(u, 0, King, up: true); Hand(u, 0, "Umi"); Use(u, "Umi"); c(Both(u), "a new Field Spell destroys Toon Kingdom");
+            foreach (var brain in new[] { Brain.Classic, Brain.Plus }) foreach (ulong seed in new ulong[] { 1, 20 })
+            {
+                var s = T3(none, new[] { Mer, King, King }); SetTrap(s, 1, King, up: true); Put(s, 1, Mer); Hand(s, 1, King); s.EndTurn(); Go(s); s.D.RefreshPrompt();
+                bool may = s.D.TurnPlayer == 1 && Acts(s, King); s.CpuPlays(new Ai(1, seed, brain));
+                c(may && s.Mon(1, Mer) != null && s.D.P(1).Hand.Any(x => x.Name == King), $"CPU {brain} {seed}: could replace it {may}, Mermaid still there {s.Mon(1, Mer) != null}");
+            }
+        });
+        // The CPU's own removal took its Toons along (review 2026-12-24): its Toon World / Kingdom under Heavy Storm or a new Field Spell,
+        // the player's Kingdom hit by its Mystical Space Typhoon. It still plays them when that is the better trade.
+        T("Toon World destroyed: the CPU doesn't sink its own Toons", c =>
+        {
+            const string Mer = "Toon Mermaid", Elf2 = "Toon Gemini Elf", King = "Toon Kingdom", World = "Toon World", Storm = "Heavy Storm", Mst = "Mystical Space Typhoon", Wab = "Waboku", Skull = "Toon Summoned Skull";
+            foreach (var brain in new[] { Brain.Classic, Brain.Plus }) foreach (var (card, own, toons, my, myToon, plays) in new (string, string?, string[], string[], string?, bool)[] {
+                (Storm, King, new[] { Mer, Elf2 }, new[] { Wab }, null, false), (Storm, King, new[] { Mer, Elf2 }, new[] { Wab, Wab, Wab }, null, false), (Storm, World, new[] { Mer, Elf2 }, new[] { Wab }, null, false),
+                (Mst, World, new[] { Mer, Elf2 }, new[] { King }, null, false), ("Umi", King, new[] { Mer, Elf2 }, none, null, false), ("Umi", World, new[] { Mer, Elf2 }, new[] { King }, null, false), ("Burning Land", King, new[] { Mer, Elf2 }, none, null, false),
+                (Storm, King, none, new[] { Wab }, null, true), (Storm, King, new[] { "Toon Ancient Gear Golem" }, new[] { Wab }, null, true), (Storm, King, new[] { "Toon Masked Sorcerer" }, new[] { Wab, Wab, Wab, Wab, Wab }, null, true),
+                (Mst, World, new[] { Mer, Elf2 }, new[] { King, Wab }, null, true), (Mst, World, new[] { Mer }, new[] { King }, Skull, true), (Mst, World, none, new[] { King }, null, true) })
+            {
+                var s = T3(my.Concat(myToon is { } mt ? new[] { mt } : none).ToArray(), toons.Append(card).Concat(own is { } o ? new[] { o } : none).ToArray());
+                foreach (var m in my) SetTrap(s, 0, m, up: m == King); if (myToon != null) Put(s, 0, myToon); if (own != null) SetTrap(s, 1, own, up: true);
+                s.EndTurn(); Go(s); foreach (var t in toons) Put(s, 1, t); Hand(s, 1, card); s.D.RefreshPrompt();
+                bool may = s.D.TurnPlayer == 1 && Acts(s, card), used = false; int lost = 0;
+                s.D.OnEvent += e => { if (e.Kind == EvKind.Activated && e.Player == 1 && e.Card!.Name == card) used = true; if (e.Kind == EvKind.Destroyed && e.Player == 1 && toons.Contains(e.Card!.Name)) lost++; };
+                s.CpuPlays(new Ai(1, 20, brain));
+                bool pays = my.Length >= 5 || myToon != null;
+                c(may && (used == plays || brain == Brain.Classic && !used && card is "Umi" or "Burning Land") && (pays || lost == 0), $"{brain}, {card}, own {own} + {string.Join("/", toons)}, player {string.Join("/", my)} {myToon}: could {may}, played {used}, Toons lost {lost}");
+            }
+        });
+        T("Tornado Wall goes with A Legendary Ocean too (always treated as Umi)", c =>
+        {
+            const string Wall = "Tornado Wall", Mst = "Mystical Space Typhoon";
+            foreach (var umi in new[] { "Umi", "A Legendary Ocean" }) foreach (bool up in new[] { true, false })
+            {
+                var s = T3(new[] { Wall, umi, Mst }, none); var w = SetTrap(s, 0, Wall, up: up); SetTrap(s, 0, umi, up: true); Hand(s, 0, Mst); Use(s, Mst, umi);
+                c(w.OnField == !up, $"{umi} destroyed, Tornado Wall {(up ? "face-up" : "Set")}: at {w.Loc}");
+            }
+        });
+        // "This card cannot be summoned unless Toon World is on the field": effects too.
+        foreach (var toon in new[] { "Manga Ryu-Ran", "Toon Mermaid", "Toon Summoned Skull", "Blue-Eyes Toon Dragon" })
+            T($"Summon conditions: {toon} needs Toon World for effects too", c =>
+            {
+                foreach (int owner in new[] { 0, 1 }) foreach (var world in new[] { "", "mine", "theirs" })
+                {
+                    var s = T3(new[] { toon, "Monster Reborn", "Toon World" }, new[] { toon, "Toon World" });
+                    Gy(s, owner, toon); if (world != "") SetTrap(s, world == "mine" ? 0 : 1, "Toon World", up: true);
+                    Hand(s, 0, "Monster Reborn"); s.D.RefreshPrompt();
+                    c(Acts(s, "Monster Reborn") == (world == "mine"), $"Monster Reborn on player {owner}'s, Toon World: {(world == "" ? "none" : world)}: offered {Acts(s, "Monster Reborn")}");
+                    if (world == "mine") { Use(s, "Monster Reborn", toon); c(s.Mon(0, toon) != null, "summoned"); }
+                }
+            });
+
+        // ---- 2026-12-24, second round: what a card's own text names, "only 1", Jam Breeding Machine, a Toon World that doesn't count.
+        bool May(Sc s, Act a, string n) { s.D.RefreshPrompt(); return s.D.Pending!.Options.Any(o => o.Act == a && o.Card?.Name == n); }
+        int Up1(Sc s, int p, string n) => s.D.P(p).MonstersOnField.Count(m => m.Name == n && m.FaceUp);
+        // "Must be Special Summoned with X", X: "from your hand, Deck or GY": X is the proper way, also for one never Summoned before
+        // (Bonding - H2O takes a Water Dragon that was discarded).
+        foreach (var (by, monster, field, hand, grave) in new (string, string, string[], string[], string[])[] {
+            ("Knight's Title", "Dark Magician Knight", new[] { "Dark Magician" }, none, none), ("Bonding - H2O", "Water Dragon", new[] { "Hydrogeddon", "Hydrogeddon", "Oxygeddon" }, none, none),
+            ("Photon Generator Unit", "Cyber Laser Dragon", new[] { "Cyber Dragon", "Cyber Dragon" }, none, none), ("Legend of Heart", "Legendary Knight Timaeus", new[] { "Queen's Knight" }, none, new[] { "The Eye of Timaeus" }),
+            ("Royal Straight", "Royal Straight Slasher", none, new[] { "Queen's Knight", "King's Knight", "Jack's Knight" }, none) })
+            T($"Named way: {by} brings {monster} from the GY", c =>
+            {
+                var s = T3(field.Concat(hand).Concat(grave).Concat(new[] { by, monster, "Monster Reborn" }).ToArray(), new[] { "Illusion Gate", "Kuriboh" }); Put(s, 1, "Kuriboh");   // the Knight destroys 1 card
+                foreach (var f in field) Put(s, 0, f); foreach (var g in grave) Gy(s, 0, g); var m = Gy(s, 0, monster);
+                Hand(s, 0, hand.Append("Monster Reborn").ToArray()); c(!Can(s, "Monster Reborn") || !Offers(Use(s, "Monster Reborn"), monster) && m.Loc == Loc.Grave, "Monster Reborn may not");
+                Hand(s, 0, hand.Append(by).ToArray()); c(Can(s, by), $"{by} offered"); if (!Can(s, by)) return;
+                Use(s, by, field.Concat(hand).Concat(grave).Append(monster).Append("Kuriboh").ToArray()); c(m.Loc == Loc.Monster && m.FaceUp, $"{monster} at {m.Loc}");
+                s.D.ToGrave(m).GetAwaiter().GetResult(); var gate = s.D.P(1).Deck.Concat(s.D.P(1).Hand).First(x => x.Name == "Illusion Gate");
+                c(m.Loc == Loc.Grave && s.D.CanSpecialSummon(m, 1, by: gate, ignore: true), "then properly Summoned: Illusion Gate may bring it back");
+            });
+        T("Named way: Yubel and Yubel - Terror Incarnate bring the next one from the GY", c =>
+        {
+            foreach (var (from, to) in new[] { ("Yubel", "Yubel - Terror Incarnate"), ("Yubel - Terror Incarnate", "Yubel - The Ultimate Nightmare") })
+            {
+                var s = T3(new[] { from, to, "Raigeki" }, new[] { "Raigeki" }); var m = Gy(s, 0, to); Until(s, 1); Put(s, 0, from); Hand(s, 1, "Raigeki"); Use(s, "Raigeki", to);
+                c(InGy(s, 0, from) && m.Loc == Loc.Monster, $"{to} at {m.Loc}");
+            }
+            var y = T3(new[] { "Yubel", "Yubel - The Ultimate Nightmare" }, new[] { "Raigeki" }); var n = Gy(y, 0, "Yubel - The Ultimate Nightmare"); Until(y, 1); var yy = Put(y, 0, "Yubel"); Hand(y, 1, "Raigeki"); Use(y, "Raigeki"); c(yy.Loc == Loc.Grave && n.Loc == Loc.Grave, "Yubel doesn't bring the Ultimate Nightmare");
+        });
+        T("Named way: Summoned by it from the Deck, properly Summoned (Winged Kuriboh LV10, Fushioh Richie, Princess Pikeru)", c =>
+        {
+            foreach (var monster in new[] { "Winged Kuriboh LV10", "Fushioh Richie", "Princess Pikeru" })
+            {
+                const string Wings = "Transcendent Wings", Dez = "Great Dezard", Pik = "White Magician Pikeru", Trial = "Trial of the Princesses";
+                var s = T3(new[] { Wings, "Winged Kuriboh", Neo, Neo, Dez, Pik, Trial, monster, "Monster Reborn" }, new[] { "Illusion Gate" });
+                if (monster == "Winged Kuriboh LV10") { Put(s, 0, "Winged Kuriboh"); Hand(s, 0, Wings, Neo, Neo); Use(s, Wings); }
+                else if (monster == "Fushioh Richie") { Put(s, 0, Dez).Vars["dezard"] = 2; Use(s, Dez); }
+                else { var p = Put(s, 0, Pik); var t = SetTrap(s, 0, Trial, up: true); t.EquippedTo = p; t.Vars["trial"] = s.D.Turn; Use(s, Trial); }
+                var m = s.Mon(0, monster); c(m != null, $"BOARD: {monster} Summoned"); if (m == null) continue;
+                s.D.ToGrave(m).GetAwaiter().GetResult(); var gate = s.D.P(1).Deck.Concat(s.D.P(1).Hand).First(x => x.Name == "Illusion Gate");
+                c(s.D.CanSpecialSummon(m, 1, by: gate, ignore: true), $"{monster}: Illusion Gate may bring it back");
+                bool may = s.D.CanSpecialSummon(m, 0, by: s.D.P(0).Deck.Concat(s.D.P(0).Hand).First(x => x.Name == "Monster Reborn")); c(may == (monster == "Fushioh Richie"), $"{monster}: Monster Reborn may {may}");
+            }
+        });
+        // "You can only control 1": face-up ones. A second may be Set, but not Summoned, Flip Summoned or taken; one that turns up all the
+        // same is destroyed (Upper Deck rulings for Amazoness Tiger; Skill Drain ruling for Gravekeeper's Chief).
+        const string CoH = "Change of Heart", Swap = "Creature Swap", Drain = "Skill Drain", Swords = "Swords of Revealing Light", Tornado = "Dust Tornado", Mst0 = "Mystical Space Typhoon";
+        foreach (var n in new[] { "Amazoness Tiger", "Gravekeeper's Chief", "Guardian of Order", "Grandmaster of the Six Samurai" })
+        {
+            Sc Two(params string[] more) => T3(new[] { n, n, n, Elf, Elf, "Kuriboh", CoH, Swap, Drain, Tornado }.Concat(more).ToArray(), new[] { n, n, "Kuriboh", Swap, Swords, Tornado });
+            T($"Only 1 {n}: control changes", c =>
+            {
+                var a = Two(); Put(a, 0, n); Put(a, 1, n); Hand(a, 0, CoH); c(!Can(a, CoH), "I have one, they have only one: Change of Heart not offered");
+                Put(a, 1, "Kuriboh"); c(Can(a, CoH), "with another monster it is"); if (Can(a, CoH)) { a.Do(Act.Activate, CoH); while (a.Has(Ask.Respond)) a.Pass(); c(!a.Has(Ask.Pick) || !Offers(a, n), "...on that one only"); Go(a, "Kuriboh"); c(a.Mon(0, "Kuriboh") != null && Up1(a, 0, n) == 1, "Kuriboh taken"); }
+                var b = Two(); Put(b, 0, n, set: true); Put(b, 1, n); Hand(b, 0, CoH); c(Can(b, CoH), "mine face-down: theirs may be taken"); if (Can(b, CoH)) { Use(b, CoH, n); c(Up1(b, 0, n) == 1 && b.D.P(0).MonstersOnField.Count() == 2, "taken"); c(!May(b, Act.FlipSummon, n), "then mine can't be Flip Summoned"); }
+                var d = Two(); Put(d, 0, n); Put(d, 1, n, set: true); Hand(d, 0, CoH); c(Can(d, CoH), "their face-down one may be taken"); if (Can(d, CoH)) { Use(d, CoH, n); c(d.D.P(0).MonstersOnField.Count() == 2 && Up1(d, 0, n) == 1, "it stays face-down"); c(!May(d, Act.FlipSummon, n), "no Flip Summon"); }
+                var e = Two(); Put(e, 0, n); Put(e, 1, n); Hand(e, 0, Swap); Use(e, Swap, n, n); c(Up1(e, 0, n) == 1 && Up1(e, 1, n) == 1, "Creature Swap, one for the other: both stay");
+                var f = Two(); var mine = Put(f, 0, n); var theirs = Put(f, 1, n); Put(f, 1, "Kuriboh"); Hand(f, 0, Swap); Use(f, Swap, n, "Kuriboh"); c(mine.Loc == Loc.Grave && theirs.Loc == Loc.Monster && f.Mon(0, "Kuriboh") != null, $"Creature Swap for Kuriboh: mine is destroyed (at {mine.Loc})");
+                var g = Two(); var taken = Put(g, 1, n); Hand(g, 0, CoH); Use(g, CoH, n); c(Up1(g, 0, n) == 1, "BOARD: taken"); var second = Put(g, 1, n); g.EndTurn(); Go(g); c(taken.Loc == Loc.Grave && second.Loc == Loc.Monster, $"control goes back beside a new one: it is destroyed (at {taken.Loc}, the other at {second.Loc})");
+            });
+            T($"Only 1 {n}: a second one Set, flipped", c =>
+            {
+                foreach (bool up in new[] { true, false })
+                {
+                    var s = Two(); Put(s, 0, n, set: !up); Put(s, 0, Elf); Put(s, 0, Elf); Hand(s, 0, n);
+                    c(May(s, Act.Set, n), $"mine face-up {up}: a second may be Set"); c(May(s, Act.Summon, n) == !up, $"mine face-up {up}: Normal Summon {May(s, Act.Summon, n)}");
+                }
+                var a = Two(); var first = Put(a, 0, n); var set = Put(a, 0, n, set: true); c(!May(a, Act.FlipSummon, n), "the Set one can't be Flip Summoned");
+                var b = Two(); first = Put(b, 0, n); set = Put(b, 0, n, set: true); Until(b, 1); Hand(b, 1, Swords); Use(b, Swords); c(set.Loc == Loc.Grave && first.Loc == Loc.Monster, $"turned face-up by Swords of Revealing Light: destroyed (at {set.Loc}, the first at {first.Loc})");
+                var d = Two(); first = Put(d, 0, n); set = Put(d, 0, n, set: true); Until(d, 1); Put(d, 1, "Kuriboh"); ToBattle(d); d.D.RefreshPrompt();
+                var p = d.D.Pending!; bool duringCalc = false; d.D.OnEvent += e => { if (e.Kind == EvKind.DamageCalc) duringCalc = set.OnField && set.FaceUp; };
+                int i = p.Options.FindIndex(o => o.Act == Act.Attack && o.Target == set); c(i >= 0, "BOARD: the Set one can be attacked"); if (i < 0) return;
+                d.D.Submit(new Command(p.Player, new[] { i })); Go(d); c(duringCalc && set.Loc == Loc.Grave && first.Loc == Loc.Monster, $"flipped by an attack: destroyed after damage calculation ({duringCalc}, at {set.Loc}, the first at {first.Loc})");
+            });
+            T($"Only 1 {n}: Skill Drain", c =>
+            {
+                var s = Two("Monster Reborn", Mst0); Put(s, 0, n); Gy(s, 0, n); SetTrap(s, 0, Drain, up: true); Hand(s, 0, "Monster Reborn"); c(Can(s, "Monster Reborn"), "their effects negated: a second may come"); if (!Can(s, "Monster Reborn")) return;
+                Use(s, "Monster Reborn", n); c(Up1(s, 0, n) == 2, "BOARD: two side by side"); Hand(s, 0, Mst0); Use(s, Mst0, Drain, n); c(Up1(s, 0, n) == 1, $"Skill Drain gone: one is destroyed ({Up1(s, 0, n)} left)");
+            });
+        }
+        T("Only 1 Dragon Ice on the field: flipped by an attack", c =>
+        {
+            const string D = "Dragon Ice"; var s = T3(new[] { D, Elf }, new[] { D, "Kuriboh" }); var set = Put(s, 0, D, set: true); Until(s, 1); var other = Put(s, 1, D); Put(s, 1, "Kuriboh"); Hit(s, "Kuriboh", D);
+            c(set.Loc == Loc.Grave && other.Loc == Loc.Monster, $"the flipped one is destroyed (at {set.Loc}, theirs at {other.Loc})");
+        });
+        // Skill Drain leaves, two copies: the CPU gives up its weaker one; Dragon Ice (1 on the whole field): the turn player chooses, the CPU takes the rival's.
+        T("Only 1: the CPU destroys the right copy", c =>
+        {
+            foreach (var n in new[] { "Amazoness Tiger", "Gravekeeper's Chief", "Dragon Ice" }) foreach (var b in new[] { Brain.Classic, Brain.Plus, Brain.Seer }) foreach (int strong in new[] { 0, 1 })
+            {
+                var s = T3(new[] { Mst0 }, new[] { n, n, Drain, Mst0 }); bool ice = n == "Dragon Ice"; if (ice) s = T3(new[] { n }, new[] { n, Drain, Mst0 });
+                Until(s, 1); var x = Put(s, ice ? 0 : 1, n); var y = Put(s, 1, n); (strong == 0 ? x : y).Vars["modatk"] = 1000; SetTrap(s, 1, Drain, up: true); Hand(s, 1, Mst0); s.D.RefreshPrompt(); s.Do(Act.Activate, Mst0);
+                for (int g = 0; g < 9 && !(s.Has(Ask.Pick) && s.D.Pending!.Text.Contains("can only")); g++) { if (s.Has(Ask.Pick)) Go1(s); else if (s.Has(Ask.Respond)) s.Pass(); else break; }
+                c(s.Has(Ask.Pick) && s.D.Pending!.Player == 1, $"BOARD: {n}: player 1 is asked"); if (!s.Has(Ask.Pick)) continue;
+                s.D.Submit(new Ai(1, 1, b).Decide(s.D)); Go(s); var gone = ice || strong == 1 ? x : y; c(gone.Loc == Loc.Grave && (gone == x ? y : x).Loc == Loc.Monster, $"{n}, {b}, the stronger one is number {strong}: destroyed number {(x.Loc == Loc.Grave ? 0 : 1)}");
+            }
+        });
+        // The cards that take control don't offer a monster they can't take: a second "only 1", Blindly Loyal Goblin.
+        T("Only 1 Amazoness Tiger: every card that takes control, giving back, exchanges", c =>
+        {
+            const string Ti = "Amazoness Tiger", Kuri = "Kuriboh", Goblin = "Blindly Loyal Goblin";
+            foreach (var (card, answers) in new[] { ("Change of Heart", false), ("Mind Control", false), ("Brain Control", false), ("Snatch Steal", false), ("Enemy Controller", true) })
+                foreach (var bad in new[] { Ti, Goblin })
+                {
+                    var s = T3(new[] { Ti, card, Elf }, new[] { bad, Kuri }); Put(s, 0, Ti); Put(s, 1, bad); Hand(s, 0, card);
+                    c(Can(s, card) == answers, $"{card}, only {bad}: offered {Can(s, card)}");
+                    if (answers)
+                    {   // my own Tiger Tributed, theirs may be taken; the Goblin never
+                        Use(s, card, "Tribute 1 monster to take control of one", bad); c((s.Mon(0, Ti)?.Owner == 1) == (bad == Ti) && s.Mon(0, Ti) != null, $"{card} for {bad}: my monster is owned by {s.Mon(0, Ti)?.Owner}");
+                        var k = T3(new[] { Ti, card, Elf }, new[] { bad }); Put(k, 0, Elf); Put(k, 0, Ti); Put(k, 1, bad); Hand(k, 0, card); Use(k, card, "Tribute 1 monster to take control of one", Elf, bad); c(k.Mon(0, Elf) != null, $"{card} for {bad}: Mystical Elf is no Tribute, it would free nothing"); continue;
+                    }
+                    Put(s, 1, Kuri); c(Can(s, card), $"{card}: Kuriboh"); if (Can(s, card)) { Use(s, card, bad, Kuri); c(s.Mon(0, Kuri) != null && s.Mon(1, bad) != null, $"{card}: takes Kuriboh"); }
+                }
+            foreach (var flip in new[] { "Brain Jacker", "Rafflesia Seduction", "Jowls of Dark Demise" })
+            {
+                var s = T3(new[] { Ti, flip }, new[] { Ti, Kuri }); Put(s, 0, Ti); var jack = Put(s, 0, flip, set: true); Put(s, 1, Ti); s.D.RefreshPrompt(); s.Do(Act.FlipSummon, flip); Go(s, Ti); c(jack.Loc == Loc.Monster, $"{flip}, only their Tiger: stays (at {jack.Loc})");
+                var k = T3(new[] { Ti, flip }, new[] { Ti, Kuri }); Put(k, 0, Ti); Put(k, 0, flip, set: true); Put(k, 1, Ti); Put(k, 1, Kuri); k.D.RefreshPrompt(); k.Do(Act.FlipSummon, flip); Go(k, Ti, Kuri); c(k.Mon(0, Kuri) != null, $"{flip}: takes Kuriboh");
+            }
+            {
+                var s = T3(new[] { Ti, "Mystic Box", Elf }, new[] { Ti, Kuri }); Put(s, 0, Ti); Put(s, 0, Elf); Put(s, 1, Ti); Put(s, 1, Kuri); Hand(s, 0, "Mystic Box"); Use(s, "Mystic Box", Kuri, Ti, Elf); c(s.Mon(1, Elf) != null, "Mystic Box: gives the Elf, they have a Tiger");
+                var n = T3(new[] { Ti, "Dark Necrofear" }, new[] { Ti, Kuri, "Raigeki" }); Until(n, 1); Put(n, 0, Ti); Put(n, 1, Ti); Put(n, 1, Kuri); var fear = Put(n, 0, "Dark Necrofear"); n.D.Destroy(fear, n.D.P(1).Deck.First(q => q.Name == "Raigeki")).GetAwaiter(); n.EndTurn(); Go(n, Ti, Kuri); c(fear.Loc == Loc.Spell && n.Mon(0, Kuri) != null, $"Dark Necrofear: possesses Kuriboh (at {fear.Loc})");
+                var j = T3(new[] { "Cyber Jar", Ti, Ti, Kuri, Kuri, Kuri }, none); var jar = Put(j, 0, "Cyber Jar", set: true); var top = j.D.P(0).Deck; foreach (var q in top.Where(q => q.Name == Kuri).Concat(top.Where(q => q.Name == Ti)).ToList()) { top.Remove(q); top.Insert(0, q); } j.D.RefreshPrompt(); j.Do(Act.FlipSummon, "Cyber Jar"); Go(j); c(Up1(j, 0, Ti) == 1 && j.D.P(0).Hand.Any(q => q.Name == Ti), $"Cyber Jar: the second Tiger goes to the hand (field {string.Join(", ", j.D.P(0).MonstersOnField.Select(q => q.Name + (q.FaceUp ? "" : " Set")))}; hand {string.Join(", ", j.D.P(0).Hand.Select(q => q.Name))}; jar at {jar.Loc})");
+            }
+            foreach (var back in new[] { "Owner's Seal", "Remove Brainwashing" })
+            {
+                var s = T3(new[] { Ti, Ti }, new[] { back }); var gone = Put(s, 0, Ti); s.D.TakeControl(gone, 1).GetAwaiter(); var mine = Put(s, 0, Ti); Until(s, 1); Hand(s, 1, back); if (back[0] == 'O') Use(s, back); else { SetTrap(s, 1, back); Until(s, 0); Until(s, 1); Use(s, back); }
+                c(gone.Loc == Loc.Grave && mine.Loc == Loc.Monster, $"{back}: it goes back to me and is destroyed (at {gone.Loc}, controller {gone.Controller}; the other at {mine.Loc})");
+            }
+            foreach (var spy in new[] { "Grandmaster of the Six Samurai" })
+            {
+                var s = T3(new[] { spy, "Shien's Spy" }, new[] { spy }); Put(s, 0, spy); Put(s, 1, spy); Hand(s, 0, "Shien's Spy"); c(!Can(s, "Shien's Spy"), "Shien's Spy: they have one already, not offered");
+            }
+        });
+        // End Phase: the attacker goes home also beside a second "only 1" Summoned in Main Phase 2 (that one, the newcomer, is destroyed), and with every zone full.
+        T("Mirror Gate: control goes back in the End Phase", c =>
+        {
+            const string Gate = "Mirror Gate", Hero = "Elemental HERO Avian", Ti = "Amazoness Tiger", Kuri = "Kuriboh";
+            foreach (var (foe, more, full) in new[] { (Neo, "", false), (Ti, Ti, false), (Neo, "", true) })
+            {
+                var s = T3(new[] { Gate, Hero, Kuri, Kuri, Kuri, Kuri }, new[] { foe, Ti, Ti, Kuri, Kuri, Kuri, Kuri }); var h = Put(s, 0, Hero); h.Vars["modatk"] = 2000; h.Vars["moddef"] = 2000; SetTrap(s, 0, Gate); Until(s, 1); var f = Put(s, 1, foe); f.Vars["modatk"] = 1000;
+                if (full) for (int i = 0; i < 4; i++) { Put(s, 0, Kuri); Put(s, 1, Kuri); }
+                Card? second = null; int turn = s.D.Turn; bool both = false; s.D.OnEvent += e => { if (e.Kind == EvKind.DamageCalc) { both = f.Controller == 0 && h.Controller == 1; f.Vars["modatk"] = 1500 - s.D.Atk(f) + f.Var("modatk"); h.Vars["modatk"] = 1500 - s.D.Atk(h) + h.Var("modatk"); } };
+                s.D.S(h); s.D.Linger(turn, (q, k, p) => q == Q.DestroyByBattle && (k == f || k == h));
+                s.D.RefreshPrompt(); s.Do(Act.ToBattle); Go(s); s.Do(Act.Attack, foe, Hero); for (int g = 0; g < 9 && s.Has(Ask.Respond) && !Offers(s, Gate); g++) s.Pass(); c(Offers(s, Gate), "BOARD: Mirror Gate"); if (!Offers(s, Gate)) continue;
+                s.Respond(Gate); Go(s); c(both, "BOARD: swapped");
+                if (more != "") { Go(s); s.D.RefreshPrompt(); if (s.D.Pending!.Options.Any(o => o.Act == Act.ToMain2)) { s.Do(Act.ToMain2); Go(s); } second = Put(s, 1, more); }
+                s.EndTurn(); Go(s); c(h.Controller == 0 && h.Loc == Loc.Monster, $"{foe}, full {full}: my HERO is back"); c(more == "" ? f.Controller == 1 && f.Loc == Loc.Monster : f.Loc == Loc.Grave && second!.Loc == Loc.Monster, $"{foe}, full {full}: the attacker at {f.Loc}, controller {f.Controller}");
+            }
+        });
+        T("Mirror Gate: both monsters change sides or neither", c =>
+        {
+            const string Gate = "Mirror Gate", Hero = "Elemental HERO Avian";
+            foreach (var (foe, swaps) in new[] { (Neo, true), ("Blindly Loyal Goblin", false) })
+            {
+                var s = T3(new[] { Gate, Hero }, new[] { foe }); var h = Put(s, 0, Hero); SetTrap(s, 0, Gate); Until(s, 1); var f = Put(s, 1, foe);
+                s.D.RefreshPrompt(); s.Do(Act.ToBattle); Go(s); s.Do(Act.Attack, foe, Hero); for (int g = 0; g < 9 && s.Has(Ask.Respond) && !Offers(s, Gate); g++) s.Pass(); c(Offers(s, Gate) == swaps, $"{foe} attacks: Mirror Gate offered {Offers(s, Gate)}"); if (!Offers(s, Gate)) continue;
+                int during = -1; s.D.OnEvent += e => { if (e.Kind == EvKind.DamageCalc) during = h.Controller * 2 + f.Controller; }; s.Respond(Gate); Go(s);
+                c(during == 2, $"{foe}: controllers in the battle {during}");
+            }
+        });
+        // Jam Breeding Machine: "you cannot Summon (including Flip Summon and Special Summon) any other monster" than its Slime Token. Setting
+        // is no Summon; Scapegoat can't be activated (Upper Deck rulings).
+        T("Jam Breeding Machine: only Slime Tokens, Setting allowed", c =>
+        {
+            const string Jam = "Jam Breeding Machine", Goat = "Scapegoat", Trio = "Ojama Trio";
+            foreach (int side in new[] { 0, 1 })
+            {
+                var s = T3(new[] { Jam, Goat, Trio, Neo }, new[] { Jam }); SetTrap(s, side, Jam, up: true); SetTrap(s, 0, Trio); Hand(s, 0, Goat, Neo); bool free = side == 1;
+                c(Can(s, Goat) == free, $"player {side}'s Machine: Scapegoat offered {Can(s, Goat)}"); c(Can(s, Trio) == free, $"player {side}'s Machine: my Ojama Trio offered {Can(s, Trio)}");
+                c(May(s, Act.Set, Neo), $"player {side}'s Machine: Set"); c(May(s, Act.Summon, Neo) == free, $"player {side}'s Machine: Normal Summon");
+                if (free) { Use(s, Trio); c(s.D.P(1).MonstersOnField.Count(m => m.IsToken) == 3, "my Ojama Trio on the side of its controller: I Summon them"); }
+            }
+            foreach (bool on in new[] { true, false })
+            {
+                var l = T3(new[] { "Lekunga", "Oxygeddon", "Hydrogeddon", "Water Dragon", Jam }, none); Put(l, 0, "Lekunga"); Gy(l, 0, "Hydrogeddon"); Gy(l, 0, "Water Dragon"); if (on) SetTrap(l, 0, Jam, up: true); c(Can(l, "Lekunga") == !on, $"Lekunga pays for its token, Machine {on}: offered {Can(l, "Lekunga")}");
+                var i = T3(new[] { "Spirit Illusion", Elf, Jam }, none); var e = Put(i, 0, Elf); var si = SetTrap(i, 0, "Spirit Illusion", up: true); si.EquippedTo = e; if (on) SetTrap(i, 0, Jam, up: true); c(Can(i, "Spirit Illusion") == !on, $"Spirit Illusion's token, Machine {on}: offered {Can(i, "Spirit Illusion")}");
+                foreach (var seed in new[] { "Sinister Seeds", "Regenerating Rose" })
+                {
+                    var r = T3(new[] { "Sinister Seeds", "Regenerating Rose", "Kuriboh", Jam }, new[] { "Blue-Eyes White Dragon" }); if (seed[0] == 'S') SetTrap(r, 0, seed); var v = Put(r, 0, seed[0] == 'S' ? "Kuriboh" : seed); if (on) SetTrap(r, 0, Jam, up: true); Until(r, 1); Put(r, 1, "Blue-Eyes White Dragon"); r.D.RefreshPrompt(); r.Do(Act.ToBattle); Go(r); r.Do(Act.Attack, "Blue-Eyes White Dragon", v.Name);
+                    bool asked = false; for (int g = 0; g < 30 && !r.Has(Ask.Battle) && !r.Has(Ask.Main); g++) { asked |= seed[0] == 'S' ? Offers(r, seed) : r.D.Pending!.Text.Contains(seed + " Token"); if (r.Has(Ask.Respond)) r.Pass(); else Go1(r); }
+                    c(v.Loc == Loc.Grave && asked == !on, $"{seed}, Machine {on}: offered {asked}");
+                }
+            }
+            var t = T3(new[] { Jam, Goat, Mst0 }, new[] { Goat }); SetTrap(t, 0, Jam, up: true); Until(t, 0); c(t.D.P(0).MonstersOnField.Count(m => m.Name == "Slime Token" && m.Attack) == 1, "its own Slime Token comes");
+            Hand(t, 0, Goat, Mst0); Use(t, Mst0, Jam); c(Can(t, Goat), "the Machine gone: Scapegoat again");
+        });
+        // When does a card count as "Toon World"? The card itself also while its effects are negated (OCG: Imperial Order, Mystic Probe); Toon
+        // Kingdom only while its effect applies: not negated, nor before its activation has resolved.
+        T("Toon World negated or not yet resolved: Summons and destruction agree", c =>
+        {
+            const string Mer = "Toon Mermaid", World = "Toon World", King = "Toon Kingdom", Order = "Imperial Order", Mst = "Mystical Space Typhoon", Jam = "Magic Jammer";
+            foreach (var (w, order, counts) in new[] { (World, false, true), (World, true, true), (King, false, true), (King, true, false) })
+            {
+                var s = T3(new[] { Mer, Mer, w }, new[] { Order, Tornado }); var on = Put(s, 0, Mer); var tw = SetTrap(s, 0, w, up: true); if (order) SetTrap(s, 1, Order, up: true); SetTrap(s, 1, Tornado); Hand(s, 0, Mer);
+                c(May(s, Act.Summon, Mer) == counts, $"{w}, Imperial Order {order}: Toon Mermaid can be Summoned {May(s, Act.Summon, Mer)}");
+                s.D.Destroy(tw).GetAwaiter(); Go(s); c(!tw.OnField && on.Loc == (counts ? Loc.Grave : Loc.Monster), $"{w}, Imperial Order {order}: destroyed, the Mermaid at {on.Loc}");
+            }
+            foreach (var (w, answer, dies) in new[] { (King, Mst, false), (World, Mst, true), (King, Jam, false), (World, Jam, false) })
+            {
+                var s = T3(new[] { Mer, w }, new[] { Mst, Jam, Neo }); var on = Put(s, 0, Mer); SetTrap(s, 1, answer); if (answer == Jam) Hand(s, 1, Neo); Hand(s, 0, w); var tw = s.D.P(0).Hand[0];
+                s.D.RefreshPrompt(); s.Do(Act.Activate, w); for (int g = 0; g < 9 && s.Has(Ask.Respond) && !Offers(s, answer); g++) s.Pass(); c(Offers(s, answer), $"BOARD: {answer} answers {w}"); if (!Offers(s, answer)) continue;
+                s.Respond(answer); Go(s, w); c(!tw.OnField && on.Loc == (dies ? Loc.Grave : Loc.Monster), $"{answer} chained to {w}: the Mermaid at {on.Loc}");
+            }
+            foreach (var (w, order) in new[] { (World, false), (King, false) }) { var s = T3(new[] { "Shadow Toon", w }, new[] { Neo }); SetTrap(s, 0, w, up: true); Put(s, 1, Neo); Hand(s, 0, "Shadow Toon"); c(Can(s, "Shadow Toon"), $"Shadow Toon with {w}"); }
+        });
 
         T("Rescue Cat", c =>
         {
@@ -1490,6 +1904,44 @@ static class LabTests
                 c(o.Loc == Loc.Monster && s.D.Atk(o) == 2500 && s.D.Def(o) == 2450, $"{(leaves ? "revived" : "stayed")}: back to 2500/2450 after the opponent's turn ({s.D.Atk(o)}/{s.D.Def(o)})");
             }
         });
+        T("Gravity Bind and its kind stop the attack they answer", c =>
+        {
+            // 2026-12-26 user: activated on a declared attack, Gravity Bind let that attack through
+            const string Bind = "Gravity Bind", Wall = "Wall of Revealing Light", Tribe = "The Regulation of Tribe", Loge = "Loge's Flame", Roar = "Threatening Roar", Tornado = "Dust Tornado", Valk = "Valkyrie Brunhilde";
+            // attacker, card, option to name, does the attack stop
+            foreach (var (foe, card, say, stops) in new[] { (Neo, Bind, "", true), ("Kuriboh", Bind, "", false), ("Elemental HERO Wildheart", Bind, "", false), (Neo, Wall, "2000", true), (Neo, Wall, "1000", false),
+                (Neo, Tribe, "Spellcaster", true), (Neo, Tribe, "Dragon", false), (Neo, Loge, "", true), (Neo, Roar, "", false),
+                (Neo, "Nightmare Wheel", "", true) })
+            {
+                var s = T3(new[] { foe }, new[] { card, Valk }); var a = Put(s, 0, foe); SetTrap(s, 1, card).SetTurn = -1; if (card == Loge) Put(s, 1, Valk);
+                ToBattle(s); bool hit = false, used = false; s.D.OnEvent += e => hit |= e.Kind == EvKind.DamageCalc;
+                s.Do(Act.Attack, foe, card == Loge ? Valk : "direct");
+                for (int g = 0; g < 60 && s.D.Pending is { Kind: not (Ask.Main or Ask.Battle) } p; g++)
+                    if (!used && p.Kind == Ask.Respond && Offers(s, card)) { used = true; s.Respond(card); }
+                    else if (p.Kind == Ask.Respond) s.Pass(); else s.D.Submit(new Command(p.Player, new[] { Math.Max(0, p.Options.FindIndex(o => o.Text == say)) }));
+                c(used, $"BOARD: {card} answers {foe}"); c(hit != stops, $"{card} {say} on {foe}: attack {(hit ? "went on" : "stopped")}");
+                c(a.Attacks == 1, $"{card}: the attack is used up ({a.Attacks})");
+            }
+            // destroyed in its own chain: it never applies
+            var d = T3(new[] { Neo, Tornado }, new[] { Bind }); Put(d, 0, Neo); SetTrap(d, 0, Tornado).SetTurn = -1; SetTrap(d, 1, Bind).SetTurn = -1; ToBattle(d); int was = Lp(d, 1);
+            d.Do(Act.Attack, Neo, "direct"); bool b = false, t = false;
+            for (int g = 0; g < 60 && d.D.Pending is { Kind: not (Ask.Main or Ask.Battle) } p; g++)
+                if (!b && p.Player == 1 && Offers(d, Bind)) { b = true; d.Respond(Bind); } else if (b && !t && p.Player == 0 && p.Kind == Ask.Respond && Offers(d, Tornado)) { t = true; d.Respond(Tornado); }
+                else if (p.Kind == Ask.Respond) d.Pass(); else d.D.Submit(new Command(p.Player, new[] { Math.Max(0, p.Options.FindIndex(o => o.Card?.Name == Bind)) }));
+            c(b && t, "BOARD: Dust Tornado chained to Gravity Bind"); c(Lp(d, 1) < was, "Gravity Bind destroyed in its chain: the attack goes on");
+        });
+        T("Hero Ring on the monster under attack: a replay", c =>
+        {
+            // 2026-12-26: OCG ruling (Yugipedia), the attacker may pick again; one under 1900 ATK goes on
+            foreach (var (foe, replay) in new[] { ("Summoned Skull", true), ("Axe Raider", false) })
+            {
+                var s = T3(new[] { foe }, new[] { "Hero Ring", "Celtic Guardian", "Kuriboh" }); var a = Put(s, 0, foe); Put(s, 1, "Celtic Guardian"); Put(s, 1, "Kuriboh"); SetTrap(s, 1, "Hero Ring").SetTurn = -1;
+                ToBattle(s); bool hit = false; s.D.OnEvent += e => hit |= e.Kind == EvKind.DamageCalc;
+                s.Do(Act.Attack, foe, "Celtic Guardian"); c(With(s, "Hero Ring", "Celtic Guardian"), $"BOARD: Hero Ring answers {foe}");
+                c(hit != replay, $"{foe}: attack {(hit ? "went on" : "called off")}");
+                if (replay) c(a.Attacks == 0 && !CanStrike(s, foe, "Celtic Guardian") && CanStrike(s, foe, "Kuriboh"), "it may attack again, not the equipped monster");
+            }
+        });
         T("Gravity Bind", c =>
         {
             // 2026-12-04 user: a Level 4 lowered to Level 3 may attack (its current Level counts, not the printed one)
@@ -1601,6 +2053,20 @@ static class LabTests
                 c(pr.Kind == Ask.Pick && pr.Options[ai.Decide(s.D).Picks[0]].Card?.Name == "Kuriboh", $"target: {(pr.Kind == Ask.Pick ? pr.Options[ai.Decide(s.D).Picks[0]].Card?.Name : pr.Kind.ToString())}");
             }
         });
+        Patch1(T);
+        RivalDeckCards(T); AttackChains(T);
+        Patch2(T);
+        Patch3(T);
+        Patch4(T);
+        Patch4Review(T);
+        Patch5(T); Patch5b(T);
+        Patch6(T);
+        Patch6Review(T);
+        Patch7(T); Patch7b(T);
+        Patch8(T);
+        Rev8(T);
+        Patch9(T); Rev9(T);
+        Patch10(T); Rev10(T); Patch11(T); Rev11(T); Patch12(T); Rev12(T); Patch13(T); Rev13(T); Patch14(T); Rev14(T); Patch15(T); Rev15(T); Patch16(T); Rev16(T); Patch17(T); Rev17(T); Patch18(T); Rev18(T); Patch19(T); Rev19(T); Patch20(T); Rev20(T); Patch21(T); Rev21(T); Unaffected(T); CpuUse(T); Costs(T); Both(T); Missing(T); Copies(T);
         Console.WriteLine($"labtest: {ok}/{total} cards pass");
         return fails == 0 ? 0 : 1;
     }

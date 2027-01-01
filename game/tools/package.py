@@ -8,6 +8,11 @@ macOS: the exported .app (from Godot's zip, file modes kept) goes into a Rock Ri
 link, saved as .dmg (macOS mounts it like any disk image). Not notarized: first launch = right-click > Open.
 Linux (when Godot's Linux export templates are installed): the exported folder, zipped.
 
+Smaller downloads (2027-01-01): the full builds are exported from Godot-small, a copy of the project beside it where the
+cards are WebP 80 and the music is 96 kbps, like the phones' pack (small_project; the project's own files never change).
+Shrinking the finished .pck instead would break the .app's signature. Patches come from the project itself, so an old
+card is not in them again; only their new pictures and music are shrunk.
+
 Small updates (2026-11-15): with --base <an earlier full release folder made by this script> it also writes one patch
 per platform: only what changed since that base (Godot's --export-patch pack as patch.pck, plus the changed exe/DLL
 files and patch.json {version, base}). Patches are cumulative from the base, so the game only ever needs the newest.
@@ -16,7 +21,10 @@ files and patch.json {version, base}). Patches are cumulative from the base, so 
   ChaosRift-<v>-Patch-Mac.zip      paths inside Chaos Rift.app; the game unpacks it itself
   ChaosRift-<v>-Patch-Linux.zip    paths inside the game folder; the game unpacks it itself
 """
-import filecmp, glob, json, os, re, shutil, subprocess, sys, tempfile, zipfile, stat
+import concurrent.futures as cf
+import filecmp, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, stat
+
+import pck_shrink
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GODOT = r"C:\Users\norma\tools\godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe"   # not _console: see godot()
@@ -24,6 +32,8 @@ NAME = "Chaos Rift"
 APP = "Yu-Gi-Oh! Chaos Rift"
 FILE = "ChaosRift"   # release file prefix
 PROJ = os.path.join(ROOT, "game", "Godot")
+SMALL = os.path.join(ROOT, "game", "Godot-small")   # beside Godot: PoC.csproj needs ../Engine
+CACHE = r"D:\Yu-Gi-Oh Extras\small-cache"   # converted files by content: same bytes every release, so a patch against a small base sees no change
 LINUX = os.path.exists(os.path.join(os.environ.get("APPDATA", ""), "Godot", "export_templates", "4.7.2.stable.mono", "linux_release.x86_64"))
 
 
@@ -32,13 +42,46 @@ def run(*args, **kw):
     subprocess.run(args, check=True, **kw)
 
 
-def godot(*args):
+def small_file(src, ext):
+    """The smaller version of a card .jpg (-> .webp) or an .mp3, from the cache or made now."""
+    with open(src, "rb") as f: data = f.read()
+    hit = os.path.join(CACHE, f"{hashlib.md5(data).hexdigest()}-{pck_shrink.WEBP_Q if ext == '.webp' else pck_shrink.MP3_KBPS}{ext}")
+    if not os.path.exists(hit):
+        if ext == ".webp": new = pck_shrink.webp(src, 0, len(data))
+        elif 0 < pck_shrink.bitrate(data) <= pck_shrink.MP3_KBPS: new = data
+        else: new = pck_shrink.mp3(data)
+        with open(f"{hit}.{os.getpid()}", "wb") as f: f.write(new)
+        os.replace(f"{hit}.{os.getpid()}", hit)
+    return hit
+
+
+def small_project():
+    """A fresh Godot-small: the project with its cards and music made smaller, imported and ready to export."""
+    shutil.rmtree(SMALL, ignore_errors=True)
+    os.makedirs(CACHE, exist_ok=True)
+    skip = {os.path.normpath(os.path.join(PROJ, p)) for p in ("cards", "assets/fieldlab", "assets/New folder", "graphify-out")}
+    shutil.copytree(PROJ, SMALL, ignore=lambda d, names: [n for n in names if os.path.normpath(os.path.join(d, n)) in skip])
+    jobs = [(p, ".webp", os.path.join(SMALL, os.path.relpath(p, PROJ))[:-4] + ".webp") for d in ("hd", "small") for p in glob.glob(os.path.join(PROJ, "cards", d, "*.jpg"))]
+    jobs += [(p, ".mp3", os.path.join(SMALL, os.path.relpath(p, PROJ))) for p in glob.glob(os.path.join(PROJ, "assets", "audio", "**", "*.mp3"), recursive=True)]
+    for d in ("hd", "small"): os.makedirs(os.path.join(SMALL, "cards", d))
+    with cf.ProcessPoolExecutor(max(1, (os.cpu_count() or 2) - 2)) as pool:
+        for (src, ext, to), made in zip(jobs, pool.map(small_file, [j[0] for j in jobs], [j[1] for j in jobs], chunksize=16)):
+            shutil.copyfile(made, to)
+            if ext == ".webp":
+                with open(to + ".import", "w", newline="\n") as f: f.write('[remap]\n\nimporter="keep"\n')
+    print(f"small project: {len(jobs)} files made smaller", flush=True)
+    code, out = godot("--import", proj=SMALL)
+    if code: sys.exit(f"import of the small project failed ({code})")
+
+
+def godot(*args, proj=None):
     """Godot headless on the project: (exit code, output). The output goes to a file and we wait for the process, never
     for its pipes: an export starts adb (the editor's Android plugin), adb inherits Godot's handles and outlives it, so a
     pipe never closed and the _console wrapper hung ~25 min after the Mac export (2.6.0, 2026-12-12)."""
-    print(">", GODOT, "--headless --path", PROJ, *args, flush=True)
+    proj = proj or PROJ
+    print(">", GODOT, "--headless --path", proj, *args, flush=True)
     with tempfile.TemporaryFile() as log:
-        code = subprocess.Popen([GODOT, "--headless", "--path", PROJ, *args], stdout=log, stderr=subprocess.STDOUT,
+        code = subprocess.Popen([GODOT, "--headless", "--path", proj, *args], stdout=log, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL).wait()
         log.seek(0)
         out = log.read().decode("utf-8", "replace")
@@ -47,7 +90,7 @@ def godot(*args):
 
 
 def export_release(preset, target):
-    code, _ = godot("--export-release", preset, target)
+    code, _ = godot("--export-release", preset, target, proj=SMALL)
     if code: sys.exit(f"export failed ({code}): {preset}")
 
 
@@ -66,9 +109,15 @@ def export(out, ver):
 # ---------------------------------------------------------------- small updates (patches against a base release)
 
 def patch_pck(preset, base_pck, target):
-    """Godot's --export-patch: the resources that differ from the base release's pack. None when none do."""
-    code, out = godot("--export-patch", preset, target, "--patches", base_pck)
-    if code == 0 and os.path.exists(target): return target
+    """Godot's --export-patch: the resources that differ from the base release's pack. None when none do.
+    Made from the project that matches the base: 3.0 and later ship .webp cards, 2.x .jpg."""
+    small = any(e[0].endswith(".webp") and "cards/hd/" in e[0] for e in pck_shrink.read_dir(base_pck)[2])
+    code, out = godot("--export-patch", preset, target, "--patches", base_pck, proj=SMALL if small else PROJ)
+    if code == 0 and os.path.exists(target):
+        if not small:
+            pck_shrink.main(target, target + ".small")
+            os.replace(target + ".small", target)
+        return target
     if "No files or changes to export" in out:
         if os.path.exists(target): os.remove(target)
         return None
@@ -236,6 +285,7 @@ if __name__ == "__main__":
     out, ver = sys.argv[1], sys.argv[2]
     base = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv else None
     os.makedirs(out, exist_ok=True)
+    small_project()
     win, mac_zip, lin = export(out, ver)
     shutil.make_archive(os.path.join(out, f"{FILE}-{ver}-Windows"), "zip", win)
     shutil.copy(mac_zip, os.path.join(out, f"{FILE}-{ver}-Mac.zip"))
@@ -243,3 +293,4 @@ if __name__ == "__main__":
     windows_setup(win, out, ver)
     mac_dmg(mac_zip, out, ver)
     if base: patches(out, ver, base, win, mac_zip, lin)
+    shutil.rmtree(SMALL, ignore_errors=True)

@@ -1,0 +1,90 @@
+0|(Esta carta siempre se trata como una carta "Archfiend".)\nDestierra a todo monstruo destruido en batalla con esta carta.
+1|Selecciona como objetivo 1 monstruo Guerrero o Lanzador de Conjuros en el Campo; cambia ese objetivo a Posición de Defensa boca abajo.
+2|Selecciona 1 monstruo de Tipo Demonio en tu Cementerio. Destierra monstruos en tu lado del Campo cuyos Niveles sumen exactamente el Nivel del monstruo de Tipo Demonio seleccionado. Después, Invoca de Modo Especial desde tu Cementerio al monstruo seleccionado.
+3|Manda al Cementerio 1 Carta de Equipo equipada a esta carta. Inflige 500 puntos de daño a los Puntos de Vida de tu adversario.
+4|Este dragón se alimenta de esmeraldas. Hechizados por este monstruo incluso al ser atacados, pocos viven para contar su belleza.
+5|Mira la mano de tu adversario. Si hay monstruos Spirit en su mano, selecciona 1 y descártalo al Cementerio.
+6|Si el ATQ del monstruo equipado es 1300 o mayor, esta carta es destruida. El monstruo equipado con esta carta no es destruido en batalla ni por el efecto de una carta que seleccione al monstruo como objetivo. (El cálculo de daño se aplica normalmente.)
+7|Destierra 1 carta del Cementerio de tu adversario.
+8|"Warrior Dai Grepher" + "Spirit Ryu"\nLa Invocación por Fusión de esta carta solo puede hacerse con los Materiales de Fusión indicados arriba. Cuando se activa una Carta de Trampa Normal (Efecto Rápido): puedes pagar 1000 PV; niega ese efecto. Esta carta debe estar boca arriba en el Campo para activar y resolver este efecto. Niega los efectos de cualquier Carta Mágica que seleccione esta carta como objetivo y destrúyela.
+9|Ningún jugador puede atacar a monstruos boca abajo durante este turno.
+10|Descarta 1 carta de tu mano durante tu Fase Principal 1. Este monstruo puede atacar dos veces durante la Fase de Batalla de este turno.
+11|Equipa solo a un monstruo de Tipo Guerrero. Gana 800 ATQ. Mientras esté equipada a un monstruo, esta carta no puede ser destruida por efectos de cartas.
+12|Niega cualquier efecto Mágico que seleccione esta carta como objetivo y, si lo haces, destruye esa Carta Mágica. Durante tu Fase de Robo, en vez de realizar tu robo normal: puedes añadir a tu mano 1 monstruo de Tipo Guerrero de Nivel 4 o menor de tu Deck. Esta carta debe estar boca arriba en el Campo para activar y resolver este efecto.
+13|Un guerrero cubierto por completo de metal. Se perfecciona al fusionarse con "Robolady".
+14|Cuando esta carta es Invocada de Modo Normal, declara 1 Tipo de monstruo. Al batallar contra ese Tipo de monstruo, aumenta el ATQ de esta carta en 1000 puntos durante el cálculo de daño.
+15|Cuando esta carta es destruida por el efecto de una carta mientras está equipada a un monstruo: mira la mano de tu adversario y descarta 1 carta de ella.
+16|No puede ser Invocada de Modo Especial desde el Cementerio. Niega los efectos de los monstruos destruidos en batalla con monstruos Demonio que controlas.
+17|Lanza una moneda y elige cara o cruz. Si aciertas, todas las cartas en el Cementerio de tu adversario son desterradas de inmediato. Si fallas, manda de tu Deck a tu Cementerio una cantidad de cartas igual al número de cartas en el Cementerio de tu adversario.
+18|"Possessed Dark Soul" + "Frontier Wiseman"\nLa Invocación por Fusión de este monstruo solo puede realizarse con los Monstruos Material de Fusión indicados arriba. Cuando se activa una Carta Mágica Normal, niega el efecto pagando 1000 Puntos de Vida. Se niega el efecto de un Monstruo de Efecto que este monstruo destruya en batalla.
+19|"Robolady" + "Roboyarou"\nPuedes Invocar de Modo Especial a "Super Roboyarou" devolviendo esta carta del Campo al Deck de Fusión. No puedes usar este efecto en el mismo turno en que este monstruo es Invocado de Modo Especial. Además, aumenta el ATQ de este monstruo en 1000 puntos durante el Paso de Daño cuando este monstruo inflige Daño Directo a los Puntos de Vida de tu adversario.
+20|Sacrifica esta carta boca arriba. Selecciona 1 monstruo de Tipo Demonio boca arriba en el Campo. Aumenta el ATQ y la DEF de ese monstruo en 700 puntos mientras permanezca boca arriba en el Campo.
+21|Una guerrera cubierta por completo de metal. Se perfecciona al fusionarse con "Roboyarou".
+22|Mientras esta carta permanezca boca arriba en el Campo, ambos jugadores deben poner sus Decks al revés y continuar así el Duelo actual.
+23|Si Invocas por Sacrificio a un monstruo de Tipo Demonio Sacrificando este monstruo, Invoca de Modo Especial 1 "Skull Knight #2" desde tu Deck. Después, baraja tu Deck.
+24|Durante tu Fase de Espera, selecciona 1 carta al azar de la mano de tu adversario. Declara el tipo de carta (Monstruo, Mágica o Trampa). Si aciertas, inflige 700 puntos de daño a los Puntos de Vida de tu adversario. Solo puedes usar este efecto una vez por turno.
+25|VOLTEO: Toma el control de 1 monstruo de Tipo Dragón boca arriba en el lado del Campo de tu adversario hasta el final de la Fase Final.
+26|Esta carta solo puede activarse durante la Fase Principal 1. Selecciona 1 monstruo boca arriba en el Campo. Cada vez que el monstruo seleccionado inflija Daño de Batalla a los Puntos de Vida de tu adversario este turno, tu adversario descarta 1 carta al azar.
+27|Puedes Sacrificar esta carta para seleccionar como objetivo 1 monstruo en el Campo; destruye ese objetivo.
+28|Cuando esta carta es Invocada (incluyendo por Volteo y de Modo Especial), selecciona 1 monstruo boca arriba en el Campo y cambia su posición de batalla.
+29|Selecciona como objetivo 1 monstruo boca arriba que controles; equipa esta carta a ese objetivo. Gana 500 ATQ. Si esta carta es destruida por el efecto de una carta mientras está equipada: selecciona como objetivo 1 carta en el Campo; destruye ese objetivo.
+30|Esta carta solo puede activarse durante la Fase Principal 1. Todos los monstruos en ambos lados del Campo que hayan participado en el cálculo de daño son destruidos durante el Paso Final del turno.
+31|Mientras controles otro monstruo Demonio, niega los efectos de los monstruos de Volteo destruidos en batalla con esta carta.
+32|Sacrifica 1 monstruo de Tipo Guerrero en tu lado del Campo para destruir 1 monstruo boca arriba en el Campo cuya DEF sea menor o igual que el ATQ de esta carta.
+33|Esta carta no puede ser Invocada de Modo Especial. Esta carta vuelve a la mano de su dueño durante la Fase Final del turno en que es Invocada de Modo Normal o volteada boca arriba. Cuando esta carta inflige Daño de Batalla a los Puntos de Vida de tu adversario, aumenta tus Puntos de Vida en una cantidad igual al Daño de Batalla.
+34|Una vez empezada la batalla, este monstruo ataca con ferocidad y no puede detenerse.
+35|Esta carta solo puede activarse cuando algún jugador tiene 6 o más cartas en el Campo y/o en su mano. Ese jugador (o jugadores) selecciona y manda cartas a su Cementerio hasta que queden 5 entre su Campo y su mano.
+36|Si un monstruo de Tipo Demonio que controlas batalla, durante el Paso de Daño: paga PV (en múltiplos de 100 puntos) y selecciona como objetivo al monstruo del adversario que batalla; ese monstruo del adversario pierde esa cantidad de ATQ y DEF hasta el final de este turno.
+37|VOLTEO: Selecciona como objetivo 1 monstruo boca arriba en el Campo y, si controlas un monstruo de Tipo Guerrero boca arriba, puedes seleccionar como objetivo 1 monstruo boca arriba adicional en el Campo; devuelve el primer objetivo a la parte superior del Deck y después devuelve el objetivo adicional (si lo hay) a la mano si aún controlas un monstruo de Tipo Guerrero boca arriba.
+38|Vestido a la moda más extraña, este caballero es muy voluble. A veces salva a la gente y otras veces comete crímenes.
+39|Cualquiera de los jugadores puede pagar 800 Puntos de Vida para negar la Invocación Especial de uno o más monstruos, y/o un efecto que Invoque de Modo Especial a uno o más monstruos, y destruir esas cartas.
+40|"Cave Dragon" + "Lesser Fiend"\n(Esta carta siempre se trata como una carta "Archfiend".)\nLa Invocación por Fusión de esta carta solo puede hacerse con los Monstruos Material de Fusión indicados arriba. Niega los efectos de los Monstruos de Efecto de Volteo. Niega cualquier efecto de Trampa que seleccione esta carta en el Campo como objetivo y, si lo haces, destruye esa Carta de Trampa.
+41|Declara 1 Tipo de monstruo. Los monstruos del Tipo declarado no pueden declarar un ataque durante el turno en que son Invocados de Modo Normal, por Volteo o de Modo Especial.
+42|Niega cualquier efecto Mágico que seleccione como objetivo un monstruo de Tipo Guerrero que controles y, si lo haces, destruye esa carta.
+43|Cada vez que tu monstruo Spirit vuelva a tu mano, selecciona 1 monstruo en el lado del Campo de tu adversario y devuélvelo a la mano de su dueño. Paga 500 Puntos de Vida durante cada una de tus Fases de Espera. Si no lo haces, destruye esta carta.
+44|Tú eliges los objetivos de los ataques de tu adversario.
+45|VOLTEO: Invoca de Modo Especial 1 "Poisonous Snake Token" (Tipo Reptil/TIERRA/3 Estrellas/ATQ 1200/DEF 1200). Cuando la "Poisonous Snake Token" es destruida en batalla, inflige 500 puntos de daño a los Puntos de Vida de tu adversario.
+46|Si esta carta es Invocada: devuelve a la mano todas las cartas Colocadas en el Campo.
+47|Tu adversario declara un Nivel de monstruo del 1 al 12. Excava cartas de la parte superior de tu Deck hasta que excaves un monstruo que pueda ser Invocado de Modo Normal/Colocado; entonces, si ese monstruo tiene el Nivel declarado por tu adversario, manda al Cementerio todas las cartas excavadas. Si no, Invoca de Modo Especial al monstruo excavado y además manda las cartas restantes al Cementerio.
+48|Una vez por turno: puedes Invocar de Modo Especial 1 monstruo Zombi desde tu mano. No debes controlar monstruos para activar y resolver este efecto.
+49|VOLTEO: Inflige 500 puntos de daño a tu adversario.
+50|Descarta 1 carta y selecciona como objetivo 1 carta en el Campo; destrúyela.
+51|Ningún jugador puede destruir Cartas Mágicas y de Trampa Colocadas en el Campo hasta la próxima Fase Final de tu adversario.
+52|Cuando esta carta es mandada al Cementerio como resultado de una batalla, lanza una moneda y elige cara o cruz. Si aciertas, destruye 1 monstruo en el lado del Campo de tu adversario.
+53|Puedes seleccionar y activar 1 de los siguientes efectos:\n● Aumenta el ATQ de todos los monstruos boca arriba en tu lado del Campo en 200 puntos hasta la Fase Final del turno en que se activa esta carta.\n● Aumenta la DEF de todos los monstruos boca arriba en tu lado del Campo en 500 puntos hasta la Fase Final del turno en que se activa esta carta.
+54|Cada vez que tu adversario recibe daño por el efecto de una carta, excepto "Dark Room of Nightmare", inflige 300 puntos de daño a tu adversario.
+55|"Spirit Reaper" + "Nightmare Horse"\nEsta carta no es destruida en batalla. Destruye esta carta cuando sea seleccionada como objetivo por el efecto de una Carta Mágica, de Trampa o Monstruo de Efecto. Esta carta puede atacar directamente a los Puntos de Vida de tu adversario aunque haya un monstruo en su lado del Campo. Si esta carta ataca directamente con éxito a los Puntos de Vida de tu adversario, tu adversario descarta 1 carta al azar de su mano.
+56|Actívala solo cuando se activa el efecto de una carta que te infligiría daño. En vez de eso, tu adversario recibe el daño.
+57|Todos los monstruos en tu lado del Campo se tratan como de Tipo Dragón hasta la Fase Final de este turno.
+58|Cuando hay 4 o más monstruos en el Campo: destruye todos los monstruos boca arriba.
+59|Si no controlas otros monstruos de Tipo Insecto, el ATQ y la DEF de esta carta se vuelven 1000.
+60|Cuando se activa una Carta Mágica/de Trampa que selecciona como objetivo exactamente 1 monstruo Zombi en el Campo (y ninguna otra carta): niega la activación y, si lo haces, destrúyela.
+61|Todos los monstruos que controlas ganan 200 ATQ solo durante tu Fase de Batalla.
+62|No puede ser destruida en batalla. Tras resolver el efecto de una carta que seleccione como objetivo esta carta boca arriba, destruye esta carta. Cuando esta carta inflige daño de batalla a tu adversario con un ataque directo: descarta 1 carta al azar de su mano.
+63|Baraja esta carta boca arriba en tu Deck. Si robas esta carta boca arriba que fue añadida al Deck por este efecto: mándala al Cementerio y selecciona como objetivo 1 carta en tu Cementerio, excepto esta carta; añade ese objetivo a tu mano.
+64|Descarta 1 carta de tu mano. Reduce el ATQ y la DEF de todos los monstruos en el lado del Campo de tu adversario en 500 puntos hasta el final del turno en que se activa esta carta.
+65|Esta carta puede atacar directamente a los Puntos de Vida de tu adversario aunque haya un monstruo en su lado del Campo.
+66|Cuando esta carta destruye en batalla a un monstruo del adversario en Posición de Ataque boca arriba y lo manda a su Cementerio: puedes poner ese monstruo en la parte superior de su Deck.
+67|VOLTEO: Elige 1 Trampa de tu Deck y ponla en la parte superior de tu Deck o, si "Necrovalley" está en el Campo, puedes añadir esa Trampa a tu mano en vez de eso.
+68|VOLTEO: Toma el control de 1 monstruo en el lado del Campo de tu adversario hasta el final del turno en que se activa el efecto de esta carta. Cuando el monstruo controlado ataque, puede atacar directamente a los Puntos de Vida de tu adversario.
+69|Al final del turno de tu adversario, destruye el monstruo (o monstruos) boca arriba con el mayor ATQ en el Campo. Durante tu propia Fase de Espera, si tienes 4 cartas o menos en tu mano, esta carta es destruida.
+70|VOLTEO: Invoca de Modo Especial desde tu Deck 1 monstruo "Gravekeeper's" con 1500 ATQ o menos.
+71|Cuando uno o más monstruos con 1400 ATQ o menos son Invocados de Modo Normal o Especial: destruye esos monstruos con 1400 ATQ o menos. Esta carta debe estar boca arriba en el Campo para activar y resolver este efecto.
+72|Esta carta puede atacar directamente a los Puntos de Vida de tu adversario. Cada vez que esta carta inflija Daño de Batalla a los Puntos de Vida de tu adversario, aumenta el ATQ de esta carta en 1000 puntos durante tu próxima Fase de Espera. El aumento de ATQ dura mientras esta carta permanezca boca arriba en el Campo.
+73|Este monstruo puede atacar directamente a los Puntos de Vida de tu adversario.
+74|Mientras esta carta permanezca boca arriba en el Campo, los monstruos con un ATQ de 1900 o más no pueden declarar un ataque.
+75|Tu adversario baraja toda su mano en el Deck y después roba la misma cantidad de cartas.
+76|Solo un monstruo con un ATQ de 1000 puntos o menos puede ser equipado con esta carta. Durante el cálculo de daño, aumenta el ATQ del monstruo equipado con esta carta en 2500 puntos si el monstruo del adversario que batalla con él está en Posición de Ataque y su ATQ es 2500 o más, O si el monstruo del adversario que batalla con él está en Posición de Defensa y su DEF es 2500 o más.
+77|Cuando esta carta es destruida en batalla y mandada al Cementerio: puedes añadir a tu mano 1 "Harpie Lady" de tu Deck.
+78|Una vez por turno, puedes voltear esta carta a Posición de Defensa boca abajo. Cuando esta carta es volteada boca arriba, gana 300 ATQ y DEF hasta el final del turno. (Si fue atacada, este efecto se resuelve después del cálculo de daño.)
+79|Un gigante nacido del magma que ataca con un puñetazo de magma.
+80|Esta carta solo puede activarse cuando ambos jugadores tienen 2 monstruos o menos en sus respectivos lados del Campo. Ambos jugadores solo pueden Invocar de Modo Normal hasta 2 monstruos más en sus lados del Campo.
+81|Todo daño de batalla que esta carta inflija a tu adversario se trata como daño de efecto en vez de eso.
+82|Roba 2 cartas y sáltate tus próximas 2 Fases de Robo.
+83|No puede ser Invocada de Modo Especial. Durante la Fase Final del turno en que esta carta es Invocada de Modo Normal o volteada boca arriba: devuélvela a la mano. Cuando esta carta es Invocada de Modo Normal o volteada boca arriba: destruye todos los demás monstruos boca arriba en el Campo.
+84|Una pajarita con un poder horrible; ataca al adversario controlando a otros.
+85|Actívala solo si tu adversario tiene 4 o más cartas en su mano. Mira la mano de tu adversario, selecciona 1 Carta de Monstruo en ella y devuelve esa carta al Deck de su dueño.
+86|Durante cada una de tus Fases de Espera: inflige daño a ambos jugadores. Este daño empieza en 200 y se duplica en cada una de tus siguientes Fases de Espera.
+87|Cuando este monstruo destruye en batalla la siguiente cantidad de monstruos, los siguientes efectos se activan en orden:\nUno: Mientras esta carta permanezca boca arriba en el Campo, niega la activación y los efectos de todas las Cartas Mágicas y de Trampa que seleccionen esta carta como objetivo y destrúyelas.\nDos: Puedes Invocar de Modo Especial 1 "Fushioh Richie" desde tu mano o tu Deck Sacrificando esta carta durante tu Fase Principal.
+88|Cuando esta carta inflige Daño de Batalla a tu adversario: tu adversario manda 1 Carta Mágica de su Deck al Cementerio.
+89|Una maravilla viviente llena de misterio.

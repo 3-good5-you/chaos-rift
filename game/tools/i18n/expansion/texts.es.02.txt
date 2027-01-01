@@ -1,0 +1,130 @@
+200|Activa esta carta seleccionando como objetivo un monstruo del adversario; equípale esta carta. Toma el control de él. Destruye esta carta a menos que controles una carta "Archfiend". Durante cada una de las Fases de Espera de tu adversario: recibes 800 puntos de daño.
+201|Puedes Invocar por Ritual esta carta con "Contract with the Dark Master". Una vez por turno: puedes lanzar un dado de seis caras y destruir todos los monstruos que controle tu adversario si sacas 1 o 2, destruir 1 monstruo que controle tu adversario si sacas 3, 4 o 5, o destruir todos los monstruos que controles si sacas 6.
+202|Un perro ninja que domina el Ninjutsu extremo. Con un duro entrenamiento aprendió la técnica de transformarse en ser humano.
+203|Todos los monstruos boca arriba, excepto los Monstruos de Efecto, no se ven afectados por otros efectos Mágicos.
+204|No puede ser Invocada a menos que controles una "Wicked-Breaking Flamberge - Baou" boca arriba. Cuando esta carta destruye en batalla a un monstruo del adversario y lo manda al Cementerio: gana 1000 ATQ. Niega los efectos de los monstruos destruidos en batalla con esta carta.
+205|Esta carta se usa para Invocar por Ritual a "Dark Master - Zorc". También debes Sacrificar monstruos de tu mano o Campo cuyos Niveles sumen 8 o más.
+206|Selecciona 1 monstruo en tu lado del Campo y mándalo al Cementerio. Aumenta tus Puntos de Vida en una cantidad igual al ATQ original del monstruo.
+207|Destruye el (1) monstruo boca arriba con la DEF más alta que controle tu adversario (tú eliges, en caso de empate).
+208|Un guerrero que defiende el mundo del Mar de la Oscuridad. Se enorgullece de su destreza en combate tanto en tierra como, por supuesto, en el agua.
+209|Si esta carta batalla contra un monstruo de Tipo Demonio o Zombi, destruye ese monstruo al final del Paso de Daño.
+210|VOLTEO: Selecciona como objetivo 1 monstruo que controle tu adversario; devuelve ese objetivo a la mano.
+211|Esta carta puede usarse para Invocar por Ritual a cualquier Monstruo de Ritual de TIERRA. También debes Sacrificar monstruos de tu mano o Campo cuyos Niveles sumen exactamente el Nivel del Monstruo de Ritual que Invocas por Ritual.
+212|Cada vez que se activa una Carta Mágica, pon 1 Contador de Magia en esta carta cuando se resuelva esa Carta Mágica. Si se pone el 4.º Contador de Magia en esta carta: destruye esta carta y, si lo haces, el jugador que activó la Carta Mágica en ese momento recibe 3000 puntos de daño.
+213|Si un monstruo inflige daño de batalla a un jugador: devuelve ese monstruo a la mano.
+214|Esta carta puede realizar un segundo ataque durante cada Fase de Batalla. El control de esta carta boca arriba en el Campo no puede cambiar.
+215|Cuando esta carta es Invocada por Volteo, puedes equipar a esta carta 1 Carta Mágica de Equipo en tu Cementerio.
+216|Un monstruo enorme con forma de insecto que se dice que vino de otro planeta. Se reúne en enjambres.
+217|Si tu monstruo inflige daño de batalla a tu adversario: manda al Cementerio la carta superior de su Deck.
+218|No puede ser Invocada de Modo Normal/Colocada. Primero debe ser Invocada de Modo Especial (desde tu mano) desterrando 1 monstruo de FUEGO de tu Cementerio. Si esta carta destruye en batalla a un monstruo del adversario y lo manda al Cementerio: inflige 1500 puntos de daño a tu adversario.
+219|No puede ser Invocada de Modo Normal/Colocada. Primero debe ser Invocada de Modo Especial (desde tu mano) desterrando 1 monstruo de LUZ y 1 monstruo de OSCURIDAD de tu Cementerio. Una vez por turno: puedes seleccionar como objetivo 1 monstruo boca arriba en el Campo; destierra ese objetivo. Esta carta no puede atacar el turno en que activas este efecto.
+220|Cuando esta carta es destruida y mandada del Campo al Cementerio, puedes Invocar de Modo Especial 1 Monstruo de Tipo Piro desde tu mano.
+221|Solo puedes activar esta carta si hay 30 o más cartas en tu Cementerio. Inflige 3000 puntos de daño a los Puntos de Vida de tu adversario.
+222|Cuando esta carta inflige Daño de Batalla a los Puntos de Vida de tu adversario, tu adversario roba cartas hasta tener 7 cartas en su mano.
+223|Un temido salmón, amo del Mar de la Oscuridad. Sus huevas son el mejor manjar del Mundo Oscuro.
+224|Mientras esta carta esté boca arriba en tu lado del Campo, puedes devolver 1 Carta de Monstruo Normal de tu mano a la parte inferior de tu Deck durante tu Fase Final para robar 1 carta de tu Deck. Solo puedes usar este efecto una vez por turno.
+225|Una vez por turno: puedes cambiar esta carta a Posición de Defensa boca abajo. Cuando esta carta es Invocada por Volteo: inflige 1000 puntos de daño a tu adversario.
+226|Cuando no hay Cartas Mágicas en tu Cementerio, ningún jugador puede realizar su Fase de Batalla.
+227|Solo puedes activar esta carta si tú y tu adversario tienen cada uno 5 cartas o menos en el Campo. El número máximo de cartas que cada jugador puede tener en el Campo es 5.
+228|Actívala declarando 1 Atributo de monstruo. Todos los monstruos boca arriba pasan a tener ese Atributo.
+229|VOLTEO: Selecciona como objetivo 1 Carta de Trampa en el Campo; destruye ese objetivo. (Si el objetivo está Colocado, muéstralo y destrúyelo si es una Carta de Trampa. Si no, devuélvelo a su posición original.)
+230|Si esta carta es Invocada de Modo Especial: roba 1 carta.
+231|Un malvado espíritu de madera que ahora arde en llamas. Su ataque de fuego es poderoso, pero pronto no será más que cenizas.
+232|El ATQ/DEF de esta carta son cada uno igual al número de tus cartas desterradas x 400.
+233|Todo monstruo que sea Invocado de Modo Normal, por Volteo o de Modo Especial se cambia a Posición de Defensa.
+234|Mientras "Umi" esté boca arriba en el Campo, esta carta puede atacar directamente a los Puntos de Vida de tu adversario.
+235|Tu adversario selecciona 1 Monstruo de Tipo Insecto de su Deck. Tras barajar el Deck, pon la carta en la parte superior del Deck.
+236|Cada vez que se activa una Carta Mágica, inmediatamente después de que se resuelva, el jugador que la activó recibe 1000 puntos de daño.
+237|No puede ser Invocada de Modo Normal/Colocada. Primero debe ser Invocada de Modo Especial (desde tu mano) desterrando 1 monstruo de TIERRA de tu Cementerio. Si esta carta es destruida en batalla y mandada al Cementerio: destruye todas las Mágicas y Trampas en el Campo.
+238|Esta carta no puede ser Invocada de Modo Normal ni Colocada. Esta carta solo puede ser Invocada de Modo Especial desterrando 1 monstruo de VIENTO en tu Cementerio. Cuando esta carta es destruida en batalla y mandada al Cementerio, tu adversario descarta 1 carta al azar de su mano.
+239|Si "Black Luster Soldier - Envoy of the Beginning" o "Chaos Emperor Dragon - Envoy of the End" está en el Campo: selecciona como objetivo 2 de tus cartas desterradas; añade ambos objetivos a tu mano.
+240|Cambia el efecto de la Carta Mágica del adversario que selecciona como objetivo 1 Carta Mágica o de Trampa a otro objetivo correcto.
+241|VOLTEO: Selecciona 1 Carta de Monstruo de tu Cementerio o el de tu adversario. Destiérrala.
+242|Solo puedes activar esta carta mientras tus Puntos de Vida sean menores que los de tu adversario y la diferencia sea de 7000 puntos o más. Los Puntos de Vida de ambos jugadores se vuelven 0.
+243|Niega el efecto de las Cartas Mágicas y de Trampa controladas por tu adversario que seleccionen como objetivo esta carta boca arriba en el Campo.
+244|Destruye 1 monstruo boca arriba en tu lado del Campo para infligir 1000 puntos de daño a los Puntos de Vida de ambos jugadores.
+245|Durante la Fase Final del turno en que esta carta fue mandada al Cementerio: puedes mandar al Cementerio 1 monstruo de Tipo Bestia, Guerrero-Bestia o Bestia Alada de tu mano o tu lado del Campo; Invoca de Modo Especial esta carta desde tu Cementerio.
+246|Cuando este monstruo es Invocado de Modo Normal, por Volteo o de Modo Especial, aumenta tus Puntos de Vida en 1000 puntos. Cuando esta carta es destruida y mandada al Cementerio, recibes 2000 puntos de daño.
+247|Aumenta la DEF de todos los monstruos en tu lado del Campo en 300 puntos.
+248|Tu adversario no puede activar Cartas Mágicas de Juego Rápido.
+249|Equipa solo a un monstruo "Ninja". Gana 700 ATQ. Cuando esta carta es mandada del Campo al Cementerio: inflige 700 puntos de daño a tu adversario.
+250|Cuando esta carta es Invocada de Modo Normal o por Volteo, puedes Invocar de Modo Especial cualquier cantidad de "Don Turtle" desde tu mano.
+251|Devuelve 1 Monstruo de Efecto de Volteo de tu Cementerio a la parte superior de tu Deck.
+252|Solo puedes equipar esta carta a un Monstruo Normal de Nivel 3 o menor en tu lado del Campo. Cuando actives esta carta, Sacrifica todos los Monstruos Normales (excepto Fichas) en tu lado del Campo, excepto el monstruo equipado. Aumenta el ATQ del monstruo equipado en 1000 puntos por cada Monstruo Normal que Sacrificaste.
+253|Solo puedes activar esta carta mientras haya un "Sealmaster Meisei" boca arriba en tu lado del Campo. Mientras esta carta esté boca arriba en el Campo, no se pueden activar Cartas de Trampa y los efectos de las Cartas de Trampa boca arriba en el Campo se niegan. Cuando "Sealmaster Meisei" sea retirado del Campo, destruye esta carta.
+254|Si controlas "Dark Magician": destruye todas las Mágicas y Trampas que controle tu adversario.
+255|Solo puedes activar esta carta durante el turno de tu adversario. Selecciona 1 monstruo boca arriba en el lado del Campo de tu adversario. Cuando Invoques de Modo Normal un monstruo de 1 Nivel menos que el monstruo seleccionado durante tu próximo turno, inflige a los Puntos de Vida de tu adversario daño igual al Nivel del monstruo seleccionado x 500 puntos.
+256|Inflige 600 puntos de daño a los Puntos de Vida de tu adversario por cada monstruo de LUZ boca arriba en tu lado del Campo.
+257|Niega la activación de una Carta Mágica de Equipo y destrúyela.
+258|VOLTEO: Selecciona como objetivo 1 monstruo que controle tu adversario; destruye ese objetivo.\nCuando esta carta es mandada de la mano al Cementerio: selecciona como objetivo 1 Monstruo de Efecto de Volteo en tu Cementerio, excepto esta carta; devuelve ese objetivo a la mano.
+259|Mandando 1 "Pot of Greed" de tu mano al Cementerio, roba 3 cartas de tu Deck.
+260|Todos los monstruos en tu lado del Campo cambian a Posición de Defensa boca arriba.
+261|Cuando esta carta es mandada de tu mano a tu Cementerio por el efecto de una carta del adversario: inflige 2000 puntos de daño a tu adversario.
+262|Una vez por turno, durante la Fase Final de cada jugador: cambia las posiciones de batalla de todos los monstruos boca arriba que controle el jugador del turno.
+263|Si esta carta en Posición de Defensa batalló contra un monstruo, al final del Paso de Daño: pon ese monstruo en la parte superior del Deck.
+264|Un demonio adicto al trabajo que lo dedica todo a investigar los idiomas del Mundo Oscuro. Su mente se ha derrumbado por trabajar demasiado.
+265|Si esta carta inflige Daño de Batalla a los Puntos de Vida de tu adversario, puedes devolver 1 Carta de Trampa de tu Cementerio a la parte superior de tu Deck.
+266|Esta carta no puede ser Invocada de Modo Normal ni Colocada. Esta carta no puede ser Invocada de Modo Especial excepto Sacrificando 1 "Warrior of Zera" boca arriba en tu lado del Campo mientras "Pandemonium" está en el Campo. Si "Pandemonium" está en tu lado del Campo cuando Invocas de Modo Especial esta carta, tu adversario descarta 3 cartas al azar de su mano. Si "Pandemonium" no está en tu lado del Campo, este efecto no se aplica.
+267|Sacrificando 1 Monstruo Normal (excepto una Ficha) en tu lado del Campo, inflige 800 puntos de daño a los Puntos de Vida de tu adversario.
+268|VOLTEO: Tu adversario no puede activar Cartas Mágicas hasta el final de la Fase Final del próximo turno.
+269|Si "The Sanctuary in the Sky" está en el Campo: descarta 1 monstruo de LUZ al Cementerio; aplica 1 de los siguientes efectos.\n● Mira la mano de tu adversario y descarta 1 carta de ella.\n● Manda al Cementerio 1 carta que controle tu adversario.
+270|VOLTEO: Voltea 1 monstruo boca arriba en el Campo a Posición de Defensa boca abajo. No puedes seleccionar a "Desertapir".
+271|Tu adversario no puede robar cartas excepto durante las Fases de Robo.
+272|Si controlas otro monstruo de Tipo Zombi, tu adversario no puede seleccionar esta carta como objetivo de ataques. Cada vez que uno o más monstruos de Tipo Zombi son Invocados de Modo Especial: manda al Cementerio las 2 cartas superiores del Deck de tu adversario.
+273|Inflige 500 puntos de daño a los Puntos de Vida de tu adversario y aumenta tus Puntos de Vida en 500 puntos.
+274|Todo monstruo destruido en batalla se baraja en el Deck en vez de ir al Cementerio.
+275|Mientras haya un Monstruo Normal de Nivel 3 o menor boca arriba en tu lado del Campo, tu adversario no puede seleccionar esta carta como objetivo de ataque. Mientras esta carta esté boca arriba en tu lado del Campo, todo Daño de Batalla al controlador de esta carta de una batalla que involucre a un Monstruo Normal de Nivel 3 o menor se vuelve 0.
+276|Selecciona como objetivo 1 Monstruo Normal que no sea Ficha que controles; Sacrifica ese Monstruo Normal y, si lo haces, destruye 1 monstruo que controle tu adversario.
+277|Activa esta carta Sacrificando 1 monstruo "Ninja" boca arriba; Invoca de Modo Especial desde tu mano o Deck 1 monstruo Bestia, Bestia Alada o Insecto cuyo Nivel sea menor o igual que el Nivel que tenía en el Campo el monstruo Sacrificado +3. Cuando esta carta deje el Campo, destruye ese monstruo.
+278|Solo puedes activar esta carta mientras haya 3 Monstruos Normales con el mismo nombre (excepto Fichas) en tu lado del Campo. Los 3 Monstruos Normales con el mismo nombre pueden atacar directamente a los Puntos de Vida de tu adversario durante el turno en que se activa esta carta.
+279|Esta carta no se ve afectada por ninguna Carta Mágica. Mientras controles "The Sanctuary in the Sky" boca arriba y tus Puntos de Vida sean mayores que los de tu adversario, esta carta gana ATQ y DEF iguales a la diferencia entre tus Puntos de Vida y los de tu adversario.
+280|Cada vez que una o más cartas son descartadas de tu mano al Cementerio por el efecto de una carta controlada por tu adversario, aumenta tus Puntos de Vida en 1000 puntos.
+281|Puedes pagar 500 PV; Invoca de Modo Especial 1 "Mystical Shine Ball" desde tu mano o Deck.
+282|Cuando esta carta en Posición de Defensa es atacada y el ATQ del monstruo atacante es menor que la DEF de esta carta, destruye el monstruo atacante al final del Paso de Daño.
+283|Mientras controles otro monstruo de Tipo Piro, esta carta no puede ser atacada. Durante cada una de tus Fases Finales: inflige 500 puntos de daño a tu adversario.
+284|Cuando esta carta destruye un monstruo en batalla y lo manda al Cementerio, inflige a los Puntos de Vida de tu adversario daño igual al Nivel del monstruo destruido x 500 puntos.
+285|El Daño de Batalla que esta carta inflige al atacar directamente a los Puntos de Vida de tu adversario se duplica.
+286|Actívala pagando cualquier múltiplo de 1000 Puntos de Vida. Los monstruos que controle tu adversario no pueden atacar si su ATQ es menor o igual que la cantidad que pagaste.
+287|Si hay 3 cartas "3-Hump Lacooda" boca arriba en tu lado del Campo, Sacrifica 2 de ellas para robar 3 cartas.
+288|Mientras tus Puntos de Vida sean mayores que los de tu adversario, puedes Sacrificar esta carta para infligir a tu adversario daño igual a la diferencia. Si no controlas "The Sanctuary in the Sky" boca arriba, este efecto no se aplica. No puedes realizar tu Fase de Batalla el turno en que activas este efecto.
+289|Mientras esta carta esté en Posición de Ataque boca arriba en el Campo, no es destruida en batalla. (El cálculo de daño se aplica normalmente.) Un monstruo que haya batallado contra esta carta no puede cambiar su posición de batalla, excepto con el efecto de una carta, ni atacar mientras esta carta esté en Posición de Ataque boca arriba en el Campo.
+290|Cuando haya 3 cartas "7" boca arriba en tu lado del Campo, roba 3 cartas de tu Deck. Después destruye todas las cartas "7". Cuando esta carta es mandada directamente del Campo a tu Cementerio, aumenta tus Puntos de Vida en 700 puntos.
+291|Selecciona como objetivo 1 Monstruo Normal de Nivel 2 o menor que no sea Ficha que controles; Sacrifica ese Monstruo Normal y, si lo haces, destruye hasta 2 Mágicas/Trampas que controle tu adversario.
+292|Una vez por turno: puedes seleccionar como objetivo 1 carta que controle tu adversario; lanza una moneda 3 veces y destruye ese objetivo si al menos 2 de los resultados son cara.
+293|Si las únicas cartas en el lado del Campo de tu adversario son monstruos en Posición de Defensa, esta carta puede atacar directamente a los Puntos de Vida de tu adversario.
+294|Cuando esta carta destruye un monstruo en batalla y lo manda al Cementerio, aumenta tus Puntos de Vida en el Nivel del monstruo destruido x 300 puntos.
+295|Cambia todos los monstruos boca arriba de Nivel 4 o mayor a Posición de Defensa.
+296|Solo puedes activar esta carta mientras haya 5 Monstruos Normales de Nivel 2 o menor boca arriba en tu lado del Campo. Ambos jugadores descartan todas las cartas de sus manos y se destruyen todas las cartas en el Campo excepto los Monstruos Normales de Nivel 2 o menor.
+297|Los Monstruos Normales boca arriba en el Campo no se ven afectados por las Cartas Mágicas de tu adversario. Esta carta es destruida durante tu segunda Fase de Espera después de su activación.
+298|Aumenta el ATQ y la DEF originales de todos los Monstruos Normales de Nivel 1 (excepto Fichas) boca arriba en tu lado del Campo en 2000 puntos hasta la Fase Final. Destruye todos los Monstruos Normales de Nivel 1 en tu lado del Campo durante la Fase Final.
+299|Mientras haya un monstruo de Tipo Planta en tu lado del Campo, esta carta no puede ser atacada. Sacrificando 1 monstruo de Tipo Planta en tu lado del Campo, destruye 1 Carta Mágica o de Trampa en el Campo.
+300|Cuando esta carta es mandada de tu mano a tu Cementerio por el efecto de una carta del adversario: devuelve esta carta a la mano.
+301|Cuando esta carta es mandada de tu mano a tu Cementerio por el efecto de una carta del adversario: ganas 2000 Puntos de Vida.
+302|Las Posiciones de Batalla de los monstruos que sean volteados boca arriba después de la activación de esta carta no pueden cambiarse, excepto con el efecto de una carta.
+303|Solo puedes activar esta carta mientras haya un "Sealmaster Meisei" boca arriba en tu lado del Campo. Mientras esta carta esté boca arriba en el Campo, no se pueden activar Cartas Mágicas y los efectos de las Cartas Mágicas boca arriba en el Campo se niegan. Cuando "Sealmaster Meisei" sea retirado del Campo, destruye esta carta.
+304|Esta carta no puede ser Invocada de Modo Normal ni Colocada. Esta carta no puede ser Invocada de Modo Especial excepto pagando 500 Puntos de Vida cuando "Andro Sphinx" y "Sphinx Teleia" en tu lado del Campo son destruidas al mismo tiempo; entonces puedes Invocar de Modo Especial este monstruo desde tu mano o Deck. Cuando esta carta es Invocada de Modo Especial, pagando 500 Puntos de Vida, aumenta el ATQ de esta carta en 3000 puntos hasta el final de la Fase Final.
+305|Puedes pagar 500 Puntos de Vida para Invocar de Modo Especial esta carta cuando "Pyramid of Light" está en el Campo. Esta carta no puede atacar durante el turno en que es Invocada de Modo Normal o Especial. Esta carta no puede ser Invocada de Modo Especial desde el Cementerio. Si esta carta destruye en batalla un monstruo en Posición de Defensa, inflige a los Puntos de Vida de tu adversario daño igual a la mitad del ATQ del monstruo destruido.
+306|Puedes pagar 500 Puntos de Vida para Invocar de Modo Especial esta carta cuando "Pyramid of Light" está en el Campo. Esta carta no puede atacar durante el turno en que es Invocada de Modo Normal o Especial. Esta carta no puede ser Invocada de Modo Especial desde el Cementerio. Si esta carta destruye en batalla un monstruo en Posición de Defensa, inflige a los Puntos de Vida de tu adversario daño igual a la mitad de la DEF del monstruo destruido.
+307|Cuando esta carta es mandada a tu Cementerio: puedes desterrar esta carta de tu Cementerio; Invoca de Modo Especial 1 "Peten the Dark Clown" desde tu mano o Deck.
+308|No puede ser Invocada de Modo Normal/Colocada. Debe ser Invocada de Modo Especial (desde tu mano) Sacrificando 1 "Blue-Eyes Ultimate Dragon". Gana 300 ATQ por cada monstruo Dragón en tu Cementerio. Cuando se activa una carta o efecto que selecciona esta carta como objetivo (Efecto Rápido): puedes negar ese efecto.
+309|Si esta carta boca arriba es retirada de tu lado del Campo, destruye a "Andro Sphinx" y "Sphinx Teleia" en tu lado del Campo y destiérralas.
+310|No puede ser Invocada de Modo Normal/Colocada. Debe ser Invocada de Modo Especial (desde tu mano) Sacrificando 2 monstruos de Tipo Lanzador de Conjuros de Nivel 6 o mayor, y no puede ser Invocada de Modo Especial de otras formas. Durante el turno de cualquier jugador, cuando se activa una Carta de Trampa: puedes negar la activación y, si lo haces, destruirla. Esta carta debe estar boca arriba en el Campo para activar y resolver este efecto.
+311|Cuando esta carta es destruida en batalla y mandada al Cementerio: puedes Invocar de Modo Especial 1 monstruo de Tipo Insecto con 1500 ATQ o menos desde tu Deck.
+312|Selecciona como objetivo 1 monstruo "Ninja" boca arriba que controles; no puede ser destruido en batalla.
+313|VOLTEO: Puedes devolver hasta 3 monstruos en el Campo a la mano de su dueño.
+314|VOLTEO: Destruye 2 monstruos en el Campo.
+315|Actívala solo si tu adversario tiene 3 cartas o menos en su mano. Tu adversario añade su mano al Deck y lo baraja, y después roba la misma cantidad de cartas que añadió al Deck.
+316|No puede ser Invocada de Modo Normal (pero puede Colocarse de Modo Normal). Al comienzo del Paso de Daño, si esta carta atacó a un monstruo en Posición de Defensa boca abajo: destruye ese monstruo. Durante la Fase Final, si esta carta destruyó un monstruo en batalla este turno: puedes mandar al Cementerio esta carta boca arriba; Invoca de Modo Especial 1 "Mystic Swordsman LV6" desde tu mano o Deck.
+317|VOLTEO: Toma el control de 1 monstruo boca arriba en el lado del Campo de tu adversario hasta el final de este turno.
+318|Esta carta gana 1000 ATQ por cada monstruo de FUEGO boca arriba en el Campo, excepto esta carta. Puedes mandar al Cementerio otro monstruo de FUEGO (1) boca arriba que controles; inflige 500 puntos de daño a tu adversario.
+319|Durante la Fase Final de cada jugador, el jugador del turno puede Invocar de Modo Especial 1 Monstruo Normal de Nivel 4 desde su mano.
+320|Puedes mandar al Cementerio esta carta boca arriba que controles; Invoca de Modo Especial 1 "Red-Eyes B. Dragon" desde tu mano.
+321|VOLTEO: Roba 1 carta.\nUna vez por turno, durante tu Fase de Espera: puedes mandar esta carta al Cementerio; Invoca de Modo Especial 1 "Dark Mimic LV3" desde tu mano o Deck.
+322|Si esta carta es destruida en batalla y mandada al Cementerio: roba 1 carta, pero si esta carta fue Invocada de Modo Especial por el efecto de "Dark Mimic LV1", roba 2 cartas en vez de eso.
+323|La verdadera naturaleza de este mago, que gobierna todas las aguas. Se defiende con un vasto e impenetrable muro de hielo.
+324|Actívala solo durante el turno de tu adversario. Este turno, los ataques de los monstruos de tu adversario se convierten en ataques directos.
+325|"Sangan" + "Witch of the Black Forest"
+326|Un perro perdido que se extravió hace 1000 años. Todavía espera a que su amo venga por él.
+327|Mientras esta carta esté en el Campo, no se ve afectada por los efectos de las Cartas Mágicas. Durante tu Fase de Espera, mandando al Cementerio esta carta boca arriba, Invoca de Modo Especial 1 "Ultimate Insect LV3" desde tu mano o Deck. (No puedes activar este efecto el turno en que esta carta es Invocada de Modo Normal, de Modo Especial o volteada boca arriba.)
+328|Si tu adversario tiene 8 o más cartas en su mano: baraja toda su mano en el Deck y después roba 2 cartas.
+329|Si esta carta batalla contra un monstruo de LUZ, gana 1000 ATQ solo durante el Paso de Daño.

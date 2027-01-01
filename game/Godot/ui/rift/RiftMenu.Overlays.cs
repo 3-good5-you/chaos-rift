@@ -1,4 +1,5 @@
 using Godot;
+using PoC.Engine;
 
 namespace PoC.Game.UI;
 
@@ -69,6 +70,8 @@ public partial class RiftMenu
             case "toast": Ask(Lang.Tr("Loaded your newer progress from the sync folder.")); toastKeep = true; break;
             case "name": NamePrompt("NAME THIS REPLAY", "Duel vs Kaiba", _ => { }); break;
             case "flash": Flash("IN USE FOR YOUR NEXT DUEL"); break;
+            case "ach": Unlocked(new() { Achievements.All.First(a => a.Kind == Achievements.Prize.Mat) }, 0); break;   // the unlock pop-up
+            case "ach3": Unlocked(Achievements.All.Where(a => a.Kind != Achievements.Prize.Dp).Take(3).ToList(), 0); break;
         }
     }
 }

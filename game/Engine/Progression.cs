@@ -12,6 +12,7 @@ public sealed class RivalRecord
     // doesn't change between screens or launches. Older saves: null (rolled on first look).
     public string? PickDeck;
     public int PickLevel;
+    public string? LastDeck;    // the deck of the last duel: not the same one twice running (3.0). Not saved: a relaunch may repeat it
 }
 
 public sealed class Profile
@@ -27,6 +28,7 @@ public sealed class Profile
     public int Dp;                                         // Duelist Points (Shop.cs)
     public readonly HashSet<string> Starters = new();      // rivals whose starter deck you have (the one picked at the start)
     public readonly HashSet<string> Solved = new();        // Challenges solved (puzzle ids)
+    public string LastChallenge = "";                      // the one played last: the map opens there
     public readonly Dictionary<string, int> Stats = new(); // achievement counters ("wins", "beat:kaiba", ...): Achievements.cs
     public readonly HashSet<string> Claimed = new();       // achievements paid out
     public readonly HashSet<string> Told = new();          // achievements whose unlock pop-up was shown
@@ -34,6 +36,9 @@ public sealed class Profile
     public readonly HashSet<string> Mats = new(), Backs = new(), Frames = new();   // bought cosmetics (free ones not listed)
     public string Mat = Shop.DefaultMat, Back = Shop.DefaultBack, Frame = Shop.DefaultFrame;  // equipped
     public Gauntlet? Gauntlet;                             // the Gauntlet run you left unfinished: GAUNTLET carries on with it (2.6.5)
+    public Draft? Draft;                                   // Pack Duel: your draft, until a duel (or match) with it is played to its end (3.0)
+    public OpponentPick? Rolled;                           // RANDOM RIVAL: who was rolled, until you duel them (3.0)
+    public Tournament? Tour;                               // the same for TOURNAMENT (3.0)
     Value? brain; public string BrainFrom = "";   // the CPU's board value as trained by your duels (Value.cs), and the shipped model it grew from
     /// Your copy of the CPU's board value. A new shipped model (retrained) replaces a copy grown from an older one.
     public Value Brain
@@ -80,14 +85,18 @@ public static class Progression
         if (pick.Level >= 5 && rng.Int(GodOdds) == 0) return pick with { DeckKey = GodDeck(rng, rival) };
         // The tier shown is the rival's own level; a missing deck level borrows the nearest deck (Mai, Alexis and
         // Odion have no level-5 deck: HARD plays their level-6 deck).
-        return pick with { DeckKey = $"{rival}/x_lv{LadderLevel(rival, pick.Level)}" };
+        var decks = LadderDecks(rival, LadderLevel(rival, pick.Level));
+        if (decks.Count > 1 && p.Of(rival).LastDeck is { } last) decks.Remove(last);
+        return pick with { DeckKey = decks[rng.Int(decks.Count)] };
     }
 
     /// RANDOM RIVAL (2.6): the level a random duel plays at = the average of your current level with every ladder rival
-    /// in `rivals`, rounded up (user 2026-12-11: "the higher average"). Rivals never played count at level 1.
+    /// in `rivals`, rounded up (user 2026-12-11: "the higher average"). Rivals never played count at level 1, except the
+    /// 3.0 newcomers: they count once you dueled them (12 more at level 1 would pull an all-level-7 player down to 5).
     public static int RandomLevel(Profile p, IEnumerable<string> rivals)
     {
-        var lv = rivals.Where(HasLadder).Select(r => p.Rivals.TryGetValue(r, out var rec) ? Math.Clamp(rec.Level, 1, 7) : 1).ToList();
+        bool Counts(string r) => !Tournament.Newcomer(r) || (p.Rivals.TryGetValue(r, out var rec) && rec.Streak > 0);
+        var lv = rivals.Where(HasLadder).Where(Counts).Select(r => p.Rivals.TryGetValue(r, out var rec) ? Math.Clamp(rec.Level, 1, 7) : 1).ToList();
         return lv.Count == 0 ? 1 : (int)Math.Ceiling(lv.Average());
     }
 
@@ -106,8 +115,11 @@ public static class Progression
     static HashSet<string>? decks;
     static HashSet<string> Decks => decks ??= CardDb.Shared.RemasteredDeckNames().ToHashSet();
     /// True when the rival has remake ladder decks (`rival/x_lvN`): the four rivals and the tournament duelists
-    /// (2026-11-16: 7 levels each, Mai / Alexis / Odion levels 2, 4, 6 and 7).
+    /// (every level; without the 3.0 cards Mai / Alexis / Odion have levels 2, 4, 6 and 7 only).
     public static bool HasLadder(string rival) => Enumerable.Range(1, 7).Any(l => Decks.Contains($"{rival}/x_lv{l}"));
+    /// The rival's decks for exactly this level (3.0): `rival/x_lvN` and its alternates `rival/x_b_lvN`, `rival/x_c_lvN`.
+    public static List<string> LadderDecks(string rival, int level) =>
+        Decks.Where(k => k.StartsWith($"{rival}/x_") && k.EndsWith($"_lv{level}")).Order(StringComparer.Ordinal).ToList();
     /// The level of the rival's deck closest to `level` (a tie goes to the harder one).
     public static int LadderLevel(string rival, int level) =>
         Enumerable.Range(1, 7).Where(l => Decks.Contains($"{rival}/x_lv{l}")).OrderBy(l => Math.Abs(l - level)).ThenByDescending(l => l).First();
@@ -126,6 +138,7 @@ public static class Progression
         var r = p.Of(rival);
         if (r.LastWon == won && r.Streak > 0) r.Streak = Math.Min(255, r.Streak + 1); else r.Streak = 1;
         r.LastWon = won;
+        r.LastDeck = r.PickDeck ?? r.LastDeck;   // a match's 2nd and 3rd duel: PickDeck is already cleared
         r.PickDeck = null;   // the next look at this rival rolls a new pick from the new level
     }
 

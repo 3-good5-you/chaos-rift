@@ -2,6 +2,7 @@
 in every Spanish and Arabic value of game/Godot/i18n (UI, card text, duel prompts). Keys stay English; text inside
 double quotes (card names) is left alone. Run after merge_cards.py / merge_prompts.py. Prints what it changed."""
 import json, os, re, glob
+from arabic import grammar
 here = os.path.dirname(os.path.abspath(__file__))
 dest = os.path.join(here, "..", "..", "Godot", "i18n")
 MAP = {
@@ -24,6 +25,7 @@ def fix(text, m, lang):
     for i in range(1, len(parts), 2): parts[i] = word.sub(lambda g: m[g.group(1)], parts[i])
     for i in range(0, len(parts), 2):
         for a, b in PHRASE[lang]: parts[i] = parts[i].replace(a, b)
+        if lang == "ar": parts[i] = grammar(parts[i])   # while the labels are still ATK / DEF / LP
         parts[i] = lv.sub(m["LV"], word.sub(lambda g: m[g.group(1)], parts[i]))
     return "".join(parts)
 

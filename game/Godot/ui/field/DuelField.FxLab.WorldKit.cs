@@ -247,11 +247,20 @@ void fragment() {
 
     // ---------------------------------------------------------------- props
 
-    static StandardMaterial3D W3M(Color c, float rough = 0.8f, float metal = 0, Color? emit = null, float emitE = 1, bool alpha = false) => new()
+    static Material W3M(Color c, float rough = 0.8f, float metal = 0, Color? emit = null, float emitE = 1, bool alpha = false)
     {
-        AlbedoColor = c, Roughness = rough, Metallic = metal, EmissionEnabled = emit != null, Emission = emit ?? Colors.Black, EmissionEnergyMultiplier = emitE,
-        Transparency = alpha ? BaseMaterial3D.TransparencyEnum.Alpha : BaseMaterial3D.TransparencyEnum.Disabled,
-    };
+        if (stub != null && (emit == null || alpha)) return StubMaterial(() => W3MNow(c, rough, metal, emit, emitE, alpha));   // made only if a part that moves wears it
+        return W3MNow(c, rough, metal, emit, emitE, alpha);
+    }
+    static Material W3MNow(Color c, float rough, float metal, Color? emit, float emitE, bool alpha)
+    {
+        var m = new StandardMaterial3D
+        {
+            AlbedoColor = c, Roughness = rough, Metallic = metal, EmissionEnabled = emit != null, Emission = emit ?? Colors.Black, EmissionEnergyMultiplier = emitE,
+            Transparency = alpha ? BaseMaterial3D.TransparencyEnum.Alpha : BaseMaterial3D.TransparencyEnum.Disabled,
+        };
+        return emit != null && !alpha ? Plain(m) : m;   // the glowing kind is nowhere prepared (WarmMaterials has the other), Plain is for every world
+    }
 
     /// A node that grows up from the floor with the world (its own origin on the floor).
     Node3D W3Group(Vector3 at)
@@ -273,9 +282,61 @@ void fragment() {
     /// Many copies of one mesh (MultiMesh) at the given transforms (positions relative to the group's floor origin).
     void W3Many(Node3D parent, Mesh mesh, Material mat, IList<Transform3D> xf, bool shadow = true)
     {
-        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = xf.Count };
-        for (int i = 0; i < xf.Count; i++) mm.SetInstanceTransform(i, xf[i]);
-        parent.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
+        if (mat == stubMat) { for (int i = 0, n = phoneGpu && xf.Count >= 100 && w3Grow.Contains(parent) && shadow ? 2 : 1; i < n; i++) parent.AddChild(new Node3D()); return; }   // in the picture: only its place in the tree
+        float radius = 0; bool cover = false;
+        // Drifting clouds stay live in a baked world: 1.1 million triangles in Rising Air Current, each corner moved by noise. A quarter does for soft heaps.
+        if (parts != null && xf.Count >= 100 && mesh is SphereMesh { RadialSegments: > 16 } fine) mesh = new SphereMesh { Radius = fine.Radius, Height = fine.Height, RadialSegments = 12, Rings = 6 };
+        void Add(Mesh m, IList<Transform3D> at, GeometryInstance3D.ShadowCastingSetting cast, bool sight = false)
+        {
+            var n = new MultiMeshInstance3D { MaterialOverride = mat, CastShadow = cast };
+            void Fill()
+            {
+                if (at == xf && sight) at = InSight(radius, xf, parent.Position, cover);
+                var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = m, InstanceCount = at.Count };
+                var all = new float[at.Count * 12]; int o = 0;   // in one go: a call for each of 16,000 blades of grass took longer than the rest of its world
+                foreach (var t in at) { var (x, y, z, p) = (t.Basis.X, t.Basis.Y, t.Basis.Z, t.Origin); all[o++] = x.X; all[o++] = y.X; all[o++] = z.X; all[o++] = p.X; all[o++] = x.Y; all[o++] = y.Y; all[o++] = z.Y; all[o++] = p.Y; all[o++] = x.Z; all[o++] = y.Z; all[o++] = z.Z; all[o++] = p.Z; }
+                if (all.Length > 0) mm.Buffer = all;
+                n.Multimesh = mm;
+            }
+            if (stub != null) stubFill.Add((n, Fill)); else Fill();
+            parent.AddChild(n);
+        }
+        var on = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
+        // Phones: a forest was 5,000 leaf balls of 520 triangles, 2.7 million a frame and again for the shadows, a third of the
+        // frame on a Galaxy A54, with 93 % of them off its screen (2026-12-25). What is off the screen or behind the other
+        // balls only casts its shadow, and balls cast it from a coarser one. A group that moves on its own keeps everything.
+        if (!phoneGpu || xf.Count < 100 || !w3Grow.Contains(parent)) { Add(mesh, xf, on); return; }
+        var ball = mesh as SphereMesh; var box = mesh.GetAabb(); radius = ball?.Radius ?? Mathf.Max(box.Position.Length(), box.End.Length());
+        cover = ball != null && mat is ShaderMaterial { Shader: { } sh } && !sh.Code.Contains("ALPHA");
+        Add(mesh, xf, GeometryInstance3D.ShadowCastingSetting.Off, true);
+        if (shadow) Add(ball is { RadialSegments: > 10 } ? new SphereMesh { Radius = ball.Radius, Height = ball.Height, RadialSegments = 10, Rings = 5 } : mesh, xf, GeometryInstance3D.ShadowCastingSetting.ShadowsOnly);
+    }
+
+    /// The things the duel's camera can see (it never moves), of balls also only those no others `cover`. Drawn as discs on a small grid: 0.6 of the size when a ball
+    /// hides others, 1.4 of it when asked for, as their shaders dent and sway them.
+    List<Transform3D> InSight(float radius, IList<Transform3D> xf, Vector3 at, bool cover)
+    {
+        if (OS.GetCmdlineUserArgs().Contains("--bake")) return xf.ToList();   // the picture reaches past the screen
+        const int H = 360; int W = (int)(H * Mathf.Max(2.3f, (parts != null ? seen.Aspect : GetViewport().GetVisibleRect().Size.Aspect()) * 1.05f)); var far = new float[W * H]; Array.Fill(far, float.MaxValue);
+        var eye = (parts != null ? seen.Eye : cam.GetCameraTransform()).AffineInverse(); float k = H / 2f / Mathf.Tan(Mathf.DegToRad(parts != null ? seen.Fov : cam.Fov) / 2);
+        bool Disc(in Transform3D t, float grow, bool hide)
+        {
+            var c = eye * (at + t.Origin); float d = -c.Z; var s = t.Basis.Scale.Abs();
+            float r = radius * grow * (hide ? Mathf.Min(s.X, Mathf.Min(s.Y, s.Z)) : Mathf.Max(s.X, Mathf.Max(s.Y, s.Z)));
+            if (d < 0.1f) return true;
+            float x = W / 2f + c.X * k / d, y = H / 2f - c.Y * k / d, pr = r * k / d;
+            if (x + pr < 0 || x - pr >= W || y + pr < 0 || y - pr >= H) return false;   // off the screen, as most of a forest is on a phone
+            int y0 = Math.Max(0, (int)MathF.Ceiling(y - pr)), y1 = Math.Min(H - 1, (int)(y + pr));
+            for (int j = y0; j <= y1; j++)
+            {
+                float h = MathF.Sqrt(Math.Max(0, pr * pr - (j - y) * (j - y)));
+                for (int i = Math.Max(0, (int)MathF.Ceiling(x - h)), i1 = Math.Min(W - 1, (int)(x + h)); i <= i1; i++)
+                    if (hide) far[j * W + i] = Math.Min(far[j * W + i], d); else if (far[j * W + i] >= d - r) return true;
+            }
+            return !hide && pr < 1;   // smaller than the grid can tell
+        }
+        if (cover) foreach (var t in xf) Disc(t, 0.6f, true);
+        return xf.Where(t => Disc(t, 1.4f, false)).ToList();
     }
 
     /// Random points in the opening (inset), optionally only where `keep` says.
@@ -354,7 +415,7 @@ void fragment() {
     void W3Light(Color c, float energy, Vector3 at, float range)
     {
         var l = Tmp(new OmniLight3D { LightColor = c, LightEnergy = 0, OmniRange = range, Position = at, ShadowEnabled = false }, world);
-        CreateTween().TweenProperty(l, "light_energy", energy, 2.4).SetDelay(0.4);
+        Twn(this).TweenProperty(l, "light_energy", energy, 2.4).SetDelay(0.4);
     }
 
     /// Particles in the opening: 0 embers rising, 1 falling (ash / snow / rain via speed), 2 drifting motes (fireflies,

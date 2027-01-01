@@ -1,0 +1,544 @@
+0|Lucky Chance: elige cara o cruz
+1|¿Sacrificar solo {0} para {1}? Luego irá al Cementerio en la Fase Final.
+2|Posición de Defensa
+3|Ground Collapse: ¿qué zona bloquear?
+4|Declara un Atributo
+5|Declara un Tipo
+6|Bestia de Cristal Avanzada
+7|Bestia de Cristal
+8|Rescate-ACE
+9|¿Qué monstruo añadir a tu mano?
+10|Fuerza Arcana
+11|Declara 1 nombre de carta
+12|(una carta que no está en tu Deck)
+13|HÉROE Elemental
+14|¿Usar Ritual Raven como el Sacrificio completo?
+15|Sacrificio para {0}: primero uno de tu Campo
+16|Neo-Espacial
+17|HÉROE del Destino
+18|Mundo Oscuro
+19|Ojos Rojos
+20|HÉROES del Destino +800
+21|Bestia Alada
+22|
+23|Guerrero Magna
+24|Juego Rápido
+25|Guerrero-Bestia
+26|Kryuel: ¿qué monstruo destruir?
+27|Roulette Barrel: ¿destruir un monstruo de Nivel {0} o de Nivel {1}?
+28|Roulette Barrel: ¿qué monstruo de Nivel {0} destruir?
+29|¿Qué monstruo de tu mano mostrar?
+30|Gambler of Legend: destruye 1 carta que controles
+31|¿De qué monstruo {0} tomar el control?
+32|¿De qué Dragón tomar el control?
+33|¿Devolver también 1 monstruo a la mano?
+34|Elige 1 {0} de tu Deck
+35|Necrovalley está en el Campo: ¿añadir {0} a tu mano en su lugar?
+36|Dimension Jar: destierra hasta 3 monstruos del Cementerio de tu adversario
+37|¿Qué 2 monstruos del adversario devolver a la mano?
+38|¿Cuál de tus monstruos devolver a la mano?
+39|Añade una carta Guardián a tu mano
+40|Añade una Mágica de Equipo a tu mano
+41|¿Qué Trampa (o carta Colocada) seleccionar como objetivo?
+42|¿Qué monstruo de un Cementerio desterrar?
+43|Night Assailant: ¿qué monstruo de Volteo devolver a tu mano?
+44|Devuelve hasta 3 monstruos a la mano
+45|¿Qué 2 monstruos destruir?
+46|¿Qué carta añadir a tu mano? (la otra va al fondo)
+47|¿Qué monstruo boca abajo devolver a la parte superior del Deck de su dueño?
+48|¿Qué monstruo de Nivel 4 añadir a tu mano?
+49|Manda otro monstruo {0} boca arriba al Cementerio
+50|¿Qué Monk Fighter sacrificar?
+51|Exarion Universe: ¿perder 400 ATQ para infligir daño de penetración este turno?
+52|¿A qué zona moverse?
+53|¿Qué Airknight Parshath sacrificar?
+54|¿Qué monstruo de OSCURIDAD ataca directamente este turno?
+55|Unifrog: ¿destruir 1 Mágica/Trampa? (opcional)
+56|¿Qué Planta sacrificar?
+57|Phantom Skyblaster: ¿cuántas Fichas Skyblaster?
+58|Ficha Skyblaster
+59|Phantom Skyblaster: ¿infligir {0} de daño (tus Skyblaster no pueden atacar este turno)?
+60|¿Qué Pez {0} Invocar de Modo Especial?
+61|Negar (sacrifica un Pez)
+62|¿Qué Pez sacrificar?
+63|¿De qué monstruo de TIERRA intercambiar el ATQ y la DEF originales? (opcional)
+64|¿Qué Mágica de Equipo de tu Cementerio equipar? (opcional)
+65|D.D. Guide: destierra 1 carta del Cementerio de su controlador
+66|¿Añadir una carta Blaze Accelerator a tu mano? (opcional)
+67|¿Mandar un monstruo de OSCURIDAD de tu Deck al Cementerio? (opcional)
+68|¿El ATQ original de qué monstruo sacrificado duplicar?
+69|¿Qué monstruo de FUEGO mandar al Cementerio?
+70|Blade Rabbit: ¿qué monstruo destruir?
+71|¿Qué monstruo boca arriba seleccionar como objetivo?
+72|Destierra 1 o más monstruos de OSCURIDAD de tu Cementerio
+73|¿Qué monstruo que atacó cambiar a Posición de Defensa?
+74|¿Qué monstruo de OSCURIDAD de tu mano mandar al Cementerio?
+75|Imprisoned Queen Archfiend: ¿+1000 ATQ para qué Demonio? (opcional)
+76|¿El ATQ de qué monstruo pasa a ser 0?
+77|Dimensional Alchemist: ¿añadir un monstruo desterrado a tu mano? (opcional)
+78|¿Qué Trampa Normal desterrar?
+79|Maniacal Servant: ¿desterrar monstruos de OSCURIDAD de tu Cementerio (+500 DEF cada uno)?
+80|Gana 1200 PV
+81|Destructive Draw: ¿robar 1 carta más en esta Fase de Robo?
+82|¿De qué monstruo retirar los Contadores de Veneno?
+83|Añade Gather Your Mind a tu mano
+84|Elige 1 carta de la mano de tu adversario para descartarla
+85|Baraja un monstruo de Nivel 7+, roba 1
+86|¿Qué monstruo de Nivel 7+ barajar en tu Deck?
+87|Añade {0} de tu Deck a tu mano
+88|¿Cuál de tus monstruos destruir?
+89|Card Trader: ¿barajar 1 carta en tu Deck y robar 1? (opcional)
+90|Roba 2 cartas (tu adversario tiene un Spirit)
+91|Añade un Monstruo Normal de Nivel 5+ a tu mano
+92|Destierra 1 {0} de tu mano
+93|Descarta 1 monstruo de Nivel 8
+94|Veil of Darkness: ¿mostrar y mandar al Cementerio los monstruos de OSCURIDAD que robaste?
+95|Veil of Darkness: ¿robar 1 carta?
+96|Destierra 5 monstruos de OSCURIDAD de tu Cementerio
+97|Dark Spirit Art - Greed: ¿mostrar una Carta Mágica para negar su robo?
+98|¿Qué Carta Mágica mostrar?
+99|¿Qué monstruo de OSCURIDAD sacrificar?
+100|Mystical Cards of Light: ¿robar 2 cartas en lugar de 1?
+101|¿Qué monstruo del Cementerio de tu adversario seleccionar como objetivo?
+102|¿De qué monstruo se desequipa la Unión?
+103|¿Qué monstruo Invocar de Modo Especial (hay 3 con su nombre en tu Cementerio)?
+104|Cyclone Blade: ¿qué Mágica/Trampa destruir?
+105|Amulet of Ambition: ¿ponerlo en la parte superior de tu Deck?
+106|Flint Missile: ¿devolverlo a tu Deck en vez de al Cementerio?
+107|¿Qué monstruo equipado con Flint destruir?
+108|¿Qué Monstruo Normal mandar al Cementerio?
+109|¿Qué monstruo de un Cementerio seleccionar como objetivo?
+110|¿Qué monstruo equipado con una Espada de Bambú seleccionar?
+111|¿Qué monstruo desterrado seleccionar como objetivo?
+112|Destruye hasta 2 Mágicas/Trampas
+113|¿Qué Monstruo Normal sacrificar?
+114|¿Qué Alienígena mandar al Cementerio?
+115|¿Qué Guerrero o Lanzador de Conjuros Colocar boca abajo?
+116|Senri Eye: ¿pagar 100 PV para mirar la carta superior del Deck de tu adversario?
+117|¿A cuál de tus monstruos equiparla?
+118|Blast with Chain: ¿qué carta destruir?
+119|Spirit's Invitation: ¿qué monstruo devolver a la mano?
+120|¿Pagar 500 PV para mantener Spirit's Invitation?
+121|Dark Coffin: elige
+122|Dark Coffin: ¿cuál de tus monstruos destruir?
+123|Pineapple Blast: destruye {0} de tus monstruos
+124|¿Qué monstruo del adversario desterrar?
+125|¿Qué 2 cartas desterradas añadir a tu mano?
+126|¿Cuál de tus monstruos boca arriba destruir?
+127|¿Qué monstruo del adversario destruir?
+128|¿Qué Ninja sacrificar?
+129|¿Qué Ninja?
+130|Harpies' Hunting Ground: ¿qué Mágica/Trampa destruir?
+131|Sacrifica un monstruo de OSCURIDAD con 2000 o más ATQ
+132|Centrifugal Field: ¿qué Material de Fusión Invocar de Modo Especial?
+133|¿Cuál de tus monstruos seleccionar?
+134|¿Cuál de tus monstruos destruir y desterrar?
+135|Branch!: ¿qué Material de Fusión Invocar de Modo Especial? (opcional)
+136|¿Qué Monstruo de Fusión destruir?
+137|Cloak and Dagger: declara un nombre de monstruo
+138|¿Qué Mágica/Trampa boca arriba destruir?
+139|Sacrifica un monstruo de OSCURIDAD con 2500 o más ATQ
+140|Invoca de Modo Especial a Vennominaga
+141|Security Orb: ¿qué monstruo destruir?
+142|¿Cuál de tus Reptiles destruir?
+143|¿Qué 2 cartas del adversario destruir?
+144|¿Qué monstruo de LUZ desterrado añadir a tu mano?
+145|¿Qué monstruo miniaturizar?
+146|¿Destruir otro Seis Samuráis en lugar de {0}?
+147|¿Qué Seis Samuráis destruir en su lugar?
+148|¿De qué carta retirar un Contador Mágico? (faltan {0})
+149|¿Qué monstruo dar a tu adversario?
+150|¿Qué Seis Samuráis de tu Cementerio añadir a tu mano?
+151|Shien's Footsoldier: ¿Invocar de Modo Especial un Seis Samuráis de Nivel 3 o menor de tu Deck?
+152|¿Qué Seis Samuráis Invocar de Modo Especial?
+153|¿Qué Seis Samuráis seleccionar?
+154|Destierra 2 Seis Samuráis de tu Cementerio
+155|¿Qué 2 Seis Samuráis Invocar de Modo Especial?
+156|Swiftstrike Armor: ¿mostrar {0} e Invocarlo de Modo Especial?
+157|¿Qué Seis Samuráis mandar al Cementerio?
+158|Mystic Swordsman LV6: ¿poner el monstruo destruido en la parte superior del Deck de tu adversario en vez de en el Cementerio?
+159|¿Qué monstruo equipar a esta carta?
+160|¿En qué carta poner un Contador Mágico?
+161|Apprentice Magician: ¿Invocar de Modo Especial boca abajo un Lanzador de Conjuros de Nivel 2 o menor?
+162|¿Qué Lanzador de Conjuros?
+163|Mover un Contador Mágico
+164|¿A qué carta mover un Contador Mágico?
+165|Invoca de Modo Especial a Buster Blader
+166|Armor Exe: ¿retirar 1 Contador Mágico de tu lado del Campo (o será destruido)?
+167|¿Cuántos Contadores Mágicos retirar?
+168|{0} (ATQ {1} o menos)
+169|Invoca de Modo Especial un Lanzador de Conjuros de Nivel {0}
+170|Pon un Contador Mágico
+171|Retira un Contador Mágico: destruir
+172|¿En qué monstruo poner 3 Contadores de Niebla?
+173|¿Qué Nubiano sacrificar?
+174|¿De qué carta retirar un Contador de Niebla?
+175|¿Qué Cloudian - Smoke Ball Invocar de Modo Especial?
+176|¿Qué Nubiano de tu Cementerio desterrar?
+177|¿En qué monstruo poner un Contador de Niebla?
+178|Gemini Summoner: ¿pagar 500 PV para Invocar de Modo Normal un monstruo Géminis?
+179|¿Qué monstruo Géminis Invocar de Modo Normal?
+180|Invocación Normal
+181|¿Qué Géminis Invocar de Modo Especial?
+182|Paga 1000: niega una Trampa Normal
+183|Dark Balter: ¿pagar 1000 PV para negar {0}?
+184|Destruye {0} monstruos
+185|¿Qué HÉROE Elemental sacrificar?
+186|¿Qué Monstruo de Unión tomar?
+187|{0}: ¿qué Mágica/Trampa {1} destruir?
+188|Brain Jacker: ¿a qué monstruo del adversario equiparlo?
+189|Toon Defense: ¿convertirlo en un ataque directo?
+190|Descarta 1 Carta Mágica
+191|¿Qué monstruo de TIERRA Invocar de Modo Especial?
+192|¿Qué monstruo de TIERRA sacrificar?
+193|¿Qué monstruo de VIENTO sacrificar?
+194|¿Qué carta poner en el fondo del Deck?
+195|¿Qué monstruo de FUEGO sacrificar?
+196|Ruin: ¿atacar otra vez?
+197|¿Qué Monstruo de Ritual destruir?
+198|¿Qué Monstruo Normal desterrar?
+199|{0}: ¿añadir {1} de tu Deck en lugar de robar?
+200|Añade {0} a tu mano
+201|Destierra: protege a una Bestia Fantasma
+202|Equipa un Flint a esta carta
+203|¿Qué Flint equipar?
+204|Mueve su Flint a otro monstruo
+205|¿A qué monstruo equipar el Flint?
+206|¿Qué Rana Invocar de Modo Especial?
+207|¿Qué Monstruo de Fusión {0} Invocar de Modo Especial?
+208|Lightning Punisher: ¿qué carta destruir?
+209|Invocación Especial (todos tus monstruos cayeron)
+210|Tualatin: elige un Atributo
+211|Devuelve hasta {0} Bestias de tu Cementerio a tu mano
+212|Raiza: ¿qué carta poner en la parte superior de su Deck?
+213|Caius: ¿qué carta desterrar?
+214|¿Invocar de Modo Especial un Piro de tu mano? (opcional)
+215|Manticore of Darkness: ¿qué monstruo mandar al Cementerio para revivirla? (opcional)
+216|Light and Darkness Dragon: ¿qué monstruo Invocar de Modo Especial?
+217|Winged Sage Falcos: ¿poner el monstruo destruido en la parte superior de su Deck?
+218|¿Añadir una Harpie Lady a tu mano? (opcional)
+219|Manda 1 Carta Mágica de tu Deck al Cementerio
+220|¿Qué carta devolver al fondo de tu Deck?
+221|Cliff el Eliminador de Trampas
+222|Great Phantom Thief: declara 1 nombre de carta
+223|Pixie Knight: ¿qué Mágica de su Cementerio poner en la parte superior de su Deck?
+224|¿Invocar de Modo Especial a Zombie Tiger? (opcional)
+225|Destierra {0} {1} de tu Cementerio
+226|¿Devolver una Trampa de tu Cementerio a la parte superior de tu Deck? (opcional)
+227|¿Invocar de Modo Especial un Insecto con 1500 o menos ATQ? (opcional)
+228|¿Invocar de Modo Especial una Hyena? (no elijas ninguna para parar)
+229|Poison Draw Frog: ¿robar 1 carta?
+230|Brron: ¿descartar 1 carta? (opcional)
+231|Declara un Atributo ({0}/{1})
+232|¿Añadir un Insecto con 1500 o menos ATQ? (opcional)
+233|Excelion obtiene
+234|Brain Crusher: ¿qué monstruo destruido Invocar de Modo Especial? (opcional)
+235|¿Invocar de Modo Especial de tu Deck? (opcional)
+236|¿Añadir una Trampa de Contraefecto de tu Cementerio a tu mano? (opcional)
+237|Devolver a la mano
+238|Paga 1000: Invocación Especial
+239|Añade Thousand-Eyes Jellyfish o Cranium Fish
+240|Decoy Dragon: ¿qué Dragón Invocar de Modo Especial?
+241|Infinity Dark: ¿la posición de qué monstruo cambiar? (opcional)
+242|¿Qué monstruo congelar?
+243|Descarta 1: Invocación Especial
+244|Manda 2 monstruos de AGUA de tu Deck al Cementerio
+245|¿Desterrar un monstruo de OSCURIDAD para robar 1? (opcional)
+246|Ficha Opción de Trueno
+247|¿Invocar de Modo Especial un Nimble Musasabi en el Campo de tu adversario? (opcional)
+248|Goblin Recon Squad: ¿mirar 1 carta al azar de la mano de tu adversario?
+249|¿Invocar de Modo Especial un HÉROE Elemental desterrado? (opcional)
+250|¿Qué {0} Invocar de Modo Especial?
+251|¿Invocar de Modo Especial a Des Dendle? (opcional)
+252|Tsukuyomi: ¿qué monstruo poner boca abajo?
+253|monstruo de LUZ
+254|monstruo de OSCURIDAD
+255|¿Qué monstruo boca arriba desterrar?
+256|¿Invocar de Modo Especial una Don Turtle? (no elijas ninguna para parar)
+257|Invoca de Modo Especial a Mystical Shine Ball
+258|Ambas Esfinges cayeron juntas: ¿pagar 500 PV para Invocar de Modo Especial a Theinen the Great Sphinx?
+259|Theinen: ¿pagar 500 PV por +3000 ATQ este turno?
+260|¿Desterrar a Peten the Dark Clown para Invocar de Modo Especial otro de tu mano o Deck?
+261|¿Qué Peten Invocar de Modo Especial?
+262|Devuelve 2 cartas de tu mano al fondo de tu Deck
+263|Selecciona como objetivo hasta 2 cartas que controle tu adversario
+264|Manda al Cementerio 2 Cartas Mágicas/de Trampa que controles
+265|¿Sacrificar todos tus monstruos para Invocar de Modo Especial a Voltanis the Adjudicator?
+266|Destruye hasta {0} cartas del adversario
+267|Destierra hasta 5 Mágicas del Cementerio de tu adversario
+268|¿Qué Mágicas/Trampas destruir?
+269|¿Qué HÉROE añadir?
+270|Hada de LUZ
+271|Demonios de OSCURIDAD
+272|Hadas de LUZ
+273|Demonio de OSCURIDAD
+274|Diabolos: ¿{0} se queda arriba o va al fondo?
+275|monstruos de VIENTO
+276|monstruo de TIERRA
+277|monstruo de FUEGO
+278|monstruos de AGUA
+279|Felgrand Dragon: ¿ganar ATQ por el Nivel de qué monstruo?
+280|Descarta un monstruo de OSCURIDAD de Nivel 5+
+281|Descarta 1 monstruo de OSCURIDAD
+282|¿Qué monstruo de OSCURIDAD de tu Deck mandar al Cementerio?
+283|¿Qué Guerrero poner en la parte superior de tu Deck?
+284|¿Qué Insecto o Planta Invocar de Modo Especial?
+285|The Immortal Bushi: ¿Invocarlo de Modo Especial del Cementerio?
+286|Dark Horus: ¿qué monstruo de OSCURIDAD Invocar de Modo Especial? (opcional)
+287|¿Qué monstruo de OSCURIDAD desterrar? (coste)
+288|¿Qué monstruo de OSCURIDAD Invocar de Modo Especial?
+289|¿Qué monstruo de OSCURIDAD desterrar?
+290|¿Invocar de Modo Especial un Hombre Batería? (opcional)
+291|monstruos Hombre Batería
+292|¿Qué monstruo Trueno desterrar?
+293|Kuraz: destruye hasta 2 cartas
+294|Kuraz: ¿robar {0} carta(s)?
+295|Evil Dragon Ananta: ¿qué carta destruir?
+296|¿Qué Hada mandar al Cementerio?
+297|Invocación Especial (manda las cartas seleccionadas)
+298|¿Qué carta Colocada mirar?
+299|Coach Goblin: ¿poner un Monstruo Normal en el fondo de tu Deck para robar 1? (opcional)
+300|Golden Ladybug: ¿mostrarla para ganar 500 PV?
+301|¿Añadir Polymerization a tu mano? (opcional)
+302|¿Qué HÉROE devolver a tu mano? (opcional)
+303|¿+700 ATQ/DEF para qué Demonio?
+304|Caballero Calavera #2
+305|Invoca de Modo Especial a Caballero Calavera #2
+306|¿Qué Guerrero sacrificar?
+307|Invoca de Modo Especial a Fushioh Richie
+308|¿Qué Guardián de Tumbas sacrificar?
+309|Sacrifica 2 3-Hump Lacooda
+310|Sacrifica Blue-Eyes Ultimate Dragon
+311|Negar (es el objetivo)
+312|Sacrifica 2 Lanzadores de Conjuros de Nivel 6+
+313|Negar una Trampa
+314|Invoca de Modo Especial a Red-Eyes B. Dragon
+315|Invoca de Modo Especial a The Creator
+316|Invoca de Modo Especial a Sacred Phoenix of Nephthys
+317|Sacrifica Levia-Dragon - Daedalus
+318|¿Qué monstruo {0} sacrificar?
+319|¿Qué monstruo {0} Invocar de Modo Especial?
+320|¿Qué Hada de tu mano mandar al Cementerio?
+321|¿Qué Esfinge sacrificar?
+322|¿Qué Mágica/Trampa Continua destruir?
+323|Sacrifica Ocean's Keeper
+324|Descarta 1 monstruo de AGUA
+325|Destierra 2 monstruos de OSCURIDAD de tu Cementerio
+326|Dark Nephthys: ¿qué Mágica/Trampa destruir?
+327|¿Qué monstruo de OSCURIDAD mandar al Cementerio?
+328|Devuelve hasta 2 cartas del adversario a la mano
+329|Super-Ancient Dinobeast: ¿robar 1 carta?
+330|¿Qué Carta de Equipo mandar al Cementerio?
+331|Patrician of Darkness: ¿cuál de tus monstruos es atacado?
+332|Cambiar su Atributo a
+333|Criosphinx: manda 1 carta de tu mano al Cementerio
+334|Añade 2 Hadas desterradas a tu mano
+335|Kahkki: ¿qué monstruo destruir?
+336|Gren: ¿qué Mágica/Trampa destruir?
+337|Meltiel: ¿qué carta destruir?
+338|¿Qué Mágica Continua mandar al Cementerio?
+339|¿Qué Mágica/Trampa Continua mandar al Cementerio?
+340|¿Qué monstruo de Nivel 7+ añadir a tu mano?
+341|Baraja 4 monstruos Piro en tu Deck
+342|Manda 1 de la mano: niega un efecto que destruye
+343|¿Qué carta de tu mano mandar al Cementerio?
+344|Descarta 1: negar
+345|Paga 800: niega la Invocación Especial
+346|Trap of Board Eraser: descarta 1 carta
+347|By Order of the Emperor: ¿negar el efecto de {0}?
+348|Reasoning: declara un Nivel
+349|¿Qué Monstruo de Unión equipar?
+350|¿Qué Monstruo de Unión desequipar?
+351|Two-Man Cell Battle: ¿Invocar de Modo Especial un Monstruo Normal de Nivel 4? (opcional)
+352|¿Qué Hombre Batería Invocar de Modo Especial?
+353|¿Qué Monstruo Normal seleccionar?
+354|¿Qué monstruo Mundo Oscuro Invocar de Modo Especial?
+355|Invoca de Modo Especial un Alienígena de Nivel {0}
+356|¿Qué monstruos mandar al Cementerio?
+357|Manda 4 Bestias de Cristal al Cementerio
+358|¿Qué Crisálida sacrificar?
+359|Dark World Grimoire: ¿Invocar de Modo Especial un monstruo descartado? (opcional)
+360|Invoca de Modo Especial a Elemental HERO Poison Rose
+361|Sacrifica Elemental HERO Knospe
+362|¿Qué monstruo Spirit descartar?
+363|Bubble Crash: manda {0} cartas al Cementerio
+364|¿Qué 2 Mágicas barajar en tu Deck?
+365|Ante: ¿qué carta mostrar?
+366|Arsenal Robber: manda 1 Mágica de Equipo de tu Deck al Cementerio
+367|Devuelve 2 monstruos de LUZ a tu Deck
+368|¿Qué monstruo de Volteo devolver a la parte superior de tu Deck?
+369|¿Qué monstruo descartar?
+370|¿Qué monstruo ataca dos veces este turno?
+371|¿Qué Bestias de Cristal colocar?
+372|¿Qué carta del Cementerio de tu adversario devolver al fondo de su Deck?
+373|Devuelve hasta 3 monstruos Volcánicos a tu Deck
+374|¿Qué Monstruo Normal Invocar de Modo Normal o Colocar?
+375|Añade 2 Hombres Batería a tu mano
+376|¿Qué carta va {0}?
+377|Ominous Fortunetelling: ¿adivinar el tipo de una carta al azar?
+378|Adivina su tipo
+379|Pharaoh's Treasure: ¿qué carta de tu Cementerio añadir a tu mano?
+380|¿Qué Carta de Monstruo devolver al Deck?
+381|¿A qué Mágica/Trampa mover el objetivo?
+382|Mira su mano y descarta 1
+383|Manda 1 carta que controle al Cementerio
+384|Mind Crush: declara un nombre de carta
+385|¿Qué monstruo poner en la parte superior del Deck?
+386|¿Qué carta poner en la parte superior del Deck?
+387|Devuelve 2 cartas a tu Deck
+388|¿+1500 ATQ para qué monstruo?
+389|¿Mostrar Unity para que tu adversario deba aceptar?
+390|Yu-Jo Friendship: ¿aceptar el apretón de manos (los PV de ambos pasan a ser la mitad del total)?
+391|¿Qué 2 monstruos de OSCURIDAD añadir?
+392|¿Qué Mágica/Trampa devolver a la mano?
+393|¿A qué monstruo hacer una Invocación Géminis?
+394|Drastic Drop Off: descarta 1 de las cartas que añadiste
+395|¿Qué monstruo de OSCURIDAD añadir?
+396|¿Cuántos PV pagar?
+397|¿Qué monstruo ataca directamente este turno?
+398|¿Qué Terrorking Archfiend ataca directamente?
+399|¿Qué Archidemonio sacrificar?
+400|Astral Barrier: ¿convertirlo en un ataque directo?
+401|¿El ATQ de qué monstruo sumar?
+402|Barajar un Deck
+403|¿Qué Deck barajar?
+404|El de tu adversario
+405|Sacrifica 1: 400 de daño
+406|Jade Insect Whistle: ¿qué Insecto poner en la parte superior de tu Deck?
+407|¿Qué monstruo del adversario seleccionar?
+408|¿Qué Victory Viper XX03 seleccionar?
+409|Mover un monstruo
+410|¿Qué monstruo mover?
+411|¿Qué 2 cartas barajar en el Deck?
+412|¿Cuál de tus Monstruos Normales dar?
+413|Creature Seizure: ¿cuál de tus monstruos dar?
+414|¿Qué monstruo gana 400 ATQ/DEF?
+415|¿Qué 2 cartas Colocadas seleccionar?
+416|{0}: ¿barajarla en el Deck para Invocar de Modo Especial a {1}?
+417|¿Qué Bestia Gladiador Invocar de Modo Especial?
+418|¿Qué {0} barajar en el Deck?
+419|Baraja {0} Bestia(s) Gladiador en el Deck
+420|¿Qué carta Bestia Gladiador devolver al Deck?
+421|¿Qué Mágica/Trampa Colocada destruir?
+422|Barajarla en el Deck
+423|Descarta 1: niega una Mágica/Trampa
+424|Baraja 2 cartas Bestia Gladiador en el Deck
+425|Gladiator Beast Torax: ¿devolverlo al Deck para robar 1 carta?
+426|Alabarda de Batalla: ¿qué Mágica/Trampa destruir?
+427|¿Descartar un Coliseo para conservar este?
+428|¿Qué 3 cartas Bestia Gladiador barajar en el Deck?
+429|Añade una Mágica de Equipo Bestia Gladiador
+430|¿Invocar de Modo Especial una Bestia Gladiador de Nivel 4 o menor? (opcional)
+431|¿Qué Bestia Gladiador barajar en el Deck?
+432|Invoca de Modo Especial una Bestia Gladiador de Nivel 4 o menor
+433|Añade una Bestia Gladiador de Nivel 4 o menor
+434|Darius: ¿qué Bestia Gladiador de tu Cementerio Invocar de Modo Especial? (opcional)
+435|Gyzarus: destruye hasta 2 cartas
+436|Gladiator Lash: descarta 1 carta
+437|Descarta 1 monstruo Luminoso
+438|Celestia: ¿mandar las 4 cartas superiores de tu Deck al Cementerio para destruir hasta 2 cartas del adversario?
+439|Destruye hasta 2 cartas del adversario
+440|¿Qué Luminoso Invocar de Modo Especial?
+441|Ryko: ¿destruir 1 carta? (opcional)
+442|¿Qué Luminoso sacrificar?
+443|¿En qué monstruo poner un Contador A?
+444|¿Qué monstruo del adversario sacrificar?
+445|¿En qué monstruo poner un Contador A ({0}/{1})?
+446|¿Cuál de tus Alienígenas destruir?
+447|Toma el control de hasta 3 monstruos con Contadores A
+448|¿Qué monstruo con un Contador A destruir?
+449|¿Cuál de tus monstruos dar?
+450|¿Qué monstruo con un Contador A tomar?
+451|¿De qué monstruo retirar un Contador A?
+452|Mutant Mindmaster: ¿de qué monstruo tomar el control para atacar? (opcional)
+453|¿A qué monstruo ataca {0}?
+454|Elige un rival. Un duelo único o al mejor de tres.
+455|Cartas y DP según el nivel del rival
+456|{0} de daño
+457|Robar
+458|Robar 2
+459|Negar una Mágica
+460|+{0} ATQ
+461|+{0} DEF
+462|ATQ ({0})
+463|DEF ({0})
+464|Añadir un HÉROE de tu Deck
+465|Atacar otra vez tras destruir
+466|Abajo
+467|Daño igual al ATQ del monstruo destruido
+468|Destruir 1 Mágica/Trampa
+469|Destruir una Mágica/Trampa boca arriba
+470|Destruir hasta {0} Mágicas/Trampas
+471|Ganar {0} ATQ
+472|Gana {0} ATQ
+473|Izquierda
+474|Derecha
+475|Nivel {0}
+476|Mandar al Cementerio las 2 cartas superiores de su Deck
+477|Mover a una zona adyacente
+478|Nada
+479|Psíquico
+480|Devolver una carta de su columna
+481|Colocar
+482|Parar
+483|Arriba
+484|Unidad: tu adversario no puede usar Mágicas/Trampas
+485|Amistad Yu-Jo: tu adversario no puede Invocar ni usar efectos de monstruos
+486|Tuyo
+487|Caballero Místico del Chacal: ¿devolverlo a la parte superior del Deck de tu adversario?
+488|Objetivo
+489|Sacrificar a Alpha The Magnet Warrior
+490|Sacrificar a Beta The Magnet Warrior
+491|Sacrificar a Gamma The Magnet Warrior
+492|Ficha Fin del Mundo
+493|Ficha Trituradora
+494|Ficha Metabo
+495|Ficha Espejismo
+496|Ficha Opción
+497|Ficha Serpiente Venenosa
+498|Ficha Planta Malvada
+499|Sacrificio para {0} (faltan {1} Niveles)
+500|Manda Monstruos Normales de tu Deck para {0} (faltan {1} Niveles)
+501|Destierra monstruos cuyos Niveles sumen {0} (faltan {1} Niveles)
+502|Invocar de Modo Especial un Guardián de Tumbas con 1500 ATQ o menos
+503|Invocar de Modo Especial un Hombre Batería de Nivel 4 o menor
+504|Invocar de Modo Especial una Ficha Opción
+505|Invocar de Modo Especial a las Damas Arpía
+506|¿Qué 2 Hombres Batería Invocar de Modo Especial?
+507|¿Qué Bestia, Bestia Alada o Insecto Invocar de Modo Especial?
+508|¿Qué Hada desterrada Invocar de Modo Especial?
+509|¿Qué Roca desterrada Invocar de Modo Especial?
+510|¿Qué monstruo de OSCURIDAD desterrado Invocar de Modo Especial?
+511|¿Qué monstruo Luminoso Invocar de Modo Especial?
+512|un monstruo de OSCURIDAD de Nivel 4
+513|un Guerrero de Nivel 4 o menor
+514|una carta Alienígena
+515|monstruo Insecto
+516|monstruos Insecto
+517|monstruo de VIENTO
+518|Destierra 1 Monstruo Normal de tu mano
+519|Elige 1 Mágica de Campo de tu Deck
+520|{0}: ¿qué Mágica/Trampa boca arriba destruir?
+521|{0}: ¿qué Mágica/Trampa boca abajo destruir?
+522|{0}: ¿barajarla en el Deck para Invocar de Modo Especial a una Bestia Gladiador?
+523|{0}: ¿barajarla en el Deck para Invocar de Modo Especial a {1} Bestias Gladiador?
+524|¿Qué carta va arriba?
+525|¿Qué carta va después?
+526|Revela la carta {0}/{1} para la parte superior de tu Deck (primera = superior)
+527|Revela la carta {0}/{1} para la parte superior de tu Deck (primera = superior): un Robo de Corte
+528|Maharaghi: {0}
+529|Robar 1
+530|Descartar 1 carta al azar
+531|Destruir 1 de tus monstruos
+532|Tú
+533|Tu zona {0}
+534|Material de Fusión: 1 "{0}"
+535|Material de Fusión: Monstruo Géminis
+536|Material de Fusión: Bestia Gladiador
+537|Material: 1 "{0}"
+538|Material: {0}
+539|Desterrar {0}
+540|Sacrificar {0}
+541|HÉROE Elemental Neos
+542|Equipar un Monstruo de Unión
+543|Desequipar un Monstruo de Unión

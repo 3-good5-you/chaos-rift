@@ -3,36 +3,51 @@ using PoC.Engine;
 
 namespace PoC.Game.UI;
 
-/// Tournament (Menu Lab pick 2026-11-16, replacing the mirrored bracket: players couldn't tell where they were): the
-/// bracket left to right in the light (round names over the columns, your plate gold with YOU, your rival's with
-/// NEXT, the cup at the end); the dark side holds only the next match and DUEL. `-- --demo --state=new|mid|won|out`.
+/// Tournament (user's pick 2026-12-25, "painted bracket", replacing the white one that felt empty): the bracket left to
+/// right over a painted desert, every duelist a banner, solid roads (yours gold) to the stadium with the cup. The dark
+/// side is that stadium at night: the next match, the prizes, DUEL; champion = fireworks, knocked out = its lights off.
+/// Phone: the same painting and bracket, smaller. Kit: RiftMenu.Desert.cs. `-- --demo --state=new|mid|won|out [--phone]`.
 public partial class TournamentScreen : RiftMenu
 {
     Tournament tour = null!;
+    bool ph;
+    static (Tournament? T, int Round) seen;   // what this screen last showed: a round won since then is walked in front of you
 
-    protected override string? MusicPath => Md("solo_gate");
+    public static string Track => Md("solo_04");   // Duel Setup keeps it between rounds
+    protected override string? MusicPath => Track;
     protected override void OnBack() => Transition.Go(this, "res://ui/DuelModes.tscn");
+
+    // the painting in map units (tools/tournament_map/paint_bracket.py): its size and the middle of the stadium's sand
 
     protected override void Build()
     {
         Demo.Ensure();
         Stage();
-        Session.Tour ??= new Tournament(new Rng((ulong)Session.Rng.Int(1 << 30)));
-        tour = Session.Tour;
-        if (TouchInput.Phone) { PhoneBuild(); return; }   // TournamentScreen.Phone.cs
-        Rift(0.67f, 0.61f);
-        Back("MODES");
-        Put(this, "TOURNAMENT", Title, 38, Ink, new Vector2(80, 58));
-        Hair(this, new Vector2(82, 106), 140, GoldC);
-        Bracket(new Rect2(84, 150, CrackX(H) - 84 - 60, H - 150 - 70), false);
-        NextMatch(new Rect2(CrackX(H * 0.5f) + 40, 70, W - CrackX(H * 0.5f) - 100, H - 130));
+        if (Session.Tour == null && P.Tour == null) Again();
+        tour = Session.Tour ??= P.Tour!;
+        if (tour.Foe != null && P.Tour != tour) { P.Tour = tour; Session.Save(); }   // from here on it is in the save
+        ph = TouchInput.Phone;
+        Rift(ph ? 0.6f : 0.67f, ph ? 0.55f : 0.61f);
+
+        // eight rows under the round names; the painting is moved so that its stadium lies level with their middle
+        var (top, foot, mid) = BracketRows(); float sp = (H - top - foot) / 8;
+        float z = Desert(mid);
+        bg.P("lit", tour.YouOut ? 0f : 1f);
+        TopBack(this, "TOURNAMENT");
+        Bracket(top, sp, new Vector2(CupX * z, mid), z);
+        var page = new Control { Size = new Vector2(W, H), MouseFilter = MouseFilterEnum.Ignore };
+        page.SetMeta("dark", true);
+        AddChild(page);
+        if (ph) PNext(page); else NextMatch(page);
+        seen = (tour, tour.Round);
     }
 
-    // ---------------------------------------------------------------- pieces (Menu Lab pick 2026-11-16: the user's
-    // reference bracket, left to right; the dark side shows only the next match, DUEL at the bottom)
+    /// The middle of the dark side.
+    float DarkX => NightMid;
+    float DarkW => 2 * (W - DarkX) - (ph ? 2 * M : 100);
 
-    static string NameOf(string k) => k == Tournament.You ? Settings.PlayerName.ToUpperInvariant() : Tournament.Get(k).Name;
-    string Status => tour.Champion is { } c ? (c == Tournament.You ? "YOU ARE THE CHAMPION" : Lang.F("{0} WINS", NameOf(c))) : tour.YouOut ? "KNOCKED OUT" : Tournament.RoundNames[tour.Round];
+    // ---------------------------------------------------------------- the bracket
+
     bool Lost(string k)
     {
         for (int r = 0; r < 3; r++)
@@ -51,139 +66,218 @@ public partial class TournamentScreen : RiftMenu
         return d;
     }
 
-    /// The bracket in `area`: round names on top, eight seats on the left, winners further right, the cup last.
-    /// `rings` = round pictures with the name beside them instead of name plates.
-    void Bracket(Rect2 area, bool rings)
+    /// Round names on top, eight banners on the left, the winners further right, the stadium last (`cup`, its sand).
+    void Bracket(float top, float sp, Vector2 cup, float z)
     {
-        // phone: the same bracket in the light side's width, every text at least 15 (the Touch Kit floor)
-        bool ph = TouchInput.Phone;
-        float top = area.Position.Y + 60, sp = (area.End.Y - top) / 8f, plateH = Math.Min(ph ? 52 : 62, sp - 16);
-        int Fz(int pc) => ph ? Math.Max(15, pc) : pc;
-        float gap = ph ? 24 : 70, pw = (area.Size.X - 3 * gap - 90) / 3, w0 = ph ? pw : 230, w1 = ph ? pw : 215, w2 = ph ? pw : 200;
-        float[] colX = { area.Position.X, area.Position.X + w0 + gap, area.Position.X + w0 + w1 + 2 * gap };
-        float[] colW = { w0, w1, w2 };
-        float cupX = colX[2] + w2 + gap + (ph ? 45 : 60), cupR = ph ? 48 : 59;
         var ys = new List<float[]> { Enumerable.Range(0, 8).Select(i => top + (i + 0.5f) * sp).ToArray() };
-        for (int r = 1; r < 4; r++) ys.Add(Enumerable.Range(0, 8 >> r).Select(m => (ys[r - 1][2 * m] + ys[r - 1][2 * m + 1]) / 2).ToArray());
+        for (int r = 1; r < 3; r++) ys.Add(Enumerable.Range(0, 8 >> r).Select(m => (ys[r - 1][2 * m] + ys[r - 1][2 * m + 1]) / 2).ToArray());
+        float left = ph ? M + 8 : 86, gap = ph ? 36 : 84, w = (cup.X - 128 * z - left - 2 * gap + (ph ? 0 : 10)) / 3;
+        float X(int r) => left + r * (w + gap);
+        float[] hs = { Math.Min(ph ? 40 : 58, sp - (ph ? 26 : 34)), ph ? 48 : 64, ph ? 48 : 62 };
 
-        // round names over their columns: done ones ticked, the current one gold with a diamond under it
+        // round names over their columns: the current one gold with a diamond under it
         int now = tour.Champion != null ? 3 : tour.Round;
         string[] heads = { "QUARTERFINAL", "SEMIFINAL", "FINAL", "CHAMPION" };
         for (int r = 0; r < 4; r++)
         {
-            float cx = r == 3 ? cupX : colX[r] + colW[r] / 2;
-            var col = r == now ? GoldDeep : r < now ? Graphite : Graphite * new Color(1, 1, 1, 0.45f);
-            // phone: one plain bold face for every head and name, so the narrow columns never mix two fonts
-            // (no tick on phone: a done round's head is already the dimmer ink, and QUARTERFINAL alone fills its column)
-            if (ph) Fit(this, heads[r], BodyBold, 15, 15, col, new Rect2(cx - (r == 3 ? 60 : colW[r] / 2 + gap / 2 - 2), area.Position.Y, r == 3 ? 120 : colW[r] + gap - 4, 26));
-            else Mid(this, (r < now ? "✓  " : "") + heads[r], Title, r == now ? 16 : 14, col, new Rect2(cx - 120, area.Position.Y, 240, 26));
-            if (r == now) Pip(this, new Vector2(cx, area.Position.Y + 36), 8);
+            float cx = r == 3 ? cup.X : X(r) + w / 2, room = r == 3 ? Math.Min(w + gap - 6, 2 * (CrackX(top) - cup.X) - 16) : w + gap - 6, y = top - (ph ? 34 : 38);
+            var col = r == now ? new Color(0.54f, 0.34f, 0.02f) : Graphite;
+            Edged(Fit(this, heads[r], ph ? BodyBold : Title, ph ? 15 : r == now ? 16 : 14, ph ? 12 : 11, col, new Rect2(cx - room / 2, y, room, 26)), Cream with { A = 0.8f }, 6);
+            if (r == now) Pip(this, new Vector2(cx, y + (ph ? 29 : 32)), 7);
         }
 
-        // lines under the plates; your road gold, the live match pulsing
+        // roads under the banners, the plain ones first and yours last
+        int walked = tour.Champion == Tournament.You ? 3 : tour.Round;
+        bool walk = seen.T == tour && seen.Round < tour.Round && !tour.YouOut;
+        var roads = new List<(int Kind, int R, int I)>();
         for (int r = 0; r < 3; r++)
-            for (int m = 0; m < (8 >> (r + 1)); m++)
+            for (int i = 0; i < ys[r].Length; i++)
             {
-                var (pa, pb) = tour.Pair(r, m);
-                var win = tour.Winners[r][m];
-                bool live = r == tour.Round && tour.Champion == null && !tour.YouOut && (pa == Tournament.You || pb == Tournament.You);
-                for (int k = 0; k < 2; k++)
-                {
-                    var who = k == 0 ? pa : pb;
-                    var a = new Vector2(colX[r] + colW[r], ys[r][2 * m + k]);
-                    var b = new Vector2(r == 2 ? cupX - cupR + 1 : colX[r + 1], ys[r + 1][m]);
-                    float mx = a.X + gap / 2;
-                    bool mine = who == Tournament.You && (win == Tournament.You || live);
-                    bool lit = win != null && win == who;
-                    var col = mine ? GoldC : lit ? Ink * new Color(1, 1, 1, 0.6f) : Ink * new Color(1, 1, 1, 0.16f);
-                    var line = new Line2D { Points = new[] { a, new Vector2(mx, a.Y), new Vector2(mx, b.Y), b }, Width = mine ? 3.5f : lit ? 2 : 1.5f, DefaultColor = col, JointMode = Line2D.LineJointMode.Round };
-                    AddChild(line);
-                    if (live && who == Tournament.You) { var tw = line.CreateTween().SetLoops(); tw.TweenProperty(line, "modulate:a", 0.35f, 0.7); tw.TweenProperty(line, "modulate:a", 1f, 0.7); }
-                }
+                var (a, b) = tour.Pair(r, i / 2);
+                var who = i % 2 == 0 ? a : b; var win = tour.Winners[r][i / 2];
+                bool live = who == Tournament.You && tour.Foe != null && r == tour.Round;
+                roads.Add((live ? 3 : who == null || who != win ? 0 : who == Tournament.You ? 2 : 1, r, i));
             }
-
-        void Seat(int r, int i, string? key)
+        foreach (var (kind, r, i) in roads.OrderBy(x => x.Kind))
         {
-            float w = colW[r], h = r == 0 ? plateH : plateH * 0.9f, y = ys[r][i];
-            var rect = new Rect2(colX[r], y - h / 2, w, h);
-            if (key == null)
-            {
-                Plate(this, rect, Box(new Color(1, 1, 1, 0.3f), Ink * new Color(1, 1, 1, 0.14f), 1.5f, 99));
-                if (ph) Fit(this, "TO BE DECIDED", BodyBold, 15, 15, Graphite * new Color(1, 1, 1, 0.45f), rect.Grow(-10));
-                else Mid(this, "TO BE DECIDED", Thin, 11, Graphite * new Color(1, 1, 1, 0.45f), rect);
-                return;
-            }
-            bool you = key == Tournament.You, beaten = Lost(key) && r == Depth(key), next = tour.Foe?.Key == key && r == tour.Round;
-            if (!rings)
-            {
-                var s = you ? Box(new Color(1f, 0.96f, 0.86f), GoldC, 2.5f, 99, 14, GoldC with { A = 0.3f }, new Vector2(0, 3))
-                    : next ? Box(Colors.White, Ink * new Color(1, 1, 1, 0.8f), 2, 99, 10, new Color(0, 0, 0, 0.15f), new Vector2(0, 3))
-                    : Box(new Color(1, 1, 1, beaten ? 0.35f : 0.9f), new Color(0, 0, 0, 0.08f), 1, 99, beaten ? 0 : 6, new Color(0, 0, 0, 0.1f), new Vector2(0, 2));
-                Plate(this, rect, s);
-            }
-            float d = rings ? h + 6 : h - 8;
-            Face(this, new Vector2(rect.Position.X + h / 2, y), d, key, you || next, beaten ? 0.45f : 1);
-            float tagW = 0;
-            var nameBox = ph ? new Rect2(rect.Position.X + h + 2, y - 13, w - h - 10, 26) : new Rect2(rect.Position.X + h + 6, y - 13, w - h - 14 - tagW, 26);
-            var nameCol = you ? GoldDeep : Ink * new Color(1, 1, 1, beaten ? 0.4f : 1);
-            var name = ph ? Fit(this, NameOf(key), BodyBold, 16, 15, nameCol, nameBox) : Put(this, NameOf(key), Title, r == 0 ? 15 : 14, nameCol, nameBox.Position + new Vector2(0, 2), nameBox.Size);
-            name.VerticalAlignment = VerticalAlignment.Center; name.ClipText = true;
-            if (ph) name.HorizontalAlignment = HorizontalAlignment.Left;
-            if (beaten)
-            {
-                // measured as the label shapes it (joined Arabic letters are far narrower than the loose ones)
-                var tl = new TextLine();
-                tl.AddString(name.Text, name.GetThemeFont("font"), name.GetThemeFontSize("font_size"), Lang.Code);
-                bool ar = Lang.Code == "ar";
-                Hair(this, new Vector2(nameBox.Position.X, y + (ar ? 5 : 1)), Math.Min(nameBox.Size.X, tl.GetSize().X), Ink * new Color(1, 1, 1, 0.4f), 1.5f);
-            }
-            // small tags hanging on the plate's top edge, clear of the name
-            if (you && r == Depth(key) && !tour.YouOut && tour.Champion == null) Tag(this, "YOU", new Vector2(rect.End.X - 34, rect.Position.Y - 1), GoldC, Ink, Fz(10));
-            if (next) Tag(this, "NEXT", new Vector2(rect.End.X - 38, rect.Position.Y - 1), Ink, GoldLight, Fz(10));
+            var from = new Vector2(X(r) + w - (ph ? 4 : 2), ys[r][i]);
+            // the upper final road comes in over the far rim, the lower one ends at the foot of the wall
+            var to = r < 2 ? new Vector2(X(r + 1), ys[r + 1][i / 2]) : cup + (i == 0 ? new Vector2(-52, -66) : new Vector2(-91, 99)) * z;
+            Road(from, to, kind, !walk ? 0 : kind == 2 && r == walked - 1 ? 0.5 : kind == 3 ? 1.5 : 0);
         }
-        for (int i = 0; i < 8; i++) Seat(0, i, tour.Seats[i]);
-        for (int r = 1; r < 3; r++) for (int m = 0; m < (8 >> r); m++) Seat(r, m, tour.Winners[r - 1][m]);
 
-        // the cup, with the champion's face on it once decided
-        var cc = new Vector2(cupX, ys[3][0]);
-        if (tour.Champion is { } ch) { Face(this, cc, 110, ch, true); Mid(this, NameOf(ch), Title, 15, GoldDeep, new Rect2(cc + new Vector2(-110, 62), new Vector2(220, 24))); }
-        else Cup(this, cc, 2 * cupR);
-        Mid(this, Lang.F("{0:N0} DP", Tournament.Ladder[0].Dp), Title, 15, GoldDeep, new Rect2(cc + new Vector2(-110, 90), new Vector2(220, 24)));
+        for (int r = 0; r < 3; r++)
+            for (int i = 0; i < ys[r].Length; i++)
+            {
+                var (a, b) = tour.Pair(r, i / 2);
+                var key = i % 2 == 0 ? a : b;
+                bool beaten = key != null && Lost(key) && r == Depth(key);
+                var flag = Banner(this, new Vector2(X(r), ys[r][i]), w, hs[r], key, beaten);
+                if (key == Tournament.You && r == Depth(key) && tour.Champion != key) Flag(flag, "YOU", new Vector2(w - (ph ? 2 : 16), -2), Sun, Ink);
+                if (walk && key == Tournament.You && r == walked) Arrive(flag, 1.3);
+            }
+
+        // the cup on the sand; once it's decided the champion stands over it
+        string line = Lang.F("{0:N0} DP", Tournament.Ladder[0].Dp);
+        if (tour.Champion is { } ch)
+        {
+            var face = Face(this, cup + new Vector2(0, -64 * z), (ch == Tournament.You ? 170 : 128) * z, ch, true);   // your picture's frame is part of its size
+            Cup(this, cup + new Vector2(0, 22 * z), 74 * z);
+            line = NameOf(ch);
+            if (walk && ch == Tournament.You) Arrive(face, 1.3);
+        }
+        else Cup(this, cup + new Vector2(0, -26 * z), 128 * z);
+        float half = Math.Min(130 * z, CrackX(cup.Y + 140 * z) - cup.X - 6);
+        Edged(Fit(this, line, Title, ph ? 16 : 22, 12, Brown, new Rect2(cup.X - half, cup.Y + 116 * z, 2 * half, 34)));
     }
 
-
-    /// The next match on the dark side on the dark side: you VS them, their difficulty, DUEL, and one line on what winning is worth.
-    void NextMatch(Rect2 r)
+    /// The next stop of your road: there once the road has reached it.
+    void Arrive(Control c, double at)
     {
-        float cx = r.GetCenter().X, y = r.Position.Y + 60;
-        Mid(this, tour.Foe != null ? "NEXT MATCH" : "RESULT", Thin, 15, Mist, new Rect2(r.Position.X, y, r.Size.X, 22));
-        Mid(this, Status, Title, 32, GoldLight, new Rect2(r.Position.X, y + 28, r.Size.X, 44));
-        y += 130;
+        c.Modulate = Colors.Transparent;
+        c.PivotOffset = c.Size / 2; c.Scale = Vector2.One * 0.8f;
+        var t = CreateTween().SetParallel();
+        t.TweenProperty(c, "modulate", Colors.White, 0.25).SetDelay(at);
+        t.TweenProperty(c, "scale", Vector2.One, 0.35).SetDelay(at).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+    }
+
+    /// A road with the bend the land was painted for: 0 = not (or no longer) in play, 1 = a winner's, 2 = yours, 3 = yours
+    /// to the match ahead (it breathes). `walk` > 0: it runs out in front of you after that many seconds.
+    void Road(Vector2 a, Vector2 b, int kind, double walk)
+    {
+        var pts = new Vector2[41];
+        float dx = b.X - a.X;
+        Vector2 p1 = a + new Vector2(dx * 0.65f, 0), p2 = b - new Vector2(dx * 0.65f, 0);
+        for (int i = 0; i < pts.Length; i++) { float t = i / 40f; pts[i] = a.Lerp(p1, t).Lerp(p1.Lerp(p2, t), t).Lerp(p1.Lerp(p2, t).Lerp(p2.Lerp(b, t), t), t); }
+        float k = walk > 0 ? 0 : 1, u = ph ? 0.75f : 1, wide = (kind >= 2 ? 13 : kind == 1 ? 11 : 8) * u;
+        var c = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        c.Draw += () =>
+        {
+            int n = (int)MathF.Ceiling(k * 40);
+            if (n < 1) return;
+            var part = pts[..(n + 1)];
+            if (kind >= 2) for (int g = 3; g > 0; g--) c.DrawPolyline(part, Sun with { A = 0.13f }, wide + 9 * g * u, true);
+            Color rim = kind >= 2 ? new Color(0.35f, 0.23f, 0.03f) : kind == 1 ? new Color(0.23f, 0.2f, 0.19f) : new Color(0.52f, 0.46f, 0.38f), top = kind >= 2 ? Sun : kind == 1 ? new Color(1, 0.965f, 0.875f) : new Color(0.75f, 0.69f, 0.58f);
+            foreach (var (ink, w) in new[] { (rim, wide + 5 * u), (top, wide) })
+            {
+                c.DrawPolyline(part, ink, w, true);
+                c.DrawCircle(part[0], w / 2, ink, true, -1, true); c.DrawCircle(part[^1], w / 2, ink, true, -1, true);
+            }
+            if (kind >= 2) for (int i = 1; i + 1 < n; i += 4) c.DrawPolyline(pts[i..(i + 3)], new Color(1, 0.95f, 0.77f), 3 * u, true);
+        };
+        AddChild(c);
+        if (walk > 0) CreateTween().TweenMethod(Callable.From<float>(v => { k = v; c.QueueRedraw(); }), 0f, 1f, 0.8).SetDelay(walk).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        else if (kind == 3) { var t = c.CreateTween().SetLoops(); t.TweenProperty(c, "modulate:a", 0.55f, 0.9); t.TweenProperty(c, "modulate:a", 1f, 0.9); }
+    }
+
+    // ---------------------------------------------------------------- the night side
+
+    /// The next one: a new line-up, or the same after giving up in the first round (Tournament.Same).
+    static void Again() => Session.Tour = P.Tour?.Foe != null ? P.Tour : new Tournament(new Rng((ulong)Session.Rng.Int(1 << 30)));
+    /// A match you left goes on where it stood: at the Side Deck, before its next duel.
+    void Duel() => Transition.Go(this, Session.ResumeMatch() ?? "res://ui/DuelSetup.tscn");
+    string DuelWord => tour.Now == null ? "DUEL" : "CONTINUE";
+    void NewOne() { Again(); Transition.Go(this, "res://ui/Tournament.tscn"); }
+
+    /// "Syrus beat you. Aster won the tournament."
+    string OutLine()
+    {
+        static string N(string k) => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(NameOf(k).ToLowerInvariant());
+        string by = Beater, ch = tour.Champion!;
+        return by == ch ? Lang.F("{0} beat you and won the tournament.", N(by)) : Lang.F("{0} beat you. {1} won the tournament.", N(by), N(ch));
+    }
+    /// It, as large as fits, on two lines where one has no room.
+    void OutWords(Control host, Rect2 r, int size)
+    {
+        string s = OutLine();
+        while (size > 12 && Body.GetMultilineStringSize(s, HorizontalAlignment.Center, r.Size.X, Z(size)).Y > r.Size.Y) size--;
+        Kit.Put(host, s, Body, Z(size), new Color(0.8f, 0.83f, 0.9f), r.Position, r.Size, HorizontalAlignment.Center, wrap: true).MouseFilter = MouseFilterEnum.Ignore;
+    }
+    string Beater => Enumerable.Range(0, tour.Winners[tour.LostRound].Length).Where(m => tour.Pair(tour.LostRound, m) is var (a, b) && (a == Tournament.You || b == Tournament.You)).Select(m => tour.Winners[tour.LostRound][m]!).First();
+
+    /// You and the other one, side by side; `faded` = you, beaten. Returns the y under the names.
+    float Pair(Control host, float y, float d, string foe, bool faded)
+    {
+        float cx = DarkX, off = Math.Min(DarkW / 4 + 10, d * 0.78f + 20), half = 2 * off - 24;
+        var me = UI.Cosmetics.Framed(Avatar, P.Frame, d * 1.12f);
+        me.Position = new Vector2(cx - off - d * 0.56f, y - d * 0.06f); host.AddChild(me);
+        if (faded) me.Modulate = new Color(0.45f, 0.45f, 0.5f);
+        Face(host, new Vector2(cx + off, y + d / 2), d, foe, true);
+        if (!faded) Mid(host, tour.Now is { } m ? Ltr($"{m.Wins} \u2013 {m.Losses}") : "VS", Title, ph ? 30 : 34, Silver, new Rect2(cx - 60, y + d / 2 - 30, 120, 60));
+        y += d + (ph ? 10 : 16);
+        Fit(host, NameOf(Tournament.You), Title, ph ? 16 : 18, 12, faded ? Mist : Silver, new Rect2(cx - off - half / 2, y, half, 28));
+        Fit(host, NameOf(foe), Title, ph ? 16 : 18, 12, Silver, new Rect2(cx + off - half / 2, y, half, 28));
+        return y + (ph ? 28 : 32);
+    }
+
+    void Head(Control host, string small, string big, Color ink)
+    {
+        float x = DarkX - DarkW / 2, y = ph ? 22 : H * 0.055f;
+        Mid(host, small, Thin, ph ? 14 : 15, Mist, new Rect2(x, y, DarkW, 24));
+        Fit(host, big, Title, ph ? 34 : 38, 18, ink, new Rect2(x, y + (ph ? 24 : 28), DarkW, 54));
+    }
+
+    void Rockets(Control host)
+    {
+        float r = DarkW / 2;
+        host.AddChild(new Party { Size = new Vector2(W, H), Paper = 0, Big = ph ? 62 : 90, MouseFilter = MouseFilterEnum.Ignore,
+            Bursts = new[] { new Vector2(DarkX - r * 0.8f, H * 0.23f), new Vector2(DarkX + r * 0.82f, H * 0.2f), new Vector2(DarkX - r * 0.62f, H * 0.44f), new Vector2(DarkX + r * 0.7f, H * 0.42f) } });
+    }
+
+    void NextMatch(Control host)
+    {
+        float cx = DarkX, w = Math.Min(DarkW, 480), y = H * 0.17f;
         if (tour.Foe is { } foe)
         {
-            var yb = UI.Cosmetics.Framed(Avatar, P.Frame, 140); yb.Position = new Vector2(cx - 200, y); AddChild(yb);
-            Face(this, new Vector2(cx + 130, y + 70), 140, foe.Key, true);
-            Mid(this, "VS", Title, 32, Silver, new Rect2(cx - 60, y + 40, 120, 60));
-            Fit(this, Settings.PlayerName.ToUpperInvariant(), Title, 16, 11, Silver, new Rect2(cx - 230, y + 150, 200, 24));
-            Fit(this, foe.Name, Title, 16, 11, Silver, new Rect2(cx + 30, y + 150, 200, 24));
-            Mid(this, new OpponentPick(foe.Key, foe.Deck, foe.Level).Tier, Title, 13, Session.TierColor(foe.Level), new Rect2(cx + 30, y + 178, 200, 20));
-            Button(this, "DUEL", new Vector2(cx, r.End.Y - 20), () => Transition.Go(this, "res://ui/DuelSetup.tscn"), 30);
-            int next = Math.Min(2, tour.Round + 1);
-            string win = tour.Round == 2 ? Lang.F("Win: champion  ·  {0:N0} DP", Tournament.Ladder[0].Dp) : Lang.F("Win: on to the {0}  ·  {1:N0} DP sure", Tournament.RoundNames[next], Tournament.Ladder[2 - tour.Round].Dp);
-            Mid(this, win, Body, 18, Mist, new Rect2(r.Position.X, y + 230, r.Size.X, 26));
+            Head(host, "NEXT MATCH", Tournament.RoundNames[tour.Round], GoldLight);
+            float d = H * 0.155f, off = Math.Min(DarkW / 4 + 10, d * 0.78f + 20);
+            y = Pair(host, y, d, foe.Key, false);
+            Mid(host, new OpponentPick(foe.Key, foe.Deck, foe.Level).Tier, Title, 14, Session.TierColor(foe.Level), new Rect2(cx + off - 110, y - 2, 220, 22));
         }
-        else Button(this, "NEW TOURNAMENT", new Vector2(cx, r.End.Y - 20), () => { Session.Tour = new Tournament(new Rng((ulong)Session.Rng.Int(1 << 30))); Transition.Go(this, "res://ui/Tournament.tscn"); }, 28);
+        else if (tour.Champion == Tournament.You)
+        {
+            Head(host, "YOU ARE THE", "CHAMPION", GoldLight);
+            Rockets(host);
+            Face(host, new Vector2(cx, y + H * 0.105f), H * 0.22f, Tournament.You, true);
+            Cup(host, new Vector2(cx, H * 0.53f), H * 0.22f);
+        }
+        else
+        {
+            Head(host, Tournament.RoundNames[tour.LostRound], "KNOCKED OUT", Silver);
+            y = Pair(host, y, H * 0.145f, Beater, true);
+            OutWords(host, new Rect2(cx - DarkW / 2, y + 6, DarkW, 62), 20);
+        }
+
+        // what each place pays; gold = what is yours already (or what you got)
+        float rh = Math.Min(40, H * 0.034f), top = H * 0.7f;
+        int mine = tour.NoPrize ? -1 : tour.Place ?? 3 - tour.Round;
+        Plate(host, new Rect2(cx - w / 2, top - 12, w, 4 * rh + 24), Box(new Color(0.03f, 0.035f, 0.08f, 0.72f), default, 0, 12));
+        for (int i = 0; i < 4; i++)
+        {
+            var (dp, n, _) = Tournament.Ladder[i];
+            if (i == 0) n++;   // the champion also gets the finalist's ace (Results)
+            var r = new Rect2(cx - w / 2 + 8, top + i * rh, w - 16, rh);
+            if (i == mine) Plate(host, r, Box(Sun with { A = 0.18f }, Sun, 1, 7));
+            Fit(host, Tournament.PlaceNames[i], Title, 13, 11, i == mine ? GoldLight : Mist, new Rect2(r.Position + new Vector2(14, 0), new Vector2(w * 0.46f, rh))).HorizontalAlignment = HorizontalAlignment.Left;
+            Fit(host, Lang.F("{0:N0} DP", dp) + Cards(n), BodyBold, 16, 12, i == mine ? GoldLight : Silver, new Rect2(r.Position + new Vector2(w * 0.5f, 0), new Vector2(w * 0.5f - 30, rh))).HorizontalAlignment = HorizontalAlignment.Right;
+        }
+        bool duel = tour.Foe != null;
+        float bw = Math.Min(w, duel ? 300 : 440), bh = Math.Min(80, H * 0.067f);
+        Solid(host, new Rect2(cx - bw / 2, H - bh - H * 0.05f, bw, bh), duel ? DuelWord : "NEW TOURNAMENT", duel ? Duel : NewOne, true, duel ? 0.42f : 0.34f);
     }
 
-    /// Screenshots: `--demo --state=new|mid|won|out`.
+    static string Cards(int n) => n == 1 ? Lang.Tr("  +  1 card") : Lang.F("  +  {0} cards", n);
+
+    /// Screenshots: `--demo --state=new|mid|walk|won|out`.
     static void Stage()
     {
         if (!OS.GetCmdlineUserArgs().Contains("--demo")) return;
         var state = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--state="))?[8..] ?? "new";
         var t = new Tournament(new Rng(7));
-        if (state is "mid" or "won") { t.PlayOthers(); t.Record(true); }
+        if (state is "mid" or "walk" or "won") { t.PlayOthers(); t.Record(true); }
         if (state == "won") { t.PlayOthers(); t.Record(true); t.PlayOthers(); t.Record(true); }
         if (state == "out") { t.PlayOthers(); t.Record(false); }
+        if (state == "walk") seen = (t, 0);   // trailer: your road is walked in front of you
         Session.Tour = t;
     }
 }

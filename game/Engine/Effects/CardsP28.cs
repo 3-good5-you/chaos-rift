@@ -31,7 +31,7 @@ public static partial class Scripts
             s.On = LeaveIfSpecial;
             // You can Tribute 2 monsters; destroy all monsters your opponent controls. It cannot attack this turn
             // (and, by ruling, the effect can't be used once it has attacked).
-            s.Can = x => Up(x) && x.Self.Attacks == 0 && x.MyMonsters().Count(m => m != x.Self && !x.D.Forbidden(Q.Tribute, m)) >= 2;
+            s.Can = x => Up(x) && !x.AttackedThisTurn(x.Self) && x.MyMonsters().Count(m => m != x.Self && !x.D.Forbidden(Q.Tribute, m)) >= 2;
             s.Cost = async x =>
             {
                 foreach (var t in await x.PickN(x.MyMonsters().Where(m => m != x.Self && !x.D.Forbidden(Q.Tribute, m)), 2, 2, "Tribute 2 monsters"))
@@ -48,7 +48,7 @@ public static partial class Scripts
             {
                 await LeaveIfSpecial(x, e);
                 if (!Up(x) || e.Kind != EvKind.Summoned || e.Arg == (int)SummonKind.Flip) return;
-                foreach (var m in (e.Cards ?? new List<Card> { e.Card! }).Where(m => m.Controller == x.Opp && m.Valid() && m.FaceUp && m.Attack).ToList())
+                foreach (var m in (e.Cards ?? new List<Card> { e.Card! }).Where(m => m.Controller == x.Opp && m.Valid() && m.FaceUp && m.Attack && !x.Spares(m)).ToList())
                 {
                     int before = x.D.Atk(m);
                     m.Vars["modatk"] = m.Var("modatk") - 2000;

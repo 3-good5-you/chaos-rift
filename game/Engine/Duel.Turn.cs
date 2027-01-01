@@ -17,16 +17,24 @@ public sealed partial class Duel
     /// The Chaos rule in force (-1 = none yet).
     public int ChaosRule = -1;
 
-    async Flow PlayTurn()
+    async Flow PlayTurn(bool resume = false)
     {
         int tp = TurnPlayer;
         var me = P(tp);
+        var next = Act.ToBattle; bool jump = false;
+        if (resume)
+        {
+            jump = Phase != Phase.Main1;
+            if (!jump) next = await MainPhase(true);
+            else if (Phase == Phase.Main2) { await MainPhase(false); next = Act.EndTurn; }
+            goto battle;
+        }
         me.NormalSummoned = false;
         me.ExtraSummons = 0;
         foreach (var c in AllMonsters) { c.Attacks = 0; c.PositionChangedThisTurn = false; }
 
         // Mischief of the Time Goddess: the opponent's turn is skipped, then this player's turn starts at its Battle Phase.
-        bool jump = false;
+        bool laid = Turn == 3 && Setup.Board != null;
         if (Flags.GetValueOrDefault("timeskip") is > 0 and var ts)
         {
             if (ts - 1 != tp) { TurnFlags.Clear(); return; }
@@ -37,43 +45,50 @@ public sealed partial class Duel
         if (ChaosRule == 3) me.ExtraSummons = 1;                                         // DOUBLE SUMMON
         if (ChaosRule == 4) foreach (var c in AllMonsters) c.TempAtk += 500;             // RIFT SURGE (this turn)
         if (ChaosRule == 2) await Gain(tp, 500);                                         // HEALING RIFT
-        if (!jump) {
+        if (!jump && !laid) {
         Phase = Phase.Draw;
-        await Raise(new Ev { Kind = EvKind.DrawPhase, Player = tp });
-        if (!TurnFlags.Contains($"skipdraw{tp}") && Flags.GetValueOrDefault($"skipdraw{tp}") == 0)
-            await Draw(tp, ChaosRule == 0 ? 2 : 1, drawPhase: true);   // PoC (2003 rules): the starting player draws on turn 1 too; Chaos DOUBLE DRAW
-        else if (Flags.GetValueOrDefault($"skipdraw{tp}") > 0) Flags[$"skipdraw{tp}"]--;   // a count: "skip your next 2 Draw Phases" (Reckless Greed)
+        // Arg 1: this Draw Phase is skipped; Amount: the cards in hand at its start (Destructive Draw)
+        bool skip = Flags.GetValueOrDefault($"skipdraw{tp}") > 0;
+        if (skip) Flags[$"skipdraw{tp}"]--;   // a count: "skip your next 2 Draw Phases" (Reckless Greed); taken now: what is chained in this Draw Phase (Time Seal) is for the next one
+        await Raise(new Ev { Kind = EvKind.DrawPhase, Player = tp, Arg = skip ? 1 : 0, Amount = me.Hand.Count });
+        if (!TurnFlags.Contains($"skipdraw{tp}") && !skip)
+            await Draw(tp, ChaosRule == 0 || TurnFlags.Contains($"draw2{tp}") ? 2 : 1, drawPhase: true);   // PoC (2003 rules): the starting player draws on turn 1 too; Chaos DOUBLE DRAW
 
         Phase = Phase.Standby;
         await RunTimers(Phase.Standby);
         if (Flags.GetValueOrDefault($"skipstandby{tp}") == 0) await Raise(new Ev { Kind = EvKind.Standby, Player = tp });
         else Flags[$"skipstandby{tp}"] = 0;
+        await OpenQueued();
 
         }
-        var next = Act.ToBattle;
         if (!jump && Flags.GetValueOrDefault($"skipmain1{tp}") > 0) { Flags.Remove($"skipmain1{tp}"); jump = true; }   // Timeater
         if (!jump)
         {
             Phase = Phase.Main1;
-            await Raise(new Ev { Kind = EvKind.MainStart, Player = tp });
+            if (laid) Puzzles.Lay(this, Setup.Board!); else await Raise(new Ev { Kind = EvKind.MainStart, Player = tp });
             next = await MainPhase(true);
         }
+        battle:
         if (next == Act.ToBattle && ChaosRule != 1)   // Chaos CALM: no Battle Phase
         {
-            int battles = 1 + Flags.GetValueOrDefault($"twobattles{tp}");
+            bool enter = !(resume && Phase == Phase.Battle);   // a copy taken inside the Battle Phase is already in it
+            battles = 1 + Flags.GetValueOrDefault($"twobattles{tp}");
             Flags[$"twobattles{tp}"] = 0;
-            for (int b = 0; b < battles; b++)
+            for (int b = 0; b < battles && !TurnFlags.Contains("toend"); b++)
             {
                 Phase = Phase.Battle;
-                await BattlePhase(b);
+                await BattlePhase(b, enter);
                 foreach (var c in AllMonsters) c.Attacks = 0;
             }
             if (!TurnFlags.Contains("toend")) { Phase = Phase.Main2; await MainPhase(false); }
         }
 
+        battles = 1;
         Phase = Phase.End;
         await RunTimers(Phase.End);
         await Raise(new Ev { Kind = EvKind.EndPhase, Player = tp });
+        await RunTimers(Phase.End);   // "until the End Phase" effects that started during this End Phase
+        await OpenQueued();
         // Hand limit (Infinite Cards lifts it).
         int baseLimit = Flags.GetValueOrDefault($"handlimit{tp}") is > 0 and var hl ? hl : HandLimit;   // Hieroglyph Lithograph: 7 for the Duel
         int limit = Sources().Select(x => x.s.HandLimit?.Invoke(X(x.c), tp) ?? -1).Where(l => l >= 0).DefaultIfEmpty(baseLimit).Min();
@@ -95,6 +110,7 @@ public sealed partial class Duel
     {
         while (true)
         {
+            await OpenQueued();
             if (TurnFlags.Contains("toend")) return Act.EndTurn;   // Neko Mane King: "it becomes the End Phase"
             var opts = MainOptions(TurnPlayer, main1);
             var o = await Choose(TurnPlayer, Ask.Main, opts, main1 ? "Main Phase 1" : "Main Phase 2");
@@ -118,7 +134,7 @@ public sealed partial class Duel
                 if (CanNormalSummon(c, false)) o.Add(new Opt(Act.Summon, c));
                 if (CanNormalSummon(c, true)) o.Add(new Opt(Act.Set, c));
                 var s = S(c);
-                if (s?.Proc != null && (s.ProcCan?.Invoke(X(c)) ?? true) && CanSpecialSummon(c, p, by: c)) o.Add(new Opt(Act.Special, c));
+                if (s?.Proc != null && ProcOk(c, s) && Scripts.ProcPayable(X(c)) && CanSpecialSummon(c, p, by: c, ignoreZones: s.ProcFrees)) o.Add(new Opt(Act.Special, c));
             }
             else
             {
@@ -130,7 +146,8 @@ public sealed partial class Duel
         foreach (var c in me.MonstersOnField)
         {
             // its own Flip Summon condition too: Forbid only runs for face-up cards (Terrorking Archfiend)
-            if (!c.FaceUp && c.SetTurn != Turn && !Forbidden(Q.FlipSummon, c) && !Forbidden(Q.ChangePos, c) && S(c)?.Forbid?.Invoke(X(c), Q.FlipSummon, c) != true) o.Add(new Opt(Act.FlipSummon, c));
+            // Summoned or moved this turn, then turned face-down by an effect: not again this turn (Stealth Bird burned twice, 2026-12-22)
+            if (!c.FaceUp && c.SetTurn != Turn && c.SummonTurn != Turn && !c.PositionChangedThisTurn && !Forbidden(Q.FlipSummon, c) && !Forbidden(Q.ChangePos, c) && S(c)?.Forbid?.Invoke(X(c), Q.FlipSummon, c) != true) o.Add(new Opt(Act.FlipSummon, c));
             if (c.FaceUp && !c.PositionChangedThisTurn && c.SummonTurn != Turn && c.Var("nochangepos") < Turn && !Forbidden(Q.ChangePos, c)) o.Add(new Opt(Act.ChangePos, c));
             if (CanActivate(c, p)) o.Add(new Opt(Act.Activate, c));
             if (CanGeminiSummon(c)) o.Add(new Opt(Act.Summon, c, Text: "gemini"));
@@ -147,10 +164,10 @@ public sealed partial class Duel
         foreach (var c in me.Deck.Concat(me.Extra).Concat(me.Grave).ToList())
         {
             var s = S(c);
-            if (s?.Proc != null && (c.Loc == Loc.Grave ? s.ProcFromGrave : s.ProcFromDeck) && (s.ProcCan?.Invoke(X(c)) ?? true) && CanSpecialSummon(c, p, by: c)) o.Add(new Opt(Act.Special, c));
+            if (s?.Proc != null && (c.Loc == Loc.Grave ? s.ProcFromGrave : s.ProcFromDeck) && ProcOk(c, s) && Scripts.ProcPayable(X(c)) && CanSpecialSummon(c, p, by: c, ignoreZones: s.ProcFrees)) o.Add(new Opt(Act.Special, c));
         }
         // Battle Phase only when one of your monsters could attack (no empty trip through it).
-        if (main1 && !TurnFlags.Contains("nobattle") && me.MonstersOnField.Any(m => CanAttack(m) && (AttackTargets(m).Any() || CanAttackDirectly(m)))) o.Add(new Opt(Act.ToBattle));
+        if (main1 && !TurnFlags.Contains("nobattle") && !Forbidden(Q.BattlePhase, null, p) && me.MonstersOnField.Any(m => CanAttack(m) && (AttackTargets(m).Any() || CanAttackDirectly(m)))) o.Add(new Opt(Act.ToBattle));
         o.Add(new Opt(Act.EndTurn));
         return o;
     }
@@ -167,7 +184,14 @@ public sealed partial class Duel
             case Act.Special:
                 {
                     var s = S(c)!;
-                    await s.Proc!(X(c));
+                    // what its cost sets off waits until it is on the field (a Tributed Dandylion's tokens took the freed zone)
+                    if (s.ProcFrees) { held = new(); proc = c; }
+                    paying++; procs++; payGroup = ++groups;   // what it Tributes, sends or discards is a cost, not a card effect
+                    ForProcedure = true;
+                    try { await s.Proc!(X(c)); }
+                    catch { held = null; proc = null; throw; }
+                    finally { paying--; procs--; ForProcedure = false; }
+                    await ReleaseHeld();
                     break;
                 }
             case Act.FlipSummon:
@@ -178,7 +202,7 @@ public sealed partial class Duel
                 break;
             case Act.ChangePos:
                 c.PositionChangedThisTurn = true;
-                await ChangePosition(c, !c.Defense);
+                await ChangePosition(c, !c.Defense, rule: true);
                 break;
             case Act.SetSpell:
                 {
@@ -197,13 +221,16 @@ public sealed partial class Duel
 
     // ---------------------------------------------------------------- summoning
 
-    public int TributesFor(Card c)
+    public int TributesFor(Card c, bool set = false)
     {
         var s = S(c);
         if (s?.TributesNeeded != null) return s.TributesNeeded(X(c));
         if (c.Var("notributeturn") == Turn) return 0;   // Ancient Gear Factory
         int lv = Level(c);
-        return lv >= 7 ? 2 : lv >= 5 ? 1 : 0;
+        int need = lv >= 7 ? 2 : lv >= 5 ? 1 : 0;
+        // "Both players Tribute Summon WIND monsters with 1 less Tribute than required."
+        if (!set && need > 0 && (c.Loc == Loc.Monster ? IsAttr(c, "WIND") : c.Data.Attribute == "WIND") && CountActive("Simorgh, Bird of Ancestry") > 0) need--;
+        return !set && s?.AltTributes > 0 ? Math.Min(s.AltTributes, need) : need;
     }
 
     /// A card in the GY that lets this Normal Summon go without Tributes (Script.FreeTribute), not used yet.
@@ -215,35 +242,61 @@ public sealed partial class Duel
         .Concat(P(1 - c.Controller).FieldZone is { FaceUp: true } fz && !Negated(fz) ? new[] { fz } : Array.Empty<Card>())   // Mausoleum of the Emperor works for both players
         .FirstOrDefault(g => g.Var("freetribute") == 0 && S(g)?.FreeTribute?.Invoke(X(g), c, set) == true);
 
+    bool setting;   // the Tributes asked about are for a Set
     /// How many Tributes this monster counts as for `forCard` (The Lovers: 2 for an Arcana Force).
     public int TributeWeight(Card t, Card forCard) => Math.Max(t.FaceUp && !Negated(t) && S(t)?.TributeWeight is { } w ? w(X(t), t, forCard) : 1,
-        S(forCard)?.TributeWeightFor is { } f ? f(X(forCard), t) : 1);
+        S(forCard) is { TributeWeightFor: { } f } fs && !(setting && fs.WeightSummonOnly) ? f(X(forCard), t) : 1);
 
     /// The monsters Tributed for the latest Tribute Summon (Cloudian - Nimbusman counts its WATER ones).
     public readonly List<Card> LastTributes = new();
 
     /// Tribute a monster (a Tribute Summon, a Ritual, a cost): "if this card is Tributed" can tell.
-    public async Flow Tribute(Card t, Card? by = null) { Flags[$"tributed{t.Uid}"] = Turn; await MoveTo(t, Loc.Grave, by: by); }
+    public async Flow Tribute(Card t, Card? by = null) { Flags[$"tributed{t.Uid}"] = Turn; await MoveTo(t, Loc.Grave, by: paying > 0 ? null : by); }   // a cost is not "sent to the GY by a card effect" (Iron Knight)
 
-    public IEnumerable<Card> Tributable(int p, Card? forCard = null) =>
-        P(p).MonstersOnField.Where(m => !Forbidden(Q.Tribute, m) && m.Var("notribute") == 0 && (forCard == null || S(forCard)?.TributeOk?.Invoke(X(forCard), m) != false))
-            .Concat(TurnFlags.Contains($"soulexchange{p}") ? P(1 - p).MonstersOnField.Where(m => !Forbidden(Q.Tribute, m) && m.Var("notribute") == 0) : Array.Empty<Card>());
+    /// What a cost, an effect or a Ritual Summon may Tribute.
+    public IEnumerable<Card> Tributable(int p) =>
+        P(p).MonstersOnField.Concat(TurnFlags.Contains($"soulexchange{p}") ? P(1 - p).MonstersOnField : Array.Empty<Card>()).Where(m => !Forbidden(Q.Tribute, m));
+
+    /// ...what the effect of `by` may Tribute as it resolves: no monster unaffected by it, which would stay (a Ritual Summon for free, 2026-12-23).
+    public IEnumerable<Card> EffectTributes(int p, Card by) => Tributable(p).Where(m => !Unaffected(m, by));
+
+    /// What a Tribute Summon may Tribute: not a monster that "cannot be Tributed for a Tribute Summon" (the "notribute" var:
+    /// Sheep Tokens, Fox Fire...), which still pays every other Tribute (2026-12-22). 2: except for a DARK monster, 3: except for a "Cloudian" one.
+    public IEnumerable<Card> SummonTributes(int p, Card? forCard = null) => AskingTributeSummon(forCard, () =>
+        Tributable(p).Where(m => (m.Var("notribute") == 0 || m.Var("notribute") == 2 && forCard?.Data.Attribute == "DARK" || m.Var("notribute") == 3 && forCard?.In("Cloudian") == true) && !(m.FaceUp && S(m)?.NoTributeSummon == true && !Negated(m)) && (forCard == null || S(forCard)?.TributeOk?.Invoke(X(forCard), m) != false)));
+
+    /// Q.Tribute is asked for a Tribute Summon (of this monster, if known), not for a cost, an effect or a Ritual: "cannot be Tributed by card
+    /// effects" (Diabolos), "...except for the Tribute Summon of a Warrior" (The Immortal Bushi).
+    public bool ForTributeSummon; public Card? TributeSummoned;
+    /// ...or for a monster's own Summoning procedure, which is no card effect (Lava Golem Tributes Diabolos).
+    public bool ForProcedure;
+    bool ProcOk(Card c, Script s) { ForProcedure = true; try { return s.ProcCan?.Invoke(X(c)) ?? true; } finally { ForProcedure = false; } }
+    List<Card> AskingTributeSummon(Card? c, Func<IEnumerable<Card>> ask)
+    {
+        var was = (ForTributeSummon, TributeSummoned);
+        (ForTributeSummon, TributeSummoned) = (true, c);
+        try { return ask().ToList(); } finally { (ForTributeSummon, TributeSummoned) = was; }
+    }
+
+    /// Cards of your own that are sure to leave the field for this Normal Summon (Kaiser Colosseum, Spatial Collapse): none
+    /// when it may use the opponent's monsters (Soul Exchange) or go without Tributes (Necroshade).
+    public int FreedBySummon(Card c, bool set) => TributesFor(c, set) is > 0 and var n && FreeTributeFrom(c, set) == null && !OppTributes(c).Any()
+        && SummonTributes(c.Controller, c).All(m => m.Controller == c.Controller) ? n : 0;
 
     /// Ra - Sphere Mode (Script.TributeEitherSide): the opponent's monsters it can Tribute to be Summoned to their side.
     IEnumerable<Card> OppTributes(Card c) => S(c)?.TributeEitherSide == true
-        ? P(1 - c.Controller).MonstersOnField.Where(m => !Forbidden(Q.Tribute, m) && m.Var("notribute") == 0) : Array.Empty<Card>();
+        ? AskingTributeSummon(c, () => P(1 - c.Controller).MonstersOnField.Where(m => !Forbidden(Q.Tribute, m) && m.Var("notribute") == 0)) : Array.Empty<Card>();
 
     /// Gemini: a face-up Gemini monster can be Normal Summoned again (uses the turn's Normal Summon) to gain its effect.
-    bool CanGeminiSummon(Card c)
+    bool CanGeminiSummon(Card c, bool now = false)
     {
         var me = P(c.Controller);
-        return c.FaceUp && c.Loc == Loc.Monster && S(c)?.Gemini == true && c.Var("gemini") == 0 && Phase is Phase.Main1 or Phase.Main2 && Chain.Count == 0
-            && !(me.NormalSummoned && me.ExtraSummons == 0) && !Forbidden(Q.NormalSummon, c);
+        return c.FaceUp && c.Loc == Loc.Monster && S(c)?.Gemini == true && c.Var("gemini") == 0 && (now || Phase is Phase.Main1 or Phase.Main2 && Chain.Count == 0
+            && !(me.NormalSummoned && me.ExtraSummons == 0)) && !Forbidden(Q.NormalSummon, c);
     }
 
     async Flow GeminiSummon(Card c)
     {
-        Flags[$"geminion{c.Uid}"] = 1;   // Gemini Trap Hole: it was an Effect Monster when it fell
         var me = P(c.Controller);
         if (me.NormalSummoned) me.ExtraSummons--;
         me.NormalSummoned = true;
@@ -252,55 +305,75 @@ public sealed partial class Duel
         await Raise(new Ev { Kind = EvKind.Summoned, Card = c, Arg = (int)SummonKind.Normal, Player = c.Controller, Call = 1 });   // Call 1: a Gemini Summon (the card was already on the field)
     }
 
-    bool CanNormalSummon(Card c, bool set)
+    /// "Normal Summon/Set 1 monster" by an effect: outside the Main Phase, and not the turn's own Normal Summon (Gemini Summoner).
+    public bool CanSummonNow(Card c, bool set = false) => c.Loc == Loc.Monster ? CanGeminiSummon(c, now: true) : CanNormalSummon(c, set, now: true);
+    public async Flow SummonNow(Card c, bool set = false)
+    {
+        var me = P(c.Controller);
+        var (was, extra) = (me.NormalSummoned, me.ExtraSummons);
+        me.NormalSummoned = false;
+        try { if (c.Loc == Loc.Monster) await GeminiSummon(c); else await NormalSummon(c, set); }
+        finally { me.NormalSummoned = was; me.ExtraSummons = extra; }
+    }
+
+    bool CanNormalSummon(Card c, bool set, bool now = false)
     {
         int p = c.Controller;
         var me = P(p);
         if (c.Loc != Loc.Hand || !c.Data.IsMonster || c.Data.IsFusion || c.Data.IsRitual) return false;
-        if (me.NormalSummoned && me.ExtraSummons == 0 && !(CountActive("Ultimate Offering") > 0 && me.Lp > 500) && ExtraSummonFrom(c) == null) return false;
-        if (Phase is not (Phase.Main1 or Phase.Main2) || Chain.Count > 0) return false;
+        if (!now && me.NormalSummoned && me.ExtraSummons == 0 && !(CountActive("Ultimate Offering") > 0 && me.Lp > 500) && ExtraSummonFrom(c) == null) return false;
+        if (!now && (Phase is not (Phase.Main1 or Phase.Main2) || Chain.Count > 0)) return false;
         var s = S(c);
         if (s?.NoNormalSummon == true) return false;
         if (s?.NormalSummonOk?.Invoke(X(c)) == false) return false;
-        if (set && s?.NoSet == true) return false;
+        if (set ? s?.NoSet == true : s?.SetOnly == true) return false;
         if (c.Data.Race == "Divine-Beast" && s?.TributesNeeded == null) return false;   // only the scripted Divine-Beasts (the Gods, Sphere Mode); not Immortal Phoenix
         if (Forbidden(set ? Q.SetMonster : Q.NormalSummon, c, p)) return false;
-        int need = TributesFor(c);
-        int have = Math.Max(Tributable(p, c).Sum(t => TributeWeight(t, c)), OppTributes(c).Sum(t => TributeWeight(t, c)));
+        int need = TributesFor(c, set);
+        setting = set;
+        int have = Math.Max(SummonTributes(p, c).Sum(t => TributeWeight(t, c)), OppTributes(c).Sum(t => TributeWeight(t, c)));
+        setting = false;
         if (have < need && FreeTributeFrom(c, set) == null) return false;
         return (need > 0 && have >= need) || FreeMonsterZones(p) > 0;
     }
 
     async Flow NormalSummon(Card c, bool set)
     {
+        setting = set;
+        try { await NormalSummonCore(c, set); } finally { setting = false; }
+    }
+
+    async Flow NormalSummonCore(Card c, bool set)
+    {
         int p = c.Controller;
         var me = P(p);
-        int need = TributesFor(c);
+        int need = TributesFor(c, set), full = TributesFor(c, set: true);
         // Elemental HERO Necroshade in the GY: this Normal Summon may skip its Tributes (once per copy).
-        if (need > 0 && FreeTributeFrom(c, set) is { } free && (Tributable(p).Count() < need || await YesNo(p, $"Summon {c.Name} without Tributing ({free.Name})?", free)))
+        if (need > 0 && FreeTributeFrom(c, set) is { } free && (SummonTributes(p, c).Sum(t => TributeWeight(t, c)) < need || await YesNo(p, $"Summon {c.Name} without Tributing ({free.Name})?", free)))
         {
             if (S(free)!.OnFreeTribute is { } use) await use(X(free)); else free.Vars["freetribute"] = 1;
             need = 0;
         }
+        else if (S(c)?.AltTributes > 0 && need < full && SummonTributes(p, c).Sum(t => TributeWeight(t, c)) >= full && !await YesNo(p, $"Tribute only {need} for {c.Name}? It then goes to the GY in the End Phase.", c)) need = full;
         // Ra - Sphere Mode: all 3 Tributes from one side, Summoned to that side (2026-12-06: it could only use your own monsters).
         int side = p;
         if (need > 0 && OppTributes(c).Sum(t => TributeWeight(t, c)) >= need
-            && (Tributable(p, c).Sum(t => TributeWeight(t, c)) < need || await YesNo(p, $"Tribute your opponent's monsters to Summon {c.Name} to their field?", c)))
+            && (SummonTributes(p, c).Sum(t => TributeWeight(t, c)) < need || await YesNo(p, $"Tribute your opponent's monsters to Summon {c.Name} to their field?", c)))
             side = 1 - p;
-        IEnumerable<Card> Pool(bool ok) => side != p ? OppTributes(c) : ok ? Tributable(p, c) : Tributable(p);
+        IEnumerable<Card> Pool() => side != p ? OppTributes(c) : SummonTributes(p, c);
         var tr = new List<Card>();
         // Choosing the tributes comes first and can be backed out of; nothing is spent until they are chosen.
-        if (need > 0 && Pool(false).Any(t => TributeWeight(t, c) > 1))
+        if (need > 0 && Pool().Any(t => TributeWeight(t, c) > 1))
         {
             // Some tributes count double: pick one at a time until enough.
             while (tr.Sum(t => TributeWeight(t, c)) < need)
             {
-                var t = await PickOne(p, Pool(false).Except(tr), $"Tribute for {c.Name} ({tr.Sum(t => TributeWeight(t, c))}/{need})", c, optional: true);
+                var t = await PickOne(p, Pool().Except(tr), $"Tribute for {c.Name} ({tr.Sum(t => TributeWeight(t, c))}/{need})", c, optional: true);
                 if (t == null) return;
                 tr.Add(t);
             }
         }
-        else if (need > 0 && (tr = await Pick(p, Pool(true), need, need, $"Tribute {need} monster(s) for {c.Name}", c, cancelOk: true)).Count == 0) return;
+        else if (need > 0 && (tr = await Pick(p, Pool(), need, need, $"Tribute {need} monster(s) for {c.Name}", c, cancelOk: true)).Count == 0) return;
         if (me.NormalSummoned)
         {
             if (ExtraSummonFrom(c) != null) TurnFlags.Add($"extrasummon{p}");
@@ -310,18 +383,21 @@ public sealed partial class Duel
         me.NormalSummoned = true;
         // "You can Tribute any number of X monsters for the Tribute Summon of this card."
         if ((tr.Count > 0 || S(c)?.TributeMax > 0) && S(c)?.TributeAny is { } any)
-            while (Tributable(p).Except(tr).Any(t => any(X(c), t)) && (S(c)!.TributeMax == 0 || tr.Count < S(c)!.TributeMax))
+            while (SummonTributes(p, c).Except(tr).Any(t => any(X(c), t)) && (S(c)!.TributeMax == 0 || tr.Count < S(c)!.TributeMax))
             {
-                var t = await PickOne(p, Tributable(p).Except(tr).Where(t => any(X(c), t)), $"Tribute more for {c.Name}? (pick none to stop)", c, optional: true);
+                var t = await PickOne(p, SummonTributes(p, c).Except(tr).Where(t => any(X(c), t)), $"Tribute more for {c.Name}? (pick none to stop)", c, optional: true);
                 if (t == null) break;
                 tr.Add(t);
             }
         if (side == p && tr.Any(t => t.Controller != p)) TurnFlags.Add("nobattle"); // Soul Exchange
         LastTributes.Clear(); LastTributes.AddRange(tr);
         held = new();
-        try { foreach (var t in tr) await Tribute(t); }
+        int g = ++groups;
+        try { foreach (var t in tr) { sending = g; await Tribute(t); sending = 0; } }
         catch { held = null; throw; }
         var late = held; held = null;
+        c.Vars["tributes"] = tr.Count;
+        c.Vars.Remove("alttribute"); if (S(c)?.AltTributes > 0 && need > 0 && need < full) c.Vars["alttribute"] = 1;
         await SummonTail(c, p, set, need, side);
         foreach (var e in late) await RaiseCore(e, replay: true);
         // "then shift control to this card's owner during the End Phase of the next turn" (not an effect: Skill Drain doesn't stop it)
@@ -385,21 +461,28 @@ public sealed partial class Duel
     bool CanActivateFx(Card c, int p, int fx)
     {
         var s = S(c)?.Fx.ElementAtOrDefault(fx - 1);
-        if (s == null || c.Controller != p) return false;
+        if (s == null || c.Controller != p && !(s.Either && c.OnField && c.FaceUp)) return false;
         bool chainOpen = Chain.Count > 0, window = Window != null || chainOpen;
         int speed = s.Speed > 0 ? s.Speed : 1;
         if (chainOpen && speed < Math.Max(2, Chain[^1].Speed)) return false;
         if (window && speed < 2) return false;
         if (speed == 1 && !(p == TurnPlayer && Phase is Phase.Main1 or Phase.Main2 && !window)) return false;
-        bool there = s.FromHand ? c.Loc == Loc.Hand : s.FromGrave ? c.Loc == Loc.Grave : s.InSpellZone ? c.Loc == Loc.Spell && c.FaceUp
+        bool there = s.FromHand || s.FromGrave ? s.FromHand && c.Loc == Loc.Hand || s.FromGrave && c.Loc == Loc.Grave   // or either (Dragon Ice, Green Baboon)
+            : s.InSpellZone ? c.Loc == Loc.Spell && c.FaceUp
             : c.Data.IsMonster ? c.Loc == Loc.Monster && c.FaceUp : c.OnField && c.FaceUp;
         if (!there) return false;
         if (c.Data.IsMonster && !s.AnyTurn && speed >= 2 && p != TurnPlayer && !s.FromHand) return false;
         if (s.OncePerTurn && c.Var($"usedturn{fx}") == Turn) return false;
         if (c.OnField && Negated(c)) return false;
-        if (Forbidden(Q.Activate, c, p)) return false;
-        return s.Can == null || CanWith(c, s, out _);
+        Activating = s;
+        try { if (Forbidden(Q.Activate, c, p)) return false; } finally { Activating = null; }
+        if (c.Loc == Loc.Grave && !GravePayable(c)) return false;
+        return s.Can == null || CanWith(c, s, out _, s.Either ? p : -1);
     }
+
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<CardData, bool> banishesItself = new();
+    /// "Banish this card from your GY; ..." can't be paid under Necrovalley or against Kycoo the Ghost Destroyer.
+    bool GravePayable(Card c) => !banishesItself.GetOrAdd(c.Data, d => System.Text.RegularExpressions.Regex.IsMatch(d.Desc, @"(banish|remove) this card( and [^.;]*)?( from play)?,? from (your|the) (graveyard|gy)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) || Scripts.CanBanishGrave(X(c));
 
     public bool CanActivate(Card c, int p, int fx = 0)
     {
@@ -436,11 +519,11 @@ public sealed partial class Duel
         }
         else if (c.Loc == Loc.Hand)
         {
-            if (c.Data.IsTrap && !TurnFlags.Contains($"traphand{p}") && s?.HandTrap?.Invoke(X(c)) != true) return false;   // Bubble Illusion lets one Trap be activated from the hand
+            if (c.Data.IsTrap && !TurnFlags.Contains($"traphand{p}") && !TrapFromHand(c, p, s)) return false;   // Bubble Illusion lets one Trap be activated from the hand
             if (!c.Data.Is("Field") && FreeSpellZoneCount(p) == 0) return false;
             if (speed == 1 && !myMain) return false;
-            if (speed >= 2 && p != TurnPlayer && !(c.Data.IsTrap && s?.HandTrap != null)) return false;
-            if (Classic && window && !c.Data.Modern) return false; // PoC: hand spells only at open game state, never as a response
+            if (speed >= 2 && p != TurnPlayer && !c.Data.IsTrap) return false;   // a Trap that got this far may (2026-12-31: Makyura's only worked in your own turn)
+            if (Classic && window && c.Data.IsSpell && !c.Data.Modern) return false; // PoC: hand spells only at open game state, never as a response
         }
         else if (c.Loc is Loc.Spell or Loc.Field)
         {
@@ -455,16 +538,22 @@ public sealed partial class Duel
         if (c.Data.Is("Equip") && s?.Cost == null && s?.EquipOk != null && !EquipTargets(c).Any()) return false;
         if (s?.Can != null && !CanWith(c, s, out _)) return false;
         if (s == null || (s.Run == null && s.Cost == null && Ritual(c) != null)) return RitualPossible(c, p);
-        return true;
+        return c.Loc != Loc.Grave || GravePayable(c);
     }
+
+    /// This Trap may be activated from the hand without using up "1 Trap from your hand" (traphand): by its own text, or because
+    /// Jetroid is being attacked (Script.OpensHand): any number of them, only in answer to that attack.
+    bool TrapFromHand(Card c, int p, Script? s) => s?.HandTrap?.Invoke(X(c)) == true
+        || (ChainBase ?? Window) is { Kind: EvKind.AttackDeclared, Other: { Loc: Loc.Monster, FaceUp: true } t } && t.Controller == p && p != TurnPlayer && S(t)?.OpensHand == true && !Negated(t);
 
     /// Activation condition against the open events: the current window (an activation, when chaining)
     /// or the event the chain started on (PoC lets a second Trap Hole chain onto the first).
-    bool CanWith(Card c, Script s, out Ev? ev)
+    bool CanWith(Card c, Script s, out Ev? ev, int by = -1)
     {
         ev = Window;
-        if (s.Can == null || s.Can(X(c, Window))) return true;
-        if (ChainBase != null && ChainBase != Window && s.Can(X(c, ChainBase))) { ev = ChainBase; return true; }
+        bool Ok(Ev? w) { var x = X(c, w); x.By = by; return s.Can(x); }
+        if (s.Can == null || Ok(Window)) return true;
+        if (ChainBase != null && ChainBase != Window && Ok(ChainBase)) { ev = ChainBase; return true; }
         return false;
     }
 
@@ -477,6 +566,7 @@ public sealed partial class Duel
     public IEnumerable<Card> EquipTargets(Card equip)
     {
         var s = S(equip);
+        Targeter = Affecting = equip;
         return FaceUpMonsters.Where(m => (s?.EquipOk?.Invoke(X(equip), m) ?? true) && !Forbidden(Q.Target, m) && m.Var("noequip") == 0
             && !(equip.Data.IsSpell && Forbidden(Q.AffectedBySpell, m)));   // Deepsea Warrior / Legendary Fisherman with Umi
     }
@@ -499,10 +589,10 @@ public sealed partial class Duel
     public IEnumerable<Opt> FxOptions(int p)
     {
         var me = P(p);
-        foreach (var c in me.Hand.Concat(me.MonstersOnField).Concat(me.SpellsOnField).Concat(me.Grave).ToList())
+        foreach (var c in me.Hand.Concat(me.MonstersOnField).Concat(me.SpellsOnField).Concat(me.Grave).Concat(P(1 - p).SpellsOnField).ToList())
             if (S(c) is { Fx.Count: > 0 } s)
                 for (int i = 0; i < s.Fx.Count; i++)
-                    if (CanActivate(c, p, i + 1)) yield return new Opt(Act.Activate, c, Arg: 10 + i, Text: s.Fx[i].Label);
+                    if ((c.Controller == p || s.Fx[i].Either) && CanActivate(c, p, i + 1)) yield return new Opt(Act.Activate, c, Arg: 10 + i, Text: s.Fx[i].Label);
     }
 
     public async Flow ActivateChain(Card c, int p, int fx = 0)
@@ -511,6 +601,12 @@ public sealed partial class Duel
         var basePrev = ChainBase;
         ChainBase = Window;
         await AddLink(c, p, fx);
+        await RunChain(p, basePrev);
+    }
+
+    /// The open chain's responses (the other player of `p` first), then it resolves.
+    async Flow RunChain(int p, Ev? basePrev)
+    {
         // Response loop: the other player first, then alternate until both pass in a row.
         int passes = 0, who = 1 - p;
         while (passes < 2)
@@ -537,12 +633,30 @@ public sealed partial class Duel
         await ResolveChain();
     }
 
+    /// "When this card is Normal Summoned" effects run by themselves, outside a chain. While a card that answers exactly them is
+    /// there (Pulling the Rug, By Order of the Emperor), they go on a chain so it can. False: negated.
+    async Flow<bool> TriggerChain(Card c, Script s, Ev e)
+    {
+        var x = X(c, e);
+        var link = new Link { Card = c, S = new Script { Name = s.Name, Run = _ => s.On!(x, e) }, Player = c.Controller, X = x, Speed = 1, At = c.Loc };
+        x.Link = link;
+        foreach (var f in FieldCards) if (f != c && f.FaceUp) link.Saw.Add(f);
+        var basePrev = ChainBase;
+        ChainBase = e;
+        Chain.Add(link);
+        link.Number = 1;
+        await Raise(new Ev { Kind = EvKind.Activated, Link = link, Card = c, Player = link.Player });
+        await RunChain(link.Player, basePrev);
+        return !link.Negated;
+    }
+
     async Flow AddLink(Card c, int p, int fx = 0)
     {
         var s = fx > 0 ? S(c)!.Fx[fx - 1] : Eff(c);
         bool cardAct = fx == 0 && !c.Data.IsMonster && c.Loc != Loc.Grave;
         bool fromHand = c.Loc == Loc.Hand;
-        if (fromHand && c.Data.IsTrap) TurnFlags.Remove($"traphand{p}");
+        var at = c.Loc;
+        if (fromHand && c.Data.IsTrap && !TrapFromHand(c, p, s)) TurnFlags.Remove($"traphand{p}");
         if (!fromHand && c.Data.IsTrap && c.SetTurn == Turn) TurnFlags.Add($"temple{p}");
         TurnFlags.Add($"act{p}");   // Chaos Emperor Dragon: "cannot activate other cards or effects this turn"
         if (cardAct)
@@ -565,12 +679,13 @@ public sealed partial class Duel
             if (c.Data.Is("Field") && P(1 - p).FieldZone is { FaceUp: true } theirs) await Destroy(theirs, c);
         }
         var ev = Window;
-        if (s?.Can != null) CanWith(c, s, out ev);
+        if (s?.Can != null) CanWith(c, s, out ev, s.Either ? p : -1);
         var x = X(c, ev);
-        var link = new Link { Card = c, S = s ?? new Script(), Player = p, X = x, Speed = SpeedOf(c), FromHand = fromHand, IsCardActivation = cardAct };
+        var link = new Link { Card = c, S = s ?? new Script(), Player = p, X = x, Speed = SpeedOf(c), At = at, FromHand = fromHand, IsCardActivation = cardAct };
         x.Link = link;
+        foreach (var f in FieldCards) if (f != c && f.FaceUp && !Chain.Any(l => l.IsCardActivation && l.Card == f)) link.Saw.Add(f);
         if ((c.Data.IsMonster || !cardAct) && s?.OncePerTurn == true) c.Vars[fx > 0 ? $"usedturn{fx}" : "usedturn"] = Turn;
-        if (s?.Cost != null) { paying++; try { await s.Cost(x); } finally { paying--; } }
+        if (s?.Cost != null) { paying++; procs++; payGroup = ++groups; try { await s.Cost(x); } finally { paying--; procs--; } }
         else if (c.Data.Is("Equip") && s?.EquipOk != null)
         {
             var t = await PickOne(p, EquipTargets(c), $"Equip {c.Name} to which monster?", c);
@@ -578,14 +693,17 @@ public sealed partial class Duel
         }
         // A field spell taking effect destroys the opponent's face-up field spell (PoC: one Field on the board).
         if (cardAct && c.Data.Is("Field") && P(1 - p).FieldZone is { FaceUp: true } other) await Destroy(other, c);
+        foreach (var t in x.T) if (t.OnField) link.Stays.Add((t, t.Stint));
         Chain.Add(link);
         link.Number = Chain.Count;
+        if (Chain.Count == 2 && Phase == Phase.Main1) TurnFlags.Add("chainmain1");   // Combo Fighter, Combo Master
         await Raise(new Ev { Kind = EvKind.Activated, Link = link, Card = c, Player = p });
     }
 
     async Flow ResolveChain()
     {
         resolving++;
+        int length = Chain.Count;
         try
         {
             while (Chain.Count > 0)
@@ -593,36 +711,62 @@ public sealed partial class Duel
                 var link = Chain[^1];
                 Chain.RemoveAt(Chain.Count - 1);
                 var c = link.Card;
-                bool negated = link.Negated || (c.OnField && c.FaceUp && Negated(c) && link.IsCardActivation);
+                bool negated = link.Negated || (c.OnField && c.FaceUp && Negated(c) && (link.IsCardActivation || link.At is Loc.Monster or Loc.Spell or Loc.Field));   // Skill Drain chained to a monster's effect; not one that left as its cost (Exiled Force)
                 if (negated && !link.Negated) OnEvent?.Invoke(new Ev { Kind = EvKind.Negated, Card = c, Player = link.Player });
-                Resolving = link;
+                Resolving = link; shrugged.Clear();
+                // a target that left the field and came back earlier in this chain (tributed for a cost, then Call Of The Haunted) is no longer the one targeted
+                foreach (var (t, stint) in link.Stays)
+                    if (t.OnField && t.Stint != stint) for (int i = 0; i < link.X.T.Count; i++) if (link.X.T[i] == t) link.X.T[i] = t.Gone();
+                ChainLength = length;
+                // "When this card is specified as a target of an opponent's effect, when resolving that effect, roll" (the Archfiends)
                 if (!negated)
+                    foreach (var m in AllMonsters.Where(m => S(m)?.BeforeResolve != null).ToList())
+                    {
+                        if (link.Negated || !m.Valid() || !m.FaceUp || Negated(m)) continue;
+                        int before = Seq;
+                        await S(m)!.BeforeResolve!(X(m), link);
+                        if (Seq != before) OnTriggered?.Invoke(m, before, new Ev { Kind = EvKind.Activated, Link = link, Card = c, Player = link.Player });
+                    }
+                negated |= link.Negated;
+                // a Continuous / Field / Equip card must still be face-up on the field to resolve (Mystical Space Typhoon chained to Birthright)
+                bool gone = link.IsCardActivation && !(c.OnField && c.FaceUp) && (c.Data.Is("Continuous") || c.Data.Is("Field") || c.Data.Is("Equip"));
+                if (!negated && !gone)
                 {
                     var s = link.S;
+                    var immune = OnEvent == null ? null : Untouched(link.X.T, c);   // its targets it can't touch, as it starts
                     if (s.Run != null) await s.Run(link.X);
                     else if (c.Data.Is("Equip") && link.X.T0 is { } t && c.OnField) { if (t.Loc == Loc.Monster && t.FaceUp) await Equip(c, t); }
                     else if (link.IsCardActivation && Ritual(c) != null) await RitualSummon(c, link.Player);
+                    if (immune != null) foreach (var t in immune.Intersect(Untouched(link.X.T, c))) Shrugs(t.Card, c);   // still so, and nothing about them changed
+                    await LuckyDraw();
                 }
+                await DropWrongEquips();
                 OnEvent?.Invoke(new Ev { Kind = EvKind.Resolved, Link = link, Card = c, Player = link.Player });
                 foreach (var r in Reactors().ToList()) if (S(r)?.On is { } on && (r.OnField && r.FaceUp && !Negated(r) || r.Loc == Loc.Hand && r.Data.IsMonster)) await on(X(r, null), new Ev { Kind = EvKind.Resolved, Link = link, Card = c, Player = link.Player });
                 if (link.IsCardActivation && c.OnField)
                 {
-                    bool stays = c.Loc == Loc.Monster || !negated && (c.Data.Is("Continuous") || c.Data.Is("Field") || (c.Data.Is("Equip") && c.EquippedTo != null) || c.Var("stay") == 1);
+                    bool stays = c.Loc == Loc.Monster || !c.FaceUp /* Set back: Malfunction */ || !negated && (c.Data.Is("Continuous") || c.Data.Is("Field") || (c.Data.Is("Equip") && c.EquippedTo != null) || c.Var("stay") == 1);
                     if (!stays) await MoveTo(c, Loc.Grave);
                 }
             }
         }
         finally { resolving--; }
+        if (resolving == 0) Resolving = null;
+        if (resolving == 0) LuckyUsed[0] = LuckyUsed[1] = false;
         TurnFlags.RemoveWhere(f => f.StartsWith("faketrap"));
         await OpenQueued();
     }
 
     public Link? Resolving;   // the chain link resolving now (Different Dimension Dragon: did this effect target it?)
+    public int ChainLength;      // how many links the chain resolving now had (Man Beast of Ares)
     public bool IsResolving => resolving > 0;   // a chain is resolving right now (Resolving keeps its last link after)
 
-    public async Flow Negate(Link l, bool destroy = true)
+    /// `activation`: the activation itself is negated, not only the effect (default: when the card is destroyed too).
+    public async Flow Negate(Link l, bool destroy = true, bool? activation = null)
     {
         l.Negated = true;
+        l.ActivationNegated |= activation ?? destroy;
+        if (l.IsCardActivation && l.Card.OnField) l.Card.Vars["negated"] = 1;   // it never counted as a face-up card (Aegis of Gaia)
         l.NegatedBy ??= Resolving;
         OnEvent?.Invoke(new Ev { Kind = EvKind.Negated, Card = l.Card, Player = l.Player });
         if (destroy && l.Card.OnField) await Destroy(l.Card);
@@ -637,8 +781,8 @@ public sealed partial class Duel
         var me = P(p);
         foreach (var m in me.Hand.Where(h => MatchesKonami(h, r.Monster)))
         {
-            var mats = me.Hand.Where(h => h != m && h.Data.IsMonster).Concat(Tributable(p)).ToList();
-            if (mats.Sum(x => Level(x)) >= r.Levels && (FreeMonsterZones(p) > 0 || Tributable(p).Any())) return true;
+            var mats = me.Hand.Where(h => h != m && h.Data.IsMonster).Concat(EffectTributes(p, spell)).ToList();
+            if (mats.Sum(x => Level(x)) >= r.Levels && (FreeMonsterZones(p) > 0 || EffectTributes(p, spell).Any())) return true;
         }
         return false;
     }
@@ -646,13 +790,22 @@ public sealed partial class Duel
     public bool MatchesKonami(Card c, int konami) =>
         c.Data.KonamiId == konami || (Db.ByKonami.TryGetValue(konami, out var l) && l.Any(d => d.Name == c.Name));
 
+    /// A Tribute for a Ritual Summon; Samsara: it goes to the Deck and is never sent to the GY.
+    public async Flow RitualTribute(Card c, Card by)
+    {
+        if (CountActive("Samsara") == 0) { await Tribute(c, by); return; }
+        Flags[$"tributed{c.Uid}"] = Turn;
+        await MoveTo(c, Loc.Deck, by: by);
+        Shuffle(c.Owner);
+    }
+
     async Flow RitualSummon(Card spell, int p)
     {
         var r = Ritual(spell)!;
         var me = P(p);
         var m = await PickOne(p, me.Hand.Where(h => MatchesKonami(h, r.Monster)), "Ritual Summon which monster?", spell);
         if (m == null) return;
-        var mats = me.Hand.Where(h => h != m && h.Data.IsMonster).Concat(Tributable(p)).ToList();
+        var mats = me.Hand.Where(h => h != m && h.Data.IsMonster).Concat(EffectTributes(p, spell)).ToList();
         var chosen = new List<Card>();
         // ponytail: tribute until the level total is reached (PoC's subset-sum allows any total >= required).
         while (chosen.Sum(x => Level(x)) < r.Levels)
@@ -664,7 +817,7 @@ public sealed partial class Duel
             if (t == null) return;
             chosen.Add(t);
         }
-        foreach (var t in chosen) await MoveTo(t, Loc.Grave);
+        foreach (var t in chosen) await RitualTribute(t, spell);
         await SpecialSummon(m, p, await ChoosePosition(p, m), kind: SummonKind.Ritual, by: spell);
     }
 
@@ -682,12 +835,12 @@ public sealed partial class Duel
     {
         Scripts.FusingPlayer = p;
         var me = P(p);
-        var mats = (pool ?? MaterialPool(p, fieldOnly)).Where(m => (m.Data.IsMonster || m.Loc == Loc.Monster) && S(m)?.NotMaterial != true).ToList();
+        var mats = (pool ?? MaterialPool(p, fieldOnly)).Where(m => (m.Data.IsMonster || m.Loc == Loc.Monster) && S(m)?.NotMaterial != true && !(m.Loc == Loc.Grave && NecroLocked(m.Owner))).ToList();
         foreach (var res in me.Extra.Where(e => e.Data.IsFusion && (resultOk?.Invoke(e) ?? true) && CanSpecialSummon(e, p, SummonKind.Fusion, by, ignoreZones: true)))
         {
-            var rp = pool == null && SupportsFusion(p, res) ? mats.Concat(P(p).Grave.Where(g => g.Data.IsMonster)).ToList() : mats;
+            var rp = pool == null && SupportsFusion(p, res) ? mats.Concat(P(p).Grave.Where(g => g.Data.IsMonster && !NecroLocked(p))).ToList() : mats;
             foreach (var r in Recipes(res))
-                if (Completable(r, 0, rp, false, FreeMonsterZones(p) == 0)) { yield return (res, r); break; }
+                if (Completable(r, 0, rp, NoSubstitutes(res), FreeMonsterZones(p) == 0)) { yield return (res, r); break; }
         }
     }
 
@@ -695,7 +848,7 @@ public sealed partial class Duel
 
     IEnumerable<Card> MaterialPool(int p, bool fieldOnly) => fieldOnly ? P(p).MonstersOnField : P(p).Hand.Where(h => h.Data.IsMonster).Concat(P(p).MonstersOnField)
         .Concat(TurnFlags.Contains($"chainmaterial{p}") ? ChainMaterialPool(p) : Enumerable.Empty<Card>()).Distinct();
-    IEnumerable<Card> ChainMaterialPool(int p) => P(p).MonstersOnField.Concat(P(p).Deck.Concat(P(p).Hand).Concat(P(p).Grave).Where(c => c.Data.IsMonster));
+    IEnumerable<Card> ChainMaterialPool(int p) => P(p).MonstersOnField.Concat(P(p).Deck.Concat(P(p).Hand).Concat(P(p).Grave).Where(c => c.Data.IsMonster && !(c.Loc == Loc.Grave && NecroLocked(p))));
 
     public Card? LastFusion;   // the latest Fusion Summoned monster (Dark Fusion protects it)
 
@@ -714,6 +867,8 @@ public sealed partial class Duel
         }
     }
 
+    /// "A Fusion Summon of this card can only be done with the above Fusion Materials": no substitutes (2026-12-22).
+    static bool NoSubstitutes(Card f) => f.Data.Desc.Contains("with the above Fusion Material", StringComparison.Ordinal);
     public bool IsSubstitute(Card m) => Substitutes.Contains(m.Name) || S(m)?.Substitute == true;
     bool FitsMaterial(Card m, Mat need, bool subUsed) => need.Ok(m) || (!subUsed && need.Name != null && IsSubstitute(m));
 
@@ -739,16 +894,16 @@ public sealed partial class Duel
         if (res == null) return false;
         var needs = opts.First(o => o.result == res).mats;
         var me = P(p);
-        var avail = (pool ?? MaterialPool(p, fieldOnly)).Where(m => S(m)?.NotMaterial != true).ToList();
+        var avail = (pool ?? MaterialPool(p, fieldOnly)).Where(m => S(m)?.NotMaterial != true && !(m.Loc == Loc.Grave && NecroLocked(m.Owner))).ToList();
         // Chain Material: this turn the materials may come from the field, Deck, hand or GY (banished; the Fusion is destroyed at the End Phase).
-        bool chainMat = pool == null && !fieldOnly && TurnFlags.Contains($"chainmaterial{p}") && !Completable(needs, 0, avail, false, FreeMonsterZones(p) == 0)
+        bool chainMat = pool == null && !fieldOnly && TurnFlags.Contains($"chainmaterial{p}") && !Completable(needs, 0, avail, NoSubstitutes(res), FreeMonsterZones(p) == 0)
             || (pool == null && !fieldOnly && TurnFlags.Contains($"chainmaterial{p}") && await YesNo(p, "Use Chain Material (banish materials from your field, Deck, hand or GY)?", by));
         if (chainMat) { avail = ChainMaterialPool(p).ToList(); matsTo = Loc.Banished; }
         // Cybernetic Fusion Support: once this turn, a Machine Fusion Monster's materials may also come from the GY (all banished).
-        else if (pool == null && SupportsFusion(p, res) && (!Completable(needs, 0, avail, false, FreeMonsterZones(p) == 0) || await YesNo(p, "Use Cybernetic Fusion Support (banish materials from your hand, field and/or GY)?", by)))
-        { avail = avail.Concat(P(p).Grave.Where(g => g.Data.IsMonster)).ToList(); matsTo = Loc.Banished; TurnFlags.Remove($"fusionsupport{p}"); }
+        else if (pool == null && SupportsFusion(p, res) && (!Completable(needs, 0, avail, NoSubstitutes(res), FreeMonsterZones(p) == 0) || await YesNo(p, "Use Cybernetic Fusion Support (banish materials from your hand, field and/or GY)?", by)))
+        { avail = avail.Concat(P(p).Grave.Where(g => g.Data.IsMonster && !NecroLocked(p))).ToList(); matsTo = Loc.Banished; TurnFlags.Remove($"fusionsupport{p}"); }
         var chosen = new List<Card>();
-        bool subUsed = false;
+        bool subUsed = NoSubstitutes(res);
         for (int i = 0; i < needs.Count; i++)
         {
             var n = needs[i];
